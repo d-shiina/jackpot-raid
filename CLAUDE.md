@@ -46,8 +46,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
    形は `tools/blender/build_cabinet.py` を直して再生成する。GLB を手で編集しない。
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 入力はアニメーションの完了を待たない。
 10. 有効ライン・倍率はデータ（`Payline` / `SlotConfig`）。コードに直書きしない。
-11. 有料素材と、人間が許可していない有料 API は使わない。Tripo AI の API だけは人間が契約済みで使用可（2026-12-21 の指示、D-021）。
-    API キーはリポジトリにもログにも書かない（環境のシークレットで渡す）。
+11. 有料素材・有料 API は使わない。Tripo AI は、人間がアプリ（Tripo Studio）で生成して渡した GLB だけを使う。
+    API は別料金のため使わない（2026-12-21 の指示、D-021）。
 12. ゲームの根幹に関わる仕様変更は、実装前に人間へ相談する（`docs/DECISIONS.md` に記録）。
 
 ## コードの決まり
