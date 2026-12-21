@@ -45,4 +45,8 @@ func _run(main: Node) -> void:
 	main.run_overlay._viewing_reels = true
 	run.changed.emit()
 	await _shot("reels")
+	main.run_overlay._viewing_reels = false
+	main.run_overlay._viewing_equipment = true
+	run.changed.emit()
+	await _shot("equipment")
 	get_tree().quit()
