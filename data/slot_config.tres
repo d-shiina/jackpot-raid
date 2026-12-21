@@ -1,12 +1,20 @@
 [gd_resource type="Resource" script_class="SlotConfig" format=3]
 
 [ext_resource type="Script" path="res://src/data/slot_config.gd" id="1_7svhp"]
+[ext_resource type="Script" path="res://src/data/payline.gd" id="1_xt8wq"]
+[ext_resource type="Resource" path="res://data/paylines/top.tres" id="2_380us"]
 [ext_resource type="Script" path="res://src/data/reel_strip.gd" id="2_wi2k6"]
+[ext_resource type="Resource" path="res://data/paylines/center.tres" id="3_27dfe"]
 [ext_resource type="Resource" path="res://data/reels/reel_left.tres" id="3_sccmf"]
+[ext_resource type="Resource" path="res://data/paylines/bottom.tres" id="4_bfd3s"]
 [ext_resource type="Resource" path="res://data/reels/reel_center.tres" id="4_e56oa"]
 [ext_resource type="Resource" path="res://data/reels/reel_right.tres" id="5_d05sr"]
+[ext_resource type="Resource" path="res://data/paylines/diag_down.tres" id="5_xj6yf"]
+[ext_resource type="Resource" path="res://data/paylines/diag_up.tres" id="6_ta5m8"]
 
 [resource]
 script = ExtResource("1_7svhp")
 start_delay_ms = PackedInt32Array(0, 70, 140)
 strips = Array[ExtResource("2_wi2k6")]([ExtResource("3_sccmf"), ExtResource("4_e56oa"), ExtResource("5_d05sr")])
+paylines = Array[ExtResource("1_xt8wq")]([ExtResource("2_380us"), ExtResource("3_27dfe"), ExtResource("4_bfd3s"), ExtResource("5_xj6yf"), ExtResource("6_ta5m8")])
+multi_line_bonus = PackedInt32Array(1, 2, 5, 10, 25)

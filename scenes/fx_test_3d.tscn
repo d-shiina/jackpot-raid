@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/debug/fx_test_3d.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/3d/slot_stage_3d.tscn" id="2"]
+
+[node name="FxTest" type="Node"]
+script = ExtResource("1")
+
+[node name="SlotStage" parent="." instance=ExtResource("2")]
+camera_position = Vector3(0.72, 1.6, 3.6)
+camera_target = Vector3(0.72, 0.98, 0.4)

@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_slip()
 	_test_stop_rules()
 	_test_strips()
+	_test_paylines()
 	_test_audio()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -144,6 +145,25 @@ func _test_strips() -> void:
 		_check(strip.length() == 21, "21コマ")
 		for id in strip.symbols:
 			_check(sset.index_of(id) >= 0, "絵柄 %s が定義済み" % id)
+
+
+func _test_paylines() -> void:
+	var cfg := _config()
+	_check(cfg.paylines.size() == 5, "有効ラインは標準で5本")
+	var seen := {}
+	for line in cfg.paylines:
+		_check(line.rows.size() == cfg.strips.size(), "ライン %s はリール数ぶんの段を持つ" % line.id)
+		var in_range := true
+		for r in line.rows:
+			if r < -1 or r > 1:
+				in_range = false
+		_check(in_range, "ライン %s の段は -1〜1" % line.id)
+		_check(line.multiplier >= 1, "ライン %s の倍率は1以上" % line.id)
+		_check(not seen.has(line.rows), "ライン %s は他と重複しない" % line.id)
+		seen[line.rows] = true
+	var want := [0, 1, 2, 5, 10, 25, 25]
+	for n in want.size():
+		_check(cfg.line_bonus(n) == want[n], "同時成立 %d ライン → %d 倍" % [n, want[n]])
 
 
 func _test_audio() -> void:

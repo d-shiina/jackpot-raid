@@ -22,21 +22,21 @@ import bmesh  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 # ---- 寸法（Godot 側の Cabinet3D の定数と合わせること） ----
-REEL_R = 0.60          # リール半径
-REEL_W = 0.30          # リール幅
+REEL_R = 0.66          # リール半径
+REEL_W = 0.27          # リール幅
 REEL_GAP = 0.03        # リールの間隔
 REEL_Z = 1.00          # リール中心の高さ
 WIN_W = REEL_W * 3 + REEL_GAP * 2 + 0.02
-WIN_H = 0.54           # 窓の高さ（3コマぶん）
-BODY_X = 0.86          # 筐体の半幅
-BODY_FRONT = -0.66     # 前面の y
-BODY_BACK = 0.70
-BODY_Z0, BODY_Z1 = 0.30, 1.68
+WIN_H = 0.58           # 窓の高さ（3コマぶん）
+BODY_X = 0.76          # 筐体の半幅
+BODY_FRONT = -0.72     # 前面の y
+BODY_BACK = 0.76
+BODY_Z0, BODY_Z1 = 0.24, 1.74
 WALL = 0.045           # 前面の板厚
-DECK_FRONT = -1.10
+DECK_FRONT = -1.20
 DECK_H_FRONT, DECK_H_BACK = 0.50, 0.70
-BUTTON_Y = -0.87
-LEVER_X, LEVER_Y, LEVER_Z = 0.95, -0.36, 0.98
+BUTTON_Y = -0.95
+LEVER_X, LEVER_Y, LEVER_Z = 0.90, -0.46, 0.92
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "models", "slot_cabinet.glb")
 
@@ -222,8 +222,8 @@ def build_body():
     for side, sx in (("L", -1), ("R", 1)):
         x0 = sx * (WIN_W / 2 + 0.07)
         x1 = sx * (BODY_X - 0.07)
-        box("Panel_" + side, (min(x0, x1), BODY_FRONT - 0.006, 0.78), (max(x0, x1), BODY_FRONT + 0.01, 1.60), WOOD_DARK(), bevel=0.004)
-    box("Panel_Top", (-WIN_W / 2, BODY_FRONT - 0.006, REEL_Z + WIN_H / 2 + 0.07), (WIN_W / 2, BODY_FRONT + 0.01, 1.61), WOOD_DARK(), bevel=0.004)
+        box("Panel_" + side, (min(x0, x1), BODY_FRONT - 0.006, 0.78), (max(x0, x1), BODY_FRONT + 0.01, 1.66), WOOD_DARK(), bevel=0.004)
+    box("Panel_Top", (-WIN_W / 2, BODY_FRONT - 0.006, REEL_Z + WIN_H / 2 + 0.07), (WIN_W / 2, BODY_FRONT + 0.01, 1.67), WOOD_DARK(), bevel=0.004)
 
 
 def build_deck():
@@ -238,11 +238,24 @@ def build_deck():
     obj = bpy.data.objects.new("Deck", mesh)
     bpy.context.collection.objects.link(obj)
     finish(obj, "Deck", WOOD())
+    activate(obj)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
     add_bevel(obj, 0.014)
     # 操作台の縁の真鍮
     h = lambda y: DECK_H_BACK + (y - yb) / (yf - yb) * (DECK_H_FRONT - DECK_H_BACK)
     tube("Deck_Trim", [(-x + 0.03, yf + 0.03, h(yf + 0.03) + 0.006), (x - 0.03, yf + 0.03, h(yf + 0.03) + 0.006),
                        (x - 0.03, yb - 0.05, h(yb - 0.05) + 0.006), (-x + 0.03, yb - 0.05, h(yb - 0.05) + 0.006)], 0.012, BRASS(), closed=True)
+
+
+def build_deck_ornaments():
+    """操作台の上の飾り（ボタンの間の小さな宝石）。"""
+    tilt = math.atan2(DECK_H_BACK - DECK_H_FRONT, (BODY_FRONT + 0.02) - DECK_FRONT)
+    for i, x in enumerate((-(REEL_W + REEL_GAP) / 2, (REEL_W + REEL_GAP) / 2)):
+        g = gem("Gem_Deck_%d" % i, (x, BUTTON_Y, deck_height(BUTTON_Y) + 0.012), (0.030, 0.045, 0.014), GEM_TEAL())
+        g.rotation_euler = (tilt, 0, 0)
 
 
 def deck_height(y):
@@ -251,7 +264,7 @@ def deck_height(y):
 
 
 def build_trim():
-    box("Plinth", (-BODY_X - 0.07, DECK_FRONT - 0.07, 0.20), (BODY_X + 0.07, BODY_BACK + 0.05, BODY_Z0), STONE(), bevel=0.02)
+    box("Plinth", (-BODY_X - 0.07, DECK_FRONT - 0.07, 0.14), (BODY_X + 0.07, BODY_BACK + 0.05, BODY_Z0), STONE(), bevel=0.02)
     box("Cornice", (-BODY_X - 0.06, BODY_FRONT - 0.07, BODY_Z1), (BODY_X + 0.06, BODY_BACK + 0.04, BODY_Z1 + 0.08), WOOD_DARK(), bevel=0.016)
     tube("Cornice_Trim", [(-BODY_X - 0.05, BODY_FRONT - 0.07, BODY_Z1 + 0.005), (BODY_X + 0.05, BODY_FRONT - 0.07, BODY_Z1 + 0.005)], 0.016, BRASS())
     # 窓枠（角の丸い真鍮の枠）と、リール間の仕切り
@@ -281,8 +294,8 @@ def build_vines():
             pts = []
             for i in range(41):
                 t = i / 40
-                x = sx * (0.69 + 0.055 * math.sin(t * math.tau * (1.25 + 0.5 * strand) + strand * 2.0))
-                z = 0.82 + 0.74 * t
+                x = sx * (WIN_W / 2 + 0.07 + (BODY_X - WIN_W / 2 - 0.14) * (0.5 + 0.38 * math.sin(t * math.tau * (1.25 + 0.5 * strand) + strand * 2.0)))
+                z = 0.84 + 0.78 * t
                 pts.append((x, y, z))
             parts.append(tube("_vine", pts, 0.007 - 0.002 * strand, BRASS()))
             for i in range(4, 40, 5):
@@ -306,14 +319,14 @@ def build_buttons():
     tilt = math.atan2(DECK_H_BACK - DECK_H_FRONT, (BODY_FRONT + 0.02) - DECK_FRONT)
     for i, x in enumerate((-(REEL_W + REEL_GAP), 0.0, REEL_W + REEL_GAP)):
         loc = (x, BUTTON_Y, deck_height(BUTTON_Y))
-        base = cylinder("Button_Base_%d" % i, 0.105, 0.045, BRASS(), apply=False)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.105, minor_radius=0.016, major_segments=40, minor_segments=10, location=(0, 0, 0.022))
+        base = cylinder("Button_Base_%d" % i, 0.125, 0.045, BRASS(), apply=False)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.125, minor_radius=0.018, major_segments=40, minor_segments=10, location=(0, 0, 0.022))
         ring = finish(bpy.context.object, "_ring", BRASS(), smooth=True)
         base = join("Button_Base_%d" % i, [base, ring])
         base.location = loc
         base.rotation_euler = (tilt, 0, 0)
         # キャップ（押すと沈む。原点は台座の上面）
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=12, radius=0.082, location=(0, 0, 0))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=12, radius=0.102, location=(0, 0, 0))
         cap = bpy.context.object
         cap.scale = (1.0, 1.0, 0.42)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -336,19 +349,19 @@ def build_lever():
     cap = cylinder("_cap", 0.06, 0.14, BRASS(), loc=(LEVER_X + 0.02, LEVER_Y, LEVER_Z), rot=(0, math.radians(90), 0))
     join("Lever_Base", [base, ring, cap])
     # 腕（原点が回転軸。上へ伸びる）
-    arm = cylinder("Lever_Arm", 0.022, 0.52, BRASS(), loc=(0, 0, 0.26), apply=True)
-    collar = cylinder("_collar", 0.034, 0.05, BRASS(), loc=(0, 0, 0.50), apply=True)
+    arm = cylinder("Lever_Arm", 0.030, 0.52, BRASS(), loc=(0, 0, 0.26), apply=True)
+    collar = cylinder("_collar", 0.045, 0.05, BRASS(), loc=(0, 0, 0.50), apply=True)
     arm = join("Lever_Arm", [arm, collar])
     arm.location = (LEVER_X + 0.07, LEVER_Y, LEVER_Z)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.085, location=(0, 0, 0))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.10, location=(0, 0, 0))
     knob = finish(bpy.context.object, "Lever_Knob", GEM_RED())
     knob.parent = arm
-    knob.location = (0, 0, 0.59)
+    knob.location = (0, 0, 0.61)
 
 
 def build_coins():
     parts = []
-    for sx, n in ((-0.62, 7), (-0.50, 4), (0.58, 6)):
+    for sx, n in ((-0.56, 7), (-0.44, 4), (0.52, 6)):
         for i in range(n):
             c = cylinder("_coin", 0.048, 0.013, BRASS(), verts=20,
                          loc=(sx + random.uniform(-0.006, 0.006), -0.30 + random.uniform(-0.006, 0.006), BODY_Z1 + 0.08 + 0.0065 + i * 0.0135))
@@ -363,6 +376,7 @@ def main():
     build_trim()
     build_vines()
     build_buttons()
+    build_deck_ornaments()
     build_lever()
     build_coins()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

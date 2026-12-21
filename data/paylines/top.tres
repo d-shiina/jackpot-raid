@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="Payline" format=3]
+
+[ext_resource type="Script" path="res://src/data/payline.gd" id="1_ag3ss"]
+
+[resource]
+script = ExtResource("1_ag3ss")
+id = &"top"
+display_name = "上段"
+rows = PackedInt32Array(-1, -1, -1)

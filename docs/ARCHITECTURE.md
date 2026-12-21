@@ -3,17 +3,20 @@
 ## 全体像
 
 ```
-入力（キー・マウス）
+入力（キー・マウス。マウスは画面の点から光線を飛ばして 3D のレバー・ボタンを直接押す）
    │  押した瞬間のロジック時刻を添えて渡す
    ▼
-SlotCabinet（表示とロジックの橋渡し・時計）──読む──▶ ReelView ×3 / StopButton ×3 / Lever / LineOverlay
+Cabinet3D（表示とロジックの橋渡し・時計）──読む──▶ Reel3D ×3 / ボタン ×3 / レバー / LineGlow3D / 宝石・照明
    │ 操作
    ▼
 SlotMachine ── ReelModel ×3      ← ロジック層。ノード・描画・実時間に依存しない
    │ シグナル（聞くだけ）
    ▼
-FxDirector ──▶ ScreenShake / SparkBurst / DamageNumber / FlashOverlay / AudioManager
+FxDirector3D ──▶ CameraRig3D / Backdrop3D / SparkBurst3D / DamageNumber / FlashOverlay / AudioManager
 ```
+
+2D 版（`SlotCabinet` / `ReelView` / `FxDirector`）も同じロジック層・同じシグナルの上に載っている。
+3D への移行でロジック層（`src/core/`）は1行も変えていない。
 
 依存は上から下への一方向。**演出層からロジック層へ書き込む経路は存在しない。**
 
@@ -22,14 +25,18 @@ FxDirector ──▶ ScreenShake / SparkBurst / DamageNumber / FlashOverlay / Au
 | 場所 | 役割 |
 | --- | --- |
 | `src/core/` | ゲームロジック。`ReelModel`（リール1本）、`SlotMachine`（3リールの進行）、`RngService`（乱数） |
-| `src/data/` | データ定義（Resource）。`SymbolData` `SymbolSet` `ReelStrip` `SlotConfig` `ReelFxConfig` |
+| `src/data/` | データ定義（Resource）。`SymbolData` `SymbolSet` `ReelStrip` `Payline` `SlotConfig` `ReelFxConfig` |
 | `src/view/` | 表示。`SlotStage`（舞台一式）`SlotCabinet`（筐体）`ReelView` `StopButton` `Lever` `LineOverlay` `SymbolAtlas` |
+| `src/view3d/` | 3D 表示。`SlotStage3D`（舞台一式）`Cabinet3D`（筐体）`Reel3D`（円筒リール）`LineGlow3D`（ライン発光）`CameraRig3D`（カメラ演出）`Backdrop3D`（簡易背景） |
 | `src/fx/` | 演出。`FxDirector`（進行役）と独立した演出部品、`FxSettings`（autoload） |
 | `src/audio/` | `AudioManager`（autoload）、`PlaceholderSynth`（仮音源の合成） |
 | `src/ui/` `src/debug/` | 画面スクリプト、デバッグパネル、演出テスト |
 | `data/` | 調整値と配列・絵柄の `.tres` |
-| `shaders/` | `reel.gdshader`（リール）、`background.gdshader` |
-| `scenes/` | `main.tscn`、`fx_test.tscn`、`slot/slot_stage.tscn`、`fx/*.tscn` |
+| `shaders/` | 3D: `toon.gdshader`（木・石・真鍮・宝石のセル調）`outline.gdshader` `reel_3d.gdshader` `magic_circle.gdshader` / 2D: `reel.gdshader` `background.gdshader` |
+| `tools/blender/` | `build_cabinet.py`：筐体モデルを生成する bpy スクリプト |
+| `assets/models/` | 生成した `slot_cabinet.glb` |
+| `assets/art/` | 外部制作の画像の置き場（`docs/ASSET_SPEC.md`） |
+| `scenes/` | 3D: `main_3d.tscn`（起動シーン）`fx_test_3d.tscn` `3d/slot_stage_3d.tscn` / 2D: `main.tscn` `fx_test.tscn` `slot/slot_stage.tscn` / `fx/*.tscn` |
 | `tests/` | 自動テストと確認用シーン |
 
 責務の対応（今後追加するもの）: ゲーム進行管理・戦闘ロジック・内部抽選・成立役判定・目押し判定・
@@ -47,7 +54,36 @@ FxDirector ──▶ ScreenShake / SparkBurst / DamageNumber / FlashOverlay / Au
 
 `tests/test_logic.gd` が、同じ操作列を 7 通りの更新間隔で流して結果が一致することを確認している。
 
-## リールの描画
+## 3D の構成
+
+**役割分担**: 3D は筐体・リール・レバー・ボタン・照明・背景・パーティクル。2D は UI（HP、ダメージ数字、
+メニュー、ツールチップなど）とディーラーの絵（当面は板に貼る。後で 3D に差し替え可能）。
+
+**筐体モデル**: `tools/blender/build_cabinet.py`（Blender Python API）で生成して GLB に書き出す。
+部品はすべて名前付きの別オブジェクト（`Body` `Frame` `Deck` `Button_Base_0..2` / `Button_Cap_0..2`
+`Lever_Base` / `Lever_Arm` / `Lever_Knob` `Gem_*` `Vine_L/R` `Coins` など）。`Cabinet3D` が読み込み、
+マテリアル名（Wood / WoodDark / Brass / Stone / GemTeal / GemRed / ButtonCap / Inner）ごとに
+セル調のシェーダーへ差し替える。部品は `Cabinet3D.parts[名前]` で個別に取り出せるので、
+筐体変形やロングフリーズで部品単位の移動・発光・材質変更ができる。
+スクリプトと `Cabinet3D` の寸法定数（`REEL_R` `REEL_W` など）は揃えておくこと。
+
+**リール（`Reel3D`）**: 本物の円筒メッシュ（コードで生成）を X 軸まわりに回す。
+- 1コマの角度は `TAU / コマ数`。配列のコマ数が変われば自動で変わる（21コマ固定ではない）。
+- 物理エンジンは使わない。角度 = ロジックの位置（時刻の関数）× 1コマの角度。
+- 「表示の角度」「論理的な停止位置」「内部成立役」は別物。バウンド・振動・始動の沈み込みは表示だけに上乗せする。
+- 絵柄は 2D 版と同じアトラス＋配列テクスチャ。配列や絵柄の差し替えはテクスチャを書き換えるだけ（`rebuild_strip()`）。
+- シェーダーは照明の影響を受けない（unshaded）。目押しの視認性を照明演出に左右させないため。
+
+**マウス操作**: 物理エンジンの当たり判定は使わず、画面の点からの光線とレバーの玉・ボタンの球との交差を計算する。
+
+**カメラ（`CameraRig3D`）**: 一人称に近い固定カメラ。ズーム、パン、振動、ドリーイン、スローモーション、
+被写界深度の変更を持つ。スローは `Engine.time_scale` を使うが、ロジックの時計は実時間なので目押しには影響しない。
+回転中（停止可能な間）にこれらを掛ける演出は作らない。
+
+**有効ライン（`LineGlow3D`）**: `SlotConfig.paylines` から光の帯を作る。通常は非表示、成立時だけ発光。
+複数成立時は1本ずつ順に光らせ、最後に全ラインを同時に光らせる（`play_sequence()`）。
+
+## リールの描画（2D 版）
 
 `ReelView` は `ColorRect` 1枚にシェーダー（`shaders/reel.gdshader`）を掛けて帯を描く。
 

@@ -1,25 +1,28 @@
 # JACKPOT RAID — 開発ガイド（Claude / 開発者向け）
 
-パチスロ×ローグライクデッキ構築のインディーゲーム（仮題）。Godot 4.8 / GDScript / 2D。
+パチスロ×ローグライクデッキ構築のインディーゲーム（仮題）。Godot 4.8 / GDScript / 3D＋2D ハイブリッド（筐体・リールは 3D、UI は 2D）。
 このファイルはセッションをまたいで開発を続けるための入口。作業前に必ず
 `docs/PROGRESS.md`（いまどこまで出来ているか）と `docs/DECISIONS.md`（なぜそうしたか）を読むこと。
 
 ## 現在地
 
-- **Phase 1A（リール単体）実装済み。人間による操作感の確認待ち。**
-- 美術の方向性は `docs/DECISIONS.md` D-011（古代文明の神秘的な賭博場）。いまの見た目は 1A の仮素材で未反映。
-- 次は Phase 1B（内部抽選・滑り制御・目押し判定）。着手前に `docs/SLOT_SPEC.md` の「要相談」を解決する。
+- **Phase 1A（3D 筐体単体）実装済み。人間による操作感・見た目の確認待ち。** 確認が済むまで 1B に進まない。
+- 画面は 3D（`scenes/main_3d.tscn`）。最初に作った 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチに残してある（D-012）。
+- 美術は D-011（古代文明の神秘的な賭博場）。絵柄・背景・ディーラーなどの絵は `docs/ASSET_SPEC.md` の仕様で外部から受け取る。届くまでは仮素材。
+- 有効ラインは標準5本・データ定義（`data/paylines/`）。役の判定そのものは 1B。
+- 次は Phase 1B（内部抽選・滑り制御・目押し判定・ライン判定）。着手前に `docs/SLOT_SPEC.md` の「要相談」を解決する。
 
 ## コマンド
 
 ```sh
 GODOT=/path/to/Godot_v4.8-stable          # 4.8 stable を使う
 $GODOT --headless --path . --import       # 初回・アセット追加後（.godot/ を生成）
-$GODOT --path .                           # ゲーム起動（main.tscn）
-$GODOT --path . res://scenes/fx_test.tscn # 演出テストシーン
+$GODOT --path .                              # ゲーム起動（main_3d.tscn）
+$GODOT --path . res://scenes/fx_test_3d.tscn # 演出テストシーン
 $GODOT --headless --path . -s tests/test_logic.gd   # ロジックの自動テスト（必須・数秒）
-$GODOT --path . res://tests/input_check.tscn        # キー・マウス入力の確認（要ディスプレイ）
-$GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx]  # スクリーンショット撮影
+$GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
+$GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
+pip install bpy && python3 tools/blender/build_cabinet.py   # 筐体モデル（GLB）の再生成。その後 --import
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -37,7 +40,12 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
-8. ゲームの根幹に関わる仕様変更は、実装前に人間へ相談する（`docs/DECISIONS.md` に記録）。
+8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
+   形は `tools/blender/build_cabinet.py` を直して再生成する。GLB を手で編集しない。
+9. **目押し中の視認性と入力精度を落とす演出を入れない。** 入力はアニメーションの完了を待たない。
+10. 有効ライン・倍率はデータ（`Payline` / `SlotConfig`）。コードに直書きしない。
+11. Tripo AI・有料 API・有料素材は使わない。
+12. ゲームの根幹に関わる仕様変更は、実装前に人間へ相談する（`docs/DECISIONS.md` に記録）。
 
 ## コードの決まり
 
@@ -58,5 +66,6 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/ARCHITECTURE.md` | 構成・責務・データの流れ |
 | `docs/SLOT_SPEC.md` | スロットの仕様（リール・抽選・滑り・目押し） |
 | `docs/ROADMAP.md` | フェーズ計画 |
+| `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |
 | `docs/DECISIONS.md` | 決定事項と理由、未決事項 |
 | `docs/PROGRESS.md` | 進捗・検証状況・未解決事項 |

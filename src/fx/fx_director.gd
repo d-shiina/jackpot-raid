@@ -18,16 +18,18 @@ const START_FX_DURATION := {
 	&"freeze": 3.2,
 }
 
-var cabinet: SlotCabinet
-var camera: ScreenShake
+## 筐体。2D の SlotCabinet でも 3D の Cabinet3D でもよい（同じ名前のシグナルとメソッドを持つ）。
+var cabinet: Node
+## 画面を揺らせるカメラ（shake(intensity, duration) を持つもの）。
+var camera: Node
 var flash: FlashOverlay
-var fx_layer: Node2D
+var fx_layer: Node
 
 var _tweens: Array[Tween] = []
 var _spinning := 0
 
 
-func bind(p_cabinet: SlotCabinet, p_camera: ScreenShake, p_flash: FlashOverlay, p_fx_layer: Node2D) -> void:
+func bind(p_cabinet: Node, p_camera: Node, p_flash: FlashOverlay, p_fx_layer: Node) -> void:
 	cabinet = p_cabinet
 	camera = p_camera
 	flash = p_flash
@@ -52,7 +54,8 @@ func start_fx_duration(fx_name: StringName) -> float:
 func play(fx_name: StringName) -> bool:
 	match fx_name:
 		&"glow": play_glow(0)
-		&"line": play_line(0)
+		&"line": play_line(1)
+		&"lines": play_lines([1, 3, 4])
 		&"backlight_blink": play_backlight_blink()
 		&"backlight_off": play_backlight_off()
 		&"shake": play_shake()
@@ -69,8 +72,8 @@ func play_glow(row: int = 0) -> void:
 	for i in cabinet.reel_views.size():
 		if cabinet.machine.is_reel_spinning(i):
 			continue
-		var view := cabinet.reel_views[i]
-		var idx := cabinet.strip_index_at(i, row)
+		var view: Node = cabinet.reel_views[i]
+		var idx: int = cabinet.strip_index_at(i, row)
 		var tw := _tween()
 		tw.tween_interval(0.07 * i / speed)
 		tw.tween_method(func(v: float) -> void: view.set_symbol_glow(idx, v), 0.0, minf(intensity, 1.0), 0.10 / speed)
@@ -79,9 +82,19 @@ func play_glow(row: int = 0) -> void:
 	AudioManager.play(&"glow")
 
 
-## 有効ラインを強調する。
+## 有効ラインを1本強調する。
 func play_line(line: int = 0) -> void:
 	cabinet.line_overlay.highlight(line, intensity, 1.4 * duration_scale)
+
+
+## 複数ライン成立の演出: 順番に点灯して、最後に全ラインを同時発光させる。
+func play_lines(lines: Array) -> void:
+	if cabinet.line_overlay.has_method(&"play_sequence"):
+		cabinet.line_overlay.play_sequence(lines, intensity, 0.28 / speed, 1.1 * duration_scale)
+	else:
+		for line: int in lines:
+			cabinet.line_overlay.highlight(line, intensity, 1.4 * duration_scale)
+	AudioManager.play(&"glow")
 
 
 ## バックライトの点滅（リールごとに順番に明滅）。
@@ -90,7 +103,7 @@ func play_backlight_blink() -> void:
 	var step := (0.16 if FxSettings.reduce_flashing else 0.07) / speed
 	var low := 0.55 if FxSettings.reduce_flashing else maxf(0.0, 1.0 - intensity)
 	for i in cabinet.reel_views.size():
-		var view := cabinet.reel_views[i]
+		var view: Node = cabinet.reel_views[i]
 		var tw := _tween()
 		tw.tween_interval(step * i)
 		for c in cycles:
@@ -103,7 +116,7 @@ func play_backlight_blink() -> void:
 func play_backlight_off() -> void:
 	var hold := 1.0 * duration_scale
 	for i in cabinet.reel_views.size():
-		var view := cabinet.reel_views[i]
+		var view: Node = cabinet.reel_views[i]
 		var dark := maxf(0.0, 1.0 - intensity)
 		var tw := _tween()
 		tw.tween_interval(0.12 * i / speed)
@@ -119,18 +132,28 @@ func play_shake() -> void:
 	AudioManager.play(&"impact")
 
 
-func play_sparks(at: Vector2 = Vector2.ZERO) -> void:
-	SparkBurst.spawn(fx_layer, at, intensity, 0.9 * duration_scale)
+func play_sparks() -> void:
+	_spawn_sparks()
 	AudioManager.play(&"spark")
 
 
-func play_damage(value: int = -1, at: Vector2 = Vector2(0.0, -120.0)) -> void:
+func play_damage(value: int = -1) -> void:
 	if value < 0:
 		value = FxSettings.rng.randi_range(12, 2480)
-	var jitter := Vector2(FxSettings.rng.randf_range(-90.0, 90.0), FxSettings.rng.randf_range(-30.0, 30.0))
-	DamageNumber.spawn(fx_layer, at + jitter, -value, intensity, 1.0 * duration_scale)
+	_spawn_damage(value)
 	AudioManager.play(&"hit")
 	camera.shake(0.25 * intensity, 0.2)
+
+
+## 火花を出す。表示方法（2D / 3D）ごとに差し替える。
+func _spawn_sparks() -> void:
+	SparkBurst.spawn(fx_layer, Vector2.ZERO, intensity, 0.9 * duration_scale)
+
+
+## ダメージ数字を出す。表示方法ごとに差し替える。
+func _spawn_damage(value: int) -> void:
+	var jitter := Vector2(FxSettings.rng.randf_range(-90.0, 90.0), FxSettings.rng.randf_range(-30.0, 30.0))
+	DamageNumber.spawn(fx_layer, Vector2(0.0, -120.0) + jitter, -value, intensity, 1.0 * duration_scale)
 
 
 func play_flash() -> void:
@@ -175,7 +198,9 @@ func _on_reel_stopped(_reel: int, _index: int) -> void:
 func _on_all_stopped(_indices: PackedInt32Array) -> void:
 	_spinning = 0
 	AudioManager.stop_loop(&"reel_loop", 0.06)
-	cabinet.line_overlay.highlight(0, 0.35, 0.5)
+	# 2D 版のみ: 中段ラインを軽く光らせる。3D 版は成立時以外ラインを光らせない。
+	if not cabinet.line_overlay.has_method(&"play_sequence"):
+		cabinet.line_overlay.highlight(0, 0.35, 0.5)
 
 
 func _on_start_fx(fx_name: StringName, duration: float) -> void:
@@ -189,8 +214,8 @@ func _start_reverse(duration: float) -> void:
 	AudioManager.play(&"reverse", 0.0, clampf(0.9 / maxf(duration, 0.2), 0.5, 2.0))
 	var turns := maxf(roundf(speed), 1.0)
 	for i in cabinet.reel_views.size():
-		var view := cabinet.reel_views[i]
-		var n := float(view.strip.length())
+		var view: Node = cabinet.reel_views[i]
+		var n: float = float(view.strip.length())
 		var tw := _tween()
 		view.visual_offset = 0.0
 		tw.tween_property(view, "visual_offset", -n * turns, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -204,7 +229,7 @@ func _start_freeze(duration: float) -> void:
 	camera.shake(0.3 * intensity, 0.25)
 	var release := maxf(duration - 0.12, 0.05)
 	for i in cabinet.reel_views.size():
-		var view := cabinet.reel_views[i]
+		var view: Node = cabinet.reel_views[i]
 		var tw := _tween()
 		tw.tween_property(view, "backlight", Vector3.ONE * 0.04, minf(0.25, release * 0.3))
 		tw.tween_interval(maxf(release - minf(0.25, release * 0.3), 0.0))

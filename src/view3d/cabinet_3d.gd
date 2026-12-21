@@ -1,0 +1,360 @@
+class_name Cabinet3D
+extends Node3D
+## 3D のスロット筐体。ロジック（SlotMachine）と 3D の部品をつなぐ。
+##
+## ・筐体のモデルは tools/blender/build_cabinet.py が生成した GLB。部品は名前で探す。
+## ・リールの円筒（Reel3D）はここで生成する（コマ数が実行時に変わりうるため）。
+## ・操作には「押した瞬間のロジック時刻」を添えてロジックへ渡す。押し込みなどの
+##   アニメーションは見た目だけで、入力の受付はアニメーションの完了を待たない。
+## ・音・カメラ・始動演出は持たない。FxDirector がシグナルを聞いて再生する。
+##
+## 原点は筐体の足元の中心。+Z が手前（プレイヤー側）。
+
+signal lever_feedback(accepted: bool)
+signal stop_feedback(reel: int, accepted: bool)
+signal start_fx_requested(fx_name: StringName, duration: float)
+
+const MODEL := preload("res://assets/models/slot_cabinet.glb")
+const TOON := preload("res://shaders/toon.gdshader")
+const OUTLINE := preload("res://shaders/outline.gdshader")
+
+# tools/blender/build_cabinet.py の寸法と合わせること
+const REEL_R := 0.66
+const REEL_W := 0.27
+const REEL_GAP := 0.03
+const REEL_Y := 1.00
+const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0 + 0.02
+
+const TEAL := Color(0.25, 1.0, 0.85)
+const GOLD := Color(1.0, 0.72, 0.25)
+const LEVER_REST := 0.30
+const LEVER_PULLED := 1.15
+
+@export var config: SlotConfig = preload("res://data/slot_config.tres")
+@export var fx_config: ReelFxConfig = preload("res://data/reel_fx_config.tres")
+@export var symbol_set: SymbolSet = preload("res://data/symbol_set.tres")
+@export var input_enabled: bool = true
+
+var machine: SlotMachine
+var reel_views: Array[Reel3D] = []
+var line_overlay: LineGlow3D
+var forced_slip: int = -1
+var last_stop_info: Array[Dictionary] = [{}, {}, {}]
+## リール窓の内側を照らす灯り。レバーオンで強まる。
+var interior_light: OmniLight3D
+## 個別に光らせられる宝石。名前 → ShaderMaterial
+var gems: Dictionary = {}
+## 筐体の部品。名前 → Node3D（変形演出などで個別に動かす）
+var parts: Dictionary = {}
+
+var _logic_time: int = 0
+var _last_real: int = 0
+var _model: Node3D
+var _button_caps: Array[Node3D] = []
+var _button_mats: Array[ShaderMaterial] = []
+var _button_rest_y: Array[float] = []
+var _button_press: Array[float] = [0.0, 0.0, 0.0]
+var _button_flash: Array[float] = [0.0, 0.0, 0.0]
+var _button_mode: Array[int] = [0, 0, 0]   # 0 消灯, 1 押せる, 2 停止済み
+var _lever_arm: Node3D
+var _lever_knob: Node3D
+var _lever_travel := 0.0
+var _lever_tween: Tween
+var _knob_mat: ShaderMaterial
+var _light_boost := 0.0
+var _gem_flash := 0.0
+var _time := 0.0
+var _materials: Dictionary = {}
+
+
+func _ready() -> void:
+	machine = SlotMachine.new(config)
+	machine.slip_provider = _provide_slip
+	machine.reel_started.connect(func(reel: int) -> void: reel_views[reel].play_start_kick())
+	machine.reel_stop_accepted.connect(func(reel: int, info: Dictionary) -> void: last_stop_info[reel] = info)
+	machine.reel_stopped.connect(func(reel: int, _index: int) -> void: reel_views[reel].play_stop_bounce())
+	_build_model()
+	_build_reels()
+	_build_lines()
+	interior_light = OmniLight3D.new()
+	interior_light.position = Vector3(0.0, REEL_Y, REEL_R + 0.16)
+	interior_light.light_color = Color(0.75, 1.0, 0.92)
+	interior_light.omni_range = 1.1
+	interior_light.light_energy = 0.5
+	interior_light.shadow_enabled = false
+	add_child(interior_light)
+	_last_real = Time.get_ticks_usec()
+
+
+func now_usec() -> int:
+	return _logic_time + (Time.get_ticks_usec() - _last_real)
+
+
+## レバーオン。start_fx を指定すると、fx_duration 秒の始動演出のあとに回り出す。
+func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
+	var lock := int(fx_duration * 1000000.0) if start_fx != &"" else 0
+	var ok := machine.lever_on(now_usec(), lock)
+	_play_lever(ok)
+	lever_feedback.emit(ok)
+	if ok:
+		_light_boost = 1.0
+		_gem_flash = 1.0
+		line_overlay.clear()
+		for v in reel_views:
+			v.clear_highlights()
+		if start_fx != &"":
+			start_fx_requested.emit(start_fx, fx_duration)
+	return ok
+
+
+func press_stop(reel: int) -> bool:
+	var ok := machine.stop_reel(reel, now_usec())
+	_button_press[reel] = 1.0
+	_button_flash[reel] = 1.0 if ok else 0.0
+	stop_feedback.emit(reel, ok)
+	return ok
+
+
+## リール reel・段 row（-1 上段, 0 中段, 1 下段）の絵柄中心のワールド座標。
+func cell_position(reel: int, row: int) -> Vector3:
+	var v := reel_views[reel]
+	return v.global_transform * v.row_position(row)
+
+
+func strip_index_at(reel: int, row: int) -> int:
+	return posmod(machine.reels[reel].stopped_index() - row, machine.reels[reel].strip_len)
+
+
+func apply_fx_config() -> void:
+	for v in reel_views:
+		v.apply_fx_config()
+
+
+## 宝石をまとめて光らせる（演出用）。
+func flash_gems(amount: float = 1.0) -> void:
+	_gem_flash = maxf(_gem_flash, amount)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled or event.is_echo():
+		return
+	if event.is_action_pressed(&"lever_on"):
+		pull_lever()
+	elif event.is_action_pressed(&"stop_left"):
+		press_stop(0)
+	elif event.is_action_pressed(&"stop_center"):
+		press_stop(1)
+	elif event.is_action_pressed(&"stop_right"):
+		press_stop(2)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if not _click(event.position):
+			return
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## 画面上の点から 3D 空間のレバー・ボタンを直接押す。当たったら true。
+func _click(screen_pos: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var from := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	var best := -1
+	var best_t := INF
+	for i in _button_caps.size():
+		var t := _ray_sphere(from, dir, _button_caps[i].global_position, 0.13)
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = i
+	var t_lever := _ray_sphere(from, dir, _lever_knob.global_position, 0.14)
+	if t_lever >= 0.0 and t_lever < best_t:
+		pull_lever()
+		return true
+	if best >= 0:
+		press_stop(best)
+		return true
+	return false
+
+
+## レバーのつまみのワールド座標（テスト・演出用）。
+func lever_world_position() -> Vector3:
+	return _lever_knob.global_position
+
+
+## 停止ボタンのワールド座標（テスト・演出用）。
+func button_world_position(reel: int) -> Vector3:
+	return _button_caps[reel].global_position
+
+
+func _ray_sphere(from: Vector3, dir: Vector3, center: Vector3, radius: float) -> float:
+	var oc := center - from
+	var t := oc.dot(dir)
+	if t < 0.0:
+		return -1.0
+	var d2 := oc.length_squared() - t * t
+	return t if d2 <= radius * radius else -1.0
+
+
+func _process(delta: float) -> void:
+	var real := Time.get_ticks_usec()
+	_logic_time += real - _last_real
+	_last_real = real
+	machine.advance(_logic_time)
+	_time += delta
+	for i in reel_views.size():
+		var m := machine.reels[i]
+		reel_views[i].display(m.pos_mk_at(_logic_time) / 1000.0, m.velocity_at(_logic_time) / 1000.0)
+		var mode := 0
+		if machine.state != SlotMachine.State.IDLE:
+			if machine.can_stop(i, _logic_time):
+				mode = 1
+			elif m.state != ReelModel.State.RUNNING:
+				mode = 2
+		_button_mode[i] = mode
+		_update_button(i, delta)
+	# レバーの玉: 引ける時はゆっくり明滅
+	var ready := machine.can_lever(_logic_time)
+	_knob_mat.set_shader_parameter("emission_energy", (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12)
+	_lever_arm.rotation.x = lerpf(LEVER_REST, LEVER_PULLED, _lever_travel)
+	# 内部の灯りと宝石
+	_light_boost = move_toward(_light_boost, 0.0, delta * 1.4)
+	_gem_flash = move_toward(_gem_flash, 0.0, delta * 1.8)
+	var spinning := 0.0 if machine.state == SlotMachine.State.IDLE else 1.0
+	var avg_back := 0.0
+	for v in reel_views:
+		avg_back += (v.backlight.x + v.backlight.y + v.backlight.z) / 9.0
+	interior_light.light_energy = (0.45 + 0.35 * spinning + 1.6 * _light_boost) * clampf(avg_back, 0.0, 1.5)
+	var line_peak := line_overlay.peak()
+	for gem_name: String in gems:
+		var e := 0.55 + 0.20 * sin(_time * 1.7 + float(gem_name.hash() % 7)) + 2.2 * _gem_flash
+		if gem_name.begins_with("LineGem"):
+			e += 2.5 * line_peak
+		(gems[gem_name] as ShaderMaterial).set_shader_parameter("emission_energy", e)
+
+
+func _update_button(i: int, delta: float) -> void:
+	_button_press[i] = move_toward(_button_press[i], 0.0, delta * 7.0)
+	_button_flash[i] = move_toward(_button_flash[i], 0.0, delta * 3.0)
+	# 押した直後は深く沈み、すぐ戻る
+	var sink := minf(_button_press[i] * 1.6, 1.0)
+	_button_caps[i].position.y = _button_rest_y[i] - 0.020 * sink
+	var col := TEAL
+	var energy := 0.38
+	match _button_mode[i]:
+		1:
+			energy = 1.25 + 0.30 * sin(_time * 5.0)
+		2:
+			col = GOLD
+			energy = 0.35
+	var f := _button_flash[i]
+	col = col.lerp(Color(1.0, 0.97, 0.85), f)
+	energy += 3.0 * f
+	var mat := _button_mats[i]
+	mat.set_shader_parameter("emission", col)
+	mat.set_shader_parameter("emission_energy", energy)
+	mat.set_shader_parameter("albedo", Color(0.04, 0.22, 0.20).lerp(Color(0.10, 0.55, 0.48), clampf(energy, 0.0, 1.0)))
+
+
+func _play_lever(accepted: bool) -> void:
+	if _lever_tween:
+		_lever_tween.kill()
+	_lever_tween = create_tween()
+	var depth := 1.0 if accepted else 0.2
+	_lever_tween.tween_property(self, "_lever_travel", depth, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_lever_tween.tween_interval(0.06 if accepted else 0.0)
+	_lever_tween.tween_property(self, "_lever_travel", 0.0, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _provide_slip(_reel: int, _press_pos_mk: int, _base_index: int) -> int:
+	# Phase 1B でここが内部抽選に基づくリール制御に置き換わる。
+	return forced_slip if forced_slip >= 0 else 0
+
+
+func _build_reels() -> void:
+	var atlas := SymbolAtlas.build(symbol_set)
+	for i in SlotMachine.REEL_COUNT:
+		var reel := Reel3D.new()
+		reel.name = "Reel_%d" % i
+		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, 0.0)
+		add_child(reel)
+		reel.setup(config.strips[i], symbol_set, atlas, fx_config, REEL_R, REEL_W)
+		reel_views.append(reel)
+
+
+## 有効ラインの光の帯を、SlotConfig.paylines のデータから作る。
+func _build_lines() -> void:
+	line_overlay = LineGlow3D.new()
+	line_overlay.name = "LineGlow"
+	add_child(line_overlay)
+	var all: Array = []
+	var lift := Vector3(0.0, 0.0, 0.012)
+	for line: Payline in config.paylines:
+		var pts := PackedVector3Array()
+		var first := reel_views[0].position + reel_views[0].row_position(line.rows[0]) + lift
+		pts.append(Vector3(-WIN_W * 0.5, first.y, first.z))
+		for r in reel_views.size():
+			var row := line.rows[r] if r < line.rows.size() else 0
+			pts.append(reel_views[r].position + reel_views[r].row_position(row) + lift)
+		var last := pts[pts.size() - 1]
+		pts.append(Vector3(WIN_W * 0.5, last.y, last.z))
+		all.append(pts)
+	line_overlay.build(all)
+
+
+func _build_model() -> void:
+	_model = MODEL.instantiate()
+	_model.name = "Model"
+	add_child(_model)
+	_define_materials()
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		parts[String(mi.name)] = mi
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s)
+			var key := src.resource_name if src else ""
+			if not _materials.has(key):
+				continue
+			var mat: ShaderMaterial = _materials[key]
+			var mesh_name := String(mi.name)
+			# 個別に光らせる部品は専用のマテリアルを持たせる
+			if mesh_name.begins_with("Gem_") and not mesh_name.ends_with("Setting") or mesh_name.begins_with("LineGem"):
+				mat = mat.duplicate()
+				gems[mesh_name] = mat
+			elif mesh_name.begins_with("Button_Cap") or mesh_name == "Lever_Knob":
+				mat = mat.duplicate()
+			mi.set_surface_override_material(s, mat)
+	for i in SlotMachine.REEL_COUNT:
+		var cap: MeshInstance3D = parts["Button_Cap_%d" % i]
+		_button_caps.append(cap)
+		_button_rest_y.append(cap.position.y)
+		_button_mats.append(cap.get_surface_override_material(0))
+	_lever_arm = parts["Lever_Arm"]
+	_lever_knob = parts["Lever_Knob"]
+	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0)
+	_lever_arm.rotation.x = LEVER_REST
+
+
+func _define_materials() -> void:
+	_materials["Wood"] = _toon({"albedo": Color(0.38, 0.18, 0.115), "grain": 1.0, "shade_strength": 0.5}, 0.005)
+	_materials["WoodDark"] = _toon({"albedo": Color(0.25, 0.12, 0.08), "grain": 0.9, "shade_strength": 0.5}, 0.0)
+	_materials["Brass"] = _toon({"albedo": Color(0.86, 0.60, 0.22), "metal": 1.0, "shade_strength": 0.45}, 0.004)
+	_materials["Stone"] = _toon({"albedo": Color(0.36, 0.43, 0.39), "mottle": 1.0, "shade_strength": 0.5}, 0.005)
+	_materials["GemTeal"] = _toon({"albedo": Color(0.05, 0.42, 0.38), "emission": TEAL, "emission_energy": 0.6, "rim": 0.8, "rim_color": Color(0.7, 1.0, 0.95), "shade_strength": 0.3}, 0.004)
+	_materials["GemRed"] = _toon({"albedo": Color(0.55, 0.04, 0.07), "emission": Color(1.0, 0.12, 0.10), "emission_energy": 0.5, "rim": 0.7, "rim_color": Color(1.0, 0.6, 0.5), "shade_strength": 0.35}, 0.005)
+	_materials["ButtonCap"] = _toon({"albedo": Color(0.05, 0.3, 0.27), "emission": TEAL, "emission_energy": 0.1, "rim": 0.5, "rim_color": Color(0.8, 1.0, 0.95), "shade_strength": 0.3}, 0.004)
+	_materials["Inner"] = _toon({"albedo": Color(0.01, 0.015, 0.015), "shade_strength": 1.0}, 0.0)
+
+
+func _toon(params: Dictionary, outline: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TOON
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	if outline > 0.0:
+		var o := ShaderMaterial.new()
+		o.shader = OUTLINE
+		o.set_shader_parameter("width", outline)
+		m.next_pass = o
+	return m

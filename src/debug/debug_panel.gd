@@ -3,7 +3,8 @@ extends PanelContainer
 ## デバッグ表示と調整。F1 で表示切り替え。
 ## Phase 1A: 停止位置・押下位置・滑りコマ数の表示、リール速度・ブラー・滑りの調整。
 
-var cabinet: SlotCabinet
+## 2D の SlotCabinet でも 3D の Cabinet3D でもよい。
+var cabinet: Node
 
 var _info: Label
 
@@ -33,17 +34,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible or cabinet == null:
 		return
-	var m := cabinet.machine
+	var m: SlotMachine = cabinet.machine
 	var states := ["待機", "始動中", "回転中（停止可）"]
 	var lines := PackedStringArray()
 	lines.append("FPS %d    状態: %s" % [Engine.get_frames_per_second(), states[m.state]])
 	lines.append("速度 %.1f コマ/秒（1コマ %.1f ms）" % [cabinet.config.reel_speed * m.speed_scale, 1000.0 / (cabinet.config.reel_speed * m.speed_scale)])
 	var names := ["左", "中", "右"]
 	for i in 3:
-		var info := cabinet.last_stop_info[i]
-		var strip := cabinet.config.strips[i]
-		var idx := m.reels[i].stopped_index()
-		var sym := "回転中" if m.is_reel_spinning(i) else "%2d %s" % [idx, cabinet.symbol_set.get_symbol(strip.symbol_at(idx)).display_name]
+		var info: Dictionary = cabinet.last_stop_info[i]
+		var strip: ReelStrip = cabinet.config.strips[i]
+		var idx: int = m.reels[i].stopped_index()
+		var sym: String = "回転中" if m.is_reel_spinning(i) else "%2d %s" % [idx, cabinet.symbol_set.get_symbol(strip.symbol_at(idx)).display_name]
 		if info.is_empty():
 			lines.append("%s: %s" % [names[i], sym])
 		else:

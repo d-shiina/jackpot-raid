@@ -1,9 +1,9 @@
 extends Node
 ## 目視確認用: シーンを起動し、操作を再生しながらスクリーンショットを保存する。
-## 使い方: godot --path . res://tests/capture.tscn -- <出力先ディレクトリ> [main|fx]
+## 使い方: godot --path . res://tests/capture.tscn -- <出力先ディレクトリ> [main|fx|main2d|fx2d]
 
 var _out := "user://capture"
-var _stage: SlotStage
+var _stage: Node
 var _scene_root: Node
 
 
@@ -13,7 +13,8 @@ func _ready() -> void:
 		_out = args[0]
 	var which := args[1] if args.size() > 1 else "main"
 	DirAccess.make_dir_recursive_absolute(_out)
-	var path := "res://scenes/main.tscn" if which == "main" else "res://scenes/fx_test.tscn"
+	var paths := {"main": "res://scenes/main_3d.tscn", "fx": "res://scenes/fx_test_3d.tscn", "main2d": "res://scenes/main.tscn", "fx2d": "res://scenes/fx_test.tscn"}
+	var path: String = paths.get(which, paths["main"])
 	_scene_root = (load(path) as PackedScene).instantiate()
 	add_child(_scene_root)
 	_stage = _scene_root.get_node("SlotStage")
@@ -36,7 +37,7 @@ func _wait(sec: float) -> void:
 
 
 func _run(which: String) -> void:
-	var cab := _stage.cabinet
+	var cab: Node = _stage.cabinet
 	await _wait(0.5)
 	await _shot("01_idle")
 	cab.pull_lever()
@@ -59,10 +60,10 @@ func _run(which: String) -> void:
 	await _wait(0.6)
 	await _shot("06_all_stopped")
 	print("result ", cab.machine.result_indices(), " ", cab.machine.visible_symbols())
-	if which == "fx":
-		var dir := _stage.director
+	if which.begins_with("fx"):
+		var dir: Node = _stage.director
 		dir.play(&"glow")
-		dir.play(&"line")
+		dir.play(&"lines" if which == "fx" else &"line")
 		await _wait(0.5)
 		await _shot("07_glow_line")
 		await _wait(2.0)

@@ -17,3 +17,15 @@ extends Resource
 @export_range(0, 5000, 1) var min_game_interval_ms: int = 0
 ## 各リールの配列。左・中・右。
 @export var strips: Array[ReelStrip] = []
+## 有効ライン。標準は5本（上段・中段・下段・右下がり・右上がり）。
+@export var paylines: Array[Payline] = []
+## 同時成立ボーナス。[成立ライン数 - 1] の倍率（暫定: 1 / 2 / 5 / 10 / 25 倍）。
+## これより多く成立した場合は最後の値を使う。
+@export var multi_line_bonus: PackedInt32Array = PackedInt32Array([1, 2, 5, 10, 25])
+
+
+## 成立ライン数に対する同時成立ボーナスの倍率。
+func line_bonus(line_count: int) -> int:
+	if line_count <= 0 or multi_line_bonus.is_empty():
+		return 0
+	return multi_line_bonus[mini(line_count, multi_line_bonus.size()) - 1]

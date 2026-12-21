@@ -16,7 +16,17 @@ varying vec3 obj_pos;
 varying vec3 obj_normal;
 
 float hash(vec3 p) {
-	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+// なめらかな値ノイズ（手描きの塗りムラのような、角の丸いまだらを作る）
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y);
+	float b = mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y);
+	return mix(a, b, f.z);
 }
 
 void vertex() {
@@ -37,14 +47,16 @@ void fragment() {
 		base *= 1.0 - grain * (0.22 * line + 0.08 * wide);
 	}
 	if (mottle > 0.0) {
-		float m = hash(obj_pos * 7.0) * 0.6 + hash(obj_pos * 19.0) * 0.4;
-		base *= 1.0 - mottle * 0.25 * step(0.55, m);
-		base = mix(base, base * vec3(0.7, 1.05, 0.8), mottle * 0.5 * step(0.8, hash(obj_pos * 3.0 + 4.0)));
+		float m = vnoise(obj_pos * 2.3) * 0.65 + vnoise(obj_pos * 6.1 + 3.0) * 0.35;
+		base *= 1.0 - mottle * 0.20 * smoothstep(0.50, 0.53, m);
+		// 苔: 上を向いた面ほど付きやすい
+		float mossy = smoothstep(0.66, 0.69, vnoise(obj_pos * 1.4 + 7.0) + 0.12 * obj_normal.y);
+		base = mix(base, vec3(0.10, 0.24, 0.15), mottle * 0.7 * mossy);
 	}
 	if (metal > 0.0) {
 		// 視線空間の法線の上下で3階調（簡易マットキャップ）
 		float up = NORMAL.y * 0.5 + 0.5;
-		float tone = 0.50 + 0.38 * step(0.38, up) + 0.42 * step(0.72, up) - 0.20 * step(0.93, up);
+		float tone = 0.48 + 0.26 * step(0.38, up) + 0.26 * step(0.72, up) - 0.14 * step(0.93, up);
 		float side = smoothstep(0.55, 0.60, abs(NORMAL.x));
 		base *= mix(1.0, tone * (1.0 - 0.18 * side), metal);
 	}
@@ -68,6 +80,6 @@ void light() {
 	if (metal > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
 		float s = smoothstep(0.955, 0.965, dot(NORMAL, h));
-		SPECULAR_LIGHT += LIGHT_COLOR * att * s * metal * 0.35;
+		SPECULAR_LIGHT += LIGHT_COLOR * att * s * metal * 0.16;
 	}
 }
