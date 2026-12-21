@@ -35,6 +35,17 @@ func _run(main: Node) -> void:
 	var stage: SlotStage3D = main.stage
 	var cam := stage.battle_camera
 	await _wait(0.5)
+	var only_attack := OS.get_cmdline_user_args().has("attack")
+	var boss := stage.boss
+	var vfx: EquipVfx = main.equip_vfx
+	if not only_attack:
+		await _run_states(main, stage, cam, boss, vfx)
+	await _run_attacks(main, cam, vfx)
+	print("done")
+	get_tree().quit(0)
+
+
+func _run_states(main: Node, stage: SlotStage3D, cam: BattleCameraController, boss: Boss3D, vfx: EquipVfx) -> void:
 	for s: int in BattleCameraController.State.values():
 		cam.go(s, 0.0)
 		await _wait(0.4)
@@ -42,7 +53,6 @@ func _run(main: Node) -> void:
 	# 番人の姿勢。ソフトウェア描画は数 fps で動きの途中を狙って撮れないので、要所の姿勢を直接作って撮る
 	# （腕の付け根と切り口の見た目の確認。動きのタイミングは確認していない）
 	cam.go(BattleCameraController.State.ENEMY_ATTACK, 0.0)
-	var boss := stage.boss
 	boss.set_process(false)
 	boss.reset_pose()
 	boss.arm_r.rotation.x = 0.9
@@ -81,7 +91,6 @@ func _run(main: Node) -> void:
 	# 装備の発光（強化・覚醒・系統）
 	boss.reset_pose()
 	cam.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
-	var vfx: EquipVfx = main.equip_vfx
 	for lv in [1, 2, 3]:
 		vfx.set_level(lv)
 		main.demo_reel_upgrade()
@@ -96,5 +105,17 @@ func _run(main: Node) -> void:
 	vfx.set_awaken(EquipVfx.Awaken.TRUE)
 	await _wait(0.6)
 	await _shot("equip_5_true_awaken_gold")
-	print("done")
-	get_tree().quit(0)
+
+
+func _run_attacks(main: Node, cam: BattleCameraController, vfx: EquipVfx) -> void:
+	# 攻撃の見た目（成立役 × 系統）。動きの途中は狙えないので、進み具合を固定して撮る
+	vfx.set_awaken(EquipVfx.Awaken.NONE)
+	cam.go(BattleCameraController.State.PLAYER_ATTACK, 0.0)
+	for pair: Array in [[&"sword", &"none"], [&"sword", &"flame"], [&"sword", &"time"], [&"bolt", &"thunder"], [&"sword", &"guard"], [&"heart", &"spirit"]]:
+		main.attack_fx.freeze_progress = 0.45
+		main.attack_fx.play(pair[0], pair[1], 0.8)
+		await _wait(0.3)
+		await _shot("attack_%s_%s" % [pair[0], pair[1]])
+		for c in main.attack_fx.get_children():
+			c.queue_free()
+		await _wait(0.2)

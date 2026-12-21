@@ -26,3 +26,21 @@ extends Resource
 	&"guard": {"name": "守護", "tint": Color(0.45, 0.65, 1.0), "tint2": Color(0.95, 0.95, 1.0), "noise": 0.0, "scroll": 0.20},
 	&"gold": {"name": "黄金", "tint": Color(1.0, 0.78, 0.25), "tint2": Color(1.0, 0.97, 0.75), "noise": 0.1, "scroll": 0.45},
 }
+
+## 攻撃の見た目。成立役 → 形（slash 斬撃 / bolt 稲妻 / shield 盾 / ring 輪）。見た目だけで、与えるダメージには関与しない。
+@export var attack_shapes: Dictionary = {
+	&"sword": &"slash", &"bolt": &"bolt", &"shield": &"shield", &"skull": &"slash", &"seven": &"slash", &"wild": &"slash",
+	&"heart": &"ring", &"gem": &"ring",
+}
+## 系統（筐体）ごとの攻撃の癖。count 回数、gap 間隔（秒）、size 大きさ、speed 速さ、roll 1 発ごとの傾き（度）。
+@export var attack_styles: Dictionary = {
+	&"none": {"count": 1, "gap": 0.0, "size": 1.0, "speed": 1.0, "roll": 0.0},
+	&"thunder": {"count": 2, "gap": 0.07, "size": 0.9, "speed": 1.7, "roll": 70.0},
+	&"flame": {"count": 1, "gap": 0.0, "size": 1.5, "speed": 0.75, "roll": 0.0},
+	&"frost": {"count": 1, "gap": 0.0, "size": 1.1, "speed": 0.9, "roll": 0.0},
+	&"blood": {"count": 2, "gap": 0.12, "size": 1.1, "speed": 1.0, "roll": 100.0},
+	&"spirit": {"count": 1, "gap": 0.0, "size": 1.0, "speed": 1.0, "roll": 0.0},
+	&"time": {"count": 4, "gap": 0.14, "size": 0.9, "speed": 1.1, "roll": 45.0},
+	&"guard": {"count": 1, "gap": 0.0, "size": 1.3, "speed": 0.9, "roll": 0.0, "shape": &"shield"},
+	&"gold": {"count": 1, "gap": 0.0, "size": 1.2, "speed": 1.0, "roll": 0.0},
+}

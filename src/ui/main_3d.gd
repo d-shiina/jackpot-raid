@@ -19,10 +19,12 @@ var hud: BattleHud
 var win_fx: WinFx
 var barrier: BarrierOverlay
 var equip_vfx: EquipVfx
+var attack_fx: AttackFx3D
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
 var _pending_sync := false
+var _demo_attack := -1
 
 var _debug: DebugPanel
 var _flag_label: Label
@@ -75,6 +77,9 @@ func _ready() -> void:
 	equip_vfx = EquipVfx.new()
 	stage.add_child(equip_vfx)
 	equip_vfx.setup(stage.cabinet)
+	attack_fx = AttackFx3D.new()
+	stage.add_child(attack_fx)
+	attack_fx.target = stage.boss_position + Vector3(0.0, 2.6, 0.0)
 	hud.sync(game.battle)
 	if play_intro:
 		_play_intro()
@@ -84,7 +89,7 @@ func _process(_delta: float) -> void:
 	if _flag_label.visible:
 		_flag_label.text = "内部状態　大当たりフラグ：%s　シード：%d　（F3：次ゲームで成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				"成立中" if game.jackpot_flag else "なし", rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
-		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒）" % equip_vfx.describe()
+		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目）" % equip_vfx.describe()
 
 
 func _input(event: InputEvent) -> void:
@@ -138,6 +143,12 @@ func _debug_key(code: Key) -> void:
 	elif code == KEY_O:
 		# なし → エンチャント覚醒 → 真覚醒
 		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
+	elif code == KEY_P:
+		# 攻撃の見た目だけを試す（剣 → 雷 → 盾 → ハートの順に切り替わる）
+		var symbols: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart"]
+		_demo_attack = (_demo_attack + 1) % symbols.size()
+		stage.battle_camera.show_then_return(BattleCameraController.State.PLAYER_ATTACK, 0.8)
+		attack_fx.play(symbols[_demo_attack], equip_vfx.element, 0.8)
 	if code in [KEY_U, KEY_I, KEY_O]:
 		demo_reel_upgrade()
 
@@ -235,6 +246,8 @@ func _on_turn_resolved(result: Dictionary) -> void:
 			dealt += e.amount
 	if dealt > 0:
 		stage.boss.play_hit(clampf(dealt / 40.0, 0.2, 1.0))
+		# 攻撃の見た目は、成立役と筐体の系統で変える（ダメージは変えない）
+		attack_fx.play(wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 	# 攻撃の規模でカメラを変える。通常の当たりは固定のまま。
 	var lead := 0.0
 	if tier == WinFx.Tier.JACKPOT:
