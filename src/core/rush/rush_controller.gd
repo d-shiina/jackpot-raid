@@ -34,6 +34,8 @@ func mode() -> RushState.Mode:
 ## 次の回転の攻撃倍率（%）。RUSH 中はランクの倍率、SECOND WIND と通常時は 100%。レリックの加算を掛ける。
 func spin_attack_percent() -> int:
 	var base := rules.attack_percent(state.rank) if state.mode == RushState.Mode.RUSH else 100
+	if state.mode == RushState.Mode.RUSH:
+		base += state.cut_attack_percent
 	return base * (100 + mods.attack_bonus_percent) / 100
 
 
@@ -244,6 +246,21 @@ func _promote(events: Array[Dictionary], source: StringName) -> void:
 
 
 func _gain_stock(events: Array[Dictionary], amount: int, source: StringName, symbol: StringName) -> void:
+	# ランク別の倍率（U-411）。端数は積み立てる。減らしたぶんは攻撃倍率へ振り替えられる。
+	var pct := rules.stock_gain_percent(state.rank)
+	if pct != 100 and amount > 0:
+		state.stock_fraction += amount * pct
+		var cut := amount * (100 - pct)
+		state.stock_cut_units += cut
+		if rules.stock_cut_attack_percent > 0:
+			state.cut_attack_percent = mini(state.cut_attack_percent + cut * rules.stock_cut_attack_percent / 100,
+				rules.stock_cut_attack_cap_percent)
+		amount = state.stock_fraction / 100
+		state.stock_fraction %= 100
+		if amount <= 0:
+			_ev(events, {"type": &"stock_gain", "amount": 0, "overflow": 0, "stock": state.stock, "source": source, "symbol": symbol,
+				"fraction": state.stock_fraction, "rank_percent": pct})
+			return
 	var add := clampi(amount, 0, maxi(rules.stock_max - state.stock, 0))
 	state.stock += add
 	state.stock_gained += add

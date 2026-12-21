@@ -33,6 +33,10 @@ $GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制�
 $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテスト（必須・約 40 秒）
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
 $GODOT --headless --path . -s tools/sim/omen_sim.gd -- 100000   # 予告の期待度の実測 → docs/reports/OMEN_REPORT.md
+for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/aim_sim.gd -- 100000 /tmp/aim$p.json $p/4 & done; wait   # 目押しと引き込みの実測（数十分）
+python3 tools/sim/aim_report.py docs/reports/AIM_REPORT.md /tmp/aim?.json                                   # → 内部成立率・同回転入賞率・持ち越し率
+$GODOT --headless --path . -s tools/sim/rush_sim.gd -- 20000 /tmp/r.md 6 "上手:6680:4820:630" after   # RUSH 調整前後の比較 1 条件（before/after/attack/gain_25_10 …）
+python3 tools/sim/rush_tuning_report.py docs/reports/RUSH_TUNING_REPORT.md /tmp/r*.md                       # → 調整前後の比較表
 $GODOT --headless --path . -s tools/sim/lottery_sim.gd   # 内部抽選の 100 万回検証 → docs/reports/LOTTERY_REPORT.md
 GODOT=$GODOT sh tools/sim/run_rush_sim.sh 100000          # RUSH のバランス検証（4 並列で数十分）→ docs/reports/RUSH_SIM_REPORT.md
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
@@ -91,7 +95,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/RUSH_SYSTEM.md` | RUSH・設定・SECOND WIND・専用レリック・演出の合図・HUD・フェーズ（実装済み） |
 | `docs/REEL_BUILD.md` | リール構築（個体データ・改造・制限・特殊絵柄・エンチャント。ロジック実装済み） |
 | `docs/FATE_SYSTEM.md` | 予告・期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉・時間系レリック（ロジック実装済み） |
-| `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、予告の期待度） |
+| `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |

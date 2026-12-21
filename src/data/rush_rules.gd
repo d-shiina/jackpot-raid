@@ -33,6 +33,14 @@ extends Resource
 @export var upgrade_symbol: StringName = &"rainbow_seven"
 ## 最上位ランクで昇格の絵柄が成立したとき（昇格できないとき）に得るストック数。
 @export var top_rank_upgrade_stock: int = 3
+## ランクごとのストック獲得の倍率（%）。[JACKPOT RUSH, HEAVEN'S GATE, GOD'S DOMAIN]。U-411（2026-12-21 の人間の指示）:
+## 上位は 50%、最上位は 25%。端数は RUSH ごとに積み立てて、たまったら 1 個にする（期待値どおり。乱数は使わない）。
+## 全部の獲得経路（絵柄・目押し・最上位の昇格・レリック）に掛かる。
+@export var stock_gain_percent_by_rank: PackedInt32Array = PackedInt32Array([100, 50, 25])
+## 減らしたストック 1 個ぶんを、その RUSH の攻撃倍率の加算（%）に振り替える。0 なら振り替えない（検討中の案、U-411）。
+@export var stock_cut_attack_percent: int = 0
+## 振り替えの上限（%）。
+@export var stock_cut_attack_cap_percent: int = 100
 
 @export_group("SECOND WIND")
 @export var second_wind_enabled: bool = true
@@ -71,6 +79,13 @@ func top_rank() -> int:
 
 func rank_name(rank: int) -> String:
 	return rank_names[clampi(rank, 0, rank_names.size() - 1)] if not rank_names.is_empty() else ""
+
+
+## ランク rank でのストック獲得の倍率（%）。
+func stock_gain_percent(rank: int) -> int:
+	if stock_gain_percent_by_rank.is_empty():
+		return 100
+	return stock_gain_percent_by_rank[clampi(rank, 0, stock_gain_percent_by_rank.size() - 1)]
 
 
 func attack_percent(rank: int) -> int:

@@ -42,7 +42,8 @@ static func choose_slip(config: SlotConfig, rules: GameRules, stopped: Dictionar
 				continue
 			if rules.is_bonus(m):
 				if m == flag_symbol:
-					flag_lines += 1
+					if rules.bonus_pull_slip < 0 or slip <= rules.bonus_pull_slip:
+						flag_lines += 1
 				elif is_last:
 					bad_lines += 1
 				# 未成立のボーナスが途中まで揃うのは構わない（最後のリールで必ず外す）

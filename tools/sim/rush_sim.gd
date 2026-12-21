@@ -102,6 +102,37 @@ func _initialize() -> void:
 		for cap in sim.phase_caps:
 			md.append(_multi_row(cap))
 		md.append("")
+	if sections.has("6"):
+		# 調整前後の比較（U-411・U-501）。args: [3] プロフィール 名前:揃える確率bp:PERFECTbp:GREATbp、[4] before / after / attack
+		var prof := PackedStringArray((args[3] if args.size() > 3 else "旧想定:6000:500:1500").split(":"))
+		var variant: String = args[4] if args.size() > 4 else "after"
+		sim.aim_success_bp = int(prof[1])
+		sim.bonus_grade_bp = PackedInt32Array([int(prof[2]), int(prof[3])])
+		var rules := base_rules.duplicate(true)
+		match variant:
+			"before":
+				rules.stock_gain_percent_by_rank = PackedInt32Array([100, 100, 100])
+				rules.stock_cut_attack_percent = 0
+			"attack":
+				rules.stock_cut_attack_percent = 10
+				rules.stock_cut_attack_cap_percent = 100
+			# 追加調整の候補（目標に届かないときの比較用。既定値は変えない）
+			"promote10":
+				lot_rules.perfect_promote_bp = 1000
+			"gain_25_10":
+				rules.stock_gain_percent_by_rank = PackedInt32Array([100, 25, 10])
+			"stockmax3":
+				rules.stock_max = 3
+		md.append("### %s / %s（揃える確率 %.0f%%、PERFECT %.1f%%・GREAT %.1f%%、ストック倍率 %s、振り替え %d%%、PERFECT 昇格 %.0f%%、ストック上限 %d、%d 回）" % [prof[0], variant,
+			sim.aim_success_bp / 100.0, sim.bonus_grade_bp[0] / 100.0, sim.bonus_grade_bp[1] / 100.0, str(rules.stock_gain_percent_by_rank), rules.stock_cut_attack_percent,
+			lot_rules.perfect_promote_bp / 100.0, rules.stock_max, trials])
+		md.append("")
+		md.append("| 条件 | 平均連チャン | 99% 点 | 100連 | 500 回転到達 | 平均総ダメージ | 平均ストック獲得 |")
+		md.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+		for rank in 3:
+			for st in range(1, 7):
+				md.append(_compact_row("%s / 設定%d" % [RANK_LABEL[rank], st], _run(rules, [], st, rank, true)))
+		md.append("")
 	md.append("<!-- 章 %s の所要時間: %.1f 秒 -->" % [",".join(sections), (Time.get_ticks_msec() - started) / 1000.0])
 	md.append("")
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -160,6 +191,7 @@ func _run(rules: RushRules, relics: Array, setting: int, rank: int, bonus_on: bo
 	var sw_start := 0
 	var sw_back := 0
 	var capped := 0
+	var stock_sum := 0
 	var flag: Array = [&""]
 	for i in trials:
 		flag[0] = &""
@@ -183,10 +215,11 @@ func _run(rules: RushRules, relics: Array, setting: int, rank: int, bonus_on: bo
 			ts += _cue_ms(ev, fx_short)
 		chains[i] = c.state.chain
 		dmg_sum += c.state.total_damage
+		stock_sum += c.state.stock_gained
 		full_ms += tf + n_spins * sim.spin_ms
 		short_ms += ts + n_spins * sim.spin_ms
 		skip_ms += n_spins * sim.spin_ms
-	return {"chains": chains, "dmg": dmg_sum, "full": full_ms, "short": short_ms, "skip": skip_ms, "sw_start": sw_start, "sw_back": sw_back, "capped": capped}
+	return {"chains": chains, "dmg": dmg_sum, "full": full_ms, "short": short_ms, "skip": skip_ms, "sw_start": sw_start, "sw_back": sw_back, "capped": capped, "stock": stock_sum}
 
 
 func _cue_ms(events: Array[Dictionary], fx: RushFxConfig) -> int:
@@ -214,6 +247,21 @@ func _row(label: String, r: Dictionary) -> String:
 		_pct(reach[0], n), _pct(reach[1], n), _pct(reach[2], n), _pct(reach[3], n),
 		_pct(r.sw_start, n), _pct(r.sw_back, maxi(r.sw_start, 1)),
 		r.dmg / n, r.full / 1000.0 / n, r.short / 1000.0 / n, r.skip / 1000.0 / n, r.capped]
+
+
+func _compact_row(label: String, r: Dictionary) -> String:
+	var chains: PackedInt32Array = r.chains
+	var n := chains.size()
+	var sum := 0
+	var c100 := 0
+	for v in chains:
+		sum += v
+		if v >= 100:
+			c100 += 1
+	var sorted := chains.duplicate()
+	sorted.sort()
+	return "| %s | %.2f | %d | %s | %s | %d | %.2f |" % [label, float(sum) / n, sorted[n * 99 / 100], _pct(c100, n), _pct(r.capped, n),
+		r.dmg / n, float(r.stock) / n]
 
 
 func _pct(a: int, n: int) -> String:

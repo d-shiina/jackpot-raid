@@ -35,7 +35,8 @@ signal announce_cue(cue: Dictionary)
 ## 「狙え！」演出。{ symbol, reel_speed_percent }。告知済みのフラグを持ち越している回転のレバーオンで届く。
 signal aim_prompt(info: Dictionary)
 ## 運命干渉（第 2 停止でボーナス絵柄のリーチ、最後のリールが回っている）。見せ方だけで結果には効かない（VISUAL_SLOW は表示側）。
-## { tier: &"time_stop" / &"super_slow", symbol, cue, reel（残りのリール）, assist_percent（同時に実速度が落ちていれば 100 未満） }
+## { tier: &"time_stop" / &"super_slow", symbol, cue, reel（残りのリール）, line・row（リーチのラインと、最後のリールで絵柄を止める段。
+##   止める位置 = 絵柄のコマ + row）, assist_percent（同時に実速度が落ちていれば 100 未満） }
 signal fate_intervention(info: Dictionary)
 ## ASSIST_SLOW（リールの実速度が変わる。ゲーム効果）。{ reels, percent, level, trigger（prompt / reach / debug）, source }
 ## 表示はリールの位置を machine から読むだけで同期する。速度は全停止で元に戻る（次の回転は next_speed_percent 次第）。
@@ -491,6 +492,14 @@ func _on_second_stop(reel: int) -> void:
 		_fate = omen.plan_fate(bonus_flag, _omen_ok, syms, _spin_ppm, announcer.config.mode, rng.announce)
 	if not _fate.is_empty():
 		_fate["reel"] = remaining
+		# リーチのライン（最後のリールでどの段に絵柄を止めればよいか。表示側が狙う段を示すのに使う）
+		_fate["line"] = -1
+		_fate["row"] = 0
+		for rc in FateLogic.reaches(machine.config, rules, stopped):
+			if rc.symbol == _fate.symbol:
+				_fate["line"] = rc.line
+				_fate["row"] = (machine.config.paylines[rc.line] as Payline).rows[remaining]
+				break
 		_fate["assist_percent"] = machine.reel_speed_percent(remaining) * 100 / maxi(time_mods.base_speed_percent, 1)
 		fate_intervention.emit(_fate)
 

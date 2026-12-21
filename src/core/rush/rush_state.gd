@@ -24,6 +24,14 @@ var stock_gained: int = 0
 var stock_lost_to_cap: int = 0
 
 
+## ストック獲得の端数の積み立て（1/100 ストック単位。U-411 のランク別倍率）。
+var stock_fraction: int = 0
+## 減らしたストックの振り替えで得た攻撃倍率の加算（%）。
+var cut_attack_percent: int = 0
+## 減らしたストック（1/100 単位、集計用）。
+var stock_cut_units: int = 0
+
+
 func is_active() -> bool:
 	return mode != Mode.NONE
 
@@ -42,3 +50,6 @@ func clear() -> void:
 	second_wind_spins = 0
 	stock_gained = 0
 	stock_lost_to_cap = 0
+	stock_fraction = 0
+	cut_attack_percent = 0
+	stock_cut_units = 0

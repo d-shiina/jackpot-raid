@@ -80,6 +80,12 @@
 | 目押し GREAT | ストック +1 |
 
 - ボーナスは 1 回転に 1 回の発動として数える（複数ラインに揃っても 1 つ。提案 U-402）。
+- **ランク別の倍率（U-411、2026-12-21 の人間の指示）**: 獲得するストックは JACKPOT RUSH 100%、HEAVEN'S GATE 50%、GOD'S DOMAIN 25%
+  （`RushRules.stock_gain_percent_by_rank`）。上の表のすべての経路（絵柄・目押し・最上位の昇格・レリック・SECOND WIND の復帰）に掛かる。
+  端数は 1 回の RUSH の中で積み立て（`RushState.stock_fraction`、1/100 個単位）、100 たまったら 1 個にする。乱数は使わないので期待値どおり。
+  継続率とボーナスの成立確率は変えない。
+- 減らしたストックを攻撃に振り替える案（検討中）: 減らした 1 個ぶんにつきその RUSH の攻撃倍率 +`stock_cut_attack_percent`%（上限 `stock_cut_attack_cap_percent`）。
+  既定は 0（振り替えない）。+10%・上限 100% の試算は `docs/reports/RUSH_TUNING_REPORT.md`。
 - ストック上限 5。超えたぶんは捨て、`stock_gain` の `overflow` と `RushState.stock_lost_to_cap` に記録する。
 - 追加のストック獲得条件（装備・セット効果）は `RushModifiers.add_stock_trigger(絵柄, 確率bp, 個数, 出どころ)`。
   雷鳴の祝福もこの形。効果ごとの分岐をコードに書かない。

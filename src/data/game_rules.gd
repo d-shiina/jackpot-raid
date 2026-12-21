@@ -17,11 +17,16 @@ extends Resource
 
 ## 通常の絵柄（剣・盾など）を引き込んでくれる最大コマ数。大きいほど揃いやすい。大当たり絵柄は常に最大滑りまで引き込む。
 @export_range(0, 4) var assist_slip: int = 2
+## 内部成立中のボーナス絵柄を引き込む最大コマ数。-1 なら最大滑り（SlotConfig.max_slip）まで。
+## 検証用（引き込みの影響を分けて測る。tools/sim/aim_sim.gd）。本番は -1。
+@export_range(-1, 4) var bonus_pull_slip: int = -1
 
 @export_group("目押し判定")
 ## 滑り制御の前の押し位置と、止まった絵柄の中心との距離（1 コマ = 1000mk）の判定幅。
-## 距離がこの値以下なら PERFECT / GREAT / GOOD、超えたら MISS。暫定 ±5% / ±15% / ±30%。
-@export var aim_window_mk: PackedInt32Array = PackedInt32Array([50, 150, 300])
+## 距離がこの値以下なら PERFECT / GREAT / GOOD、超えたら MISS。
+## 暫定 ±500 / ±1000 / ±1500mk（U-501、2026-12-21 の人間の指示。旧 ±50 / ±150 / ±300）。
+## 判定は評価だけで、絵柄が揃うかどうか（滑り制御・役判定）とは分けたまま。
+@export var aim_window_mk: PackedInt32Array = PackedInt32Array([500, 1000, 1500])
 @export var aim_grade_names: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "MISS"])
 ## 通常役の効果（%）。[PERFECT, GREAT, GOOD, MISS]。
 @export var aim_effect_percent: PackedInt32Array = PackedInt32Array([150, 125, 100, 100])

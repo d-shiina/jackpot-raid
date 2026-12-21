@@ -224,8 +224,8 @@ func _test_flag_carry() -> void:
 
 func _test_aim_grade() -> void:
 	var r := _rules()
-	_check(r.aim_grade(0) == 0 and r.aim_grade(50) == 0 and r.aim_grade(51) == 1 and r.aim_grade(150) == 1
-		and r.aim_grade(300) == 2 and r.aim_grade(301) == 3 and r.aim_grade(4000) == 3, "判定幅 ±5% / ±15% / ±30%")
+	_check(r.aim_grade(0) == 0 and r.aim_grade(500) == 0 and r.aim_grade(501) == 1 and r.aim_grade(1000) == 1
+		and r.aim_grade(1500) == 2 and r.aim_grade(1501) == 3 and r.aim_grade(4000) == 3, "判定幅 ±500 / ±1000 / ±1500mk（U-501）")
 	_check(r.aim_effect(0) == 150 and r.aim_effect(1) == 125 and r.aim_effect(2) == 100 and r.aim_effect(3) == 100, "通常役の効果 150 / 125 / 100 / 100%")
 	var g := _game(9)
 	var aims: Array = []
@@ -235,9 +235,9 @@ func _test_aim_grade() -> void:
 	var all_perfect := true
 	for a: Dictionary in aims:
 		all_perfect = all_perfect and a.grade == 0 and a.distance_mk <= 50
-	_check(all_perfect and out[0].grade_percent == 150, "中心の 2% 手前で押せば 3 リールとも PERFECT、通常役 150%")
+	_check(all_perfect and out[0].grade_percent == 150, "中心の 0.02 コマ手前で押せば 3 リールとも PERFECT、通常役 150%")
 	aims.clear()
-	out = _spin(g, out[1], &"sword", 0, [20, 120, 250])
+	out = _spin(g, out[1], &"sword", 0, [200, 800, 1300])
 	_check(aims.size() == 3 and aims[0].grade == 0 and aims[1].grade == 1 and aims[2].grade == 2 and out[0].grade_percent == (150 + 125 + 100) / 3,
 		"リールごとの判定の平均が通常役の効果（PERFECT・GREAT・GOOD → %d%%）" % out[0].grade_percent)
 
@@ -255,7 +255,7 @@ func _test_bonus_reward() -> void:
 	# GREAT: ストック 1
 	var g2 := _game(12)
 	g2.force_bonus = &"seven"
-	out = _spin(g2, 0, &"seven", 120)
+	out = _spin(g2, 0, &"seven", 800)
 	_check(out[0].bonus_grade == 1 and g2.rush.state.stock == 1 and g2.rush.state.rank == 0, "GREAT: ストック 1")
 	# MISS でも揃えば基本報酬（突入）を保証
 	var g3 := _game(13)
@@ -272,12 +272,14 @@ func _test_bonus_reward() -> void:
 	var before := g4.rush.state.stock
 	if g4.rush.mode() == RushState.Mode.RUSH:
 		g4.force_bonus = &"bar"
-		var o2 := _spin(g4, t, &"bar", 250)
+		var frac_before := g4.rush.state.stock_fraction
+		var pct := g4.rush_rules.stock_gain_percent(g4.rush.state.rank)
+		var o2 := _spin(g4, t, &"bar", 1300)   # GOOD（目押しの恩恵なし）
 		var gain := 0
 		for e: Dictionary in o2[0].rush_events:
 			if e.type == &"stock_gain":
 				gain += e.amount + e.overflow
-		_check(o2[0].bonus == &"bar" and gain == 1, "RUSH 中の BAR でストック +1（%d → %d）" % [before, g4.rush.state.stock])
+		_check(o2[0].bonus == &"bar" and gain == (frac_before + pct) / 100, "RUSH 中の BAR でストック +1 × ランクの倍率 %d%%（%d → %d）" % [pct, before, g4.rush.state.stock])
 
 
 ## 揃った役と内部成立の整合: 無作為な押し位置で 3000 回転しても、成立していないボーナスは発動しない。
