@@ -94,7 +94,7 @@ func _flush_later() -> void:
 
 
 ## ためた出来事を順に見せ、かかる秒数を返す（呼び出し側が次のレバーまでの待ちに使う）。
-func flush() -> float:
+func flush(delay: float = 0.0) -> float:
 	_has_entry = false
 	if _queue.is_empty():
 		return 0.0
@@ -103,9 +103,13 @@ func flush() -> float:
 	_kill_seq()
 	_seq = create_tween().set_ignore_time_scale(true)
 	var total := 0.0
+	if delay > 0.0:
+		# 先に見せるもの（大当たりの確定の拍）が終わるまで待つ
+		_seq.tween_interval(delay)
+		total = delay
 	for e: Dictionary in events:
 		total += _add_event(e)
-	if total <= 0.0:
+	if total <= delay:
 		_seq.kill()
 		_seq = null
 	return total

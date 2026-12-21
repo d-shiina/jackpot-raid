@@ -393,10 +393,8 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	else:
 		fate.end_cue()
 	var rush_entry := rush_fx.has_entry()
+	win_fx.jackpot_brief = rush_entry
 	var tier := win_fx.on_result(result)
-	if rush_entry:
-		# RUSH 突入の演出が題字を出すので、当たりの文字は重ねない
-		win_fx._hide_banner(0.05)
 	var cam := stage.battle_camera
 	var dealt := 0
 	for e: Dictionary in result.player_events:
@@ -408,14 +406,20 @@ func _on_turn_resolved(result: Dictionary) -> void:
 		attack_fx.play(wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 	# 攻撃の規模でカメラを変える。通常の当たりは固定のまま。
 	var lead := 0.0
-	if tier == WinFx.Tier.JACKPOT:
+	if tier == WinFx.Tier.JACKPOT and not rush_entry:
+		# （RUSH へ突入するときはカメラを動かさない。突入の拍を正面で見せる）
 		cam.go(BattleCameraController.State.JACKPOT)
 		lead = 2.2
 	elif tier == WinFx.Tier.BIG and dealt > 0:
 		cam.go(BattleCameraController.State.PLAYER_ATTACK)
 		lead = cam.config.transition_time + cam.config.attack_hold
 	# RUSH の出来事（突入・継続・復活・終了など）の文字。見せ終わるまで次のレバーを待たせる
-	lead = maxf(lead, rush_fx.flush())
+	# 大当たりから突入するときは、確定の拍（約 1 秒）を見せ切ってから突入の演出を始める
+	var rush_time := rush_fx.flush(1.0 if (rush_entry and tier == WinFx.Tier.JACKPOT) else 0.0)
+	if rush_entry:
+		lead = rush_time
+	else:
+		lead = maxf(lead, rush_time)
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
 	if game.battle.outcome == Battle.Outcome.WIN:
