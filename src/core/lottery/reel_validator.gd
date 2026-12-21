@@ -32,9 +32,20 @@ static func count_leaks(config: SlotConfig, rules: GameRules, flag: StringName) 
 	var leaks := 0
 	var lens := [config.strips[0].length(), config.strips[1].length(), config.strips[2].length()]
 	var orders := [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+	# 枝刈り: 押し位置から滑りの範囲内で窓（上・中・下段）に見えうるボーナス絵柄の集合。
+	# 3 本の集合に共通の絵柄が無い押し位置の組は、どう滑ってもボーナスが揃わないので調べない（結果は全数と同じ）。
+	var masks := []
+	for r in 3:
+		masks.append(_reachable_bonus_masks(config, rules, r, flag))
 	for a in lens[0]:
+		if masks[0][a] == 0:
+			continue
 		for b in lens[1]:
+			if masks[0][a] & masks[1][b] == 0:
+				continue
 			for c in lens[2]:
+				if masks[0][a] & masks[1][b] & masks[2][c] == 0:
+					continue
 				var bases := [a, b, c]
 				for order: Array in orders:
 					var stopped := {}
@@ -46,3 +57,21 @@ static func count_leaks(config: SlotConfig, rules: GameRules, flag: StringName) 
 						if rules.is_bonus(w.symbol) and w.symbol != flag:
 							leaks += 1
 	return leaks
+
+
+## リール reel の押し位置ごとに、滑り 0〜max_slip のどこかで窓に見えうるボーナス絵柄（flag 以外）のビット集合。
+static func _reachable_bonus_masks(config: SlotConfig, rules: GameRules, reel: int, flag: StringName) -> PackedInt32Array:
+	var strip: ReelStrip = config.strips[reel]
+	var n := strip.length()
+	var out := PackedInt32Array()
+	out.resize(n)
+	for base in n:
+		var m := 0
+		for slip in config.max_slip + 1:
+			for row in [-1, 0, 1]:
+				var s := strip.symbol_at(base + slip - row)
+				var bi := rules.bonus_symbols.find(s)
+				if bi >= 0 and s != flag:
+					m |= 1 << bi
+		out[base] = m
+	return out

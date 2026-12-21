@@ -1,0 +1,277 @@
+extends SceneTree
+## ラン全体のシミュレーション（敵の数値・報酬の調整用）。ゲーム本体の SlotGame と RunState をそのまま動かす。
+## 使い方: godot --headless --path . -s tools/sim/run_sim.gd -- [ラン数] [出力先.json] [打ち手 random|casual|skilled] [シードの始まり]
+## まとめは python3 tools/sim/run_report.py（docs/reports/RUN_SIM_REPORT.md）。
+##
+## 打ち手（すべて暫定の想定。人間の実測ではない）:
+##   random  : 狙わずに適当な時刻に押す。防御回転は使わない。道は最初の候補、報酬は先頭。
+##   casual  : 剣（被ダメージが大きそうなら盾）を中段に早めに狙う（誤差 ±500mk）。確定告知・「狙え！」を見たら
+##             ボーナス絵柄を推測して狙う（赤 7 → BAR → 虹 7）。大技・大ダメージの予告で防御回転。道・報酬は単純な好み。
+##   skilled : casual と同じ考え方で誤差 ±250mk。予想被ダメージがブロックを超える分だけ盾を狙う。
+
+var _rng := RandomNumberGenerator.new()
+const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var runs := int(args[0]) if args.size() > 0 else 100
+	var out_path: String = args[1] if args.size() > 1 else "/tmp/run_sim.json"
+	var profile: StringName = StringName(args[2]) if args.size() > 2 else &"casual"
+	var seed0 := int(args[3]) if args.size() > 3 else 1
+	var results := []
+	var started := Time.get_ticks_msec()
+	for i in runs:
+		results.append(_run_once(profile, seed0 + i))
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"profile": profile, "runs": results}))
+	f.close()
+	print("done %s %d runs %.1fs" % [profile, runs, (Time.get_ticks_msec() - started) / 1000.0])
+	quit()
+
+
+func _run_once(profile: StringName, seed_value: int) -> Dictionary:
+	_rng.seed = seed_value * 7919
+	var m := SlotMachine.new(load("res://data/slot_config.tres"))
+	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
+		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
+	m.slip_provider = g.provide_slip
+	var run := RunState.new()
+	run.start(seed_value, g)
+	var battles := []
+	var guard := 0
+	var t := [0]
+	while run.screen != RunState.Screen.RUN_WON and run.screen != RunState.Screen.RUN_LOST and guard < 500:
+		guard += 1
+		if OS.has_environment("RUN_SIM_DEBUG"):
+			print("screen=", run.screen, " act=", run.act, " hp=", run.hp, " t=", Time.get_ticks_msec())
+		match run.screen:
+			RunState.Screen.MAP:
+				run.choose_node(_choose_path(run, profile))
+			RunState.Screen.BATTLE:
+				var e := run.current_enemy()
+				var hp_before := run.hp
+				run.begin_battle(g)
+				_fight(g, profile, t)
+				run.finish_battle(g)
+				battles.append({"id": String(e.id), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
+					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "spins": int(g.battle_log.spins),
+					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain)})
+			RunState.Screen.REWARD:
+				_take_rewards(run, g, profile)
+			RunState.Screen.SHOP:
+				_shop(run, g, profile)
+				run.leave()
+			RunState.Screen.REST:
+				var r := run.rest(&"heal" if run.hp * 100 < run.max_hp * 65 or profile == &"random" else &"upgrade")
+				if r.has("reel_edit"):
+					_apply_edit(run, g, r.reel_edit)
+			RunState.Screen.EVENT:
+				var v := run.event_view()
+				var pick := 0 if profile == &"random" else _event_choice(run, v)
+				var r := run.choose_event(pick)
+				if r.has("reel_edit"):
+					_apply_edit(run, g, r.reel_edit)
+				if run.screen == RunState.Screen.EVENT:
+					run.leave()
+	return {"won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(),
+		"gold": run.gold, "stats": run.stats}
+
+
+# ---------------------------------------------------------------- 道・報酬・ショップ
+
+func _choose_path(run: RunState, profile: StringName) -> int:
+	var nx := run.next_nodes()
+	if profile == &"random":
+		return nx[0].id
+	var hp_pct := run.hp * 100 / maxi(run.max_hp, 1)
+	var best: int = nx[0].id
+	var best_score := -999
+	for n in nx:
+		var s := 0
+		match n.type:
+			&"rest":
+				s = 60 if hp_pct < 55 else 5
+			&"elite":
+				s = 40 if hp_pct > 75 else -50
+			&"shop":
+				s = 30 if run.gold >= 120 else 0
+			&"event":
+				s = 20
+			&"treasure":
+				s = 50
+			&"battle":
+				s = 25 if hp_pct > 40 else 0
+		if s > best_score:
+			best_score = s
+			best = n.id
+	return best
+
+
+func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
+	var rw := run.rewards()
+	for i in rw.size():
+		if run.screen != RunState.Screen.REWARD:
+			return
+		var r: Dictionary = rw[i]
+		match r.kind:
+			&"gold", &"relic":
+				run.take_reward(i)
+			&"relic_choice":
+				run.take_reward(i, 0)
+			&"reel":
+				var c := 0 if profile == &"random" else _reel_choice(r.choices)
+				var res := run.take_reward(i, c)
+				if res.has("reel_edit"):
+					_apply_edit(run, g, res.reel_edit)
+	if run.screen == RunState.Screen.REWARD:
+		run.skip_rewards()
+
+
+func _reel_choice(choices: Array) -> int:
+	var order := [&"remove", &"upgrade", &"enchant", &"add_special", &"add_symbol"]
+	for k in order:
+		for i in choices.size():
+			if choices[i].kind == k and not (k == &"add_symbol" and choices[i].arg in [&"skull", &"wild"]):
+				return i
+	return 0
+
+
+func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
+	var reel := _rng.randi_range(0, 2)
+	var target := {"reel": reel, "index": 0, "at": 1}
+	var op: StringName = edit.op
+	var best := -1
+	for i in g.build.length(reel):
+		var s := g.build.cell_at(reel, i).symbol_id
+		var role := g.catalog.role_of(s)
+		if op == &"remove" and (role == &"blank" or role == &"skull") and best < 0:
+			best = i
+		if op in [&"upgrade", &"enchant"] and role == &"sword" and best < 0:
+			best = i
+	if best < 0:
+		for i in g.build.length(reel):
+			var s := g.build.cell_at(reel, i).symbol_id
+			if not g.rules.is_bonus(s):
+				best = i
+				break
+	target.index = maxi(best, 0)
+	var r := run.apply_reel_edit(g, target)
+	if not r.ok:
+		run.cancel_reel_edit()
+
+
+func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
+	if profile == &"random":
+		return
+	var items := run.shop_items()
+	for i in items.size():
+		var it: Dictionary = items[i]
+		if not it.affordable:
+			continue
+		if it.kind == &"heal" and run.hp * 100 < run.max_hp * 45:
+			run.buy(i)
+		elif it.kind == &"relic":
+			run.buy(i)
+		elif it.kind == &"reel" and it.get("kind_offer", &"") == &"remove" and run.gold >= int(it.price) + 60:
+			var r := run.buy(i)
+			if r.has("reel_edit"):
+				_apply_edit(run, g, r.reel_edit)
+		items = run.shop_items()
+
+
+func _event_choice(run: RunState, v: Dictionary) -> int:
+	var opts: Array = v.options
+	for i in opts.size():
+		if not opts[i].enabled:
+			continue
+		var d := String(opts[i].description)
+		if run.hp * 100 < run.max_hp * 40 and (d.contains("HP −") or d.contains("HP -")):
+			continue
+		return i
+	return opts.size() - 1
+
+
+# ---------------------------------------------------------------- 戦闘
+
+func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
+	var cues := {"confirm": false, "prompt": false, "fate": {}}
+	var on_cue := func(c: Dictionary) -> void:
+		if c.kind == &"confirm":
+			cues.confirm = true
+	var on_prompt := func(_i: Dictionary) -> void: cues.prompt = true
+	var on_fate := func(f: Dictionary) -> void: cues.fate = f
+	g.announce_cue.connect(on_cue)
+	g.aim_prompt.connect(on_prompt)
+	g.fate_intervention.connect(on_fate)
+	var guess := [0]
+	var res := [{}]
+	var on_res := func(r: Dictionary) -> void: res[0] = r
+	g.turn_resolved.connect(on_res)
+	var error := 500 if profile == &"casual" else 250
+	var spins := 0
+	while g.battle.outcome == Battle.Outcome.ONGOING and spins < 400:
+		if not g.can_play():
+			break
+		spins += 1
+		cues.confirm = false
+		cues.prompt = false
+		cues.fate = {}
+		var target_normal: StringName = &"sword"
+		if profile != &"random":
+			var pv := g.battle.preview_incoming()
+			var it := g.battle.enemy_intent()
+			var big: bool = it.kind == &"charge" or int(pv.damage) >= 18 or int(pv.damage) * 100 >= g.battle.player_hp * 45
+			if big and not g.rush_spin_available():
+				g.set_guard_spin(true)
+			if int(pv.damage) > 0 and (profile == &"skilled" or big):
+				target_normal = &"shield"
+			if g.battle.player_hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
+				target_normal = &"heart"
+		if not g.machine.lever_on(t[0]):
+			t[0] += 1000000
+			continue
+		t[0] += 800000
+		for reel in [0, 1, 2]:
+			t[0] += _rng.randi_range(150000, 600000)
+			var target: StringName = &""
+			var row := 0
+			if profile != &"random":
+				var fate_reel: bool = not (cues.fate as Dictionary).is_empty() and reel == int(cues.fate.reel)
+				if fate_reel:
+					target = cues.fate.symbol
+					row = int(cues.fate.get("row", 0))
+				elif cues.confirm or cues.prompt:
+					target = GUESSES[guess[0] % GUESSES.size()]
+				else:
+					target = target_normal
+			var tt: int = _aim_time(g, reel, t[0], target, error, row) if target != &"" else t[0]
+			g.machine.stop_reel(reel, tt)
+			t[0] = tt
+		t[0] += 3000000
+		g.machine.advance(t[0])
+		t[0] += 200000
+		var r: Dictionary = res[0]
+		if cues.confirm or cues.prompt:
+			guess[0] = 0 if r.get("bonus", &"") != &"" else guess[0] + 1
+	g.announce_cue.disconnect(on_cue)
+	g.aim_prompt.disconnect(on_prompt)
+	g.fate_intervention.disconnect(on_fate)
+	g.turn_resolved.disconnect(on_res)
+
+
+## symbol が段 row に来るように、誤差ぶん早めに押す時刻。見つからなければ t0。
+func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, row: int = 0) -> int:
+	var model := g.machine.reels[reel]
+	var strip: ReelStrip = g.machine.config.strips[reel]
+	var span := strip.length() * ReelModel.MK
+	var err := _rng.randi_range(-error, error) - error
+	for k in 3000:
+		var t := t0 + k * 1000
+		var pos := model.pos_mk_at(t)
+		for idx in strip.length():
+			if strip.symbols[idx] == symbol:
+				var d := posmod((idx + row) * ReelModel.MK - pos + err, span)
+				if d <= 30:
+					return t
+	return t0

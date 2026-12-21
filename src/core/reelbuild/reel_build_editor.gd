@@ -171,9 +171,21 @@ func problems() -> PackedStringArray:
 		var lim := _limits(r)
 		if not lim.ok:
 			out.append(lim.error)
-	if out.is_empty():
+	# 絵柄の並び（役の配列）が変わっていなければ（強化・エンチャントだけ）、配列の検査は要らない
+	if out.is_empty() and _roles_changed():
 		out.append_array(ReelValidator.problems(config_of(draft), game_rules, rules.check_kick_on_commit))
 	return out
+
+
+func _roles_changed() -> bool:
+	var a := draft.role_strips()
+	var b := target.role_strips()
+	if a.size() != b.size():
+		return true
+	for i in a.size():
+		if a[i].symbols != b[i].symbols:
+			return true
+	return false
 
 
 ## 確定。問題があれば何も変えずに { ok: false, problems } を返す。

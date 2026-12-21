@@ -561,6 +561,8 @@ func choose_event(index: int) -> Dictionary:
 		eff = o.get("fail", {})
 	var res := _apply_effects(eff, &"event")
 	_event_result = String(eff.get("text", ""))
+	if _event_result == "":
+		_event_result = "（何も起きなかった）"
 	res["result_text"] = _event_result
 	if hp <= 0:
 		hp = 0
