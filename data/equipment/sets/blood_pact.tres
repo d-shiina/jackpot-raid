@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_blood_pact_2"
+skull_self_damage_add = -1
+role_power_bonus = {
+&"skull": 20
+}
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_blood_pact_3"
+role_power_bonus = {
+&"skull": 60
+}
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_blood_pact_5"
+max_hp_add = 20
+heal_after_battle = 15
+
+[resource]
+script = ExtResource("S")
+id = &"blood_pact"
+display_name = "血族の契約"
+description = "自傷を火力に変えるシリーズ。"
+bonus_counts = PackedInt32Array(2, 3, 5)
+bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
+bonus_texts = PackedStringArray("ドクロの自傷 -1、ドクロの効果 +20%", "ドクロの効果 +60%", "最大 HP +20、戦闘に勝つと HP を 15 回復")
+material_id = &"blood_crystal"
+boss_ids = Array[StringName]([&"dusk_warden"])

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_shop_rest_event()
 	_test_save_load()
 	_test_determinism()
+	_test_equipment()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -165,6 +166,15 @@ func _test_guard_and_relics_in_game() -> void:
 	res = _spin(g)
 	_check(not res.get("guard_spin", true), "防御回転は 1 回ごと")
 	_check(g.battle_log.spins == 2 and g.battle_log.guard_spins == 1, "戦闘の記録")
+	# パス（U-207）
+	var gp := _game(7)
+	gp.auto_advance = false
+	gp.start_battle(_enemy([[&"attack", 4]], 9999))
+	var hp_p := gp.battle.player_hp
+	_check(gp.phase == SlotGame.Phase.PLAYER_READY and gp.pass_turn() and gp.spins_left == 0, "回転権を残してパス")
+	_check(gp.phase != SlotGame.Phase.PLAYER_READY and not gp.pass_turn(), "敵の手番中はパスできない")
+	gp.finish_enemy_turn()
+	_check(gp.battle.player_hp == hp_p - 4 and gp.phase == SlotGame.Phase.PLAYER_READY and gp.spins_left == gp.rules.spins_per_turn, "パスすると敵が動き、次のターンは回転権が満タン")
 	# 戦闘レリック
 	var g2 := _game(6)
 	var hp0 := g2.player_max_hp()
@@ -340,7 +350,7 @@ func _test_shop_rest_event() -> void:
 	run.screen = RunState.Screen.SHOP
 	run._make_shop()
 	var items := run.shop_items()
-	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_offers + 1, "ショップの品数 %d" % items.size())
+	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_offers + run.equipment_rules.shop_count + 1, "ショップの品数 %d" % items.size())
 	run.gold = 0
 	_check(not run.buy(0).ok, "お金が足りなければ買えない")
 	run.gold = 9999
@@ -409,3 +419,143 @@ func _test_determinism() -> void:
 	a.choose_node(a.next_nodes()[0].id)
 	b.choose_node(b.next_nodes()[0].id)
 	_check(a.enemy.id == b.enemy.id, "同じシードなら同じ敵")
+
+
+func _test_equipment() -> void:
+	var cat := EquipmentCatalog.load_default()
+	_check(cat.ids.size() >= 15 and cat.sets.size() == 2, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
+	var kinds := {}
+	for id in cat.ids:
+		var e := cat.get_item(id)
+		kinds[e.slot_kind] = int(kinds.get(e.slot_kind, 0)) + 1
+		_check(e.base_effects.all(func(x: Resource) -> bool: return x is BattleRelicData or x is TimeRelicData or x is RushRelicData), "%s の効果の型" % id)
+	_check(int(kinds.get(&"cabinet", 0)) >= 4 and kinds.has(&"lever") and kinds.has(&"button") and kinds.has(&"core_board"), "全部位に装備がある")
+	# 装備なしなら結果は同じ（空の効果を入れても変わらない）
+	var ga := _game(77)
+	var gb := _game(77)
+	var empty: Array[Resource] = []
+	gb.set_equipment_effects(empty)
+	ga.start_battle(_enemy([[&"attack", 3]], 9999))
+	gb.start_battle(_enemy([[&"attack", 3]], 9999))
+	var same := true
+	for i in 6:
+		var ra := _spin(ga)
+		var rb := _spin(gb)
+		same = same and JSON.stringify(ra) == JSON.stringify(rb)
+	_check(same and ga.battle.enemy_hp == gb.battle.enemy_hp and ga.battle.player_hp == gb.battle.player_hp, "装備なしなら結果が同じ")
+	# Loadout: 部位の制限・強化はスロットが持つ・セット
+	var lo := Loadout.new()
+	var cab := lo.add_item(&"thunder_eye_cabinet")
+	var lev := lo.add_item(&"thunder_lever")
+	var b1 := lo.add_item(&"thunder_button")
+	var b2 := lo.add_item(&"thunder_button")
+	_check(not lo.equip(lev, &"button_left").ok, "レバーはボタンの場所に付かない")
+	lo.equip(cab, &"cabinet")
+	lo.equip(lev, &"lever")
+	_check(lo.set_counts().get(&"thunder_legacy", 0) == 2, "シリーズ 2 部位")
+	var n2 := lo.active_effects().size()
+	lo.equip(b1, &"button_left")
+	_check(lo.set_counts().get(&"thunder_legacy", 0) == 3 and lo.active_effects().size() == n2 + 2, "3 部位でボタンの効果とセット 3 が加わる")
+	lo.equip(b2, &"button_center")
+	_check(lo.active_effects().size() == n2 + 3, "4 部位は 3 部位と同じセット効果（U-104）")
+	lo.upgrade(&"button_left")
+	lo.upgrade(&"button_left")
+	_check(lo.active_effects().size() == n2 + 5, "+2 のスロットで強化効果 2 つ")
+	lo.equip(b2, &"button_left")
+	_check(lo.upgrades[&"button_left"] == 2 and lo.equipped(&"button_center") == null, "付け替えても強化値はスロットに残る")
+	lo.upgrade(&"button_left")
+	_check(not lo.can_upgrade(&"button_left") and lo.upgrade_cost(&"button_left") == -1, "強化は +3 まで")
+	_check(not lo.can_upgrade(&"core_board"), "魔導基板は強化しない（U-119）")
+	# 効果が実際に効く: 目押し型の筐体は PERFECT のリールの効果を足す
+	var g := _game(80)
+	var eff: Array[Resource] = []
+	eff.assign(cat.get_item(&"thunder_eye_cabinet").effects_at(0))
+	g.set_equipment_effects(eff)
+	_check(g.battle_mods.perfect_effect_add == 25, "目押し型の筐体: PERFECT +25%")
+	eff.assign(cat.get_item(&"iron_lever").effects_at(1))
+	var hp0 := g.player_max_hp()
+	g.set_equipment_effects(eff)
+	_check(g.player_max_hp() == hp0 + 12 and g.battle_mods.perfect_effect_add == 0, "付け替えると前の効果が消え、新しい効果が効く")
+	g.add_battle_relic(load("res://data/relics/battle/iron_heart.tres"))
+	eff.clear()
+	g.set_equipment_effects(eff)
+	_check(g.player_max_hp() == hp0 + 12 and g.battle_mods.relic_ids == [&"iron_heart"], "装備を外してもレリックは残る")
+	var board: Array[Resource] = []
+	board.assign(cat.get_item(&"afterglow_board").effects_at(0))
+	g.set_equipment_effects(board)
+	_check(g.rush.mods.second_wind_extra_spins == 2 and g.rush_mods == g.rush.mods, "魔導基板の RUSH 効果が RUSH に届く")
+	var hg: Array[Resource] = []
+	hg.assign(cat.get_item(&"hourglass_lever").effects_at(3))
+	g.set_equipment_effects(hg)
+	_check(g.time_mods.assist_bp == 3000 and g.time_mods.assist_extra_spins == 1, "時間干渉の装備")
+	# ラン: 初期の筐体・報酬・ショップ・休憩・セーブ・永続の所持品
+	var gr := _game(90)
+	var run := RunState.new()
+	var col := Collection.new()
+	col.owned[&"thunder_lever"] = 1
+	run.collection = col
+	run.start(55, gr, &"thunder_lever")
+	_check(run.loadout.equipped(&"cabinet").id == &"shrine_cabinet" and run.loadout.equipped(&"lever").id == &"thunder_lever", "初期の筐体と持ち込みのレバー")
+	_check(gr.battle_mods.guard_block_add == 2 and gr.battle_mods.role_power_bonus.get(&"bolt", 0) == 30, "ラン開始で装備の効果が SlotGame に入る")
+	_check(not run.discard_equipment(1).ok and not run.discard_equipment(0).ok, "持ち込みと初期の筐体は分解できない")
+	run.screen = RunState.Screen.SHOP
+	run.gold = 0
+	_check(not run.buy_upgrade(&"cabinet").ok, "ゴールドが無いと強化できない")
+	run.gold = 1000
+	var hp_before := run.max_hp
+	var up := run.buy_upgrade(&"cabinet")
+	_check(up.ok and run.gold == 1000 - run.equipment_rules.upgrade_gold[0] and run.max_hp == hp_before + 6, "ショップで部位強化（石の祠 +1 で最大 HP +6）")
+	run._make_shop()
+	var sh := run.shop_items()
+	var ei := -1
+	for i in sh.size():
+		if sh[i].kind == &"equipment":
+			ei = i
+	_check(ei >= 0 and run.buy(ei).ok and run.loadout.items.size() == 3, "ショップで装備を買う")
+	run.screen = RunState.Screen.REST
+	run._rest_done = false
+	var ro := run.rest_options()
+	_check(ro.any(func(o: Dictionary) -> bool: return o.kind == &"forge" and o.enabled), "休憩に「部位を鍛える」")
+	_check(run.rest(&"forge", &"lever").ok and run.loadout.upgrades[&"lever"] == 1, "休憩で部位強化")
+	# 持ち込みなしの見返り
+	var run_nb := RunState.new()
+	run_nb.start(56, _game(91))
+	run_nb.offer_starting_equipment()
+	var rw := run_nb.rewards()
+	_check(run_nb.screen == RunState.Screen.REWARD and rw.size() == 1 and (rw[0].choices as Array).size() == run_nb.equipment_rules.no_bring_choices, "持ち込みなしはレア装備 3 択から")
+	_check((rw[0].choices as Array).all(func(c: Dictionary) -> bool: return c.rarity in [&"rare", &"epic", &"legendary"]), "3 択はレア以上")
+	run_nb.take_reward(0, 0)
+	_check(run_nb.screen == RunState.Screen.MAP and run_nb.loadout.items.size() == 2, "受け取るとマップへ")
+	# ボスの報酬: 装備 3 択と素材
+	var gb2 := _game(92)
+	var rb := RunState.new()
+	rb.collection = col
+	rb.start(57, gb2)
+	rb.screen = RunState.Screen.BATTLE
+	for e: EnemyData in rb._enemies:
+		if e.id == &"dusk_warden":
+			rb.enemy = e.duplicate(true)
+	rb.current_id = rb.map.nodes.back().id
+	rb.begin_battle(gb2)
+	gb2.battle.strike(999999, &"test")
+	rb.finish_battle(gb2)
+	var brw := rb.rewards()
+	var eq_r := brw.filter(func(x: Dictionary) -> bool: return x.kind == &"equipment")
+	_check(eq_r.size() == 1 and (eq_r[0].choices as Array).size() == rb.equipment_rules.boss_choices, "ボスは装備 3 択")
+	_check(col.materials.get(&"blood_crystal", 0) == 1, "宵の番人から血の結晶（永続）")
+	# 制作
+	var altar := cat.get_item(&"blood_altar_cabinet")
+	_check(not col.can_craft(altar), "素材が足りなければ作れない")
+	col.add_material(&"blood_crystal", 1)
+	_check(col.craft(altar).ok and col.owned.get(&"blood_altar_cabinet", 0) == 1 and col.materials[&"blood_crystal"] == 0, "素材で血の祭壇を作る")
+	var col2 := Collection.from_dict(JSON.parse_string(JSON.stringify(col.to_dict())))
+	_check(col2.owned == col.owned and col2.materials == col.materials and col2.codex == col.codex, "永続の所持品の保存と読み込み")
+	# セーブ
+	var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	var gr2 := _game(93)
+	var run2 := RunState.from_dict(d, gr2)
+	_check(JSON.stringify(run2.loadout.to_dict()) == JSON.stringify(run.loadout.to_dict()), "装備がセーブから戻る")
+	_check(gr2.player_max_hp() == gr.player_max_hp() and gr2.battle_mods.guard_block_add == gr.battle_mods.guard_block_add, "装備の効果がセーブから戻る")
+	# 戦闘中は付け替えられない
+	run.screen = RunState.Screen.BATTLE
+	_check(not run.equip(0, &"cabinet").ok, "戦闘中は付け替えない")

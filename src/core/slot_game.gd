@@ -102,6 +102,12 @@ var base_config: SlotConfig
 var run_max_hp_bonus: int = 0
 ## 戦闘・役の判定に効くレリックの効果（ランごと、BattleRelicData）。
 var battle_mods: BattleModifiers = BattleModifiers.new()
+## 得たレリック（得た順）。装備を付け替えたときに修正値を作り直すために持つ。
+var _rush_relics: Array[RushRelicData] = []
+var _time_relics: Array[TimeRelicData] = []
+var _battle_relics: Array[BattleRelicData] = []
+## 装備の効果（Loadout.active_effects() の固定順）。レリックと同じ型で、同じ式に入る。
+var equipment_effects: Array[Resource] = []
 ## ランのマップ・ショップなど戦闘の外にいる（RunState が立てる）。真ならリール改造を始められる。
 var outside_battle: bool = false
 ## 次のレバーオンを防御回転にする（Shift+Space）。レバーオンで消費して偽に戻る。RUSH の回転では無視する。
@@ -190,6 +196,10 @@ func start_run() -> void:
 	announcer.on_flag_cleared()
 	run_max_hp_bonus = 0
 	battle_mods = BattleModifiers.new()
+	_rush_relics.clear()
+	_time_relics.clear()
+	_battle_relics.clear()
+	equipment_effects.clear()
 	guard_spin = false
 	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
 		machine.config = base_config
@@ -262,6 +272,17 @@ func finish_player_presentation() -> void:
 		_start_enemy_turn()
 
 
+## 回転権を残したままターンを終える（パス、U-207 推奨案）。残りの回転権・追加回転は捨てる（繰り越さない）。
+## RUSH 中はパスできない（RUSH の回転は敵の手番を進めないので、パスする意味がない）。パスできたら true。
+func pass_turn() -> bool:
+	if phase != Phase.PLAYER_READY or battle.outcome != Battle.Outcome.ONGOING or rush.is_active():
+		return false
+	spins_left = 0
+	free_spins = 0
+	_start_enemy_turn()
+	return true
+
+
 ## 表示側: 敵の攻撃の動きが始まった / 攻撃が届いて被弾・防御を見せている。
 func begin_enemy_attack() -> void:
 	if phase == Phase.ENEMY_PREPARING:
@@ -326,6 +347,7 @@ func lottery_table() -> PackedInt32Array:
 ## RUSH 関連のレリックを得る（レリック・ショップ・ボス報酬など入手経路は問わない）。出来事を返す。
 func add_rush_relic(relic: RushRelicData) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
+	_rush_relics.append(relic)
 	rush_mods.add_relic(relic)
 	battle.player_max_hp = player_max_hp()
 	battle.player_hp = mini(battle.player_hp, battle.player_max_hp)
@@ -349,14 +371,53 @@ func change_setting(delta: int, source: StringName) -> Array[Dictionary]:
 ## 時間干渉のレリック・装備・セット効果を得る。
 ## 戦闘・役の判定のレリックを得る。最大 HP の増加は戦闘中でもすぐ効く（増えたぶん回復）。
 func add_battle_relic(relic: BattleRelicData) -> void:
+	_battle_relics.append(relic)
 	battle_mods.add_relic(relic)
 	if battle != null:
 		if relic.max_hp_add != 0:
 			battle.player_max_hp = player_max_hp()
 			battle.player_hp = clampi(battle.player_hp + maxi(relic.max_hp_add, 0), 1, battle.player_max_hp)
-		battle.gem_bonus_add = battle_mods.gem_bonus_add
-		battle.skull_self_add = battle_mods.skull_self_damage_add
-		battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+		_push_battle_mods()
+
+
+func _push_battle_mods() -> void:
+	battle.gem_bonus_add = battle_mods.gem_bonus_add
+	battle.skull_self_add = battle_mods.skull_self_damage_add
+	battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+
+
+## 装備の効果を入れ替える（ラン開始・付け替え・部位強化のあと。RunState が呼ぶ）。
+## レリックと装備の効果から修正値を作り直す。RUSH 系の「得たときに 1 回」の効果（設定の固定・増減）は装備では起きない。
+## 最大 HP が増えたぶんは回復し、減ったぶんは HP を切り詰める。戦闘中に呼んでもよいが、付け替えは戦闘の外で行う決まり。
+func set_equipment_effects(effects: Array[Resource]) -> void:
+	equipment_effects.assign(effects)
+	var before := player_max_hp()
+	var rm := RushModifiers.new()
+	var tm := TimeModifiers.new()
+	var bm := BattleModifiers.new()
+	for r in _rush_relics:
+		rm.add_relic(r)
+	for r in _time_relics:
+		tm.add(r)
+	for r in _battle_relics:
+		bm.add_relic(r)
+	for e in equipment_effects:
+		if e is RushRelicData:
+			rm.add_relic(e)
+		elif e is TimeRelicData:
+			tm.add(e)
+		elif e is BattleRelicData:
+			bm.add_relic(e)
+	rush_mods = rm
+	rush.mods = rm
+	time_mods = tm
+	omen.fate_rate_percent = tm.fate_rate_percent
+	battle_mods = bm
+	if battle != null:
+		var after := player_max_hp()
+		battle.player_max_hp = after
+		battle.player_hp = clampi(battle.player_hp + maxi(after - before, 0), 1, after)
+		_push_battle_mods()
 
 
 ## いまの最大 HP（基本 × RUSH レリックの % ＋ラン中の増加＋戦闘レリック）。戦闘をまたいで同じ式。
@@ -370,6 +431,7 @@ func set_guard_spin(on: bool) -> void:
 
 
 func add_time_relic(relic: TimeRelicData) -> void:
+	_time_relics.append(relic)
 	time_mods.add(relic)
 	omen.fate_rate_percent = time_mods.fate_rate_percent
 	_reversal_left += relic.reversal_charges
@@ -587,7 +649,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	var grades := []
 	for r in indices.size():
 		var a: Dictionary = _aims.get(r, {"grade": rules.aim_window_mk.size()})
-		effect_sum += rules.aim_effect(a.grade)
+		effect_sum += rules.aim_effect(a.grade) + (battle_mods.perfect_effect_add if a.grade == 0 else 0)
 		worst = maxi(worst, a.grade)
 		grades.append(a.grade)
 	var grade_percent := effect_sum / maxi(indices.size(), 1)

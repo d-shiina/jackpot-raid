@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/rush_relic_data.gd" id="R"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("R")
+id = &"eq_afterglow_board"
+second_wind_extra_spins = 2
+
+[resource]
+script = ExtResource("E")
+id = &"afterglow_board"
+display_name = "残光基板"
+description = "SECOND WIND の回転 +2。"
+slot_kind = &"core_board"
+rarity = &"rare"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([])
+upgrade_levels = PackedInt32Array()

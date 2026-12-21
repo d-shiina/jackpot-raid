@@ -10,6 +10,7 @@ var diagonal_line_percent: int = 100
 var role_power_bonus: Dictionary = {}
 var gem_bonus_add: int = 0
 var attack_bonus_percent: int = 0
+var perfect_effect_add: int = 0
 var max_hp_add: int = 0
 var start_block: int = 0
 var heal_after_battle: int = 0
@@ -36,6 +37,7 @@ func add_relic(r: BattleRelicData) -> void:
 		role_power_bonus[k] = int(role_power_bonus.get(k, 0)) + int(r.role_power_bonus[k])
 	gem_bonus_add += r.gem_bonus_add
 	attack_bonus_percent += r.attack_bonus_percent
+	perfect_effect_add += r.perfect_effect_add
 	max_hp_add += r.max_hp_add
 	start_block += r.start_block
 	heal_after_battle += r.heal_after_battle

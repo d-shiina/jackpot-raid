@@ -26,6 +26,8 @@ extends Resource
 @export var gem_bonus_add: int = 0
 ## 敵へのダメージに足す（%）。
 @export var attack_bonus_percent: int = 0
+## 目押しが PERFECT だったリールの効果に足す（%。通常役の効果の平均に入る）。
+@export var perfect_effect_add: int = 0
 
 @export_group("戦闘")
 ## 最大 HP に足す（そのぶん回復もする）。

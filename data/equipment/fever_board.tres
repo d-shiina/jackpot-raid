@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/rush_relic_data.gd" id="R"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("R")
+id = &"eq_fever_board"
+entry_stock = 1
+max_hp_percent = -10
+
+[resource]
+script = ExtResource("E")
+id = &"fever_board"
+display_name = "熱狂基板"
+description = "RUSH 突入時にストック +1。最大 HP -10%。"
+slot_kind = &"core_board"
+rarity = &"epic"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([])
+upgrade_levels = PackedInt32Array()

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_2"
+role_power_bonus = {
+&"bolt": 50
+}
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_3"
+perfect_effect_add = 20
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_5"
+spins_per_turn_add = 1
+
+[resource]
+script = ExtResource("S")
+id = &"thunder_legacy"
+display_name = "雷神の遺産"
+description = "雷と目押しのシリーズ。"
+bonus_counts = PackedInt32Array(2, 3, 5)
+bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
+bonus_texts = PackedStringArray("雷の効果 +50%", "PERFECT のリールの効果 +20%", "1 ターンの回転権 +1")
+material_id = &"thunder_core"
+boss_ids = Array[StringName]([&"scale_inquisitor"])

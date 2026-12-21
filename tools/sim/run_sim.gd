@@ -122,7 +122,7 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 		match r.kind:
 			&"gold", &"relic":
 				run.take_reward(i)
-			&"relic_choice":
+			&"relic_choice", &"equipment":
 				run.take_reward(i, 0)
 			&"reel":
 				var c := 0 if profile == &"random" else _reel_choice(r.choices)

@@ -43,6 +43,13 @@ var last_battle: Dictionary = {}
 ## ランの統計（リザルト用）。
 var stats: Dictionary = {}
 
+## 装備（ラン内）。付け替え・強化のたびに game.set_equipment_effects へ渡す。
+var loadout: Loadout
+var equipment_rules: EquipmentRules
+## ランをまたぐ所持品（永続）。表示側が読み書きして渡す。null なら永続の処理（素材・図鑑・持ち込み）をしない。
+var collection: Collection
+var _run_end_recorded: bool = false
+
 var _enemies: Array[EnemyData] = []
 var _events: Array[EventData] = []
 var _seen_events: Array[StringName] = []
@@ -53,6 +60,8 @@ func _init(p_rules: RunRules = null) -> void:
 	relic_catalog = RelicCatalog.load_default(rules)
 	_enemies.assign(_load_all("res://data/enemies/"))
 	_events.assign(_load_all("res://data/events/"))
+	equipment_rules = load("res://data/equipment_rules.tres")
+	loadout = Loadout.new(equipment_rules)
 
 
 static func _load_all(dir: String) -> Array:
@@ -70,7 +79,8 @@ static func _load_all(dir: String) -> Array:
 # ---------------------------------------------------------------- ラン
 
 ## 新しいラン。p_game を渡すと、そのスロットのラン状態（設定・フラグ・RUSH・リール・レリック）も初期化する。
-func start(p_seed: int = 0, p_game: SlotGame = null) -> void:
+## bring: 持ち込む永続装備の ID（collection に所持があるときだけ。空なら持ち込みなし）。
+func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") -> void:
 	if p_game != null:
 		game = p_game
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system() * 1000.0) % 2147483647
@@ -85,9 +95,35 @@ func start(p_seed: int = 0, p_game: SlotGame = null) -> void:
 	_seen_events.clear()
 	_pending_edit = {}
 	stats = {"battles": 0, "elites": 0, "bosses": 0, "dealt": 0, "taken": 0, "gold_earned": 0, "max_chain": 0, "max_hit": 0, "spins": 0}
+	_run_end_recorded = false
+	loadout.clear()
+	var starter := loadout.add_item(equipment_rules.starter_cabinet, &"starter")
+	if starter >= 0:
+		loadout.equip(starter, &"cabinet")
+	if bring != &"" and collection != null and int(collection.owned.get(bring, 0)) > 0:
+		var bi := loadout.add_item(bring, &"brought")
+		var be := loadout.catalog.get_item(bring)
+		if bi >= 0:
+			loadout.equip(bi, _free_slot(be.slot_kind))
 	max_hp = game.player_max_hp() if game != null else load("res://data/game_rules.tres").player_max_hp
 	hp = max_hp
+	_apply_equipment()
+	hp = max_hp
 	_start_act()
+
+
+## 持ち込みなしの見返り（7B.2 B）: レア以上の装備 no_bring_choices 択から 1 つを、最初の報酬として出す。
+## ラン開始直後（start のあと、最初のマスを選ぶ前）に呼ぶ。報酬画面から始まり、受け取るとマップへ。
+func offer_starting_equipment() -> void:
+	if screen != Screen.MAP or current_id >= 0:
+		return
+	var w := {}
+	for k in equipment_rules.rarity_weights:
+		if k in [&"rare", &"epic", &"legendary"]:
+			w[k] = equipment_rules.rarity_weights[k]
+	_rewards = [_equipment_choice_reward(equipment_rules.no_bring_choices, w, &"")]
+	screen = Screen.REWARD
+	changed.emit()
 
 
 func _start_act() -> void:
@@ -251,6 +287,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	if b.outcome != Battle.Outcome.WIN:
 		hp = 0
 		screen = Screen.RUN_LOST
+		_record_run_end()
 		changed.emit()
 		return {"ok": true, "outcome": b.outcome}
 	if game.battle_mods.heal_after_battle > 0:
@@ -273,8 +310,13 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
 			_rewards.append(_reel_reward())
+			if rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
+				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
 		&"boss":
 			_rewards.append(_relic_choice_reward())
+			var sid := _boss_set(enemy.id)
+			_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
+			_gain_material(sid)
 	last_battle["gold"] = g
 	screen = Screen.REWARD
 	changed.emit()
@@ -302,13 +344,16 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 			_gain_gold(int(r.amount))
 		&"relic":
 			_gain_relic(r.id)
-		&"relic_choice", &"reel":
+		&"relic_choice", &"reel", &"equipment":
 			var choices: Array = r.choices
 			if choice < 0 or choice >= choices.size():
 				return {"ok": false, "error": "選択肢を選んでいない"}
 			var c: Dictionary = choices[choice]
 			if r.kind == &"relic_choice":
 				_gain_relic(c.id)
+			elif r.kind == &"equipment":
+				_gain_equipment(c.id)
+				res["equipment"] = c.id
 			else:
 				_pending_edit = c.duplicate(true)
 				_pending_edit["source"] = &"battle_reward"
@@ -328,10 +373,14 @@ func skip_rewards() -> void:
 
 
 func _after_rewards() -> void:
+	if current_id < 0:
+		screen = Screen.MAP
+		return
 	var n := map.node(current_id)
 	if n.get("type", &"") == &"boss":
 		if act >= rules.acts:
 			screen = Screen.RUN_WON
+			_record_run_end()
 			return
 		act += 1
 		hp = mini(hp + (max_hp - hp) * rules.act_heal_percent / 100, max_hp)
@@ -443,6 +492,17 @@ func _make_shop() -> void:
 		o["kind_offer"] = o.kind
 		o["kind"] = &"reel"
 		_shop.append(o)
+	var eq_picked: Array = []
+	for i in equipment_rules.shop_count:
+		var eid := loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", &"", eq_picked)
+		if eid == &"":
+			break
+		eq_picked.append(eid)
+		var d := loadout.catalog.describe(eid)
+		d["kind"] = &"equipment"
+		d["price"] = _price(int(equipment_rules.price.get(d.rarity, 150)), pct)
+		d["sold"] = false
+		_shop.append(d)
 	_shop.append({"kind": &"heal", "label": "回復の霊薬", "description": "最大 HP の %d%% を回復" % rules.shop_heal_percent,
 		"price": _price(rules.shop_heal_price, pct), "sold": false})
 
@@ -476,6 +536,9 @@ func buy(index: int) -> Dictionary:
 			_gain_relic(it.id)
 		&"heal":
 			hp = mini(hp + max_hp * rules.shop_heal_percent / 100, max_hp)
+		&"equipment":
+			_gain_equipment(it.id)
+			res["equipment"] = it.id
 		&"reel":
 			_pending_edit = {"op": it.op, "arg": it.arg, "kind": it.kind_offer, "label": it.label, "description": it.description, "source": &"shop"}
 			res["reel_edit"] = _pending_edit.duplicate()
@@ -500,14 +563,25 @@ func rest_options() -> Array[Dictionary]:
 	return [
 		{"kind": &"heal", "label": "休む", "description": "最大 HP の %d%% を回復（%d）" % [rules.rest_heal_percent, max_hp * rules.rest_heal_percent / 100], "enabled": not _rest_done},
 		{"kind": &"upgrade", "label": "鍛える", "description": "コマを 1 つ強化（+25%）", "enabled": not _rest_done},
+		{"kind": &"forge", "label": "部位を鍛える", "description": "装備のスロットを 1 つ選んで、部位強化 +%d（無料）" % equipment_rules.rest_upgrade_levels,
+			"enabled": not _rest_done and equipment_rules.upgradable_slots.any(func(s: StringName) -> bool: return loadout.can_upgrade(s))},
 	]
 
 
-func rest(kind: StringName) -> Dictionary:
+## kind が forge のときは slot（強化するスロット）が要る。
+func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 	if screen != Screen.REST or _rest_done:
 		return {"ok": false, "error": "休憩はもう済んだ"}
 	var res := {"ok": true}
 	match kind:
+		&"forge":
+			if not loadout.can_upgrade(slot):
+				return {"ok": false, "error": "そのスロットは鍛えられない"}
+			for i in equipment_rules.rest_upgrade_levels:
+				if loadout.can_upgrade(slot):
+					loadout.upgrade(slot)
+			_apply_equipment()
+			res["level"] = loadout.upgrades[slot]
 		&"heal":
 			hp = mini(hp + max_hp * rules.rest_heal_percent / 100, max_hp)
 		&"upgrade":
@@ -567,6 +641,7 @@ func choose_event(index: int) -> Dictionary:
 	if hp <= 0:
 		hp = 0
 		screen = Screen.RUN_LOST
+		_record_run_end()
 	changed.emit()
 	return res
 
@@ -659,6 +734,150 @@ func cancel_reel_edit() -> void:
 	changed.emit()
 
 
+# ---------------------------------------------------------------- 装備
+
+## 装備の画面用の状態（Loadout.view()）。
+func equipment_view() -> Dictionary:
+	var v := loadout.view()
+	v["can_change"] = can_change_equipment()
+	v["can_buy_upgrade"] = screen == Screen.SHOP
+	return v
+
+
+## 付け替え・分解ができるか（戦闘の外だけ。U-102 推奨案）。
+func can_change_equipment() -> bool:
+	return screen != Screen.BATTLE and screen != Screen.RUN_WON and screen != Screen.RUN_LOST
+
+
+func equip(index: int, slot: StringName) -> Dictionary:
+	if not can_change_equipment():
+		return {"ok": false, "error": "いまは付け替えられない"}
+	var r := loadout.equip(index, slot)
+	if r.ok:
+		_apply_equipment()
+		changed.emit()
+	return r
+
+
+func unequip(slot: StringName) -> Dictionary:
+	if not can_change_equipment():
+		return {"ok": false, "error": "いまは外せない"}
+	if slot == &"cabinet":
+		return {"ok": false, "error": "筐体は外せない（付け替えはできる）"}
+	loadout.unequip(slot)
+	_apply_equipment()
+	changed.emit()
+	return {"ok": true}
+
+
+func discard_equipment(index: int) -> Dictionary:
+	if not can_change_equipment():
+		return {"ok": false, "error": "いまは分解できない"}
+	if index >= 0 and index < loadout.items.size() and loadout.items[index].origin == &"starter":
+		return {"ok": false, "error": "初期の筐体は分解できない"}
+	var r := loadout.discard(index)
+	if r.ok:
+		changed.emit()
+	return r
+
+
+## ショップで部位強化をゴールドで買う。
+func buy_upgrade(slot: StringName) -> Dictionary:
+	if screen != Screen.SHOP:
+		return {"ok": false, "error": "強化はショップか休憩で"}
+	var cost := loadout.upgrade_cost(slot)
+	if cost < 0:
+		return {"ok": false, "error": "これ以上強化できない"}
+	if gold < cost:
+		return {"ok": false, "error": "ゴールドが足りない"}
+	gold -= cost
+	loadout.upgrade(slot)
+	_apply_equipment()
+	changed.emit()
+	return {"ok": true, "level": loadout.upgrades[slot], "cost": cost}
+
+
+## 装備を手持ちに入れる。空いている合うスロットがあれば付ける（筐体は付け替えない）。
+func _gain_equipment(id: StringName) -> void:
+	var e := loadout.catalog.get_item(id)
+	if e == null:
+		return
+	var i := loadout.add_item(id, &"run")
+	if collection != null:
+		collection.see(id)
+	var slot := _free_slot(e.slot_kind)
+	if slot != &"" and loadout.equipped(slot) == null:
+		loadout.equip(i, slot)
+		_apply_equipment()
+
+
+## その部位で空いているスロット（無ければ最初のスロット）。
+func _free_slot(kind: StringName) -> StringName:
+	var first: StringName = &""
+	for s in equipment_rules.slots:
+		if equipment_rules.slot_kind_of(s) != kind:
+			continue
+		if first == &"":
+			first = s
+		if loadout.equipped(s) == null:
+			return s
+	return first
+
+
+func _apply_equipment() -> void:
+	if game == null:
+		return
+	game.set_equipment_effects(loadout.active_effects())
+	var after := game.player_max_hp()
+	if after > max_hp:
+		hp += after - max_hp
+	max_hp = after
+	hp = clampi(hp, 1, max_hp)
+
+
+func _equipment_choice_reward(n: int, weights: Dictionary, prefer_set: StringName) -> Dictionary:
+	var choices := []
+	var picked: Array = []
+	for i in n:
+		var id := loadout.catalog.pick(rng, weights, &"", prefer_set, picked)
+		if id == &"":
+			id = loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", prefer_set, picked)
+		if id == &"":
+			break
+		picked.append(id)
+		choices.append(loadout.catalog.describe(id))
+	var label := "装備を 1 つ選ぶ" if choices.size() > 1 else "装備"
+	return {"kind": &"equipment", "label": label, "description": "", "choices": choices, "taken": false}
+
+
+func _boss_set(enemy_id: StringName) -> StringName:
+	for sid in loadout.catalog.sets:
+		if (loadout.catalog.sets[sid] as EquipmentSetData).boss_ids.has(enemy_id):
+			return sid
+	return &""
+
+
+func _gain_material(set_id: StringName) -> void:
+	if collection == null:
+		return
+	var mat := equipment_rules.default_material
+	if set_id != &"":
+		mat = (loadout.catalog.sets[set_id] as EquipmentSetData).material_id
+	collection.add_material(mat, equipment_rules.boss_material)
+	last_battle["material"] = mat
+
+
+func _record_run_end() -> void:
+	if collection == null or _run_end_recorded:
+		return
+	_run_end_recorded = true
+	collection.runs += 1
+	if screen == Screen.RUN_WON:
+		collection.clears += 1
+	for it in loadout.items:
+		collection.see(it.id)
+
+
 # ---------------------------------------------------------------- レリック・ゴールド
 
 func relics() -> Array[Dictionary]:
@@ -710,7 +929,7 @@ func to_dict() -> Dictionary:
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
-		"slot": _slot_dict(),
+		"slot": _slot_dict(), "loadout": loadout.to_dict(),
 	}
 
 
@@ -774,6 +993,10 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	else:
 		for id in d.relics:
 			r.relic_ids.append(StringName(id))
+	if d.has("loadout"):
+		r.loadout.load_dict(d.loadout)
+	if p_game != null:
+		p_game.set_equipment_effects(r.loadout.active_effects())
 	r.max_hp = int(d.max_hp)
 	r.hp = int(d.hp)
 	r.screen = int(d.screen) as Screen

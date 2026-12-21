@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_golden_lever"
+gold_percent = 25
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_golden_lever_up1"
+gold_percent = 10
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_golden_lever_up2"
+shop_price_percent = -10
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_golden_lever_up3"
+gold_percent = 15
+
+[resource]
+script = ExtResource("E")
+id = &"golden_lever"
+display_name = "黄金のレバー"
+description = "戦闘で得るゴールド +25%。"
+slot_kind = &"lever"
+rarity = &"uncommon"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
+upgrade_levels = PackedInt32Array(1, 2, 3)
