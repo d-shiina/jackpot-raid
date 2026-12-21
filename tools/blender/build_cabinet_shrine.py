@@ -41,16 +41,19 @@ DRUM_KOMA = 11
 REEL_R = WIN_H / 3.0 * DRUM_KOMA / (2.0 * math.pi)
 Y_SHIFT = -(FRAME_FRONT_Y * SCALE + REEL_FRONT_INSET + REEL_R)   # リール軸を y=0 にするための移動量
 
-BUTTON_SIZE = 0.30           # ボタンの直径
+BUTTON_SIZE = 0.33           # ボタンの直径
 BUTTON_Y = -0.17             # ボタンを置く位置（祠のモデル基準の y）
 BUTTON_CAP_R = 0.37          # ボタンのモデル（幅 1.0）で、これより内側かつ下の高さより上を水晶とみなす
 BUTTON_CAP_Z = 0.10
-LEVER_HEIGHT = 0.78          # レバーの高さ
-LEVER_X = 0.86               # レバーの位置（操作台の右端に立てる。操作中の画面に収めるため）
-LEVER_Y = -0.19              # 祠のモデル基準の y
+# レバー（2026-12-21 の人間の指示: 右側面に取り付け、台座は固定、支柱と玉だけが左右方向の軸で回る）
+LEVER_MOUNT = (0.10, 0.36)   # 取り付け位置（祠のモデル基準の y, z）。右側面
+LEVER_SIDE_X = 0.455         # その位置での右側面の x（祠のモデル基準）。台座を少しめり込ませて密着させる
+LEVER_BASE_SIZE = 0.34       # 台座の直径
+LEVER_ARM_SCALE = 0.80       # 支柱の大きさ（Tripo のレバーの高さ 1.0 に対する倍率）
+LEVER_ARM_GAP = 0.075        # 台座の表面から支柱の中心までの距離（支柱は筐体の外側）
+LEVER_KNOB_R = 0.095         # 玉の半径
 LEVER_BASE_TOP = 0.235       # レバーのモデル（高さ 1.0）で、台座と軸の境目
-LEVER_KNOB_BOTTOM = 0.925    # 軸と玉の境目
-
+LEVER_KNOB_BOTTOM = 0.925    # 軸と元の玉の境目（元の玉は使わず、宝石の球に置き換える）
 
 def to_world(y, z):
     return (y * SCALE + Y_SHIFT, z * SCALE)
@@ -138,6 +141,24 @@ def build_body():
     transform(body, SCALE, (0.0, Y_SHIFT, 0.0))
 
 
+def build_back_housing():
+    """リールの円筒は祠の奥行きより大きく、背面から飛び出す。石の箱で覆う（正面からは見えない）。"""
+    y0 = 0.30 * SCALE + Y_SHIFT
+    y1 = REEL_R + 0.06
+    z0 = 0.20 * SCALE
+    z1 = (WIN_Z[0] + WIN_Z[1]) / 2 * SCALE + REEL_R + 0.06
+    half_w = WIN_X * SCALE + 0.10
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, (y0 + y1) / 2, (z0 + z1) / 2))
+    box = bpy.context.object
+    box.scale = (half_w * 2, y1 - y0, z1 - z0)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bev = box.modifiers.new("b", "BEVEL")
+    bev.width = 0.06
+    bev.segments = 2
+    bpy.ops.object.modifier_apply(modifier="b")
+    base.finish(box, "Back_Housing", base.STONE(), smooth=False)
+
+
 def build_buttons():
     src = import_mesh("button_tripo.glb", "_button", "TripoButton")
     cap_src = split(src, "_cap", lambda c: math.hypot(c.x, c.y) < BUTTON_CAP_R and c.z > BUTTON_CAP_Z)
@@ -150,7 +171,7 @@ def build_buttons():
     for i, x in enumerate((-pitch, 0.0, pitch)):
         b = copy_object(src, "Button_Base_%d" % i)
         cap = copy_object(cap_src, "Button_Cap_%d" % i)
-        b.location = (x, y, deck_z(y) - 0.012)
+        b.location = (x, y, deck_z(y) + 0.018)   # 台座の縁が板の上に出る高さ
         b.rotation_euler = (tilt, 0, 0)
         cap.parent = b
         cap.location = (0, 0, 0)
@@ -161,23 +182,37 @@ def build_buttons():
 def build_lever():
     lever = import_mesh("lever_tripo.glb", "Lever_Base", "TripoLever")
     arm = split(lever, "Lever_Arm", lambda c: c.z > LEVER_BASE_TOP)
-    knob = split(arm, "Lever_Knob", lambda c: c.z > LEVER_KNOB_BOTTOM)
-    ly = LEVER_Y * SCALE + Y_SHIFT
-    pos = (LEVER_X, ly, deck_z(ly) - 0.035)
-    for o in (lever, arm, knob):
-        transform(o, LEVER_HEIGHT, pos)
-    pivot = Vector((pos[0], pos[1], pos[2] + LEVER_BASE_TOP * LEVER_HEIGHT))
-    knob_center = Vector((pos[0], pos[1], pos[2] + (LEVER_KNOB_BOTTOM + 1.0) / 2.0 * LEVER_HEIGHT))
+    old_knob = split(arm, "_old_knob", lambda c: c.z > LEVER_KNOB_BOTTOM)
+    bpy.data.objects.remove(old_knob)
+    my, mz = to_world(*LEVER_MOUNT)
+    side_x = LEVER_SIDE_X * SCALE
+    # 台座: 円形の台座を 90 度倒して右側面に密着させる（上面が +X を向く）
+    base_scale = LEVER_BASE_SIZE / 0.71
+    thickness = LEVER_BASE_TOP * base_scale
+    transform(lever, base_scale, (side_x, my, mz), rot=(0, math.radians(90), 0))
+    # 支柱: 根元（境目）が回転中心 = 台座の中心（y, z）に来るように置く
+    pivot = Vector((side_x + thickness + LEVER_ARM_GAP, my, mz))
+    transform(arm, LEVER_ARM_SCALE, (pivot.x, pivot.y, pivot.z - LEVER_BASE_TOP * LEVER_ARM_SCALE))
     set_origin(arm, pivot)
-    set_origin(knob, knob_center)
+    # 軸受け: 台座と支柱をつなぐ短い軸（台座側に固定）
+    axle = base.cylinder("_axle", 0.05, LEVER_ARM_GAP + 0.07, base.BRASS(),
+                         loc=(side_x + thickness + (LEVER_ARM_GAP + 0.07) / 2 - 0.01, my, mz), rot=(0, math.radians(90), 0), verts=24)
+    axle.name = "Lever_Axle"
+    axle.data.name = "Lever_Axle"
+    # 玉: 宝石状の球（面を残した球）
+    top = pivot.z + (LEVER_KNOB_BOTTOM - LEVER_BASE_TOP) * LEVER_ARM_SCALE
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=LEVER_KNOB_R, location=(pivot.x, pivot.y, top + LEVER_KNOB_R * 0.6))
+    knob = base.finish(bpy.context.object, "Lever_Knob", base.GEM_TEAL(), smooth=False)
     knob.parent = arm
-    knob.location = knob_center - pivot
-
+    knob.location = Vector((pivot.x, pivot.y, top + LEVER_KNOB_R * 0.6)) - pivot
+    print("lever: pivot=(%.3f, %.3f, %.3f) arm_len=%.3f base_x=%.3f..%.3f" % (
+        pivot.x, pivot.y, pivot.z, top - pivot.z, side_x, side_x + thickness))
 
 def main():
     base.reset()
     base._mats.clear()
     build_body()
+    build_back_housing()
     build_buttons()
     build_lever()
     bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format="GLB", export_apply=True, export_yup=True,
