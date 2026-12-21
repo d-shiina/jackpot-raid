@@ -18,6 +18,7 @@ var rng: RngService
 var hud: BattleHud
 var win_fx: WinFx
 var barrier: BarrierOverlay
+var equip_vfx: EquipVfx
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
@@ -71,6 +72,9 @@ func _ready() -> void:
 	layer.add_child(_flag_label)
 	barrier = BarrierOverlay.new()
 	layer.add_child(barrier)
+	equip_vfx = EquipVfx.new()
+	stage.add_child(equip_vfx)
+	equip_vfx.setup(stage.cabinet)
 	hud.sync(game.battle)
 	if play_intro:
 		_play_intro()
@@ -80,6 +84,7 @@ func _process(_delta: float) -> void:
 	if _flag_label.visible:
 		_flag_label.text = "内部状態　大当たりフラグ：%s　シード：%d　（F3：次ゲームで成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				"成立中" if game.jackpot_flag else "なし", rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
+		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒）" % equip_vfx.describe()
 
 
 func _input(event: InputEvent) -> void:
@@ -124,6 +129,15 @@ func _debug_key(code: Key) -> void:
 		_play_enemy_turn([{"type": &"damage_player", "amount": 0, "blocked": 12, "self": false}], false)
 	elif code == KEY_F8:
 		_play_enemy_turn([{"type": &"damage_player", "amount": 5, "blocked": 7, "self": false}], false)
+	elif code == KEY_U:
+		# 強化 +0 → +1 → +2 → +3
+		equip_vfx.set_level((equip_vfx.level + 1) % 4)
+	elif code == KEY_I:
+		var ids := equip_vfx.element_ids()
+		equip_vfx.set_element(ids[(ids.find(equip_vfx.element) + 1) % ids.size()])
+	elif code == KEY_O:
+		# なし → エンチャント覚醒 → 真覚醒
+		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
 
 
 ## 戦闘開始の登場演出。フィールド全体と敵の全身を見せてから、操作の構図へ移る。レバーを引けば飛ばせる。

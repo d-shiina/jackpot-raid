@@ -78,5 +78,21 @@ func _run(main: Node) -> void:
 	boss.play_down()
 	await _wait(2.5)
 	await _shot("boss_6_down")
+	# 装備の発光（強化・覚醒・系統）
+	boss.reset_pose()
+	cam.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
+	var vfx: EquipVfx = main.equip_vfx
+	for lv in [1, 2, 3]:
+		vfx.set_level(lv)
+		await _wait(0.4)
+		await _shot("equip_%d_plus%d" % [lv, lv])
+	vfx.set_awaken(EquipVfx.Awaken.ENCHANT)
+	for el: StringName in [&"thunder", &"flame", &"frost", &"blood", &"spirit", &"time", &"guard", &"gold"]:
+		vfx.set_element(el)
+		await _wait(0.4)
+		await _shot("equip_4_enchant_%s" % el)
+	vfx.set_awaken(EquipVfx.Awaken.TRUE)
+	await _wait(0.6)
+	await _shot("equip_5_true_awaken_gold")
 	print("done")
 	get_tree().quit(0)
