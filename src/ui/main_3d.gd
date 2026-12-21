@@ -81,6 +81,7 @@ func _restart() -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
 	game.start_battle()
+	hud.clear_log()
 	stage.cabinet.line_overlay.clear()
 	for v in stage.cabinet.reel_views:
 		v.clear_highlights()
@@ -119,5 +120,5 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	for e: Dictionary in result.enemy_events:
 		if e.type == &"damage_player" and e.amount > 0:
 			stage.flash.flash(Color(0.9, 0.25, 0.2), 0.22, 0.3)
-	hud.show_result(result)
+	hud.show_result(result, game.battle.turn)
 	hud.sync(game.battle)

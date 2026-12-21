@@ -9,6 +9,9 @@ const PORTRAIT := "res://assets/art/portraits/player_01.png"
 const INK := Color(0.23, 0.18, 0.14)
 const IVORY := Color(0.97, 0.94, 0.86, 0.92)
 const GOLD := Color(0.72, 0.58, 0.30)
+## 戦闘ログの幅と、残しておくターン数。
+const LOG_WIDTH := 440.0
+const LOG_KEEP := 3
 const SYMBOL_NAMES := {
 	&"sword": "剣", &"shield": "盾", &"heart": "ハート", &"bolt": "雷", &"skull": "ドクロ",
 	&"gem": "宝石", &"seven": "赤7", &"wild": "ワイルド",
@@ -21,8 +24,7 @@ var _intent: Label
 var _player_bar: ProgressBar
 var _player_text: Label
 var _status: Label
-var _message: Label
-var _message_tween: Tween
+var _log_box: VBoxContainer
 var _over: PanelContainer
 var _over_title: Label
 var _over_sub: Label
@@ -80,17 +82,24 @@ func _ready() -> void:
 	bv.add_child(_player_bar)
 	_status = _label("", 20)
 	bv.add_child(_status)
-	# ---- ターンの結果（中央やや上） ----
-	_message = _label("", 34)
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.position.y = 150
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
-	_message.add_theme_color_override("font_outline_color", Color(0.20, 0.14, 0.10))
-	_message.add_theme_constant_override("outline_size", 10)
-	_message.modulate.a = 0.0
-	add_child(_message)
+	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
+	var log_panel := _panel()
+	log_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	log_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	log_panel.position.x = -24
+	log_panel.custom_minimum_size = Vector2(LOG_WIDTH, 0)
+	add_child(log_panel)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 8)
+	log_panel.add_child(lv)
+	var log_title := _label("戦闘ログ", 20)
+	log_title.add_theme_color_override("font_color", GOLD.darkened(0.25))
+	lv.add_child(log_title)
+	_log_box = VBoxContainer.new()
+	_log_box.add_theme_constant_override("separation", 10)
+	lv.add_child(_log_box)
+	_add_log_entry("", PackedStringArray(["レバーを引いて始めよう"]))
 	_grade_layer = Control.new()
 	_grade_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_grade_layer)
@@ -146,8 +155,8 @@ func sync(battle: Battle) -> void:
 		_: _over.visible = false
 
 
-## ターンの結果を1〜2行の文にして出す。
-func show_result(result: Dictionary) -> void:
+## ターンの結果を数行の文にして、右側の戦闘ログへ足す。
+func show_result(result: Dictionary, turn: int) -> void:
 	var lines := PackedStringArray()
 	var wins: Array = result.wins
 	if wins.is_empty():
@@ -189,13 +198,45 @@ func show_result(result: Dictionary) -> void:
 				lines.append("敵の攻撃：%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.blocked > 0 else ""])
 			&"enemy_block":
 				lines.append("敵は守りを固めた")
-	_message.text = "\n".join(lines)
-	if _message_tween:
-		_message_tween.kill()
-	_message.modulate.a = 1.0
-	_message_tween = create_tween()
-	_message_tween.tween_interval(2.6)
-	_message_tween.tween_property(_message, "modulate:a", 0.0, 0.6)
+	_add_log_entry("ターン %d" % turn, lines)
+
+
+## 戦闘ログを空にする（やり直したとき）。
+func clear_log() -> void:
+	for c in _log_box.get_children():
+		_log_box.remove_child(c)
+		c.queue_free()
+	_add_log_entry("", PackedStringArray(["レバーを引いて始めよう"]))
+
+
+func _add_log_entry(head: String, lines: PackedStringArray) -> void:
+	# 最初の案内は、最初の結果が出たら消す
+	for c in _log_box.get_children():
+		if c.has_meta("hint"):
+			_log_box.remove_child(c)
+			c.queue_free()
+	var entry := VBoxContainer.new()
+	entry.add_theme_constant_override("separation", 2)
+	if head == "":
+		entry.set_meta("hint", true)
+	else:
+		var h := _label(head, 18)
+		h.add_theme_color_override("font_color", GOLD.darkened(0.25))
+		entry.add_child(h)
+	for line in lines:
+		var l := _label(line, 20)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = LOG_WIDTH - 28.0
+		entry.add_child(l)
+	_log_box.add_child(entry)
+	while _log_box.get_child_count() > LOG_KEEP:
+		var old := _log_box.get_child(0)
+		_log_box.remove_child(old)
+		old.queue_free()
+	# 古いターンは薄くする
+	var n := _log_box.get_child_count()
+	for i in n:
+		(_log_box.get_child(i) as Control).modulate.a = 1.0 if i == n - 1 else 0.55
 
 
 ## リールの上に目押しの評価を出す。at は画面座標。

@@ -20,6 +20,12 @@ var motes: GPUParticles3D
 ## ディーラーの絵（2D の板。後で 3D モデルに差し替えられるよう独立したノード）。
 var dealer: MeshInstance3D
 
+## 構図の調整値（見た目だけ）。カメラを変えたらここも合わせる。
+var dealer_size := 5.6
+var dealer_position := Vector3(0.0, 2.68, -1.6)
+var mid_size := Vector2(15.6, 8.8)
+var mid_position := Vector3(0.0, 2.1, -6.5)
+
 var _time := 0.0
 var _light_level := 1.0
 var _circle_energy := 0.0
@@ -34,14 +40,15 @@ func _ready() -> void:
 	# 遠景（雲海と遺跡）
 	_far_mat = _picture(FAR_TEX, Vector2(96.0, 54.0), Vector3(0.0, 9.0, -44.0), false)
 	# 中景（手前の柱と蔦の額縁）
-	_mid_mat = _picture(MID_TEX, Vector2(21.3, 12.0), Vector3(0.0, 4.3, -6.5), true)
-	# ディーラー
-	_dealer_mat = _picture(DEALER_TEX, Vector2(3.5, 3.5), Vector3(0.0, 2.32, -1.9), true)
+	# 画面の左右の端に柱と蔦が来る大きさにする（カメラの画角に合わせた値）
+	_mid_mat = _picture(MID_TEX, mid_size, mid_position, true)
+	# ディーラー（ボス）。筐体の向こうで両腕を広げ、顔・肩・両腕が筐体の上に見える大きさと高さ
+	_dealer_mat = _picture(DEALER_TEX, Vector2(dealer_size, dealer_size), dealer_position, true)
 	if _dealer_mat:
 		dealer = get_child(get_child_count() - 1)
 		_dealer_base_y = dealer.position.y
 	# 魔法陣（ふだんは見えない。演出で空に浮かび上がる）
-	_circle_mat = _picture(CIRCLE_TEX, Vector2(7.0, 7.0), Vector3(0.0, 3.6, -2.4), true)
+	_circle_mat = _picture(CIRCLE_TEX, Vector2(7.0, 7.0), Vector3(0.0, 4.0, -2.4), true)
 	if _circle_mat:
 		_circle_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_circle_mat.albedo_color = Color(0, 0, 0, 1)
@@ -132,10 +139,7 @@ func _build_ground() -> void:
 	stone.set_shader_parameter("tex_tint", Color(0.78, 0.80, 0.82))
 	# 石畳の台地
 	_box(Vector3(11.0, 0.5, 8.0), Vector3(0.0, -0.15, 0.2), stone)
-	# 崩れた低い壁
-	_box(Vector3(1.6, 0.55, 0.5), Vector3(-3.3, 0.36, -2.6), stone)
-	_box(Vector3(0.9, 0.32, 0.5), Vector3(-2.0, 0.25, -2.9), stone)
-	_box(Vector3(2.0, 0.42, 0.5), Vector3(3.2, 0.30, -2.7), stone)
+	# 単純な石のブロック（崩れた低い壁）は人間の指示で撤去（2026-12-21）。左右は中景の柱と蔦で締める。
 
 
 func _build_motes() -> void:
