@@ -1,0 +1,873 @@
+"""JACKPOT RAID の効果音の設計図。1 関数 = 1 音源。
+
+音の高さは D（レ）を主音にそろえる。停止音・先告知・確定音・RUSH の和音がすべて
+同じ調に乗るので、続けて鳴っても濁らず「音が完成していく」ように聞こえる。
+
+@sound の引数:
+  id       ゲームから鳴らす音 ID（ファイル名）
+  cat      分類（サウンドテストの見出し、正規化の目標値）
+  bus      Godot の Audio Bus
+  desc     説明（サウンドテストに表示）
+  group    同じ用途の候補をまとめる名前（A/B 比較・採用の単位）
+  loop     ループ音源か
+  markers  演出と合わせる時刻 [(秒, 名前)]（サウンドテストの「VFX 同期」で使う）
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from dsp import (SR, Mix, lay, adsr, bell, bp, click, decay, delay, fade, fit, fm, glass, glide, hp, lp,
+                 metal, n_of, noise, noise_burst, note, pan, ramp, resonator, reverb, reverse, saturate,
+                 saw, semi, silence_gap, sine, sparkle, square, st, sub, sweep, sweep_lp_fast, thump,
+                 triangle, tvec, vibrato, widen, additive)
+
+REGISTRY: list[dict] = []
+
+
+def sound(id, cat, bus, desc, group=None, loop=False, markers=None, default=False):
+    def deco(fn):
+        REGISTRY.append(dict(id=id, cat=cat, bus=bus, desc=desc, group=group or id, loop=loop,
+                             markers=markers or [], default=default, fn=fn))
+        return fn
+    return deco
+
+
+# 主な音高（D を主音に）
+D4, Fs4, A4 = note("D4"), note("F#4"), note("A4")
+D5, E5, Fs5, G5, A5, B5 = note("D5"), note("E5"), note("F#5"), note("G5"), note("A5"), note("B5")
+D6, E6, Fs6, G6, A6, B6 = note("D6"), note("E6"), note("F#6"), note("G6"), note("A6"), note("B6")
+D7 = note("D7")
+D3, A3, D2, A2 = note("D3"), note("A3"), note("D2"), note("A2")
+
+
+# ================================================================ 共通の部品
+
+def blip(f, sec, kind="fm", bright=1.0, chirp=0.0, seed=0):
+    """電子音の 1 音。chirp は鳴り始めのしゃくり上げ（半音）。"""
+    t = tvec(sec)
+    fr = f * 2.0 ** (-chirp * np.exp(-t / 0.012) / 12.0)
+    if kind == "fm":
+        idx = 1.2 * bright * np.exp(-t / 0.05) + 0.35 * bright
+        x = fm(fr, 2.0, idx) * 0.8 + 0.25 * sine(fr * 2)
+    elif kind == "square":
+        x = lp(square(fr, width=0.35), min(float(np.mean(f)) * 6 * bright, 14000)) * 0.6 + 0.4 * sine(fr)
+    elif kind == "metalfm":
+        idx = 2.4 * bright * np.exp(-t / 0.04) + 0.5
+        x = fm(fr, 1.414, idx)
+    else:
+        x = triangle(fr) * 0.7 + 0.3 * sine(fr * 2)
+    return x
+
+
+def pad(freqs, sec, a=0.05, r=0.4, voices=3, cutoff=3500, seed=0, kind="saw"):
+    """持続する和音（デチューンしたノコギリ波＋ローパス）。"""
+    out = np.zeros(n_of(sec))
+    for k, f in enumerate(freqs):
+        for v in range(voices):
+            det = 2 ** (((v - (voices - 1) / 2) * 0.12) / 12)
+            if kind == "saw":
+                out += saw(np.full(n_of(sec), f * det), seed=seed + k * 7 + v) / voices
+            else:
+                out += triangle(np.full(n_of(sec), f * det)) / voices
+    out = lp(out, cutoff, 2)
+    return out * adsr(sec, a, 0.1, 0.8, r) / max(1, len(freqs)) ** 0.5
+
+
+def choir(freqs, sec, vowel="a", a=0.12, r=0.5, seed=0):
+    """合唱風（ノコギリ波をフォルマントで通す）。"""
+    forms = {"a": [(800, 1.0), (1150, 0.6), (2900, 0.25)], "o": [(450, 1.0), (800, 0.5), (2830, 0.15)],
+             "i": [(300, 0.7), (2300, 0.6), (3000, 0.3)]}[vowel]
+    src = np.zeros(n_of(sec))
+    for k, f in enumerate(freqs):
+        for v in range(4):
+            det = 2 ** ((v - 1.5) * 0.08 / 12)
+            fv = vibrato(np.full(n_of(sec), f * det), 5.0 + v * 0.3, 0.12, start=0.05)
+            src += saw(fv, seed=seed + 13 * k + v)
+    out = np.zeros_like(src)
+    for fc, g in forms:
+        out += g * resonator(src, fc, 4.0)
+    out = lp(out, 5000)
+    return out * adsr(sec, a, 0.2, 0.85, r) / (len(freqs) * 4)
+
+
+def stone_hit(sec=0.15, f_hi=220, f_lo=110, tau=0.04, seed=0, grit=0.6):
+    """石同士がぶつかる低い打撃（ピッチが落ちる胴鳴り＋砂粒のようなノイズ）。"""
+    body = thump(sec, f_hi, f_lo, tau, drop=0.015)
+    crunch = noise_burst(sec, 300, 2500, tau * 0.5, seed=seed) * grit
+    wood = resonator(noise(sec, seed + 1) * decay(sec, 0.004, 0), f_hi * 2.1, 12) * 0.15
+    return body + crunch + wood
+
+
+def whoosh(sec, f0, f1, seed=0, curve=1.0, q_lo=0.6):
+    """風切り（カットオフが動くノイズ）。"""
+    nz = noise(sec, seed, "pink")
+    x = sweep_lp_fast(nz, f0, f1, curve)
+    return hp(x, 120) * q_lo
+
+
+def riser(sec, f0, f1, seed=0):
+    """上昇するノイズと音程（たまっていく感じ）。"""
+    nz = sweep_lp_fast(noise(sec, seed), f0, f1, 1.6) * ramp(sec, 0.1, 1.0, 2.0)
+    tone = fm(sweep(f0 * 0.25, f1 * 0.25, sec, 1.6), 2.01, 1.5) * ramp(sec, 0.0, 0.6, 2.0)
+    return hp(nz, 200) * 0.7 + tone * 0.3
+
+
+def reverse_swell(sec, f=None, seed=0, bright=6000):
+    """逆再生風の吸い込み音（残響つきの音を反転して、最後に向かって大きくなる）。"""
+    src = noise_burst(0.05, 400, bright, 0.02, seed)
+    if f is not None:
+        src = src * 0.4 + bell(f, 0.05, 0.03, seed=seed)
+    w = reverb(src, 1.0, decay_s=sec, damp_hz=bright, seed=seed + 50, predelay=0.0)
+    w = w[: n_of(sec)]
+    w = np.concatenate([w, np.zeros((max(0, n_of(sec) - len(w)), 2))])
+    return reverse(w) * ramp(sec, 0.0, 1.0, 1.5)[:, None]
+
+
+def wings(sec, seed=0, flaps=2):
+    """黄金の翼が開く音（左右に広がる羽ばたき状の風＋高い煌めき）。"""
+    t = tvec(sec)
+    env = np.zeros_like(t)
+    for k in range(flaps):
+        c = 0.06 + k * sec / (flaps + 0.5)
+        env += np.exp(-((t - c) / 0.07) ** 2) * (1.0 - 0.25 * k)
+    env += 0.3 * np.exp(-t / (sec * 0.5)) * np.clip(t / 0.05, 0, 1)
+    l = bp(noise(sec, seed, "pink"), 700, 7000) * env
+    r = bp(noise(sec, seed + 1, "pink"), 700, 7000) * env
+    spread = np.clip(t / (sec * 0.5), 0, 1)
+    out = np.stack([l * (1 - 0.3 * spread) + r * 0.3 * (1 - spread), r * (1 - 0.3 * spread) + l * 0.3 * (1 - spread)], 1)
+    out += sparkle(sec, 60, 3000, 8000, seed=seed + 5, tau=0.05, env=env / (env.max() + 1e-9)) * 0.3
+    return out
+
+
+def gem(f=None, sec=0.6, seed=0):
+    """宝石が光る音（ガラスの鳴り＋微細な煌めき）。"""
+    f = f or A6
+    g = glass(f, sec, 0.35, seed=seed) + 0.5 * glass(f * 1.5, sec, 0.25, seed=seed + 1)
+    return st(g) + sparkle(sec, 40, 4000, 9000, seed=seed + 2, tau=0.04) * 0.25
+
+
+# ================================================================ 2. 通常操作音
+
+@sound("lever_on", "通常操作", "Mechanical", "レバーON。ガコンという噛み合い＋80〜150Hz の重み＋魔力の短い始動音")
+def lever_on():
+    m = Mix(0.24)
+    m.add(0.000, stone_hit(0.18, 150, 82, 0.05, seed=1, grit=0.35), 1.0)
+    m.add(0.000, click(0.012, 2, 900, 5000), 0.7)
+    m.add(0.034, click(0.010, 3, 2000, 9000), 0.45)                  # 歯車が噛む 2 段目
+    m.add(0.034, metal(640, 0.12, 0.05, seed=4), 0.25, -0.2)
+    m.add(0.034, metal(1420, 0.08, 0.03, seed=5), 0.18, 0.25)
+    f = sweep(520, 1760, 0.13, 0.6)
+    spark = fm(f, 2.0, 1.2) * adsr(0.13, 0.01, 0.04, 0.6, 0.06) * 0.22
+    m.add(0.07, spark, 1.0, 0.1)
+    return reverb(m.out(), 0.18, 0.3, 6000)
+
+
+def _reel_layer(sec, rate_hz, pan_pos, seed, rev_hz):
+    """リール 1 本分の回転音（石の円筒のゴロゴロ＋絵柄が通るカチカチ＋モーターのうなり）。"""
+    t = tvec(sec)
+    rumble = lp(noise(sec, seed, "brown"), 260) * (0.8 + 0.2 * np.sin(2 * np.pi * rev_hz * t))
+    tick_env = (0.5 + 0.5 * np.cos(2 * np.pi * rate_hz * t)) ** 12
+    grit = bp(noise(sec, seed + 1), 1300, 3800) * tick_env * 0.35
+    whirr = bp(noise(sec, seed + 2, "pink"), 400, 1200) * 0.25 * (0.85 + 0.15 * np.sin(2 * np.pi * rev_hz * 2 * t))
+    hum = lp(saw(np.full(len(t), 55.0 * (1 + 0.02 * seed % 3)), seed=seed), 400) * 0.08
+    return pan(rumble * 0.9 + grit + whirr + hum, pan_pos)
+
+
+def _reel_loop(count):
+    sec, xf = 1.0, 0.25
+    total = sec + xf
+    out = np.zeros((n_of(total), 2))
+    layers = [(16.0, -0.55, 11, 2.0), (17.0, 0.0, 21, 3.0), (18.0, 0.55, 31, 2.0)][3 - count:]
+    for rate, p, seed, rev in layers:
+        out += _reel_layer(total, rate, p, seed, rev)
+    # 継ぎ目処理: 末尾 xf 秒を先頭に等パワーでクロスフェードして、ちょうど sec 秒にする
+    n, nx = n_of(sec), n_of(xf)
+    head, tail = out[:nx].copy(), out[n:n + nx]
+    w = np.linspace(0, np.pi / 2, nx)[:, None]
+    loop = out[:n].copy()
+    loop[:nx] = head * np.sin(w) + tail * np.cos(w)
+    return loop * (0.85 ** (3 - count))
+
+
+@sound("reel_spin_3", "通常操作", "Reel", "リール回転（3 本）。1 秒のループ。pitch_scale で回転速度と音程が連動", group="reel_spin", loop=True)
+def reel_spin_3():
+    return _reel_loop(3)
+
+
+@sound("reel_spin_2", "通常操作", "Reel", "リール回転（残り 2 本）。第一停止後に切り替える", group="reel_spin", loop=True)
+def reel_spin_2():
+    return _reel_loop(2)
+
+
+@sound("reel_spin_1", "通常操作", "Reel", "リール回転（残り 1 本）。第二停止後に切り替える", group="reel_spin", loop=True)
+def reel_spin_1():
+    return _reel_loop(1)
+
+
+@sound("reel_start", "通常操作", "Reel", "リールが回り始める立ち上がり（加速する回転音）")
+def reel_start():
+    sec = 0.4
+    t = tvec(sec)
+    rate = 4 + 14 * np.clip(t / 0.3, 0, 1) ** 0.7
+    ph = np.cumsum(rate) / SR
+    ticks = (0.5 + 0.5 * np.cos(2 * np.pi * ph)) ** 10
+    x = bp(noise(sec, 7), 1000, 3500) * ticks * 0.5 + lp(noise(sec, 8, "brown"), 300) * ramp(sec, 0.3, 1.0)
+    x += fm(sweep(90, 260, sec, 0.6), 1.0, 0.8) * 0.15
+    return fade(st(x) * adsr(sec, 0.02, 0.1, 0.8, 0.12)[:, None])
+
+
+@sound("reel_stop_1", "通常操作", "Reel", "第一停止。短く硬い金属クリック（D6 の小さな鳴り）", group="reel_stop")
+def reel_stop_1():
+    m = Mix(0.18)
+    m.add(0, click(0.010, 21, 2200, 9000), 0.9, -0.45)
+    m.add(0, stone_hit(0.12, 260, 150, 0.022, seed=22, grit=0.3), 0.55, -0.45)
+    m.add(0.002, metal(D6, 0.16, 0.035, seed=23), 0.22, -0.45)
+    return reverb(m.out(), 0.08, 0.25, 7000)
+
+
+@sound("reel_stop_2", "通常操作", "Reel", "第二停止。第一停止より高い（A6）。金属の共鳴を少し足す", group="reel_stop")
+def reel_stop_2():
+    m = Mix(0.26)
+    m.add(0, click(0.010, 31, 2600, 10000), 0.85)
+    m.add(0, stone_hit(0.13, 290, 160, 0.022, seed=32, grit=0.3), 0.5)
+    m.add(0.002, metal(A6, 0.24, 0.07, seed=33), 0.28)
+    m.add(0.002, metal(D7, 0.2, 0.05, seed=34, ratios=[1.0, 2.0, 3.01], amps=[1, 0.3, 0.1]), 0.1, 0.3)
+    return reverb(m.out(), 0.12, 0.35, 7000)
+
+
+@sound("reel_stop_3", "通常操作", "Reel", "第三停止。いちばん重く気持ちよく止まる（石の胴鳴り＋サブベース＋D5/A5 の鳴りで和音が完成）", group="reel_stop")
+def reel_stop_3():
+    m = Mix(0.45)
+    m.add(0, click(0.012, 41, 1800, 8000), 0.8, 0.45)
+    m.add(0, stone_hit(0.3, 170, 62, 0.07, seed=42, grit=0.5), 1.0, 0.3)
+    m.add(0, sub(0.3, 48, 0.09, 0.002, drop=1.6), 0.6)
+    m.add(0.003, metal(D5, 0.4, 0.14, seed=43), 0.22, 0.4)
+    m.add(0.003, metal(A5, 0.35, 0.10, seed=44), 0.14, 0.5)
+    return saturate(reverb(m.out(), 0.15, 0.5, 6500), 1.3)
+
+
+@sound("reel_stop_3_win", "通常操作", "Jackpot", "第三停止で役が成立したときに重ねる追加レイヤー（D メジャーの速い上行＋煌めき）", group="reel_stop")
+def reel_stop_3_win():
+    m = Mix(0.7)
+    for k, f in enumerate([D6, Fs6, A6, D7]):
+        m.add(0.012 + k * 0.035, blip(f, 0.25, "fm", 0.8) * decay(0.25, 0.08), 0.22, -0.4 + 0.27 * k)
+    m.add(0.03, sparkle(0.5, 50, 3500, 8000, seed=45, tau=0.05) * ramp(0.5, 1, 0)[:, None], 0.25)
+    return delay(reverb(m.out(), 0.25, 0.7, 7000), 0.09, 0.3, 0.25)
+
+
+@sound("stop_button", "通常操作", "Mechanical", "停止ボタンを押した手応え（真鍮のボタンの軽いクリック）")
+def stop_button():
+    m = Mix(0.08)
+    m.add(0, click(0.006, 51, 2500, 7000), 0.6)
+    m.add(0, resonator(noise(0.04, 52) * decay(0.04, 0.003, 0), 1900, 18), 0.25)
+    m.add(0, thump(0.05, 400, 250, 0.01), 0.3)
+    return m.out()
+
+
+@sound("button_empty", "通常操作", "Mechanical", "受け付けない操作（鈍いコツッ）")
+def button_empty():
+    return st(lp(lay(thump(0.08, 300, 180, 0.012), (click(0.008, 53, 400, 1500), 0.5)), 2000))
+
+
+# ================================================================ 3. 先告知「ポキュィィィン」
+
+def _po(sec=0.06, f_hi=240, f_lo=110, seed=0):
+    return lay(thump(sec, f_hi, f_lo, 0.022, 0.012), (click(0.006, seed, 600, 3000), 0.35))
+
+
+def _kyuin(sec, glide_pts, timbre, vib_start, seed=0, vib_depth=0.35):
+    f = glide(glide_pts, sec)
+    f = vibrato(f, 7.0, vib_depth, start=vib_start, ramp=0.06)
+    t = tvec(sec)
+    if timbre == "a":   # FM の金属的な倍音
+        idx = 3.2 * np.exp(-t / 0.06) + 0.7
+        x = fm(f, 1.414, idx) * 0.7 + 0.22 * sine(f * 0.5) + 0.15 * triangle(f)
+    else:               # 結晶のように澄んだ倍音
+        x = additive(f, [(1, 1.0), (2, 0.35), (3, 0.28), (5, 0.1)], seed=seed) * 0.6 + 0.2 * fm(f, 3.0, 0.8 * np.exp(-t / 0.08))
+    env = adsr(sec, 0.004, 0.06, 0.75, sec * 0.55, curve=2.5)
+    return x * env
+
+
+def _announce(tier, timbre):
+    if tier == "normal":
+        sec = 0.48
+        m = Mix(sec)
+        m.add(0, _po(), 0.9)
+        k = _kyuin(0.44, [(0, 400), (0.045, 1500), (0.11, 2400), (0.16, 2460), (0.22, 2400)], timbre, 0.3)
+        m.add(0.022, k, 0.5)
+        m.add(0.13, glass(2400 * 2, 0.3, 0.12, seed=61), 0.06, 0.3)
+        out = delay(m.out(), 0.075, 0.33, 0.28, tone=5000, taps=3)
+        return fit(reverb(out, 0.18, 0.5, 7000), 0.75)
+    if tier == "strong":
+        sec = 0.6
+        m = Mix(sec)
+        m.add(0, _po(0.08, 220, 70), 1.0)
+        m.add(0, sub(0.2, 52, 0.07), 0.6)
+        # 2 段で上がる（キュッ・キュィィン）。最後は通常より高い 2700Hz
+        pts = [(0, 400), (0.04, 1200), (0.07, 1150), (0.1, 1600), (0.16, 2700), (0.2, 2760), (0.26, 2700)]
+        k = _kyuin(0.55, pts, timbre, 0.34, vib_depth=0.45)
+        m.add(0.02, k, 0.5)
+        m.add(0.02, _kyuin(0.55, [(a, b * 0.5) for a, b in pts], timbre, 0.34), 0.25, -0.3)
+        m.add(0.02, _kyuin(0.55, [(a, b * 1.5) for a, b in pts], "b", 0.34), 0.12, 0.3)
+        m.add(0.17, metal(2700, 0.4, 0.15, seed=62), 0.1, 0.4)
+        out = delay(m.out(), 0.07, 0.38, 0.3, tone=5500, taps=4)
+        return fit(reverb(out, 0.22, 0.7, 7000), 0.95)
+    # premium: ポポポ・キュィィィン（3 連の前打ち→和音で開く）＋虹色の粒
+    sec = 0.72
+    m = Mix(sec)
+    for i, (fh, fl) in enumerate([(200, 100), (260, 130), (330, 165)]):
+        m.add(i * 0.055, _po(0.05, fh, fl, seed=63 + i), 0.75 + 0.1 * i, -0.3 + 0.3 * i)
+    m.add(0.12, sub(0.3, 46, 0.1, drop=1.5), 0.7)
+    base = [(0, 300), (0.05, 1300), (0.12, 2400), (0.18, 2480), (0.24, 2400)]
+    for ratio, g, p in [(1.0, 0.45, 0.0), (0.5, 0.22, -0.4), (0.75, 0.2, 0.4), (1.25, 0.12, -0.2), (1.5, 0.1, 0.2)]:
+        m.add(0.13, _kyuin(0.56, [(a, b * ratio) for a, b in base], timbre, 0.38), g, p)
+    m.add(0.25, choir([D5, Fs5, A5], 0.45, "a", a=0.05, r=0.3), 0.5)
+    arp = [D6, Fs6, A6, D7, A6, Fs6]
+    for i, f in enumerate(arp):
+        m.add(0.26 + i * 0.045, glass(f * 2, 0.2, 0.06, seed=70 + i), 0.08, -0.7 + 0.28 * i)
+    m.add(0.2, sparkle(0.5, 80, 3500, 9000, seed=64, tau=0.04), 0.18)
+    out = delay(m.out(), 0.065, 0.4, 0.3, tone=6000, taps=4)
+    return fit(reverb(out, 0.3, 0.9, 7500), 1.15)
+
+
+for _tier, _jp in [("normal", "通常先告知。低いアタック→400Hz から 2400Hz へ急上昇→余韻にビブラート"),
+                   ("strong", "強先告知。2 段で上がり最後は 2700Hz、オクターブ下と 5 度上を重ね、サブベースと金属の鳴りを追加"),
+                   ("premium", "プレミア先告知。ポポポと 3 連の前打ちから和音で開き、合唱と虹色の粒が続く")]:
+    for _tb, _tbjp in [("a", "A: FM の金属音"), ("b", "B: 結晶の澄んだ音")]:
+        sound(f"announce_{_tier}_{_tb}", "先告知", "Announcement", f"{_jp}（{_tbjp}）",
+              group=f"announce_{_tier}", default=(_tb == "a"))(lambda t=_tier, b=_tb: _announce(t, b))
+
+
+# ================================================================ 4. 大当たり確定音
+
+JP_MARKERS = [(0.0, "第三停止"), (0.15, "低音インパクト"), (0.23, "電子音1"), (0.35, "電子音2"), (0.5, "電子音3"),
+              (0.65, "黄金の解放"), (0.8, "鐘・煌めき")]
+
+
+def _jp_common(m, release_freqs, bell_root, seed=0, impact=1.0):
+    """確定音の共通部分: 第三停止→静寂→0.15 の衝撃と高音の急上昇、0.65 の解放、0.80 からの鐘。"""
+    m.add(0.0, lay(stone_hit(0.03, 200, 110, 0.012, seed=seed, grit=0.4), (metal(D6, 0.03, 0.02, seed=seed + 1), 0.3)), 1.0)
+    m.add(0.15, thump(0.5, 140, 42, 0.16, 0.03), 0.9 * impact)
+    m.add(0.15, sub(0.6, 41, 0.25, 0.003, drop=1.4), 0.55 * impact)
+    m.add(0.15, noise_burst(0.15, 80, 1200, 0.03, seed + 2), 0.35 * impact)
+    m.add(0.15, sine(sweep(1400, 5200, 0.07, 0.5)) * decay(0.07, 0.03), 0.12)   # 高音の急上昇
+    # 0.65 黄金の解放（持続する高音＋明るい和音＋上へ抜ける風）
+    rel = Mix(1.0)
+    rel.add(0, pad(release_freqs, 0.95, a=0.02, r=0.6, cutoff=6000, seed=seed + 3), 0.55)
+    rel.add(0, whoosh(0.5, 1500, 9000, seed + 4) * decay(0.5, 0.2, 0.02), 0.25)
+    m.add(0.65, widen(rel.out(), 14, 0.6), 1.0)
+    # 0.80 以降 鐘の倍音と煌めき
+    m.add(0.8, bell(bell_root, 0.85, 0.5, seed=seed + 5), 0.18, -0.25)
+    m.add(0.84, bell(bell_root * 1.5, 0.8, 0.4, seed=seed + 6), 0.12, 0.3)
+    m.add(0.8, sparkle(0.8, 70, 3000, 8500, seed=seed + 7, tau=0.05) * ramp(0.8, 1, 0, 0.6)[:, None], 0.22)
+
+
+def _jp_finish(m, sec=1.65):
+    out = silence_gap(m.out(), 0.03, 0.15, 0.003)
+    out = reverb(out, 0.22, 0.9, 7000)
+    out = saturate(out, 1.2)
+    return fit(out, sec)
+
+
+def _jp_a():
+    """A: 鋭い高音の上昇型。1 音ごとにしゃくり上げ、最後は A6 の上で持続。"""
+    m = Mix(1.7)
+    _jp_common(m, [D6, Fs6, A6, D7], D6, seed=100)
+    for at, f, p in [(0.23, E6, -0.3), (0.35, A6, 0.0), (0.5, D7, 0.3)]:
+        m.add(at, blip(f, 0.12, "square", 1.2, chirp=4) * adsr(0.12, 0.003, 0.03, 0.6, 0.05), 0.33, p)
+        m.add(at, blip(f * 2, 0.06, "fm", 1.0) * decay(0.06, 0.02), 0.06, -p)
+    hold = vibrato(sweep(D7, semi(D7, 2), 0.5, 0.3), 6.5, 0.25, start=0.15)
+    m.add(0.65, blip(hold, 0.5, "square", 1.0) * adsr(0.5, 0.01, 0.1, 0.7, 0.3), 0.2)
+    return _jp_finish(m)
+
+
+def _jp_b():
+    """B: 連続する電子音の三連型。各打点が 3 連打（タタタ）で、D6→F#6→A6 と上がる。"""
+    m = Mix(1.7)
+    _jp_common(m, [D5, A5, D6, Fs6], A5, seed=200)
+    for at, f, p in [(0.23, D6, -0.35), (0.35, Fs6, 0.0), (0.5, A6, 0.35)]:
+        for j in range(3):
+            m.add(at + j * 0.032, blip(f * (1 + 0.0 * j), 0.03, "fm", 1.1) * adsr(0.03, 0.002, 0.01, 0.5, 0.012), 0.3, p)
+    m.add(0.65, blip(np.full(n_of(0.45), D7), 0.45, "fm", 0.6) * adsr(0.45, 0.01, 0.1, 0.6, 0.3), 0.14)
+    return _jp_finish(m)
+
+
+def _jp_c():
+    """C: 低音から一気に解放する重厚型。電子音を低い D3→A3→D4 で鳴らし、0.65 で 3 オクターブ上へ抜ける。"""
+    m = Mix(1.7)
+    _jp_common(m, [D5, Fs5, A5, D6, A6], D5, seed=300, impact=1.2)
+    for at, f in [(0.23, D3), (0.35, A3), (0.5, D4)]:
+        x = saw(np.full(n_of(0.13), f), seed=int(f)) * 0.5 + square(np.full(n_of(0.13), f * 0.5)) * 0.4
+        x = lp(saturate(x, 2.5), 1800) * adsr(0.13, 0.002, 0.04, 0.6, 0.05)
+        m.add(at, x, 0.45)
+        m.add(at, sub(0.15, f * 0.5, 0.06), 0.35)
+    m.add(0.62, sine(sweep(300, D7, 0.06, 0.5)) * adsr(0.06, 0.005, 0.02, 0.8, 0.02), 0.12)
+    m.add(0.65, thump(0.4, 110, 38, 0.18), 0.6)
+    m.add(0.65, blip(np.full(n_of(0.55), A6), 0.55, "square", 0.8) * adsr(0.55, 0.01, 0.12, 0.6, 0.35), 0.13, 0.15)
+    return _jp_finish(m)
+
+
+def _jp_d():
+    """D: 神聖な鐘と電子音の融合型。電子音それぞれに鐘を重ね、0.65 で合唱と鐘の和音。"""
+    m = Mix(1.7)
+    _jp_common(m, [A5, D6, Fs6], D5, seed=400)
+    for at, f, p in [(0.23, A5, -0.3), (0.35, D6, 0.0), (0.5, Fs6, 0.3)]:
+        m.add(at, blip(f, 0.11, "tri") * adsr(0.11, 0.003, 0.03, 0.6, 0.05), 0.28, p)
+        m.add(at, bell(f, 0.5, 0.3, seed=int(f)), 0.16, p)
+    m.add(0.65, choir([D5, A5, D6], 0.9, "o", a=0.05, r=0.5, seed=401), 0.5)
+    m.add(0.65, bell(D4, 1.0, 0.8, seed=402), 0.18)
+    return _jp_finish(m)
+
+
+def _jp_e():
+    """E: 短い無音を挟む変則リズム型。タッ・タ・（無音）・ターン。最後の音の前に 60ms の空白。"""
+    m = Mix(1.7)
+    _jp_common(m, [D6, E6, A6, D7], E6, seed=500)
+    m.add(0.23, blip(D6, 0.09, "metalfm", 1.0) * adsr(0.09, 0.002, 0.03, 0.5, 0.04), 0.3, -0.3)
+    m.add(0.31, blip(E6, 0.05, "metalfm", 1.0) * adsr(0.05, 0.002, 0.02, 0.5, 0.02), 0.26, 0.2)
+    m.add(0.5, blip(A6, 0.16, "metalfm", 1.2, chirp=3) * adsr(0.16, 0.002, 0.05, 0.6, 0.06), 0.34, 0.0)
+    out = m.out()
+    out = silence_gap(out, 0.4, 0.48, 0.004)  # 衝撃の余韻も切って「間」を作る
+    m.buf = out
+    m.add(0.66, blip(np.full(n_of(0.4), D7), 0.4, "metalfm", 0.7) * adsr(0.4, 0.01, 0.1, 0.6, 0.25), 0.13)
+    return _jp_finish(m)
+
+
+for _k, _fn, _jp in [("a", _jp_a, "A 鋭い高音の上昇型"), ("b", _jp_b, "B 連続する電子音の三連型"),
+                     ("c", _jp_c, "C 低音から一気に解放する重厚型"), ("d", _jp_d, "D 神聖な鐘と電子音の融合型"),
+                     ("e", _jp_e, "E 短い無音を挟む変則リズム型")]:
+    sound(f"jackpot_confirm_{_k}", "大当たり確定", "Jackpot", f"大当たり確定音 {_jp}（1.65 秒）",
+          group="jackpot_confirm", markers=JP_MARKERS, default=(_k == "b"))(_fn)
+
+
+# ================================================================ 5. JACKPOT RUSH 突入
+
+RUSH_MARKERS = [(0.0, "無音化"), (0.15, "紋章発光"), (0.4, "亀裂の光"), (0.75, "魔法陣"), (1.0, "衝撃波とタイトル"),
+                (1.5, "BGM 開始")]
+
+
+def _rush_enter(chord, style, seed):
+    sec = 2.3
+    m = Mix(sec)
+    # 0.00〜0.15 魔力が吸い込まれる（逆再生風）→ 0.15 紋章の光でキン
+    m.add(0.0, reverse_swell(0.15, A6, seed=seed), 0.5)
+    m.add(0.15, glass(D7, 0.4, 0.18, seed=seed + 1), 0.12, -0.2)
+    # 0.15〜0.80 回転数が急上昇する電子音＋重低音の蓄積
+    rs = 0.65
+    t = tvec(rs)
+    rpm = 6 + 44 * (t / rs) ** 1.8
+    gate = (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rpm) / SR))) * 0.85 + 0.15
+    gate = lp(gate, 400)
+    if style == "c":
+        tone = fm(sweep(70, 900, rs, 1.5), 2.0, ramp(rs, 1.0, 3.5)) * gate
+    else:
+        tone = saw(sweep(80, 700, rs, 1.5), seed=seed) * gate
+        tone = lp(tone, 3000)
+    m.add(0.15, tone * ramp(rs, 0.1, 1.0, 1.5), 0.28)
+    m.add(0.15, riser(rs, 400, 9000, seed + 2), 0.3)
+    bass = sine(sweep(32, 52, rs, 1.2)) * ramp(rs, 0.0, 1.0, 2.0) * (0.8 + 0.2 * np.sin(2 * np.pi * 12 * t))
+    m.add(0.15, bass, 0.6)
+    # 0.40 亀裂の光（細かな破砕音）
+    crack = np.zeros(n_of(0.25))
+    rr = np.random.default_rng(seed + 3)
+    for _ in range(18):
+        i = int(rr.random() * n_of(0.18))
+        c = click(0.008, int(rr.random() * 1e6), 2500, 11000)
+        crack[i:i + len(c)] += c * rr.uniform(0.3, 1.0)
+    m.add(0.4, lay(crack, (metal(3100, 0.25, 0.06, seed=seed + 4), 0.3)), 0.5, 0.25)
+    # 0.75 魔法陣が閉じる（キュッと締まる音）→ 0.80〜1.00 無音
+    m.add(0.75, lay(glass(A6, 0.05, 0.03, seed=seed + 5), (sine(sweep(2000, 3600, 0.05, 0.5)), 0.3)), 0.25)
+    out = silence_gap(m.out(), 0.8, 1.0, 0.004)
+    m.buf = out
+    # 1.00 巨大なインパクト
+    m.add(1.0, thump(0.9, 120, 32, 0.28, 0.04), 1.0)
+    m.add(1.0, sub(1.0, 36, 0.45, 0.003, drop=1.5), 0.6)
+    m.add(1.0, noise_burst(0.4, 60, 3000, 0.08, seed + 6), 0.5)
+    m.add(1.0, metal(D4, 0.9, 0.5, seed=seed + 7), 0.15)
+    # 上昇する和音
+    for i, f in enumerate(chord):
+        p = -0.6 + 1.2 * i / max(1, len(chord) - 1)
+        if style == "b":
+            v = choir([f], 1.1, "a", a=0.04, r=0.6, seed=seed + 10 + i)
+        elif style == "c":
+            v = blip(np.full(n_of(0.9), f), 0.9, "square", 0.9) * adsr(0.9, 0.01, 0.15, 0.55, 0.5)
+        else:
+            v = pad([f], 1.1, a=0.01, r=0.6, cutoff=5000, seed=seed + 10 + i)
+        m.add(1.0 + 0.06 * i, v, 0.4, p)
+    # 金属の煌めき・黄金の翼
+    m.add(1.05, sparkle(1.0, 90, 3000, 9000, seed=seed + 8, tau=0.05) * ramp(1.0, 1, 0, 0.7)[:, None], 0.25)
+    m.add(1.08, wings(0.9, seed=seed + 9, flaps=2), 0.4)
+    m.add(1.1, bell(D5, 1.1, 0.6, seed=seed + 11), 0.15)
+    out = reverb(m.out(), 0.25, 1.1, 7000)
+    return fit(saturate(out, 1.3), sec)
+
+
+for _k, _ch, _jp in [("a", [D4, Fs4, A4, D5, Fs5, A5], "A 黄金の翼（明るい長和音の上行）"),
+                     ("b", [D4, A4, E5, Fs5, A5, D6], "B 神秘の合唱（sus2 から長和音へ、合唱の和音）"),
+                     ("c", [D4, A4, D5, Fs5, A5, D6], "C 電子の高揚（FM の回転音を強く、矩形波の和音）")]:
+    sound(f"rush_enter_{_k}", "RUSH突入", "Rush", f"JACKPOT RUSH 突入 {_jp}。VFX と同じ時刻で区切る（2.3 秒）",
+          group="rush_enter", markers=RUSH_MARKERS, default=(_k == "a"))(
+        lambda c=_ch, s=_k, sd={"a": 600, "b": 700, "c": 800}[_k]: _rush_enter(c, s, sd))
+
+
+# ================================================================ 6. RUSH 継続
+
+def _rush_cont(tier):
+    sec = 0.5 if tier == 5 else 0.42
+    m = Mix(sec)
+    m.add(0, click(0.006, 900 + tier, 2500, 9000), 0.4)
+    m.add(0, blip(D6, 0.2, "fm", 0.9, chirp=2) * decay(0.2, 0.06), 0.32)
+    m.add(0, blip(A6, 0.16, "fm", 0.7) * decay(0.16, 0.05), 0.14, 0.2)
+    if tier >= 2:   # 和音を足す
+        for i, f in enumerate([Fs6, A6, D7]):
+            m.add(0.025 + 0.018 * i, blip(f, 0.18, "tri") * decay(0.18, 0.06), 0.12, -0.4 + 0.4 * i)
+    if tier >= 3:   # 高音と翼の展開
+        m.add(0.04, glass(D7 * 1.5, 0.25, 0.08, seed=910), 0.08, 0.4)
+        m.add(0.02, wings(0.3, seed=911, flaps=1), 0.2)
+    if tier >= 4:   # 荘厳なコーラス調
+        m.add(0.0, choir([D5, A5, D6], 0.38, "a", a=0.02, r=0.25, seed=912), 0.45)
+    if tier >= 5:   # 神域の共鳴
+        m.add(0.0, bell(D5, 0.5, 0.4, seed=913), 0.16)
+        m.add(0.0, sub(0.35, 41, 0.12), 0.45)
+        m.add(0.05, sparkle(0.4, 80, 3000, 8000, seed=914, tau=0.04), 0.2)
+    out = delay(m.out(), 0.06, 0.25, 0.2, tone=5000, taps=2)
+    return fit(reverb(out, 0.15 + 0.03 * tier, 0.5 + 0.1 * tier, 7000), sec)
+
+
+for _t, _jp in [(1, "1〜3 連: 基本音"), (2, "4〜6 連: 和音を追加"), (3, "7〜9 連: 高音と翼の展開音"),
+                (4, "10〜19 連: 荘厳なコーラス調"), (5, "20 連以上: 神域の共鳴音")]:
+    sound(f"rush_continue_{_t}", "RUSH継続", "Rush", f"RUSH 継続 {_jp}。段階内では半音ずつ上げ、上限 +4 半音",
+          group="rush_continue")(lambda t=_t: _rush_cont(t))
+
+
+# ================================================================ 7. 運命干渉・スローモーション
+
+@sound("fate_enter", "運命干渉", "Battle", "運命干渉の始まり（BGM が急に沈む感覚: 下降する風＋低い衝撃）")
+def fate_enter():
+    m = Mix(0.9)
+    m.add(0, whoosh(0.6, 6000, 300, 1001, 0.5) * decay(0.6, 0.25, 0.01), 0.6)
+    m.add(0, sine(sweep(900, 120, 0.5, 0.6)) * decay(0.5, 0.18), 0.12)
+    m.add(0.05, thump(0.5, 90, 40, 0.2), 0.6)
+    return reverb(m.out(), 0.3, 1.4, 3000)
+
+
+@sound("heartbeat", "運命干渉", "Ambient", "心臓の鼓動（1 秒のループ、ドクン・ドクン）", loop=True)
+def heartbeat():
+    m = Mix(1.0)
+    m.add(0.0, lp(thump(0.2, 75, 48, 0.05, 0.02), 300), 1.0)
+    m.add(0.17, lp(thump(0.2, 65, 44, 0.04, 0.02), 300), 0.6)
+    out = m.out()
+    return fade(out, 0.0005, 0.005)
+
+
+@sound("clock_tick", "運命干渉", "Ambient", "時計の針（1 秒のループ、チッ・タッ）", loop=True)
+def clock_tick():
+    m = Mix(1.0)
+    for at, f, p in [(0.0, 3400, -0.15), (0.5, 2900, 0.15)]:
+        m.add(at, lay(click(0.008, int(f), 1800, 7000), (metal(f, 0.08, 0.012, seed=int(f)), 0.4)), 0.6, p)
+        m.add(at, resonator(noise(0.03, int(f) + 1) * decay(0.03, 0.003, 0), 900, 10), 0.2, p)
+    out = lp(reverb(m.out(), 0.35, 0.8, 5000), 6500)
+    n = n_of(1.0)
+    loop = np.zeros((n, 2))
+    for s in range(0, len(out), n):      # 残響を先頭に回り込ませてループの継ぎ目をなくす
+        part = out[s:s + n]
+        loop[: len(part)] += part
+    return loop
+
+
+@sound("fate_metal_far", "運命干渉", "Ambient", "遠くで響く金属共鳴（長い残響、こもった音）")
+def fate_metal_far():
+    x = metal(D3, 2.5, 1.4, seed=1100, bright=0.6) + 0.5 * metal(A3, 2.5, 1.1, seed=1101, bright=0.6)
+    x = lp(x, 1800)
+    return fit(reverb(st(x), 0.9, 2.5, 2500, predelay=0.05), 3.0)
+
+
+@sound("reel_slowdown", "運命干渉", "Reel", "リール回転の減速（カチカチの間隔が開き、音程が下がる）")
+def reel_slowdown():
+    sec = 1.6
+    t = tvec(sec)
+    rate = 18 * (1 - t / sec) ** 1.4 + 1.2
+    ph = np.cumsum(rate) / SR
+    ticks = (0.5 + 0.5 * np.cos(2 * np.pi * ph)) ** 14
+    fc = 3000 * (1 - 0.6 * t / sec)
+    x = bp(noise(sec, 1200), 800, 3600) * ticks * 0.6
+    x += lp(noise(sec, 1201, "brown"), 250) * ramp(sec, 1.0, 0.2)
+    x += fm(sweep(160, 50, sec, 0.8), 1.0, 0.5) * ramp(sec, 0.25, 0.0)
+    return fade(st(sweep_lp_fast(x, 5000, 900, 1.0)), 0.005, 0.1)
+
+
+@sound("aim_release", "運命干渉", "Jackpot", "目押し成功で張り詰めた音が解き放たれる（吸い込み→明るい和音）")
+def aim_release():
+    m = Mix(1.1)
+    m.add(0, reverse_swell(0.22, D6, seed=1300), 0.6)
+    m.add(0.22, thump(0.4, 130, 45, 0.14), 0.7)
+    m.add(0.22, pad([D5, Fs5, A5, D6], 0.8, a=0.005, r=0.5, cutoff=6000, seed=1301), 0.45)
+    m.add(0.22, sparkle(0.7, 70, 3000, 7500, seed=1302, tau=0.05) * ramp(0.7, 1, 0)[:, None], 0.25)
+    return fit(reverb(m.out(), 0.3, 1.0, 7000), 1.2)
+
+
+# ================================================================ 8. SECOND WIND
+
+def _sw_fall():
+    sec = 2.0
+    m = Mix(sec)
+    # 消えていく魔力（こもっていく持続音）
+    shimmer = pad([D5, A5, D6], 1.4, a=0.02, r=0.9, cutoff=6000, seed=1400)
+    shimmer = sweep_lp_fast(shimmer, 6000, 250, 0.7)
+    m.add(0, shimmer, 0.5)
+    # 下がっていく電子音（だんだん遅く、音程も少しずれる）
+    for i, (at, f) in enumerate([(0.0, A6), (0.18, Fs6), (0.4, D6), (0.68, A5), (1.02, Fs5)]):
+        m.add(at, blip(f * (1 - 0.006 * i), 0.16, "square", 0.9 - 0.12 * i) * adsr(0.16, 0.003, 0.04, 0.5, 0.08),
+              0.28 * (1 - 0.13 * i), 0.4 - 0.2 * i)
+    m.add(1.15, sine(sweep(400, 60, 0.35, 0.7)) * decay(0.35, 0.12), 0.15)
+    return fade(reverb(m.out(), 0.3, 1.2, 4000)[: n_of(sec)], 0.001, 0.3)
+
+
+def _sw_return():
+    sec = 2.6
+    m = Mix(sec)
+    # 宝石の再点灯（小さな光→大きな光）
+    m.add(0.0, gem(A6, 0.5, seed=1500), 0.35, -0.3)
+    m.add(0.18, gem(D7, 0.5, seed=1501), 0.3, 0.3)
+    # 逆再生風の吸引
+    m.add(0.25, reverse_swell(0.6, D6, seed=1502), 0.6)
+    m.add(0.25, sine(sweep(60, 220, 0.6, 2.0)) * ramp(0.6, 0, 1, 2), 0.3)
+    # 0.85〜0.95 静寂のあと、確定音の変奏（短調の 3 音 → 長調で解決）
+    for at, f in [(0.95, D6), (1.07, note("F6")), (1.22, A6)]:
+        m.add(at, blip(f, 0.1, "fm", 1.0) * adsr(0.1, 0.002, 0.03, 0.5, 0.04), 0.28)
+    m.add(1.37, blip(np.full(n_of(0.6), Fs6), 0.6, "fm", 0.7) * adsr(0.6, 0.005, 0.1, 0.6, 0.4), 0.2)
+    # 重低音とともに復活
+    m.add(1.37, thump(0.8, 120, 34, 0.25), 1.0)
+    m.add(1.37, sub(0.9, 38, 0.4, drop=1.5), 0.55)
+    m.add(1.37, pad([D4, A4, D5, Fs5, A5], 1.1, a=0.01, r=0.7, cutoff=5500, seed=1503), 0.45)
+    m.add(1.4, wings(0.8, seed=1504), 0.35)
+    m.add(1.45, bell(D5, 1.1, 0.6, seed=1505), 0.15)
+    out = silence_gap(m.out(), 0.85, 0.95, 0.003)
+    return fit(saturate(reverb(out, 0.25, 1.1, 7000), 1.2), sec)
+
+
+@sound("second_wind_fall", "SECOND WIND", "Jackpot", "SECOND WIND 前半: 消えていく魔力と下降する電子音（最後は静寂）", group="second_wind")
+def second_wind_fall():
+    return _sw_fall()
+
+
+@sound("second_wind_return", "SECOND WIND", "Jackpot", "SECOND WIND 後半: 宝石の再点灯→吸引→確定音の変奏→重低音で復活", group="second_wind")
+def second_wind_return():
+    return _sw_return()
+
+
+@sound("second_wind_full", "SECOND WIND", "Jackpot", "SECOND WIND 通し（前半＋静寂＋鼓動 3 回＋後半）。試聴用", group="second_wind")
+def second_wind_full():
+    fall, ret, hb = _sw_fall(), _sw_return(), heartbeat()
+    parts = [fall, np.zeros((n_of(0.35), 2)), hb, hb * 1.1, hb[: n_of(0.6)] * 1.2, ret]
+    return np.concatenate(parts)
+
+
+# ================================================================ 9. その他
+
+@sound("win_normal", "役成立", "Battle", "通常役の成立（軽い 2 音の上行）")
+def win_normal():
+    m = Mix(0.5)
+    m.add(0, blip(D6, 0.15, "fm", 0.7) * decay(0.15, 0.05), 0.35, -0.2)
+    m.add(0.07, blip(A6, 0.25, "fm", 0.7) * decay(0.25, 0.08), 0.35, 0.2)
+    return fit(reverb(m.out(), 0.15, 0.5), 0.6)
+
+
+@sound("win_rare", "役成立", "Battle", "レア役の成立（鐘を重ねた 4 音のアルペジオと煌めき）")
+def win_rare():
+    m = Mix(0.9)
+    for i, f in enumerate([D6, Fs6, A6, D7]):
+        m.add(i * 0.06, blip(f, 0.25, "fm", 0.8) * decay(0.25, 0.08), 0.3, -0.5 + 0.33 * i)
+        m.add(i * 0.06, bell(f, 0.4, 0.2, seed=1600 + i), 0.08, -0.5 + 0.33 * i)
+    m.add(0.2, sparkle(0.6, 60, 3500, 7500, seed=1605) * ramp(0.6, 1, 0)[:, None], 0.25)
+    return fit(delay(reverb(m.out(), 0.2, 0.7), 0.08, 0.3, 0.2), 1.0)
+
+
+def _reach_tone(sec, f0, f1, seed, pos):
+    t = tvec(sec)
+    f = sweep(f0, f1, sec, 0.7)
+    trem = 0.6 + 0.4 * np.sin(2 * np.pi * (8 + 10 * t / sec) * t)
+    x = fm(f, 1.5, 1.8 + 1.0 * t / sec) * trem * adsr(sec, 0.02, 0.1, 0.8, 0.15)
+    return pan(x, pos)
+
+
+@sound("reach", "役成立", "Announcement", "リーチ（期待が高まる上昇トレモロ＋低い脈動）")
+def reach():
+    m = Mix(0.9)
+    m.add(0, click(0.01, 1700, 1500, 6000), 0.4)
+    m.add(0, _reach_tone(0.8, 440, 880, 1701, 0.0), 0.3)
+    m.add(0, sub(0.8, 55, 0.5) * (0.6 + 0.4 * np.sin(2 * np.pi * 6 * tvec(0.8))), 0.35)
+    m.add(0.0, metal(A5, 0.6, 0.25, seed=1702), 0.1)
+    return fit(reverb(m.out(), 0.2, 0.7), 1.0)
+
+
+@sound("reach_double", "役成立", "Announcement", "ダブルリーチ（5 度ずれた 2 本の上昇が左右で交互に脈打つ）")
+def reach_double():
+    m = Mix(1.1)
+    m.add(0, click(0.01, 1800, 1500, 6000), 0.4)
+    t = tvec(1.0)
+    alt = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 7 * t))
+    m.add(0, _reach_tone(1.0, 440, 880, 1801, -0.6) * lp(alt, 60)[:, None], 0.3)
+    m.add(0, _reach_tone(1.0, 660, 1320, 1802, 0.6) * lp(1 - alt, 60)[:, None], 0.25)
+    m.add(0, sub(1.0, 49, 0.6) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t)), 0.4)
+    m.add(0.0, metal(D6, 0.8, 0.3, seed=1803), 0.1)
+    return fit(reverb(m.out(), 0.22, 0.8), 1.2)
+
+
+@sound("aim_perfect", "目押し", "UI", "目押し PERFECT（オクターブで重なる明るいキン＋煌めき）")
+def aim_perfect():
+    m = Mix(0.45)
+    m.add(0, blip(A6, 0.3, "fm", 1.0, chirp=2) * decay(0.3, 0.09), 0.3)
+    m.add(0, glass(A6 * 2, 0.3, 0.1, seed=1900), 0.12, 0.3)
+    m.add(0, glass(D7, 0.3, 0.12, seed=1901), 0.1, -0.3)
+    m.add(0.03, sparkle(0.3, 70, 4000, 9000, seed=1902, tau=0.03) * ramp(0.3, 1, 0)[:, None], 0.2)
+    return fit(reverb(m.out(), 0.15, 0.4), 0.5)
+
+
+@sound("aim_good", "目押し", "UI", "目押し GOOD（控えめな 1 音）")
+def aim_good():
+    m = Mix(0.3)
+    m.add(0, blip(Fs6, 0.2, "tri") * decay(0.2, 0.06), 0.35)
+    m.add(0, click(0.006, 2000, 2000, 6000), 0.2)
+    return fit(reverb(m.out(), 0.12, 0.3), 0.35)
+
+
+@sound("aim_miss", "目押し", "UI", "目押し MISS（低く鈍い下降。責めすぎない音）")
+def aim_miss():
+    m = Mix(0.32)
+    m.add(0, lp(triangle(sweep(330, 200, 0.22, 0.6)), 1500) * adsr(0.22, 0.005, 0.05, 0.5, 0.12), 0.4)
+    m.add(0, thump(0.1, 220, 120, 0.02), 0.3)
+    return fit(reverb(m.out(), 0.1, 0.3, 3000), 0.35)
+
+
+@sound("stock_gain", "ストック", "Jackpot", "ストック獲得（宝石が光り、3 音で上がる）")
+def stock_gain():
+    m = Mix(0.7)
+    m.add(0, metal(2200, 0.3, 0.08, seed=2100), 0.2, -0.2)
+    for i, f in enumerate([A5, D6, A6]):
+        m.add(0.04 + i * 0.05, blip(f, 0.2, "fm", 0.8) * decay(0.2, 0.06), 0.28, -0.3 + 0.3 * i)
+    m.add(0.18, gem(D7, 0.45, seed=2101), 0.3)
+    return fit(reverb(m.out(), 0.18, 0.6), 0.8)
+
+
+@sound("stock_use", "ストック", "Jackpot", "ストック消費（宝石へ吸い込まれて弾ける）")
+def stock_use():
+    m = Mix(0.7)
+    m.add(0, reverse_swell(0.25, A6, seed=2200), 0.5)
+    m.add(0.25, glass(D7, 0.4, 0.12, seed=2201), 0.2)
+    m.add(0.25, thump(0.25, 160, 60, 0.06), 0.6)
+    m.add(0.25, blip(D6, 0.2, "fm") * decay(0.2, 0.06), 0.25)
+    return fit(reverb(m.out(), 0.2, 0.6), 0.8)
+
+
+@sound("rush_end", "RUSH継続", "Rush", "RUSH 終了（穏やかに下りて主音で落ち着く。翼が閉じる）")
+def rush_end():
+    m = Mix(1.8)
+    for i, (at, f) in enumerate([(0.0, A6), (0.14, Fs6), (0.28, E6), (0.46, D6)]):
+        m.add(at, blip(f, 0.35, "tri") * decay(0.35, 0.15), 0.3, 0.3 - 0.2 * i)
+    m.add(0.46, pad([D4, A4, D5, Fs5], 1.2, a=0.05, r=0.9, cutoff=2500, seed=2300), 0.4)
+    m.add(0.46, bell(D5, 1.2, 0.7, seed=2301), 0.12)
+    m.add(0.1, whoosh(0.6, 4000, 600, 2302) * decay(0.6, 0.25, 0.05), 0.25)
+    return fit(reverb(m.out(), 0.3, 1.2, 5000), 1.8)
+
+
+@sound("heavens_gate", "RUSH継続", "Rush", "HEAVEN'S GATE 突入（門が開く低い地鳴り→天上の合唱と明るい和音）")
+def heavens_gate():
+    sec = 2.6
+    m = Mix(sec)
+    m.add(0, lp(noise(1.2, 2400, "brown"), 180) * ramp(1.2, 0.0, 1.0, 1.5), 0.6)
+    m.add(0.2, riser(0.9, 500, 8000, 2401), 0.25)
+    m.add(1.1, thump(0.7, 110, 36, 0.25), 0.9)
+    m.add(1.1, choir([D5, Fs5, A5, D6], 1.4, "a", a=0.08, r=0.7, seed=2402), 0.6)
+    m.add(1.1, pad([D4, A4, Fs5], 1.4, a=0.05, r=0.8, cutoff=4000, seed=2403), 0.3)
+    m.add(1.15, bell(A5, 1.4, 0.8, seed=2404), 0.15, -0.3)
+    m.add(1.25, bell(D6, 1.3, 0.7, seed=2405), 0.12, 0.3)
+    m.add(1.15, sparkle(1.3, 60, 3000, 8000, seed=2406) * ramp(1.3, 1, 0, 0.6)[:, None], 0.22)
+    return fit(saturate(reverb(m.out(), 0.35, 1.6, 6500), 1.2), sec)
+
+
+@sound("gods_domain", "RUSH継続", "Rush", "GOD'S DOMAIN 突入（深い重低音のうねり→鐘の群れと神域の和音。HEAVEN'S GATE より低く重い）")
+def gods_domain():
+    sec = 3.2
+    m = Mix(sec)
+    t = tvec(1.4)
+    m.add(0, sine(sweep(28, 46, 1.4, 1.5)) * ramp(1.4, 0, 1, 1.5) * (0.7 + 0.3 * np.sin(2 * np.pi * 3 * t)), 0.7)
+    m.add(0.1, reverse_swell(1.2, D5, seed=2500), 0.55)
+    out = silence_gap(m.out(), 1.3, 1.45, 0.004)
+    m.buf = out
+    m.add(1.45, thump(1.0, 100, 28, 0.35), 1.0)
+    m.add(1.45, sub(1.2, 33, 0.6, drop=1.4), 0.55)
+    m.add(1.45, choir([D4, A4, D5, E5, A5], 1.7, "o", a=0.06, r=0.9, seed=2501), 0.6)
+    for i, f in enumerate([D5, A5, E6, Fs6, A6]):
+        m.add(1.5 + 0.09 * i, bell(f, 1.5, 0.9, seed=2502 + i), 0.1, -0.6 + 0.3 * i)
+    m.add(1.5, wings(1.0, seed=2510, flaps=3), 0.3)
+    return fit(saturate(reverb(m.out(), 0.4, 2.0, 6000), 1.2), sec)
+
+
+@sound("equip_upgrade", "装備", "UI", "装備強化（金床を打つ金属音＋上へ抜ける光）")
+def equip_upgrade():
+    m = Mix(0.8)
+    m.add(0, metal(880, 0.5, 0.22, seed=2600, ratios=[1, 2.32, 4.25, 6.63, 9.38], amps=[1, 0.7, 0.4, 0.25, 0.15]), 0.4)
+    m.add(0, click(0.01, 2601, 2000, 9000), 0.6)
+    m.add(0, thump(0.15, 220, 120, 0.03), 0.4)
+    m.add(0.1, sine(sweep(800, 3200, 0.3, 0.6)) * adsr(0.3, 0.01, 0.1, 0.5, 0.15), 0.12)
+    m.add(0.15, sparkle(0.5, 50, 3000, 8000, seed=2602) * ramp(0.5, 1, 0)[:, None], 0.2)
+    return fit(reverb(m.out(), 0.2, 0.6), 0.9)
+
+
+@sound("set_bonus", "装備", "UI", "セットボーナス発動（3 つの部品がカチッとはまり、和音が広がる）")
+def set_bonus():
+    m = Mix(1.1)
+    for i, f in enumerate([1800, 2100, 2500]):
+        m.add(i * 0.08, lay(click(0.01, 2700 + i, 1500, 8000), (metal(f, 0.15, 0.04, seed=2710 + i), 0.3)), 0.5, -0.5 + 0.5 * i)
+    m.add(0.26, pad([D5, Fs5, A5, D6], 0.8, a=0.02, r=0.5, cutoff=5000, seed=2720), 0.4)
+    m.add(0.26, gem(A6, 0.6, seed=2721), 0.25)
+    return fit(reverb(m.out(), 0.2, 0.8), 1.2)
+
+
+@sound("enchant_awaken", "装備", "Jackpot", "エンチャント覚醒（渦巻く FM の上昇→ガラスの鳴りと和音）")
+def enchant_awaken():
+    m = Mix(1.3)
+    t = tvec(0.6)
+    swirl = fm(sweep(300, 1800, 0.6, 1.3), 1.5, 2.0 + np.sin(2 * np.pi * 9 * t)) * ramp(0.6, 0.1, 1.0, 1.5)
+    m.add(0, pan(swirl, np.sin(2 * np.pi * 3 * t) * 0.7), 0.25)
+    m.add(0.6, thump(0.4, 140, 50, 0.12), 0.6)
+    m.add(0.6, glass(A6, 0.6, 0.25, seed=2800), 0.2)
+    m.add(0.6, pad([D5, A5, E6], 0.7, a=0.01, r=0.4, cutoff=5500, seed=2801), 0.35)
+    m.add(0.62, sparkle(0.6, 60, 3000, 8000, seed=2802) * ramp(0.6, 1, 0)[:, None], 0.2)
+    return fit(reverb(m.out(), 0.25, 0.9), 1.4)
+
+
+@sound("true_awaken", "装備", "Jackpot", "真覚醒（吸い込み→静寂→衝撃→合唱と鐘。エンチャント覚醒の上位）")
+def true_awaken():
+    sec = 2.3
+    m = Mix(sec)
+    m.add(0, reverse_swell(0.7, D6, seed=2900), 0.6)
+    m.add(0, riser(0.7, 300, 7000, 2901), 0.25)
+    m.add(0.85, thump(0.8, 120, 32, 0.28), 1.0)
+    m.add(0.85, sub(0.9, 37, 0.4, drop=1.5), 0.5)
+    m.add(0.85, choir([D5, A5, D6, Fs6], 1.3, "a", a=0.03, r=0.8, seed=2902), 0.55)
+    m.add(0.9, bell(D5, 1.3, 0.8, seed=2903), 0.15)
+    m.add(0.9, wings(0.8, seed=2904), 0.3)
+    out = silence_gap(m.out(), 0.72, 0.85, 0.004)
+    return fit(saturate(reverb(out, 0.3, 1.3, 6500), 1.2), sec)
+
+
+@sound("boss_defeat", "戦闘", "Battle", "ボス撃破（巨大な衝撃→崩れる石→勝利の和音と鐘）")
+def boss_defeat():
+    sec = 2.8
+    m = Mix(sec)
+    m.add(0, thump(1.0, 110, 30, 0.35), 1.0)
+    m.add(0, sub(1.0, 34, 0.5, drop=1.6), 0.6)
+    m.add(0, noise_burst(0.6, 60, 4000, 0.12, 3000), 0.6)
+    rr = np.random.default_rng(3001)
+    for _ in range(30):   # 崩れる石
+        at = rr.uniform(0.1, 1.3)
+        f = rr.uniform(140, 420)
+        m.add(at, stone_hit(0.15, f, f * 0.55, 0.025, seed=int(rr.random() * 1e6), grit=0.7),
+              rr.uniform(0.05, 0.22) * (1 - at / 1.6), rr.uniform(-0.8, 0.8))
+    for i, f in enumerate([D5, Fs5, A5, D6]):
+        m.add(0.6 + i * 0.09, blip(f, 0.4, "square", 0.8) * decay(0.4, 0.2), 0.2, -0.5 + 0.33 * i)
+    m.add(0.95, pad([D4, A4, D5, Fs5, A5], 1.6, a=0.02, r=1.0, cutoff=5000, seed=3002), 0.45)
+    m.add(1.0, bell(D5, 1.6, 0.9, seed=3003), 0.15)
+    return fit(saturate(reverb(m.out(), 0.3, 1.4, 6000), 1.2), sec)
