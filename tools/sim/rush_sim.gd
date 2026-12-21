@@ -119,10 +119,12 @@ func _initialize() -> void:
 			# 追加調整の候補（目標に届かないときの比較用。既定値は変えない）
 			"promote10":
 				lot_rules.perfect_promote_bp = 1000
-			"gain_25_10":
-				rules.stock_gain_percent_by_rank = PackedInt32Array([100, 25, 10])
 			"stockmax3":
 				rules.stock_max = 3
+		if variant.begins_with("gain_"):
+			# gain_上位_最上位（例 gain_25_10 = 倍率 100/25/10）
+			var g := variant.split("_")
+			rules.stock_gain_percent_by_rank = PackedInt32Array([100, int(g[1]), int(g[2])])
 		md.append("### %s / %s（揃える確率 %.0f%%、PERFECT %.1f%%・GREAT %.1f%%、ストック倍率 %s、振り替え %d%%、PERFECT 昇格 %.0f%%、ストック上限 %d、%d 回）" % [prof[0], variant,
 			sim.aim_success_bp / 100.0, sim.bonus_grade_bp[0] / 100.0, sim.bonus_grade_bp[1] / 100.0, str(rules.stock_gain_percent_by_rank), rules.stock_cut_attack_percent,
 			lot_rules.perfect_promote_bp / 100.0, rules.stock_max, trials])

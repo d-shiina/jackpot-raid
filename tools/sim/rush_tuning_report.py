@@ -12,10 +12,16 @@ VARIANT_LABEL = {
     "before": "調整前（倍率 100/100/100）",
     "after": "調整後（倍率 100/50/25）",
     "attack": "調整後＋攻撃振り替え 10%",
-    "gain_25_10": "追加候補: 倍率 100/25/10",
     "promote10": "追加候補: PERFECT 昇格 10%",
     "stockmax3": "追加候補: ストック上限 3",
 }
+
+
+def label(variant):
+    if variant.startswith("gain_"):
+        g = variant.split("_")
+        return "追加候補: 倍率 100/%s/%s" % (g[1], g[2])
+    return VARIANT_LABEL.get(variant, variant)
 
 
 def parse(path):
@@ -65,7 +71,7 @@ def main():
             worst = max(worst, v)
             cells.append("%.2f%%（設定%d）" % (v, s) if v > 0 else "0.00%")
         ok = "達成" if worst < 1.0 else "**未達**"
-        md.append("| %s | %s | %s | %s | %s |" % (r["name"], VARIANT_LABEL.get(r["variant"], r["variant"]),
+        md.append("| %s | %s | %s | %s | %s |" % (r["name"], label(r["variant"]),
                   trials.group(1) if trials else "-", " | ".join(cells), ok))
     md.append("")
     md.append("## まとめ: 設定 6 の平均連チャン・平均総ダメージ・平均ストック獲得")
@@ -77,7 +83,7 @@ def main():
         for rank in RANKS:
             x = r["rows"].get((rank, 6))
             cells.append("%.1f / %d / %.2f" % (x["avg"], x["dmg"], x["stock"]) if x else "-")
-        md.append("| %s | %s | %s |" % (r["name"], VARIANT_LABEL.get(r["variant"], r["variant"]), " | ".join(cells)))
+        md.append("| %s | %s | %s |" % (r["name"], label(r["variant"]), " | ".join(cells)))
     md.append("")
     md.append("## 条件ごとの全表")
     md.append("")
