@@ -14,6 +14,10 @@ var enemy_hp: int
 var enemy_block: int = 0
 var gem_stacks: int = 0
 var turn: int = 0
+## 特殊絵柄の蓄電: { 役: 次の成立の威力 +% }。成立したら消える。
+var charge_percent: Dictionary = {}
+## このターン、ブロックで防いだダメージの何 % を反撃するか（反射の盾など）。ターンの終わりに 0。
+var reflect_percent: int = 0
 var outcome: Outcome = Outcome.ONGOING
 
 var _intent_index: int = 0
@@ -49,12 +53,15 @@ func damage_percent() -> int:
 ## wins: LineJudge.evaluate の結果。grade_percent: 目押しの倍率（%）。line_bonus: 同時成立ボーナス（倍）。
 ## line_multipliers: ラインごとの倍率。bolt_count: 盤面に見えている雷の数（連鎖攻撃の威力）。
 ## attack_percent: 攻撃倍率（%）。RUSH のランク倍率など。敵へのダメージだけに掛かる。
-func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int, attack_percent: int = 100) -> Array[Dictionary]:
+## line_mods: wins と同じ並びの { power_percent, hits }（特殊絵柄・強化・エンチャント。SymbolEffects.line_mods）。
+func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int, attack_percent: int = 100, line_mods: Array = []) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
 	turn += 1
-	for w in wins:
+	var used_charge := {}
+	for wi in wins.size():
+		var w: Dictionary = wins[wi]
 		var sym: StringName = w.symbol
 		var base: int = rules.role_power.get(sym, 0)
 		var mult: int = line_multipliers[w.line] if w.line < line_multipliers.size() else 1
@@ -62,13 +69,28 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		# 目押しの効果は通常役だけ。ボーナス役の恩恵は RUSH 側（ストック・昇格）で与える。
 		var aim := 100 if rules.is_bonus(sym) else grade_percent
 		var amount := base * mult * line_bonus * aim / 100
+		# 特殊絵柄・強化・エンチャントによるラインの威力（mod %）と攻撃回数。蓄電は同じ役の次の成立に足す。
+		var mod := 100
+		var hits := 1
+		if wi < line_mods.size():
+			var lm: Dictionary = line_mods[wi]
+			mod = int(lm.get("power_percent", 100))
+			hits = maxi(int(lm.get("hits", 1)), 1)
+		if charge_percent.has(sym):
+			mod = mod * (100 + int(charge_percent[sym])) / 100
+			used_charge[sym] = true
+		if mod != 100 and not (sym in [&"sword", &"seven", &"wild", &"bar", &"rainbow_seven", &"skull", &"bolt"]):
+			amount = amount * mod / 100
 		match sym:
 			&"sword", &"seven", &"wild", &"bar", &"rainbow_seven":
-				events.append(_hit_enemy(amount * damage_percent() / 100 * attack_percent / 100, sym, w.line))
+				for h in hits:
+					events.append(_hit_enemy(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 			&"bolt":
-				events.append(_hit_enemy(amount * maxi(bolt_count, 3) * damage_percent() / 100 * attack_percent / 100, sym, w.line))
+				for h in hits:
+					events.append(_hit_enemy(amount * maxi(bolt_count, 3) * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 			&"skull":
-				events.append(_hit_enemy(amount * damage_percent() / 100 * attack_percent / 100, sym, w.line))
+				for h in hits:
+					events.append(_hit_enemy(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 				events.append(_hit_player(rules.skull_self_damage, true))
 			&"shield":
 				player_block += amount
@@ -82,7 +104,45 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				gem_stacks += add
 				events.append({"type": &"gem", "amount": add, "symbol": sym, "line": w.line})
 		if _check_outcome(events):
-			return events
+			break
+	for sym in used_charge:
+		charge_percent.erase(sym)
+	return events
+
+
+## 特殊絵柄の発動系の効果（コマごと 1 回）を解決する。triggers: [{ "cell": instance_id, "effect": {...}, "symbol": 役, "line_damage": そのコマを含むラインの与ダメージ }]
+## 戻り値は出来事の配列。最大 HP の増加はラン中ずっと残すため、呼び出し側が記録する（type = max_hp_gain）。
+func apply_triggers(triggers: Array) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if outcome != Outcome.ONGOING:
+		return events
+	for t: Dictionary in triggers:
+		var e: Dictionary = t.effect
+		var cell: int = t.get("cell", 0)
+		if e.has(&"self_damage"):
+			var ev := _hit_player(int(e[&"self_damage"]), true)
+			ev["cell"] = cell
+			events.append(ev)
+		if e.has(&"lifesteal_percent"):
+			var before := player_hp
+			player_hp = mini(player_hp + int(t.get("line_damage", 0)) * int(e[&"lifesteal_percent"]) / 100, player_max_hp)
+			events.append({"type": &"heal", "amount": player_hp - before, "cell": cell, "source": &"lifesteal"})
+		if e.has(&"reflect_percent"):
+			reflect_percent = maxi(reflect_percent, int(e[&"reflect_percent"]))
+			events.append({"type": &"reflect_ready", "percent": reflect_percent, "cell": cell})
+		if e.has(&"charge_next_percent"):
+			var sym: StringName = t.get("symbol", &"")
+			charge_percent[sym] = int(charge_percent.get(sym, 0)) + int(e[&"charge_next_percent"])
+			events.append({"type": &"charge", "symbol": sym, "percent": charge_percent[sym], "cell": cell})
+		if e.has(&"max_hp_gain"):
+			var g := int(e[&"max_hp_gain"])
+			player_max_hp += g
+			player_hp += g
+			events.append({"type": &"max_hp_gain", "amount": g, "cell": cell})
+		if e.has(&"gold_percent"):
+			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": cell})
+		if _check_outcome(events):
+			break
 	return events
 
 
@@ -96,12 +156,18 @@ func resolve_enemy() -> Array[Dictionary]:
 	_intent_index += 1
 	match intent.kind:
 		&"attack":
-			events.append(_hit_player(intent.value, false))
+			var hit := _hit_player(intent.value, false)
+			events.append(hit)
+			if reflect_percent > 0 and int(hit.blocked) > 0:
+				var counter := _hit_enemy(int(hit.blocked) * reflect_percent / 100, &"reflect", -1)
+				counter["type"] = &"reflect"
+				events.append(counter)
 		&"guard":
 			enemy_block += intent.value
 			events.append({"type": &"enemy_block", "amount": intent.value})
-	# ブロックはターンの終わりに消える
+	# ブロックと反撃の準備はターンの終わりに消える
 	player_block = 0
+	reflect_percent = 0
 	_check_outcome(events)
 	return events
 

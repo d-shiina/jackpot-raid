@@ -27,6 +27,8 @@ signal battle_started
 signal rush_event(event: Dictionary)
 ## RUSH の HUD に出す値が変わった（RushController.hud_snapshot()）。
 signal rush_changed(snapshot: Dictionary)
+## リール構成が変わった（改造の確定・ラン開始）。表示側はリールを作り直す。build: ReelBuild
+signal reel_build_changed(build: ReelBuild)
 
 var machine: SlotMachine
 var rules: GameRules
@@ -47,6 +49,16 @@ var lottery: BonusLottery
 var lottery_mods: Array[Dictionary] = []
 ## 告知の抽選。
 var announcer: AnnouncePlanner
+## 絵柄・エンチャントの定義。
+var catalog: ReelCatalog
+## リール構築の制限。
+var build_rules: ReelBuildRules
+## このプレイヤーのリール構成（ラン中の個体データ）。役の判定は machine.config.strips（= build.role_strips()）。
+var build: ReelBuild
+## ラン開始時の配列（ラン開始で戻す）。
+var base_config: SlotConfig
+## ラン中に増えた最大 HP（不死の心臓など）。戦闘をまたいで残る。
+var run_max_hp_bonus: int = 0
 ## 持っているボーナスのフラグ（&"" なら無し）。揃えるまで持ち越す。戦闘をまたいで残り、ラン開始で消える。
 var bonus_flag: StringName = &""
 ## 互換用: フラグを持っているか（旧「大当たりフラグ」）。
@@ -75,6 +87,9 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	rush_rules = p_rush_rules if p_rush_rules != null else RushRules.new()
 	lottery = BonusLottery.new(p_lottery if p_lottery != null else BonusLotteryRules.new())
 	announcer = AnnouncePlanner.new(p_announce if p_announce != null else AnnounceConfig.new())
+	catalog = ReelCatalog.load_default()
+	build_rules = load("res://data/reel_build_rules.tres")
+	base_config = machine.config
 	machine.lever_pulled.connect(_on_lever)
 	machine.reel_started.connect(_on_reel_started)
 	machine.reel_stop_accepted.connect(_on_stop_accepted)
@@ -92,6 +107,12 @@ func start_run() -> void:
 	lottery_mods.clear()
 	bonus_flag = &""
 	announcer.on_flag_cleared()
+	run_max_hp_bonus = 0
+	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
+		machine.config = base_config
+		machine.rebuild_reels()
+	build = ReelBuild.from_strips(base_config.strips, catalog)
+	reel_build_changed.emit(build)
 	start_battle()
 
 
@@ -100,6 +121,8 @@ func start_battle() -> void:
 	if rush != null and rush.is_active():
 		_emit_rush(rush.force_end(&"battle_reset"))
 	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent)
+	battle.player_max_hp += run_max_hp_bonus
+	battle.player_hp = battle.player_max_hp
 	battle_started.emit()
 	rush_changed.emit(rush.hud_snapshot())
 
@@ -120,6 +143,7 @@ func add_rush_relic(relic: RushRelicData) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	rush_mods.add_relic(relic)
 	battle.set_max_hp_percent(100 + rush_mods.max_hp_percent)
+	battle.player_max_hp += run_max_hp_bonus
 	if relic.setting_fixed != 0:
 		events.append_array(setting.set_fixed(relic.setting_fixed, &"relic"))
 	if relic.setting_delta != 0:
@@ -135,6 +159,27 @@ func change_setting(delta: int, source: StringName) -> Array[Dictionary]:
 	events.append_array(rush.on_setting_events(events.duplicate()))
 	_emit_rush(events)
 	return events
+
+
+## リール改造を始める（戦闘の決着後だけ）。source: battle_reward / shop / smith / event / debug。
+## 操作は戻り値の ReelEditor で行い、commit_reel_edit で確定する。始められなければ null。
+func begin_reel_edit(source: StringName) -> ReelEditor:
+	var ed := ReelEditor.new(build_rules, rules, base_config)
+	var r := ed.begin(build, source, battle.outcome == Battle.Outcome.ONGOING)
+	return ed if r.ok else null
+
+
+## 改造を確定し、配列を差し替える。{ ok, error, problems }
+func commit_reel_edit(ed: ReelEditor) -> Dictionary:
+	if machine.state != SlotMachine.State.IDLE:
+		return {"ok": false, "error": "リールが回っている", "problems": PackedStringArray()}
+	var r := ed.commit()
+	if not r.ok:
+		return r
+	machine.config = ed.config_of(build)
+	machine.rebuild_reels()
+	reel_build_changed.emit(build)
+	return r
 
 
 ## SlotMachine.slip_provider に渡す関数。
@@ -263,9 +308,16 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 		"rush_events": [] as Array[Dictionary],
 		"enemy_acted": false,
 	}
+	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
+	var cell_info := _cell_effects(wins, indices)
+	result["line_cells"] = cell_info.line_cells
 	if battle.outcome == Battle.Outcome.ONGOING:
 		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
-		result.player_events = battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, _spin_attack)
+		result.player_events = battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, _spin_attack, cell_info.line_mods)
+		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
+		for e in result.player_events:
+			if e.type == &"max_hp_gain":
+				run_max_hp_bonus += int(e.amount)
 		# 2〜8. RUSH の進行
 		result.rush_events = _advance_rush(wins, bonus, worst, result.player_events)
 		# 敵の行動: RUSH フェーズ中は止める。RUSH が終わった回転、またはフェーズの上限に達した回転のあとに動く。
@@ -280,6 +332,52 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
 	turn_resolved.emit(result)
+
+
+## 成立ラインごとのコマと効果。{ line_cells: [[instance_id ×3]], line_mods: [{power_percent, hits}], effects: {id: effect}, symbols: {id: 役} }
+func _cell_effects(wins: Array[Dictionary], indices: PackedInt32Array) -> Dictionary:
+	var line_cells := []
+	var line_mods := []
+	var effects := {}
+	var symbols := {}
+	for w in wins:
+		var line: Payline = machine.config.paylines[w.line]
+		var ids := []
+		var effs := []
+		for r in indices.size():
+			var cell := build.cell_at(r, indices[r] - line.rows[r])
+			ids.append(cell.instance_id)
+			if not effects.has(cell.instance_id):
+				effects[cell.instance_id] = SymbolEffects.cell_effect(cell, catalog, build_rules.upgrade_power_percent)
+				symbols[cell.instance_id] = w.symbol
+			effs.append(effects[cell.instance_id])
+		line_cells.append(ids)
+		line_mods.append(SymbolEffects.line_mods(effs))
+	return {"line_cells": line_cells, "line_mods": line_mods, "effects": effects, "symbols": symbols}
+
+
+## 発動系の効果（コマごと 1 回）。そのコマを含むラインの与ダメージを添える。
+func _triggers(info: Dictionary, wins: Array[Dictionary], player_events: Array[Dictionary]) -> Array:
+	var dmg_by_line := {}
+	for e in player_events:
+		if e.type == &"damage_enemy":
+			dmg_by_line[e.line] = int(dmg_by_line.get(e.line, 0)) + int(e.amount)
+	var out := []
+	var ids: Array = info.effects.keys()
+	ids.sort()
+	for id in ids:
+		var eff: Dictionary = info.effects[id]
+		var has_trigger := false
+		for k in SymbolEffects.TRIGGER_KEYS:
+			has_trigger = has_trigger or eff.has(k)
+		if not has_trigger:
+			continue
+		var dmg := 0
+		for wi in wins.size():
+			if (info.line_cells[wi] as Array).has(id):
+				dmg += int(dmg_by_line.get(wins[wi].line, 0))
+		out.append({"cell": id, "effect": eff, "symbol": info.symbols[id], "line_damage": dmg})
+	return out
 
 
 ## ボーナスを揃えた回転の目押しの恩恵。PERFECT = 昇格抽選＋ストック、GREAT = ストック、GOOD・MISS = なし。

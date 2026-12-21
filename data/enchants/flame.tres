@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnchantData" format=3]
+
+[ext_resource type="Script" path="res://src/data/enchant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"flame"
+display_name = "炎の刻印"
+element = &"fire"
+description = "威力+20%"
+effect = {&"power_percent": 120}

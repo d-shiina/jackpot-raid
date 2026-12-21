@@ -13,6 +13,8 @@
   本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
+- **RUSH（D-028、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-029、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
+  HUD と演出は表示側がシグナル（`SlotGame.rush_event` / `rush_changed` / `announce_cue` / `aim_prompt` / `reel_aimed`）につなぐ段階。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
 
 ## コマンド
@@ -23,6 +25,10 @@ $GODOT --headless --path . --import       # 初回・アセット追加後（.go
 $GODOT --path .                              # ゲーム起動（main_3d.tscn）
 $GODOT --path . res://scenes/fx_test_3d.tscn # 演出テストシーン
 $GODOT --headless --path . -s tests/test_logic.gd   # ロジックの自動テスト（必須・数秒）
+$GODOT --headless --path . -s tests/test_rush.gd    # RUSH・設定・SECOND WIND のテスト（必須・数秒）
+$GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制御・目押し・告知のテスト（必須・約 50 秒。全押し順の総当たりを含む）
+$GODOT --headless --path . -s tools/sim/lottery_sim.gd   # 内部抽選の 100 万回検証 → docs/reports/LOTTERY_REPORT.md
+GODOT=$GODOT sh tools/sim/run_rush_sim.sh 100000          # RUSH のバランス検証（4 並列で数十分）→ docs/reports/RUSH_SIM_REPORT.md
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
@@ -40,8 +46,9 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
    時刻は必ず引数（マイクロ秒の整数）で受け取る。浮動小数を結果の計算に使わない。
 2. **演出は結果に影響しない。** 演出は `SlotMachine` のシグナルを聞くだけ。
    演出の追加・変更でロジックを書き換える必要が出たら設計が間違っている。
-3. **乱数は2系列。** ゲーム進行用（`RngService.game`）と演出用（`FxSettings.rng` / `RngService.fx`）を混ぜない。
-4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）と `data/game_rules.tres`（GameRules）、
+3. **乱数は系列を分ける。** ゲーム進行用（`RngService.game`）、演出用（`FxSettings.rng` / `RngService.fx`）、告知用（`RngService.announce`）を混ぜない。
+4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
+   `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/relics/`、
    見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
@@ -73,6 +80,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/GAME_DESIGN.md` | ゲーム全体の設計 |
 | `docs/ARCHITECTURE.md` | 構成・責務・データの流れ |
 | `docs/SLOT_SPEC.md` | スロットの仕様（リール・抽選・滑り・目押し） |
+| `docs/RUSH_SYSTEM.md` | RUSH・設定・SECOND WIND・専用レリック・演出の合図・HUD・フェーズ（実装済み） |
+| `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |

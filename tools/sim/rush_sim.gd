@@ -1,137 +1,148 @@
 extends SceneTree
-## RUSH のバランス検証シミュレーション。ゲーム本体と同じ RushController をそのまま使う。
-## 使い方: godot --headless --path . -s tools/sim/rush_sim.gd -- [試行回数] [出力先.md]
-## 前提値は data/rush_sim_config.tres、規則は data/rush_rules.tres、演出の所要時間は data/rush_fx_config.tres。
+## RUSH のバランス検証シミュレーション。ゲーム本体と同じ RushController・BonusLottery をそのまま使う。
+## 使い方: godot --headless --path . -s tools/sim/rush_sim.gd -- [試行回数] [出力先.md] [章（例 1,2,3,4,5）]
+## 前提値は data/rush_sim_config.tres、規則は data/rush_rules.tres と data/bonus_lottery.tres、
+## 演出の所要時間は data/rush_fx_config.tres。章ごとに別プロセスで回して結果をつなげられる（tools/sim/run_rush_sim.sh）。
 
 const ALL_RELICS := ["embers", "indomitable", "rebirth_feather", "miracle_wind", "endless_festival", "thunder_blessing"]
 const RANK_LABEL := ["JACKPOT RUSH", "HEAVEN'S GATE", "GOD'S DOMAIN"]
 
 var sim: RushSimConfig
 var base_rules: RushRules
+var lot_rules: BonusLotteryRules
+var lottery: BonusLottery
 var fx_full: RushFxConfig
 var fx_short: RushFxConfig
 var trials: int
-var _role_ids: Array[StringName] = []
-var _role_cum: PackedInt32Array = PackedInt32Array()
+## 役の確率を何倍にするか（%）。最悪ケース用。
+var role_scale: int = 100
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	sim = load("res://data/rush_sim_config.tres")
 	base_rules = load("res://data/rush_rules.tres")
+	lot_rules = load("res://data/bonus_lottery.tres")
+	lottery = BonusLottery.new(lot_rules)
 	fx_full = load("res://data/rush_fx_config.tres")
 	fx_short = fx_full.duplicate()
 	fx_short.skip_level = RushFxConfig.SkipLevel.SHORT
 	trials = int(args[0]) if args.size() > 0 else sim.trials
 	var out_path: String = args[1] if args.size() > 1 else "res://docs/reports/RUSH_SIM_REPORT.md"
-	var acc := 0
-	for k: StringName in sim.role_bp:
-		acc += int(sim.role_bp[k])
-		_role_ids.append(k)
-		_role_cum.append(acc)
+	var sections: PackedStringArray = (args[2] if args.size() > 2 else "0,1,2,3,4,5").split(",")
 	var started := Time.get_ticks_msec()
 	var md := PackedStringArray()
-	md.append("# RUSH バランス検証レポート（自動生成）")
-	md.append("")
-	md.append("`tools/sim/rush_sim.gd` が生成。各条件 **%d 回** の RUSH を、ゲーム本体と同じ `RushController` で最後まで消化した結果。" % trials)
-	md.append("前提値（すべて暫定）: RUSH 中の役の確率 %s（bp、1 回転に 1 役）、攻撃倍率 100%% での 1 回転の与ダメージ %d、1 回転 %.1f 秒＋演出。" % [str(sim.role_bp), sim.base_damage_per_spin, sim.spin_ms / 1000.0])
-	md.append("BAR と虹 7 はまだリールに無いため、確率は仮置き。連チャン数 = 消化した RUSH 回転数（SECOND WIND の回転は含まない）。")
-	md.append("")
-
-	# 1. モード（突入ランク）× 設定（全部入り: ストック・昇格・SECOND WIND）
-	md.append("## 1. モード別・設定別（ストック・昇格・SECOND WIND あり、レリックなし）")
-	md.append("")
-	md.append(_header())
-	for rank in 3:
-		for s in range(1, 7):
-			md.append(_row("%s / 設定%d" % [RANK_LABEL[rank], s], _run(base_rules, [], s, rank, true)))
-	md.append("")
-
-	# 2. 要素ごとの寄与
-	md.append("## 2. ストックと SECOND WIND の寄与（設定 1 と 6）")
-	md.append("")
-	md.append("「素」= 継続抽選だけ（役によるストック・昇格なし、SECOND WIND なし）。")
-	md.append("")
-	md.append(_header())
-	var no_sw := base_rules.duplicate(true)
-	no_sw.second_wind_enabled = false
-	for rank in 3:
+	if sections.has("0"):
+		md.append("# RUSH バランス検証レポート（自動生成）")
+		md.append("")
+		md.append("`tools/sim/rush_sim.gd` が生成。各条件 **%d 回** の RUSH を、ゲーム本体と同じ `RushController` と `BonusLottery` で最後まで消化した結果。" % trials)
+		md.append("")
+		md.append("前提（すべて暫定）:")
+		md.append("- ボーナスは本番の内部抽選（設定別、`data/bonus_lottery.tres`）で引き、フラグは揃うまで持ち越す。")
+		md.append("- フラグがある回転で揃えられる確率 %.0f%%。揃えたときの判定は PERFECT %.0f%%・GREAT %.0f%%、残りは恩恵なし。" % [sim.aim_success_bp / 100.0, sim.bonus_grade_bp[0] / 100.0, sim.bonus_grade_bp[1] / 100.0])
+		md.append("- 雷（雷鳴の祝福の条件）は 1 回転 %.0f%%。攻撃倍率 100%% の 1 回転の与ダメージ %d。1 回転 %.1f 秒＋演出（`data/rush_fx_config.tres`）。" % [sim.normal_role_bp.get(&"bolt", 0) / 100.0, sim.base_damage_per_spin, sim.spin_ms / 1000.0])
+		md.append("- 連チャン数 = 消化した RUSH 回転数（SECOND WIND の回転は含まない）。1 回の RUSH の上限は %d 回転（安全装置）。" % base_rules.max_spins_per_rush)
+		md.append("- 列: 平均・中央値・90/99% 点・最大は連チャン数。SW 発動 = SECOND WIND に入った割合、SW 復帰 = そのうち復帰した割合。")
+		md.append("")
+	if sections.has("1"):
+		md.append("## 1. モード別・設定別（ストック・昇格・SECOND WIND あり、レリックなし）")
+		md.append("")
+		md.append(_header())
+		for rank in 3:
+			for s in range(1, 7):
+				md.append(_row("%s / 設定%d" % [RANK_LABEL[rank], s], _run(base_rules, [], s, rank, true)))
+		md.append("")
+	if sections.has("2"):
+		md.append("## 2. ストックと SECOND WIND の寄与（設定 1 と 6）")
+		md.append("")
+		md.append("「素」= 継続抽選だけ（ボーナスによるストック・昇格なし、SECOND WIND なし）。")
+		md.append("")
+		md.append(_header())
+		var no_sw := base_rules.duplicate(true)
+		no_sw.second_wind_enabled = false
+		for rank in 3:
+			for s in [1, 6]:
+				md.append(_row("%s / 設定%d / 素" % [RANK_LABEL[rank], s], _run(no_sw, [], s, rank, false)))
+				md.append(_row("%s / 設定%d / ＋ストック" % [RANK_LABEL[rank], s], _run(no_sw, [], s, rank, true)))
+				md.append(_row("%s / 設定%d / ＋SECOND WIND" % [RANK_LABEL[rank], s], _run(base_rules, [], s, rank, false)))
+		md.append("")
+		md.append("「全部」は 1 章の同じ行を参照。")
+		md.append("")
+	if sections.has("3"):
+		md.append("## 3. レリック（JACKPOT RUSH 突入、設定 1 と 6）")
+		md.append("")
+		md.append(_header())
 		for s in [1, 6]:
-			md.append(_row("%s / 設定%d / 素" % [RANK_LABEL[rank], s], _run(no_sw, [], s, rank, false)))
-			md.append(_row("%s / 設定%d / ＋ストック" % [RANK_LABEL[rank], s], _run(no_sw, [], s, rank, true)))
-			md.append(_row("%s / 設定%d / ＋SECOND WIND" % [RANK_LABEL[rank], s], _run(base_rules, [], s, rank, false)))
-			md.append(_row("%s / 設定%d / 全部" % [RANK_LABEL[rank], s], _run(base_rules, [], s, rank, true)))
+			for id: String in ALL_RELICS:
+				md.append(_row("%s / 設定%d" % [id, s], _run(base_rules, [id], s, 0, true)))
+			md.append(_row("全部（%d 種） / 設定%d" % [ALL_RELICS.size(), s], _run(base_rules, ALL_RELICS, s, 0, true)))
+		md.append("")
+	if sections.has("4"):
+		md.append("## 4. 最悪ケース（GOD'S DOMAIN・設定 6・全レリック、ボーナス確率 3 倍、目押し 100% 成功・全 PERFECT）")
+		md.append("")
+		md.append(_header())
+		role_scale = 300
+		var saved_aim := sim.aim_success_bp
+		var saved_grade := sim.bonus_grade_bp
+		sim.aim_success_bp = 10000
+		sim.bonus_grade_bp = PackedInt32Array([10000, 0])
+		md.append(_row("最悪ケース", _run(base_rules, ALL_RELICS, 6, 2, true)))
+		role_scale = 100
+		sim.aim_success_bp = saved_aim
+		sim.bonus_grade_bp = saved_grade
+		md.append("")
+	if sections.has("5"):
+		md.append("## 5. 協力プレイの待機時間（%d 人、各 %d ターン、設定 1、レリックなし）" % [sim.players, sim.multi_turns])
+		md.append("")
+		md.append("基本回転 1 回で RUSH に突入する確率 %.1f%%、1 ターン %d 回転。RUSH フェーズは同時消化で、フェーズの長さ = いちばん長く回した人の時間（演出フル）。" % [sim.entry_bp_per_basic_spin / 100.0, sim.basic_spins_per_turn])
+		md.append("待機時間 = RUSH に入っていない人（観戦）が RUSH フェーズで待つ時間。")
+		md.append("")
+		md.append("| 1 フェーズの上限 | RUSH フェーズがあるターン | 平均待機（秒、フェーズありのみ） | 99% 点（秒） | 最大待機（秒） | 繰り越しが起きたターン | 最長の繰り越し（ターン） |")
+		md.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+		for cap in sim.phase_caps:
+			md.append(_multi_row(cap))
+		md.append("")
+	md.append("<!-- 章 %s の所要時間: %.1f 秒 -->" % [",".join(sections), (Time.get_ticks_msec() - started) / 1000.0])
 	md.append("")
-
-	# 3. レリック
-	md.append("## 3. レリック（JACKPOT RUSH 突入、設定 1 と 6）")
-	md.append("")
-	md.append(_header())
-	for s in [1, 6]:
-		md.append(_row("なし / 設定%d" % s, _run(base_rules, [], s, 0, true)))
-		for id: String in ALL_RELICS:
-			md.append(_row("%s / 設定%d" % [id, s], _run(base_rules, [id], s, 0, true)))
-		md.append(_row("全部（%d 種） / 設定%d" % [ALL_RELICS.size(), s], _run(base_rules, ALL_RELICS, s, 0, true)))
-	md.append("")
-
-	# 4. 最悪ケース
-	md.append("## 4. 最悪ケース（GOD'S DOMAIN・設定 6・全レリック、役の確率 3 倍）")
-	md.append("")
-	md.append(_header())
-	var saved := sim.role_bp.duplicate()
-	for k: StringName in sim.role_bp:
-		sim.role_bp[k] = int(saved[k]) * 3
-	_rebuild_roles()
-	md.append(_row("最悪ケース", _run(base_rules, ALL_RELICS, 6, 2, true)))
-	sim.role_bp = saved
-	_rebuild_roles()
-	md.append("")
-
-	# 5. 協力プレイ
-	md.append("## 5. 協力プレイの待機時間（%d 人、各 %d ターン、設定 1、レリックなし）" % [sim.players, sim.multi_turns])
-	md.append("")
-	md.append("基本回転 1 回で RUSH に突入する確率 %.1f%%、1 ターン %d 回転。RUSH フェーズは同時消化で、フェーズの長さ = いちばん長く回した人の時間。" % [sim.entry_bp_per_basic_spin / 100.0, sim.basic_spins_per_turn])
-	md.append("待機時間 = RUSH に入っていない人（観戦）が RUSH フェーズで待つ時間。")
-	md.append("")
-	md.append("| 1 フェーズの上限 | RUSH フェーズがあるターン | 平均待機（秒、フェーズありのみ） | 99% 点（秒） | 最大待機（秒） | 繰り越しが起きたターン | 最長の繰り越し（ターン） |")
-	md.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
-	for cap in sim.phase_caps:
-		md.append(_multi_row(cap))
-	md.append("")
-	md.append("所要時間: %.1f 秒" % ((Time.get_ticks_msec() - started) / 1000.0))
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
-	f.store_string("\n".join(md) + "\n")
+	f.store_string("\n".join(md))
 	f.close()
 	print("\n".join(md))
 	quit(0)
-
-
-func _rebuild_roles() -> void:
-	_role_ids.clear()
-	_role_cum.clear()
-	var acc := 0
-	for k: StringName in sim.role_bp:
-		acc += int(sim.role_bp[k])
-		_role_ids.append(k)
-		_role_cum.append(acc)
 
 
 func _header() -> String:
 	return "| 条件 | 平均連チャン | 中央値 | 90% 点 | 99% 点 | 最大 | 10連 | 30連 | 50連 | 100連 | SW 発動 | SW 復帰 | 平均総ダメージ | 平均消化（秒、フル / 短縮 / スキップ） | 上限打ち切り |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 
 
-func _draw_role(rng: RandomNumberGenerator) -> Array[StringName]:
-	var out: Array[StringName] = []
-	var r := rng.randi_range(0, 9999)
-	for i in _role_cum.size():
-		if r < _role_cum[i]:
-			out.append(_role_ids[i])
-			break
-	return out
+## プレイヤーの 1 回転を近似する。flag は [持っているボーナス] の 1 要素配列（持ち越しのため参照で渡す）。
+## 戻り値: [成立した役の配列, 目押しの恩恵]
+func _player_spin(c: RushController, flag: Array, rng: RandomNumberGenerator, bonus_on: bool) -> Array:
+	var syms: Array[StringName] = []
+	var extra := {}
+	# 内部抽選は毎回 1 回引く（フラグ保持中は捨てる）
+	var rank := c.state.rank if c.mode() == RushState.Mode.RUSH else -1
+	var mods: Array = [] if role_scale == 100 else [{"source": &"event", "role": &"all", "percent": role_scale}]
+	var drawn := lottery.draw(rng, lottery.table(c.setting.value(), rank, mods))
+	if flag[0] == &"" and drawn != &"":
+		flag[0] = drawn
+	if flag[0] != &"" and rng.randi_range(0, 9999) < sim.aim_success_bp:
+		if bonus_on:
+			syms.append(flag[0])
+			var g := rng.randi_range(0, 9999)
+			if g < sim.bonus_grade_bp[0]:
+				extra = {"stock": lot_rules.perfect_stock, "promote_bp": lot_rules.perfect_promote_bp}
+			elif g < sim.bonus_grade_bp[0] + sim.bonus_grade_bp[1]:
+				extra = {"stock": lot_rules.great_stock}
+		flag[0] = &""
+	for k: StringName in sim.normal_role_bp:
+		if rng.randi_range(0, 9999) < int(sim.normal_role_bp[k]):
+			syms.append(k)
+	return [syms, extra]
 
 
-## 1 条件を trials 回まわして集計する。
-func _run(rules: RushRules, relics: Array, setting: int, rank: int, roles: bool) -> Dictionary:
+## 1 条件を trials 回まわして集計する。bonus_on = false なら、ボーナスを揃えてもストック・昇格にしない（「素」）。
+func _run(rules: RushRules, relics: Array, setting: int, rank: int, bonus_on: bool) -> Dictionary:
 	var mods := RushModifiers.new()
 	for id: String in relics:
 		mods.add_relic(load("res://data/relics/rush/%s.tres" % id))
@@ -139,7 +150,7 @@ func _run(rules: RushRules, relics: Array, setting: int, rank: int, roles: bool)
 	ms.change(setting - 1, &"debug")
 	var c := RushController.new(rules, ms, mods)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = sim.seed_value + setting * 101 + rank * 7 + relics.size() * 1009 + (13 if roles else 0)
+	rng.seed = sim.seed_value + setting * 101 + rank * 7 + relics.size() * 1009 + (13 if bonus_on else 0)
 	var chains := PackedInt32Array()
 	chains.resize(trials)
 	var dmg_sum := 0
@@ -149,15 +160,17 @@ func _run(rules: RushRules, relics: Array, setting: int, rank: int, roles: bool)
 	var sw_start := 0
 	var sw_back := 0
 	var capped := 0
-	var empty: Array[StringName] = []
+	var flag: Array = [&""]
 	for i in trials:
+		flag[0] = &""
 		var ev := c.enter(rank, &"sim")
 		var tf := _cue_ms(ev, fx_full)
 		var ts := _cue_ms(ev, fx_short)
 		var n_spins := 0
 		while c.is_active():
 			var dmg := sim.base_damage_per_spin * c.spin_attack_percent() / 100
-			ev = c.on_spin_end(_draw_role(rng) if roles else empty, dmg, rng)
+			var ps := _player_spin(c, flag, rng, bonus_on)
+			ev = c.on_spin_end(ps[0], dmg, rng, ps[1])
 			n_spins += 1
 			for e in ev:
 				match e.type:
@@ -213,11 +226,11 @@ func _multi_row(cap: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sim.seed_value + cap
 	var ctrls: Array[RushController] = []
+	var flags: Array = []
 	var carry: PackedInt32Array = PackedInt32Array()
 	for p in sim.players:
-		var c := RushController.new(rules, MachineSetting.new(rules), RushModifiers.new())
-		c.record_events = true
-		ctrls.append(c)
+		ctrls.append(RushController.new(rules, MachineSetting.new(rules), RushModifiers.new()))
+		flags.append([&""])
 		carry.append(0)
 	var phase := RushPhase.new(cap)
 	var ids := range(sim.players)
@@ -251,7 +264,8 @@ func _multi_row(cap: int) -> String:
 			var t := 0
 			while phase.can_spin(p, c.is_active()):
 				var dmg := sim.base_damage_per_spin * c.spin_attack_percent() / 100
-				var ev := c.on_spin_end(_draw_role(rng), dmg, rng)
+				var ps := _player_spin(c, flags[p], rng, true)
+				var ev := c.on_spin_end(ps[0], dmg, rng, ps[1])
 				phase.record_spin(p)
 				t += sim.spin_ms + _cue_ms(ev, fx_full)
 			longest = maxi(longest, t)

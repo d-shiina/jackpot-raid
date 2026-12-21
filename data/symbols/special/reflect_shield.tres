@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/shield.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"reflect_shield"
+display_name = "反射の盾"
+texture = ExtResource("2")
+base_symbol = &"shield"
+rarity = &"rare"
+element = &"light"
+description = "盾として成立。このターン、防いだダメージを反撃"
+effect = {&"reflect_percent": 100}

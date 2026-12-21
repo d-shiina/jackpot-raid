@@ -42,6 +42,17 @@ func _init(p_config: SlotConfig) -> void:
 		reels.append(ReelModel.new(n, 0))
 
 
+## 配列（config.strips）の長さが変わったあとに、リールのモデルを作り直す（リール改造の確定後。待機中だけ）。
+func rebuild_reels() -> bool:
+	if state != State.IDLE:
+		return false
+	reels.clear()
+	for i in REEL_COUNT:
+		var n := config.strips[i].length() if i < config.strips.size() else 21
+		reels.append(ReelModel.new(n, 0))
+	return true
+
+
 ## レバーオン。lock_usec を指定すると、その時間だけ回転開始を遅らせる
 ## （フリーズ・逆回転などの始動演出のための時間。演出の中身はここでは扱わない）。
 func lever_on(t: int, lock_usec: int = 0) -> bool:

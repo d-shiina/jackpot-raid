@@ -1,12 +1,17 @@
 class_name RushSimConfig
 extends Resource
 ## RUSH のバランス検証（tools/sim/rush_sim.gd）の前提値。ゲームの結果には効かない。
-## BAR と虹 7 はまだリールに無いので、RUSH 中の 1 回転あたりの成立確率を仮に置いている（bp）。
+## ボーナス（BAR・赤 7・虹 7）は本番と同じ内部抽選（data/bonus_lottery.tres、設定・RUSH ランク別）で引く。
+## 目押しは「フラグがある回転で揃えられる確率」と「揃えたときの判定の割合」で近似する。
 
 @export var trials: int = 100000
 @export var seed_value: int = 20261221
-## RUSH 中の 1 回転で成立する役の確率（bp）。1 回転に 1 役だけ、とみなす。
-@export var role_bp: Dictionary = {&"bar": 800, &"seven": 400, &"rainbow_seven": 100, &"bolt": 1500}
+## ボーナス以外で RUSH に関わる通常役（雷鳴の祝福の雷など）の 1 回転あたりの成立確率（bp）。
+@export var normal_role_bp: Dictionary = {&"bolt": 1500}
+## フラグがある回転で、そのボーナスを揃えられる確率（bp）。揃えられなければ持ち越す。
+@export var aim_success_bp: int = 6000
+## 揃えたときの判定の割合（bp）。[PERFECT, GREAT]。残りは GOOD / MISS（恩恵なし）。
+@export var bonus_grade_bp: PackedInt32Array = PackedInt32Array([500, 1500])
 ## 攻撃倍率 100% のときの 1 回転あたりの平均与ダメージ（いまの戦闘の剣・雷・赤 7 などの平均の仮置き）。
 @export var base_damage_per_spin: int = 20
 ## 1 回転の操作時間（レバー〜3 本停止〜判定、演出を除く。ミリ秒）。

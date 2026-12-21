@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/bolt.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"charged_bolt"
+display_name = "蓄電の雷"
+texture = ExtResource("2")
+base_symbol = &"bolt"
+rarity = &"rare"
+element = &"thunder"
+description = "雷として成立。次の雷撃の威力+50%"
+effect = {&"charge_next_percent": 50}

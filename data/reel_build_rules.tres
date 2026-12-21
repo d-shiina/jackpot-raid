@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ReelBuildRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/reel_build_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+initial_cells = 21
+min_cells = 15
+max_cells = 30
+max_same_symbol = 6
+max_wild = 2
+bonus_editable = false
+ops_per_battle_reward = 1
+max_upgrade = 3
+upgrade_power_percent = 25
+check_kick_on_commit = true
