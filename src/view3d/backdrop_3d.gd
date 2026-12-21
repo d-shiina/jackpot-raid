@@ -22,7 +22,7 @@ var dealer: MeshInstance3D
 
 ## 構図の調整値（見た目だけ）。カメラを変えたらここも合わせる。
 var dealer_size := 5.6
-var dealer_position := Vector3(0.0, 2.68, -1.6)
+var dealer_position := Vector3(0.0, 2.1, -1.6)
 var mid_size := Vector2(15.6, 8.8)
 var mid_position := Vector3(0.0, 2.1, -6.5)
 

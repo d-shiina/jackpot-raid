@@ -4,8 +4,8 @@ extends Node3D
 ## 通常のゲーム画面と演出テストシーンの両方がこれをインスタンスして使う。
 
 ## カメラの定位置。プレイヤーが筐体の前に座った視点。
-@export var camera_position: Vector3 = Vector3(0.0, 1.9, 5.9)
-@export var camera_target: Vector3 = Vector3(0.0, 1.95, 0.0)
+@export var camera_position: Vector3 = Vector3(0.0, 1.7, 4.25)
+@export var camera_target: Vector3 = Vector3(0.0, 1.5, 0.0)
 @export var camera_fov: float = 40.0
 ## 筐体の大きさ（ディーラーや背景との釣り合いをここで決める）。
 @export var cabinet_scale: float = 1.30
