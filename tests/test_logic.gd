@@ -470,7 +470,7 @@ func _test_turns() -> void:
 
 
 func _test_audio() -> void:
-	for bus: String in ["Master", "BGM", "SFX", "Reel", "UI", "Jackpot", "Ambient"]:
+	for bus: String in ["Master", "BGM", "Ambient", "Mechanical", "Reel", "Battle", "Announcement", "Jackpot", "Rush", "UI"]:
 		_check(AudioServer.get_bus_index(bus) >= 0, "Audio Bus %s がある" % bus)
 	for id: StringName in [&"lever", &"reel_start", &"reel_loop", &"reel_stop", &"button", &"button_empty", &"all_stop", &"impact", &"freeze", &"reverse", &"spark", &"glow", &"hit", &"bgm_placeholder"]:
 		var wav := PlaceholderSynth.make(id)
