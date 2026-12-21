@@ -6,11 +6,16 @@ extends Control
 signal restart_requested
 
 const PORTRAIT := "res://assets/art/portraits/player_01.png"
-const INK := Color(0.23, 0.18, 0.14)
-const IVORY := Color(0.97, 0.94, 0.86, 0.92)
-const GOLD := Color(0.72, 0.58, 0.30)
+const ICONS := "res://assets/art/symbols/%s.png"
+## 文字の色（明るい象牙色）と、その縁取り。パネルは暗い石板に金の縁。
+const INK := Color(0.97, 0.94, 0.84)
+const OUTLINE := Color(0.08, 0.07, 0.06)
+const SLATE := Color(0.07, 0.10, 0.12, 0.80)
+const GOLD := Color(0.86, 0.70, 0.36)
+const ATTACK_COLOR := Color(0.86, 0.30, 0.24)
+const GUARD_COLOR := Color(0.30, 0.52, 0.86)
 ## 戦闘ログの幅と、残しておくターン数。
-const LOG_WIDTH := 440.0
+const LOG_WIDTH := 400.0
 const LOG_KEEP := 3
 const SYMBOL_NAMES := {
 	&"sword": "剣", &"shield": "盾", &"heart": "ハート", &"bolt": "雷", &"skull": "ドクロ",
@@ -18,10 +23,15 @@ const SYMBOL_NAMES := {
 }
 
 var _enemy_name: Label
-var _enemy_bar: ProgressBar
+var _enemy_bar: HpBar
 var _enemy_text: Label
 var _intent: Label
-var _player_bar: ProgressBar
+var _intent_pill: PanelContainer
+var _intent_icon: TextureRect
+var _enemy_block: Label
+var _block_pill: PanelContainer
+var _block_text: Label
+var _player_bar: HpBar
 var _player_text: Label
 var _status: Label
 var _log_box: VBoxContainer
@@ -34,28 +44,44 @@ var _grade_layer: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# ---- 敵（上） ----
-	var top := _panel()
+	# ---- 敵（上）: 名前、太い HP バー、その下に「次の行動」の札 ----
+	var top := VBoxContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.position.y = 18
+	top.position.y = 14
+	top.add_theme_constant_override("separation", 4)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
-	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 4)
-	top.add_child(tv)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	tv.add_child(row)
-	_enemy_name = _label("", 26)
-	row.add_child(_enemy_name)
-	_enemy_bar = _bar(Color(0.80, 0.33, 0.27), 560)
-	row.add_child(_enemy_bar)
-	_enemy_text = _label("", 22)
-	_enemy_text.custom_minimum_size.x = 110
-	row.add_child(_enemy_text)
-	_intent = _label("", 20)
-	_intent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tv.add_child(_intent)
+	_enemy_name = _label("", 30)
+	_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enemy_name.add_theme_color_override("font_color", GOLD.lightened(0.25))
+	top.add_child(_enemy_name)
+	var bar_holder := _bar_holder(Color(0.84, 0.26, 0.22), Vector2(720, 30))
+	_enemy_bar = bar_holder.get_meta("front")
+	top.add_child(bar_holder)
+	_enemy_text = _label("", 20)
+	_enemy_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_enemy_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enemy_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar_holder.add_child(_enemy_text)
+	var irow := HBoxContainer.new()
+	irow.alignment = BoxContainer.ALIGNMENT_CENTER
+	irow.add_theme_constant_override("separation", 10)
+	irow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(irow)
+	_intent_pill = _pill(ATTACK_COLOR)
+	irow.add_child(_intent_pill)
+	var ih := HBoxContainer.new()
+	ih.add_theme_constant_override("separation", 8)
+	_intent_pill.add_child(ih)
+	_intent_icon = _icon(&"sword", 34)
+	ih.add_child(_intent_icon)
+	_intent = _label("", 24)
+	ih.add_child(_intent)
+	var eb := _pill(GUARD_COLOR.darkened(0.25))
+	irow.add_child(eb)
+	_enemy_block = _label("", 22)
+	eb.add_child(_enemy_block)
 	# ---- 自分（左下） ----
 	var bottom := _panel()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -70,18 +96,34 @@ func _ready() -> void:
 		pic.texture = load(PORTRAIT)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(120, 120)
+		pic.custom_minimum_size = Vector2(112, 112)
 		bh.add_child(pic)
 	var bv := VBoxContainer.new()
 	bv.alignment = BoxContainer.ALIGNMENT_CENTER
 	bv.add_theme_constant_override("separation", 6)
 	bh.add_child(bv)
-	_player_text = _label("", 24)
-	bv.add_child(_player_text)
-	_player_bar = _bar(Color(0.45, 0.78, 0.68), 300)
-	bv.add_child(_player_bar)
+	var pholder := _bar_holder(Color(0.36, 0.80, 0.60), Vector2(320, 30))
+	_player_bar = pholder.get_meta("front")
+	bv.add_child(pholder)
+	_player_text = _label("", 20)
+	_player_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_player_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_player_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pholder.add_child(_player_text)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 10)
+	bv.add_child(srow)
+	_block_pill = _pill(GUARD_COLOR)
+	srow.add_child(_block_pill)
+	var bph := HBoxContainer.new()
+	bph.add_theme_constant_override("separation", 6)
+	_block_pill.add_child(bph)
+	bph.add_child(_icon(&"shield", 26))
+	_block_text = _label("", 22)
+	bph.add_child(_block_text)
 	_status = _label("", 20)
-	bv.add_child(_status)
+	_status.add_theme_color_override("font_color", GOLD.lightened(0.2))
+	srow.add_child(_status)
 	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
 	var log_panel := _panel()
 	# 右上に置く。右の中段はレバーの玉が来るので空けておく。
@@ -95,9 +137,6 @@ func _ready() -> void:
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 8)
 	log_panel.add_child(lv)
-	var log_title := _label("戦闘ログ", 20)
-	log_title.add_theme_color_override("font_color", GOLD.darkened(0.25))
-	lv.add_child(log_title)
 	_log_box = VBoxContainer.new()
 	_log_box.add_theme_constant_override("separation", 10)
 	lv.add_child(_log_box)
@@ -136,24 +175,28 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 	var r := battle.rules
 	_enemy_name.text = r.enemy_name
 	_enemy_bar.max_value = r.enemy_max_hp
+	if not _enemy_bar.has_meta("init"):
+		_init_bar(_enemy_bar, battle.enemy_hp)
 	_tween_bar(_enemy_bar, battle.enemy_hp)
 	_enemy_text.text = "%d / %d" % [battle.enemy_hp, r.enemy_max_hp]
 	var intent := battle.enemy_intent()
-	var guard := "　ブロック %d" % battle.enemy_block if battle.enemy_block > 0 else ""
+	(_enemy_block.get_parent() as Control).visible = battle.enemy_block > 0
+	_enemy_block.text = "ブロック %d" % battle.enemy_block
+	_intent_pill.visible = battle.outcome == Battle.Outcome.ONGOING
 	match intent.kind:
-		&"attack": _intent.text = "次の行動：攻撃 %d%s" % [intent.value, guard]
-		&"guard": _intent.text = "次の行動：守りを固める（ブロック %d）%s" % [intent.value, guard]
-		_: _intent.text = guard
+		&"attack": _set_intent(&"sword", "次は攻撃　%d" % intent.value, ATTACK_COLOR)
+		&"guard": _set_intent(&"shield", "次は守り　+%d" % intent.value, GUARD_COLOR)
+		_: _intent_pill.visible = false
 	if hold_player:
 		return
 	_player_bar.max_value = r.player_max_hp
+	if not _player_bar.has_meta("init"):
+		_init_bar(_player_bar, battle.player_hp)
 	_tween_bar(_player_bar, battle.player_hp)
 	_player_text.text = "HP %d / %d" % [battle.player_hp, r.player_max_hp]
-	var parts := PackedStringArray()
-	if battle.player_block > 0:
-		parts.append("ブロック %d" % battle.player_block)
-	parts.append("与ダメージ %d%%" % battle.damage_percent())
-	_status.text = "　".join(parts)
+	_block_pill.visible = battle.player_block > 0
+	_block_text.text = "%d" % battle.player_block
+	_status.text = "攻撃力 ×%.2f" % (battle.damage_percent() / 100.0)
 	match battle.outcome:
 		Battle.Outcome.WIN: _show_over("勝利", "%d ターンで %s を倒した" % [battle.turn, r.enemy_name])
 		Battle.Outcome.LOSE: _show_over("敗北", "%d ターン目に力尽きた" % battle.turn)
@@ -225,11 +268,11 @@ func _add_log_entry(head: String, lines: PackedStringArray) -> void:
 	if head == "":
 		entry.set_meta("hint", true)
 	else:
-		var h := _label(head, 18)
-		h.add_theme_color_override("font_color", GOLD.darkened(0.25))
+		var h := _label(head, 16)
+		h.add_theme_color_override("font_color", GOLD)
 		entry.add_child(h)
 	for line in lines:
-		var l := _label(line, 20)
+		var l := _label(line, 18)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = LOG_WIDTH - 28.0
 		entry.add_child(l)
@@ -265,24 +308,84 @@ func _show_over(title: String, sub: String) -> void:
 	_over.visible = true
 
 
-func _tween_bar(bar: ProgressBar, value: int) -> void:
+func _set_intent(icon: StringName, text: String, color: Color) -> void:
+	var changed := _intent.text != text
+	_intent.text = text
+	var path := ICONS % icon
+	_intent_icon.texture = load(path) if ResourceLoader.exists(path) else null
+	(_intent_pill.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(color.darkened(0.35), 0.92)
+	(_intent_pill.get_theme_stylebox("panel") as StyleBoxFlat).border_color = color.lightened(0.35)
+	if changed:
+		# 予告が変わったら軽く弾ませて気付かせる（位置は動かさない）
+		_intent_pill.pivot_offset = _intent_pill.size * 0.5
+		_intent_pill.scale = Vector2(1.18, 1.18)
+		var tw := _intent_pill.create_tween().set_ignore_time_scale(true)
+		tw.tween_property(_intent_pill, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## バーを動かす。手前のバーはすぐ、奥の白いバーは遅れて追いかける（減った量が見える）。
+func _tween_bar(bar: HpBar, value: int) -> void:
 	if is_equal_approx(bar.value, value):
 		return
-	var tw := bar.create_tween()
-	tw.tween_property(bar, "value", float(value), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if bar.tween:
+		bar.tween.kill()
+	bar.tween = bar.create_tween().set_ignore_time_scale(true)
+	bar.tween.tween_property(bar, "value", float(value), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if value > bar.ghost:
+		bar.ghost = value
+	else:
+		bar.tween.tween_interval(0.35)
+		bar.tween.tween_property(bar, "ghost", float(value), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _panel() -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = IVORY
+	sb.bg_color = SLATE
 	sb.border_color = GOLD
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
+
+
+## 角の丸い小さな札（次の行動、ブロックなど）。
+func _pill(color: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(color.darkened(0.35), 0.92)
+	sb.border_color = color.lightened(0.35)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(18)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 18
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+func _icon(symbol: StringName, size: int) -> TextureRect:
+	var t := TextureRect.new()
+	var path := ICONS % symbol
+	if ResourceLoader.exists(path):
+		t.texture = load(path)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(size, size)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 絵柄は淡い判子風で暗い札の上では沈むので、形だけを明るい色で出す
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(1.0, 0.96, 0.84, texture(TEXTURE, UV).a); }"
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	t.material = mat
+	return t
 
 
 func _label(text: String, size: int) -> Label:
@@ -290,22 +393,61 @@ func _label(text: String, size: int) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", INK)
+	l.add_theme_color_override("font_outline_color", OUTLINE)
+	l.add_theme_constant_override("outline_size", maxi(4, size / 5))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
-func _bar(color: Color, width: float) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.show_percentage = false
-	b.custom_minimum_size = Vector2(width, 22)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.30, 0.25, 0.20, 0.55)
-	bg.set_corner_radius_all(8)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(8)
-	b.add_theme_stylebox_override("background", bg)
-	b.add_theme_stylebox_override("fill", fill)
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return b
+## 金縁の太いバー。奥に「遅れて減る」白いバーを重ねる。中のバーは meta "front"。
+func _bar_holder(color: Color, bar_size: Vector2) -> Control:
+	var holder := PanelContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.05, 0.06, 0.07, 0.85)
+	frame.border_color = GOLD
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(6)
+	frame.set_content_margin_all(4)
+	frame.shadow_color = Color(0, 0, 0, 0.35)
+	frame.shadow_size = 6
+	holder.add_theme_stylebox_override("panel", frame)
+	holder.custom_minimum_size = bar_size
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar := HpBar.new()
+	bar.color = color
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(bar)
+	holder.set_meta("front", bar)
+	return holder
+
+
+func _init_bar(bar: HpBar, value: int) -> void:
+	bar.set_meta("init", true)
+	bar.value = value
+	bar.ghost = value
+
+
+## HP バーの中身。value が手前、ghost が遅れて減る奥のバー。
+class HpBar extends Control:
+	var color := Color.WHITE
+	var tween: Tween
+	var max_value := 1.0:
+		set(v):
+			max_value = maxf(v, 1.0)
+			queue_redraw()
+	var value := 0.0:
+		set(v):
+			value = v
+			queue_redraw()
+	var ghost := 0.0:
+		set(v):
+			ghost = v
+			queue_redraw()
+
+	func _draw() -> void:
+		var g := clampf(ghost / max_value, 0.0, 1.0)
+		var f := clampf(value / max_value, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, size.x * g, size.y), Color(1.0, 0.95, 0.80, 0.9))
+		draw_rect(Rect2(0, 0, size.x * f, size.y), color)
+		draw_rect(Rect2(0, 0, size.x * f, size.y * 0.35), color.lightened(0.30))
