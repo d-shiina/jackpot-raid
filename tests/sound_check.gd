@@ -56,7 +56,7 @@ func _run() -> void:
 	_check(String(am.resolve(&"rush_enter")).begins_with("rush_enter_"), "rush_enter → %s" % am.resolve(&"rush_enter"))
 	_check(String(am.resolve(&"announce_premium")).begins_with("announce_premium_"), "announce_premium → 候補")
 	_check(am.resolve(&"lever") == &"lever_on" and am.resolve(&"reel_loop") == &"reel_spin_3", "以前の音ID が新しい音源へ")
-	_check(am.groups[&"jackpot_confirm"].size() >= 6 and am.groups[&"rush_enter"].size() >= 4, "確定音 6 案・RUSH 突入 4 案")
+	_check(am.groups[&"jackpot_confirm"].size() >= 7 and am.groups[&"rush_enter"].size() >= 5, "確定音 7 案・RUSH 突入 5 案")
 	for g: StringName in [&"announce_normal", &"announce_strong", &"announce_premium"]:
 		_check(am.groups[g].size() >= 2, "%s に複数案" % g)
 	# RUSH 継続: 段階と音程の上限

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from dsp import (SR, Mix, lay, shepard, bloom, adsr, bell, bp, click, decay, delay, fade, fit, fm, glass, glide, hp, lp,
+from dsp import (SR, Mix, lay, shepard, bloom, hardclip, bitcrush, supersaw, presence, siren, roll, adsr, bell, bp, click, decay, delay, fade, fit, fm, glass, glide, hp, lp,
                  metal, n_of, noise, noise_burst, note, pan, ramp, resonator, reverb, reverse, saturate,
                  saw, semi, silence_gap, sine, sparkle, square, st, sub, sweep, sweep_lp_fast, thump,
                  triangle, tvec, vibrato, widen, additive)
@@ -24,10 +24,11 @@ from dsp import (SR, Mix, lay, shepard, bloom, adsr, bell, bp, click, decay, del
 REGISTRY: list[dict] = []
 
 
-def sound(id, cat, bus, desc, group=None, loop=False, markers=None, default=False):
+def sound(id, cat, bus, desc, group=None, loop=False, markers=None, default=False, hot=False):
+    """hot=True は「パチスロ全開」版。音圧を上げ、高域を削りすぎない仕上げにする。"""
     def deco(fn):
         REGISTRY.append(dict(id=id, cat=cat, bus=bus, desc=desc, group=group or id, loop=loop,
-                             markers=markers or [], default=default, fn=fn))
+                             markers=markers or [], default=default, hot=hot, fn=fn))
         return fn
     return deco
 
@@ -335,7 +336,7 @@ for _tier, _jp in [("normal", "通常先告知。低いアタック→400Hz か�
                    ("premium", "プレミア先告知。ポポポと 3 連の前打ちから和音で開き、合唱と虹色の粒が続く")]:
     for _tb, _tbjp in [("a", "A: FM の金属音"), ("b", "B: 結晶の澄んだ音")]:
         sound(f"announce_{_tier}_{_tb}", "先告知", "Announcement", f"{_jp}（{_tbjp}）",
-              group=f"announce_{_tier}", default=(_tb == "a"))(lambda t=_tier, b=_tb: _announce(t, b))
+              group=f"announce_{_tier}", default=False)(lambda t=_tier, b=_tb: _announce(t, b))
 
 
 # ================================================================ 4. 大当たり確定音
@@ -467,7 +468,7 @@ for _k, _fn, _jp in [("a", _jp_a, "A 鋭い高音の上昇型"), ("b", _jp_b, "B
                      ("e", _jp_e, "E 短い無音を挟む変則リズム型"),
                      ("f", _jp_f, "F 報酬予測型（短調で溜めて長調で解放、無限上昇音と加速する脈）")]:
     sound(f"jackpot_confirm_{_k}", "大当たり確定", "Jackpot", f"大当たり確定音 {_jp}（1.65 秒）",
-          group="jackpot_confirm", markers=JP_MARKERS, default=(_k == "f"))(_fn)
+          group="jackpot_confirm", markers=JP_MARKERS, default=False)(_fn)
 
 
 # ================================================================ 5. JACKPOT RUSH 突入
@@ -553,7 +554,7 @@ for _k, _ch, _jp in [("a", [D4, Fs4, A4, D5, Fs5, A5], "A 黄金の翼（明る�
                      ("c", [D4, A4, D5, Fs5, A5, D6], "C 電子の高揚（FM の回転音を強く、矩形波の和音）"),
                      ("d", [D4, A4, D5, Fs5, A5, D6], "D 報酬予測型（無限上昇音と加速する脈で溜め、予想外の B♭ 和音から D へ解決、合唱と倚音）")]:
     sound(f"rush_enter_{_k}", "RUSH突入", "Rush", f"JACKPOT RUSH 突入 {_jp}。VFX と同じ時刻で区切る（2.3 秒）",
-          group="rush_enter", markers=RUSH_MARKERS, default=(_k == "d"))(
+          group="rush_enter", markers=RUSH_MARKERS, default=False)(
         lambda c=_ch, s=_k, sd={"a": 600, "b": 700, "c": 800, "d": 850}[_k]: _rush_enter(c, s, sd))
 
 
@@ -920,3 +921,168 @@ def boss_defeat():
     m.add(0.95, pad([D4, A4, D5, Fs5, A5], 1.6, a=0.02, r=1.0, cutoff=5000, seed=3002), 0.45)
     m.add(1.0, bell(D5, 1.6, 0.9, seed=3003), 0.15)
     return fit(saturate(reverb(m.out(), 0.3, 1.4, 6000), 1.2), sec)
+
+
+# ================================================================ パチスロ全開版（2026-12-22 人間の指示「日本のパチスロを見習え」）
+# 歪ませた矩形波とノコギリ波の束、2〜5kHz の張り出し、ビットクラッシュ、サイレン、32 分音符の高速アルペジオ、
+# 加速するロール、そして音圧。上限（-1dBTP）は守るが、音量は通常版より 5dB ほど大きい。
+
+def _hot_kick(sec=0.35, f_hi=180, f_lo=45, tau=0.12, drive=3.0):
+    k = lay(thump(sec, f_hi, f_lo, tau, 0.02), (click(0.01, 7001, 1000, 6000), 0.6))
+    return hardclip(k, drive, 9000)
+
+
+def _crash(sec=1.2, seed=0):
+    nz = hp(noise(sec, seed), 3500) * decay(sec, sec * 0.35, 0.002)
+    mt = metal(4200, sec, sec * 0.3, seed=seed + 1, ratios=[1, 1.47, 2.09, 2.56, 3.37], amps=[1, .8, .6, .5, .3]) * 0.4
+    return lp(nz * 0.7 + mt, 11000)
+
+
+def _lead(f, sec, seed=0, crush=True, drive=3.0):
+    """攻めた電子音のリード（矩形波＋ノコギリ波の束を歪ませ、少しビットクラッシュ）。"""
+    x = square(f, sec, width=0.5) * 0.6 + supersaw(f, sec, 5, 0.12, seed=seed) * 0.5 + 0.3 * square(np.asarray(f) * 2 if np.ndim(f) else f * 2, sec, 0.25)
+    x = hardclip(x * 0.5, drive, 11000)
+    if crush:
+        x = x * 0.75 + bitcrush(x, 7, 3) * 0.25
+    return presence(x, 0.5)
+
+
+def _arp(notes, sec, step, seed=0, gain_decay=0.04):
+    """高速アルペジオ（step 秒ごとに notes を巡回）。"""
+    out = np.zeros(n_of(sec))
+    k = 0
+    t = 0.0
+    while t < sec - 0.01:
+        f = notes[k % len(notes)]
+        ln = min(step * 1.6, sec - t)
+        x = _lead(f, ln, seed=seed + k, crush=False, drive=2.0) * decay(ln, gain_decay, 0.001)
+        i = int(t * SR)
+        out[i:i + len(x)] += x[: len(out) - i]
+        k += 1
+        t += step
+    return out
+
+
+def _hot_announce(tier):
+    if tier == "normal":
+        sec = 0.62
+        m = Mix(sec)
+        m.add(0, _hot_kick(0.12, 260, 120, 0.03, 2.5), 0.7)
+        f = vibrato(glide([(0, 400), (0.05, 1700), (0.1, 2400), (0.5, 2400)], 0.5), 9.0, 0.5, start=0.28, ramp=0.05)
+        m.add(0.02, _lead(f, 0.5, seed=7100) * adsr(0.5, 0.003, 0.05, 0.85, 0.2), 0.45)
+        m.add(0.02, fm(f * 2, 1.414, 2.0) * adsr(0.5, 0.003, 0.05, 0.6, 0.2), 0.12, 0.3)
+        out = delay(m.out(), 0.06, 0.35, 0.3, tone=7000, taps=3)
+        return fit(reverb(out, 0.15, 0.5, 9000), 0.9)
+    if tier == "strong":
+        sec = 0.75
+        m = Mix(sec)
+        m.add(0, _hot_kick(0.2, 220, 60, 0.06, 3.0), 0.8)
+        m.add(0, sub(0.3, 50, 0.1), 0.5)
+        pts = [(0, 400), (0.035, 1300), (0.06, 1150), (0.09, 1800), (0.14, 3200), (0.6, 3200)]
+        f = vibrato(glide(pts, 0.6), 10.0, 0.7, start=0.3, ramp=0.05)
+        m.add(0.02, _lead(f, 0.6, seed=7200) * adsr(0.6, 0.003, 0.05, 0.85, 0.25), 0.4)
+        m.add(0.02, _lead(f * 0.5, 0.6, seed=7210) * adsr(0.6, 0.003, 0.05, 0.85, 0.25), 0.25, -0.4)
+        m.add(0.02, _lead(f * 0.75, 0.6, seed=7220, crush=False) * adsr(0.6, 0.003, 0.05, 0.85, 0.25), 0.18, 0.4)
+        m.add(0.16, _crash(0.5, 7230), 0.25)
+        out = delay(m.out(), 0.055, 0.4, 0.3, tone=8000, taps=4)
+        return fit(reverb(out, 0.18, 0.6, 9000), 1.1)
+    # premium: ポポポ→キュイィィン（サイレンで揺れる和音）＋虹色の 32 分音符
+    sec = 0.95
+    m = Mix(sec)
+    for i, (fh, fl) in enumerate([(240, 110), (300, 140), (380, 170)]):
+        m.add(i * 0.05, _hot_kick(0.08, fh, fl, 0.02, 2.5), 0.6, -0.4 + 0.4 * i)
+    m.add(0.12, _hot_kick(0.4, 160, 40, 0.15, 3.5), 0.8)
+    base = glide([(0, 300), (0.06, 1500), (0.12, 2400), (0.65, 2400)], 0.65)
+    wob = siren(0.65, 1.0, 2 ** (0.8 / 12), 7.0)
+    for ratio, g, p in [(1.0, 0.35, 0), (0.5, 0.22, -0.5), (0.75, 0.2, 0.5), (1.25, 0.15, -0.2)]:
+        m.add(0.13, _lead(base * ratio * np.where(tvec(0.65) > 0.3, wob, 1.0), 0.65, seed=7300 + int(ratio * 10))
+              * adsr(0.65, 0.003, 0.05, 0.85, 0.3), g, p)
+    m.add(0.28, _arp([D6, Fs6, A6, D7, A6, Fs6], 0.55, 1 / 32 * 2, seed=7350), 0.18, 0.2)
+    m.add(0.25, _crash(0.7, 7360), 0.3)
+    out = delay(m.out(), 0.05, 0.4, 0.3, tone=8000, taps=4)
+    return fit(reverb(out, 0.2, 0.8, 9000), 1.4)
+
+
+for _tier, _jp in [("normal", "全開 通常先告知: 歪んだ矩形波の束が 2400Hz へ駆け上がり、速いビブラートで鳴き続ける"),
+                   ("strong", "全開 強先告知: 2 段で 3200Hz へ。オクターブ下と 5 度を重ね、シンバルの炸裂"),
+                   ("premium", "全開 プレミア先告知: ポポポの 3 連打→サイレンで揺れる和音のキュイィン＋32 分音符の虹色アルペジオ")]:
+    sound(f"announce_{_tier}_c", "先告知", "Announcement", _jp, group=f"announce_{_tier}", default=True, hot=True)(
+        lambda t=_tier: _hot_announce(t))
+
+
+def _jp_hot():
+    """G: パチスロ全開。歪んだ和音の連打が上がり、0.65 から鳴き続ける高音・サイレン・高速アルペジオ・シンバル。"""
+    m = Mix(1.8)
+    m.add(0.0, _hot_kick(0.03, 260, 140, 0.01, 2.0), 0.8)
+    m.add(0.15, _hot_kick(0.5, 170, 38, 0.14, 4.0), 1.0)
+    m.add(0.15, sub(0.4, 41, 0.12, drop=1.5), 0.5)
+    m.add(0.15, _lead(sweep(600, 4000, 0.08, 0.5), 0.08, seed=7400) * decay(0.08, 0.04), 0.35)
+    for at, (r, f5) in [(0.23, (D5, A5)), (0.35, (Fs5, note("C#6"))), (0.5, (A5, note("E6")))]:
+        ln = 0.11
+        stab = _lead(np.full(n_of(ln), r * 2), ln, seed=int(r)) + _lead(np.full(n_of(ln), f5 * 2), ln, seed=int(f5)) * 0.8
+        m.add(at, stab * adsr(ln, 0.001, 0.03, 0.7, 0.03), 0.4)
+        m.add(at, _hot_kick(0.1, 200, 90, 0.025, 2.5), 0.45)
+    m.add(0.43, roll(0.185, 16, 48, seed=7410), 0.35)
+    # 0.65 鳴き続ける高音（ピーーー）と和音
+    hold = 1.1
+    f = vibrato(np.full(n_of(hold), D7), 8.5, 0.45, start=0.2, ramp=0.15)
+    m.add(0.65, _lead(f, hold, seed=7420) * adsr(hold, 0.002, 0.1, 0.8, 0.45), 0.3)
+    m.add(0.65, supersaw(np.full(n_of(hold), D5), hold, 7, 0.3, seed=7430) * adsr(hold, 0.002, 0.15, 0.7, 0.5), 0.3, -0.3)
+    m.add(0.65, supersaw(np.full(n_of(hold), A5), hold, 7, 0.3, seed=7440) * adsr(hold, 0.002, 0.15, 0.7, 0.5), 0.25, 0.3)
+    m.add(0.65, supersaw(np.full(n_of(hold), Fs5), hold, 7, 0.3, seed=7445) * adsr(hold, 0.002, 0.15, 0.7, 0.5), 0.2)
+    m.add(0.65, _lead(siren(hold, A6, D7, 3.0), hold, seed=7450, crush=True) * adsr(hold, 0.05, 0.1, 0.6, 0.4), 0.1, 0.5)
+    m.add(0.65, _arp([D6, Fs6, A6, D7, Fs6, A6, D7, Fs6 * 2], 1.0, 1 / 32 * 2, seed=7460), 0.16, -0.4)
+    m.add(0.65, _hot_kick(0.6, 150, 36, 0.2, 4.0), 0.9)
+    m.add(0.65, sub(0.8, 37, 0.35, drop=1.6), 0.5)
+    m.add(0.65, _crash(1.1, 7470), 0.4)
+    m.add(0.8, sparkle(0.9, 120, 3000, 9000, seed=7480, tau=0.04), 0.3)
+    out = silence_gap(m.out(), 0.03, 0.15, 0.003)
+    out = silence_gap(out, 0.615, 0.65, 0.003)
+    out = bloom(reverb(out, 0.18, 0.8, 9000), 0.3, 1.0, 0.15, at=0.65)
+    return fit(saturate(out, 1.8), 1.8)
+
+
+sound("jackpot_confirm_g", "大当たり確定", "Jackpot", "大当たり確定音 G パチスロ全開（歪んだ和音の連打→鳴き続ける高音・サイレン・32 分音符・シンバル）",
+      group="jackpot_confirm", markers=JP_MARKERS, default=True, hot=True)(_jp_hot)
+
+
+def _rush_hot():
+    """E: パチスロ全開の RUSH 突入。加速するロールとサイレンで溜め、無音、爆発的な衝撃と歪んだファンファーレ。"""
+    sec = 2.4
+    m = Mix(sec)
+    m.add(0.0, reverse_swell(0.15, A6, seed=7500), 0.5)
+    m.add(0.15, _lead(np.full(n_of(0.08), D7), 0.08, seed=7501) * decay(0.08, 0.03), 0.3)
+    rs = 0.65
+    t = tvec(rs)
+    m.add(0.15, roll(rs, 8, 64, seed=7502) * ramp(rs, 0.3, 1.0, 1.2), 0.5)
+    m.add(0.15, _lead(sweep(220, 1760, rs, 1.4), rs, seed=7503) * ramp(rs, 0.1, 1.0, 1.5), 0.25)
+    m.add(0.15, _lead(siren(rs, 600, 1400, 4.0) * sweep(1, 2, rs, 1.5), rs, seed=7504) * ramp(rs, 0.0, 1.0, 2.0), 0.12, 0.4)
+    m.add(0.15, shepard(rs, 100, 7, 2.8, 1.7, seed=7505) * ramp(rs, 0.1, 1.0, 1.5), 0.25)
+    m.add(0.15, sine(sweep(32, 55, rs, 1.2)) * ramp(rs, 0, 1, 2), 0.6)
+    m.add(0.4, _crash(0.3, 7506), 0.3, 0.3)
+    m.add(0.75, _lead(sweep(2000, 4200, 0.05, 0.5), 0.05, seed=7507), 0.3)
+    out = silence_gap(m.out(), 0.8, 1.0, 0.004)
+    m.buf = out
+    m.add(1.0, _hot_kick(0.9, 160, 30, 0.3, 4.5), 1.0)
+    m.add(1.0, sub(1.0, 34, 0.45, drop=1.6), 0.6)
+    m.add(1.0, _crash(1.3, 7508), 0.5)
+    # 歪んだファンファーレ（D の長和音を 16 分で駆け上がり、最後は鳴き続ける）
+    fan = [D5, Fs5, A5, D6, Fs6, A6]
+    for i, f in enumerate(fan):
+        ln = 0.09 if i < len(fan) - 1 else 1.1
+        x = _lead(np.full(n_of(ln), f), ln, seed=7510 + i)
+        if i == len(fan) - 1:
+            x = _lead(vibrato(np.full(n_of(ln), f), 8.0, 0.4, start=0.25), ln, seed=7510 + i)
+        m.add(1.0 + i * 0.045, x * adsr(ln, 0.001, 0.03, 0.8, min(ln * 0.5, 0.5)), 0.3, -0.5 + 0.2 * i)
+    hold = 1.2
+    for f, p in [(D4, -0.4), (A4, 0.4), (Fs5, 0.0), (D5, 0.0)]:
+        m.add(1.0, supersaw(np.full(n_of(hold), f), hold, 7, 0.3, seed=int(f)) * adsr(hold, 0.002, 0.2, 0.7, 0.6), 0.2, p)
+    m.add(1.27, _arp([D7, A6, Fs6, D6, Fs6, A6], 0.9, 1 / 32 * 2, seed=7520), 0.14, 0.4)
+    m.add(1.05, wings(1.0, seed=7530), 0.45)
+    m.add(1.1, sparkle(1.1, 120, 3000, 9000, seed=7531, tau=0.04), 0.3)
+    out = bloom(reverb(m.out(), 0.2, 1.0, 9000), 0.3, 1.0, 0.25, at=1.0)
+    return fit(saturate(out, 1.8), sec)
+
+
+sound("rush_enter_e", "RUSH突入", "Rush", "JACKPOT RUSH 突入 E パチスロ全開（加速するロールとサイレン→無音→爆発と歪んだファンファーレ）",
+      group="rush_enter", markers=RUSH_MARKERS, default=True, hot=True)(_rush_hot)

@@ -523,3 +523,54 @@ def bloom(x: np.ndarray, start: float, end: float, ramp_s: float = 0.25, at: flo
     t = np.arange(len(mid)) / SR
     w = start + (end - start) * np.clip((t - at) / max(ramp_s, 1e-4), 0, 1)
     return np.stack([mid + side * w * 0.5, mid - side * w * 0.5], axis=1) + (s - mid[:, None]) * 0.5
+
+
+# ---------------------------------------------------------------- パチスロ全開用（歪み・音圧）
+
+def hardclip(x: np.ndarray, drive: float = 4.0, tone: float = 12000.0) -> np.ndarray:
+    """ハードクリップの歪み。2 倍オーバーサンプリングで折り返しを減らし、最後に高域を整える。"""
+    up = signal.resample_poly(x, 2, 1, axis=0)
+    up = np.clip(up * drive, -1.0, 1.0)
+    return lp(signal.resample_poly(up, 1, 2, axis=0), tone, 2)
+
+
+def bitcrush(x: np.ndarray, bits: int = 6, hold: int = 4) -> np.ndarray:
+    """ビット数と標本化を荒くする（8bit 機の電子音のようなザラつき）。"""
+    y = x.copy()
+    if hold > 1:
+        idx = (np.arange(len(y)) // hold) * hold
+        y = y[idx]
+    q = 2 ** (bits - 1)
+    return lp(np.round(y * q) / q, 14000, 2)
+
+
+def supersaw(freq, sec: float, voices: int = 7, spread: float = 0.25, seed: int = 0) -> np.ndarray:
+    """デチューンしたノコギリ波の束（分厚く明るい持続音）。spread は半音。"""
+    n = n_of(sec)
+    f = np.broadcast_to(np.asarray(freq, dtype=float), (n,))
+    out = np.zeros(n)
+    for v in range(voices):
+        d = (v - (voices - 1) / 2) / max(1, (voices - 1) / 2) * spread
+        out += saw(f * 2 ** (d / 12), seed=seed + v)
+    return out / np.sqrt(voices)
+
+
+def presence(x: np.ndarray, gain: float = 0.6, lo: float = 2200.0, hi: float = 5500.0) -> np.ndarray:
+    """2〜5kHz を持ち上げる（耳に飛び込む帯域）。"""
+    return x + gain * bp(x, lo, hi, 2)
+
+
+def siren(sec: float, f_lo: float, f_hi: float, rate: float) -> np.ndarray:
+    """上下に揺れる周波数（サイレン）。"""
+    t = tvec(sec)
+    return f_lo * (f_hi / f_lo) ** (0.5 - 0.5 * np.cos(2 * np.pi * rate * t))
+
+
+def roll(sec: float, start_rate: float, end_rate: float, seed: int = 0) -> np.ndarray:
+    """加速するスネアロール風のノイズ（盛り上げのビルドアップ）。"""
+    t = tvec(sec)
+    rate = start_rate * (end_rate / start_rate) ** (t / sec)
+    ph = np.cumsum(rate) / SR
+    env = np.exp(-((ph % 1.0) / 0.18)) * (0.3 + 0.7 * t / sec)
+    nz = bp(noise(sec, seed), 1200, 8000, 2) + 0.4 * bp(noise(sec, seed + 1), 180, 400, 2)
+    return nz * env

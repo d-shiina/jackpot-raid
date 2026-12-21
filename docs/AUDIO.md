@@ -60,6 +60,16 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 
 現金を賭けない本作では、外れを当たりのように聞かせる音（負けを勝ちに見せかける音）は作らない。
 
+### パチスロ全開版（2026-12-22、人間の指示「日本のパチスロを見習え。やばい身体に悪そうな音」）
+
+先告知 `_c`、確定音 `_g`、RUSH 突入 `_e` を追加し、既定にした。それまでの案も残してあり、サウンドテストで切り替えられる。
+
+- 歪ませた矩形波とノコギリ波の束（ハードクリップ、2 倍オーバーサンプリング）、ビットクラッシュのザラつき、2〜5kHz の張り出し
+- サイレンのように揺れる高音、32 分音符の高速アルペジオ、加速するロール、シンバルの炸裂、鳴き続ける高音（ピーーー）
+- 音圧: 最大 300ms の RMS が先告知 -12dB、確定音 -10dB、RUSH 突入 -9.5dB（通常版より 5dB ほど大きい）。高域の抑えも弱めた
+- トゥルーピークの上限 -1dBTP と Master のリミッターはそのまま（クリップはしない）
+- 溜め→無音→解放の型（上の研究の表）はそのまま使っている
+
 ### 主な音 ID
 
 | 用途 | 音 ID（候補） | 呼び方 |
@@ -68,9 +78,9 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 | リール回転 | `reel_spin_3` / `_2` / `_1`（ループ） | `start_reel_spin(speed)` → 停止ごとに `on_reel_stopped(残り本数)`、速度は `set_reel_speed()` |
 | 停止 | `reel_stop_1` / `_2` / `_3`、役成立の追加 `reel_stop_3_win` | `play_reel_stop(order 0..2, win)` |
 | 停止ボタン | `stop_button`、`button_empty` | `&"button"` でも鳴る |
-| 先告知 | `announce_normal` / `announce_strong` / `announce_premium`（各 `_a` FM の金属音・`_b` 結晶の澄んだ音） | グループ名で `play(&"announce_strong")` |
-| 大当たり確定 | `jackpot_confirm`（`_a`〜`_f`。既定 `_f` 報酬予測型） | `play(&"jackpot_confirm")` |
-| RUSH 突入 | `rush_enter`（`_a` 黄金の翼・`_b` 神秘の合唱・`_c` 電子の高揚・`_d` 報酬予測型＝既定） | `play(&"rush_enter")`。0.15/0.40/0.75/1.00/1.50 が VFX の合図と一致 |
+| 先告知 | `announce_normal` / `announce_strong` / `announce_premium`（各 `_a` FM の金属音・`_b` 結晶の澄んだ音・`_c` パチスロ全開＝既定） | グループ名で `play(&"announce_strong")` |
+| 大当たり確定 | `jackpot_confirm`（`_a`〜`_g`。既定 `_g` パチスロ全開） | `play(&"jackpot_confirm")` |
+| RUSH 突入 | `rush_enter`（`_a` 黄金の翼・`_b` 神秘の合唱・`_c` 電子の高揚・`_d` 報酬予測型・`_e` パチスロ全開＝既定） | `play(&"rush_enter")`。0.15/0.40/0.75/1.00/1.50 が VFX の合図と一致 |
 | RUSH 継続 | `rush_continue_1`〜`_5` | `play_rush_continue(連チャン数)`。1〜3・4〜6・7〜9・10〜19・20〜 で音色が変わり、段階内は半音ずつ（上限 +4 半音） |
 | RUSH 終了・上位 | `rush_end`、`heavens_gate`、`gods_domain` | |
 | 運命干渉 | `fate_enter`、`heartbeat`（ループ）、`clock_tick`（ループ）、`fate_metal_far`、`reel_slowdown`、`aim_release` | `set_slow_motion(true/false)` で BGM を下げ、BGM と環境音にローパス |
