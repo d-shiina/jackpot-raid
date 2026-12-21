@@ -52,6 +52,17 @@ const DUCK := {
 	&"boss_defeat": -10.0,
 	&"aim_release": -6.0,
 }
+## 何度も聞く音は、鳴らすたびに音程と音量をごくわずかに揺らす（慣れて聞き流されるのを防ぐ）。
+## グループ名 → [音程の揺れ（セント）, 音量の揺れ（dB）]。結果には関係しない演出用の乱数を使う。
+const JITTER := {
+	&"reel_stop": [12.0, 0.8],
+	&"stop_button": [25.0, 1.0],
+	&"rush_continue": [8.0, 0.6],
+	&"win_normal": [10.0, 0.6],
+	&"aim_good": [10.0, 0.6],
+	&"aim_perfect": [8.0, 0.5],
+	&"lever_on": [15.0, 0.8],
+}
 const SFX_DIRS := ["res://assets/audio/sfx/", "res://audio/sfx/", "res://audio/bgm/"]
 const MANIFEST := "res://assets/audio/sfx/sfx_manifest.json"
 const CHOICE_FILE := "user://sound_choice.cfg"
@@ -82,6 +93,7 @@ var _duck_db := 0.0
 var _reel_loop_id: StringName = &""
 var _reel_pitch := 1.0
 var _slow_tween: Tween
+var _jitter_rng := RandomNumberGenerator.new()   # 演出だけに使う（ゲーム進行の乱数と混ぜない）
 
 
 func _ready() -> void:
@@ -213,8 +225,9 @@ func play(id: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> AudioSt
 	p.stop()
 	p.stream = stream
 	p.bus = bus_of(rid)
-	p.volume_db = volume_db
-	p.pitch_scale = maxf(pitch, 0.01)
+	var jit: Array = JITTER.get(group_of(rid), [0.0, 0.0])
+	p.volume_db = volume_db + _jitter_rng.randf_range(-jit[1], jit[1])
+	p.pitch_scale = maxf(pitch * pow(2.0, _jitter_rng.randf_range(-jit[0], jit[0]) / 1200.0), 0.01)
 	p.play()
 	var duck: Variant = DUCK.get(group_of(rid), DUCK.get(rid, null))
 	if duck != null and _bgm.playing:

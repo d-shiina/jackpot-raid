@@ -140,6 +140,29 @@ def analyze(x: np.ndarray, meta: dict) -> dict:
     return res
 
 
+def contrast(x: np.ndarray, before: tuple[float, float], after: tuple[float, float]) -> dict:
+    """期待（before 区間）と解放（after 区間）の対比: 音量差・帯域の広がり・ステレオの広がり。"""
+    def seg(a, b):
+        return x[int(a * SR): int(b * SR)]
+
+    def width(s):
+        m, sd = s.mean(axis=1), (s[:, 0] - s[:, 1]) / 2
+        return float(np.sqrt(np.mean(sd ** 2)) / (np.sqrt(np.mean(m ** 2)) + 1e-9))
+
+    def band(s):
+        f, p = signal.welch(s.mean(axis=1), SR, nperseg=min(2048, len(s)))
+        c = np.cumsum(p) / (np.sum(p) + 1e-20)
+        lo, hi = f[np.searchsorted(c, 0.05)], f[min(len(f) - 1, np.searchsorted(c, 0.95))]
+        return float(np.log2(max(hi, 1) / max(lo, 1)))
+
+    b, a = seg(*before), seg(*after)
+    rms = lambda s: db(float(np.sqrt(np.mean(s ** 2))))
+    return dict(jump=rms(a) - rms(b), oct_before=band(b), oct_after=band(a), width_before=width(b), width_after=width(a))
+
+
+CONTRAST = {"jackpot_confirm_": ((0.23, 0.6), (0.65, 0.95)), "rush_enter_": ((0.15, 0.8), (1.0, 1.4))}
+
+
 def plot(path: Path, x: np.ndarray, meta: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -190,7 +213,7 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
             "announce_normal_b", "announce_strong_b", "announce_premium_b"]]))
     # 通常スピン→大当たり→RUSH 突入 の通し（ゲームと同じ重ね方を近似）
     need = ["lever_on", "reel_start", "reel_spin_3", "reel_spin_2", "reel_spin_1", "stop_button", "reel_stop_1",
-            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_b", "rush_enter_a", "reel_stop_3_win"]
+            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_f", "rush_enter_d", "reel_stop_3_win"]
     if all(i in rendered for i in need):
         mix = dsp.Mix(14.0)
 
@@ -212,8 +235,8 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
 
         spin(0.2, [1.4, 1.85, 2.3], win=True)
         spin(3.5, [4.7, 5.15, 5.6], announce="announce_strong_a")
-        mix.add(5.6, rendered["jackpot_confirm_b"])
-        mix.add(8.0, rendered["rush_enter_a"])
+        mix.add(5.6, rendered["jackpot_confirm_f"])
+        mix.add(8.0, rendered["rush_enter_d"])
         write_wav(PREVIEW / "sequence_spin_jackpot_rush.wav", np.clip(mix.out()[: dsp.n_of(11.0)], -0.98, 0.98))
 
 
@@ -241,11 +264,11 @@ def main() -> None:
         manifest = [{k: v for k, v in m.items() if k != "fn"} | {"length": round(len(rendered[m["id"]]) / SR, 3)}
                     for m in sounds.REGISTRY]
         (OUT / "sfx_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        write_report(results)
+        write_report(results, rendered)
     build_previews(rendered)
 
 
-def write_report(results) -> None:
+def write_report(results, rendered) -> None:
     lines = [
         "# 効果音の検証レポート（自動生成）", "",
         "`python3 tools/audio/build_sfx.py` が書き出した WAV を読み戻して測った値。",
@@ -264,6 +287,17 @@ def write_report(results) -> None:
             f"| {meta['id']} | {meta['cat']} | {meta['bus']} | {r['dur']:.2f}s | {r['peak']:.1f} | {r['tpeak']:.1f} | "
             f"{r['rms']:.1f} | {r['hf'] * 100:.1f}% | {r['low'] * 100:.0f}% | {r['centroid']:.0f}Hz | {r['clip']} | "
             f"{r['start']:.4f}/{r['end']:.4f} | {seam} |")
+    lines += ["", "## 期待と解放の対比（確定音・RUSH 突入）", "",
+              "溜め（確定音 0.23〜0.60 秒、RUSH 突入 0.15〜0.80 秒）と解放（確定音 0.65〜0.95 秒、RUSH 突入 1.00〜1.40 秒）を比べた値。",
+              "音量差は RMS の差、帯域は全エネルギーの 5〜95% が入る幅（オクターブ）、ステレオ幅はサイド÷ミッド。",
+              "**脳の反応を測ったものではない。** 研究で快感と結び付けられている音の性質（急な音量の増加・音域の拡大・空間の広がり）が入っているかの確認。", "",
+              "| ID | 音量差 dB | 帯域 溜め→解放（oct） | ステレオ幅 溜め→解放 |", "| --- | --- | --- | --- |"]
+    for meta, r in results:
+        for prefix, (bf, af) in CONTRAST.items():
+            if meta["id"].startswith(prefix):
+                c = contrast(rendered[meta["id"]], bf, af)
+                lines.append(f"| {meta['id']} | {c['jump']:+.1f} | {c['oct_before']:.1f} → {c['oct_after']:.1f} | "
+                             f"{c['width_before']:.2f} → {c['width_after']:.2f} |")
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

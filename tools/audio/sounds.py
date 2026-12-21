@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from dsp import (SR, Mix, lay, adsr, bell, bp, click, decay, delay, fade, fit, fm, glass, glide, hp, lp,
+from dsp import (SR, Mix, lay, shepard, bloom, adsr, bell, bp, click, decay, delay, fade, fit, fm, glass, glide, hp, lp,
                  metal, n_of, noise, noise_burst, note, pan, ramp, resonator, reverb, reverse, saturate,
                  saw, semi, silence_gap, sine, sparkle, square, st, sub, sweep, sweep_lp_fast, thump,
                  triangle, tvec, vibrato, widen, additive)
@@ -347,14 +347,23 @@ JP_MARKERS = [(0.0, "第三停止"), (0.15, "低音インパクト"), (0.23, "�
 def _jp_common(m, release_freqs, bell_root, seed=0, impact=1.0):
     """確定音の共通部分: 第三停止→静寂→0.15 の衝撃と高音の急上昇、0.65 の解放、0.80 からの鐘。"""
     m.add(0.0, lay(stone_hit(0.03, 200, 110, 0.012, seed=seed, grit=0.4), (metal(D6, 0.03, 0.02, seed=seed + 1), 0.3)), 1.0)
-    m.add(0.15, thump(0.5, 140, 42, 0.16, 0.03), 0.9 * impact)
-    m.add(0.15, sub(0.6, 41, 0.25, 0.003, drop=1.4), 0.55 * impact)
+    m.add(0.15, thump(0.5, 140, 42, 0.09, 0.03), 0.9 * impact)
+    m.add(0.15, sub(0.6, 41, 0.1, 0.003, drop=1.4), 0.55 * impact)
     m.add(0.15, noise_burst(0.15, 80, 1200, 0.03, seed + 2), 0.35 * impact)
     m.add(0.15, sine(sweep(1400, 5200, 0.07, 0.5)) * decay(0.07, 0.03), 0.12)   # 高音の急上昇
+    # 0.50〜0.615 解放の直前に吸い込むように膨らむ（クレッシェンド）→ 0.615〜0.65 の短い息継ぎ（_jp_finish で無音にする）
+    m.add(0.43, reverse_swell(0.185, D6, seed=seed + 8, bright=7000), 0.25)
     # 0.65 黄金の解放（持続する高音＋明るい和音＋上へ抜ける風）
     rel = Mix(1.0)
     rel.add(0, pad(release_freqs, 0.95, a=0.02, r=0.6, cutoff=6000, seed=seed + 3), 0.55)
     rel.add(0, whoosh(0.5, 1500, 9000, seed + 4) * decay(0.5, 0.2, 0.02), 0.25)
+    # 新しい声部の登場（合唱）と、高い倚音 E7 → D7 の解決（鳥肌の引き金として知られる型）
+    rel.add(0, choir([D5, A5, D6], 0.9, "a", a=0.03, r=0.5, seed=seed + 9), 0.35)
+    app = glide([(0, note("E7")), (0.11, note("E7")), (0.16, D7), (0.6, D7)], 0.6)
+    rel.add(0, sine(vibrato(app, 6.0, 0.15, start=0.2)) * adsr(0.6, 0.01, 0.1, 0.7, 0.35), 0.07)
+    # 音域が上下に一気に広がる（サブベースを同時に）
+    rel.add(0, sub(0.6, D2 / 2, 0.3, 0.004), 0.5)
+    rel.add(0, thump(0.4, 120, 40, 0.15), 0.5)
     m.add(0.65, widen(rel.out(), 14, 0.6), 1.0)
     # 0.80 以降 鐘の倍音と煌めき
     m.add(0.8, bell(bell_root, 0.85, 0.5, seed=seed + 5), 0.18, -0.25)
@@ -364,7 +373,10 @@ def _jp_common(m, release_freqs, bell_root, seed=0, impact=1.0):
 
 def _jp_finish(m, sec=1.65):
     out = silence_gap(m.out(), 0.03, 0.15, 0.003)
+    out = silence_gap(out, 0.615, 0.65, 0.003)
     out = reverb(out, 0.22, 0.9, 7000)
+    # 解放の瞬間に、狭いステレオから一気に広がる
+    out = bloom(out, 0.2, 1.0, ramp_s=0.2, at=0.65)
     out = saturate(out, 1.2)
     return fit(out, sec)
 
@@ -433,11 +445,29 @@ def _jp_e():
     return _jp_finish(m)
 
 
+def _jp_f():
+    """F: 報酬予測型。短調の 3 音（D・F・A）で期待を溜め、脈打つ間隔が縮まりながら無限上昇音が昇り、
+    息継ぎのあと長調（F# に変わる）で解放する。予想外の和音・新しい声部・音域とステレオの拡大・倚音を重ねる。"""
+    m = Mix(1.7)
+    _jp_common(m, [D5, Fs5, A5, D6, Fs6, A6], D6, seed=600, impact=1.1)
+    m.add(0.15, shepard(0.465, 110, 7, rate=2.2, accel=1.6, seed=601) * ramp(0.465, 0.1, 1.0, 2.0), 0.13)
+    t_prev, gap = 0.15, 0.1
+    while t_prev < 0.6:                                     # 脈の間隔が縮む（心拍が速くなる感覚）
+        m.add(t_prev, thump(0.08, 120, 60, 0.02), 0.18)
+        t_prev += gap
+        gap *= 0.78
+    for at, f, p in [(0.23, D6, -0.3), (0.35, note("F6"), 0.0), (0.5, A6, 0.3)]:
+        m.add(at, blip(f, 0.11, "fm", 1.1, chirp=2) * adsr(0.11, 0.002, 0.03, 0.6, 0.05), 0.3, p)
+    m.add(0.65, blip(np.full(n_of(0.5), Fs6), 0.5, "fm", 0.7) * adsr(0.5, 0.01, 0.1, 0.6, 0.3), 0.16)
+    return _jp_finish(m)
+
+
 for _k, _fn, _jp in [("a", _jp_a, "A 鋭い高音の上昇型"), ("b", _jp_b, "B 連続する電子音の三連型"),
                      ("c", _jp_c, "C 低音から一気に解放する重厚型"), ("d", _jp_d, "D 神聖な鐘と電子音の融合型"),
-                     ("e", _jp_e, "E 短い無音を挟む変則リズム型")]:
+                     ("e", _jp_e, "E 短い無音を挟む変則リズム型"),
+                     ("f", _jp_f, "F 報酬予測型（短調で溜めて長調で解放、無限上昇音と加速する脈）")]:
     sound(f"jackpot_confirm_{_k}", "大当たり確定", "Jackpot", f"大当たり確定音 {_jp}（1.65 秒）",
-          group="jackpot_confirm", markers=JP_MARKERS, default=(_k == "b"))(_fn)
+          group="jackpot_confirm", markers=JP_MARKERS, default=(_k == "f"))(_fn)
 
 
 # ================================================================ 5. JACKPOT RUSH 突入
@@ -463,7 +493,14 @@ def _rush_enter(chord, style, seed):
     else:
         tone = saw(sweep(80, 700, rs, 1.5), seed=seed) * gate
         tone = lp(tone, 3000)
-    m.add(0.15, tone * ramp(rs, 0.1, 1.0, 1.5), 0.28)
+    m.add(0.15, tone * ramp(rs, 0.1, 1.0, 1.5), 0.28 if style != "d" else 0.12)
+    if style == "d":   # 終わりなく昇る音と、間隔が縮む脈で期待を溜める
+        m.add(0.15, shepard(rs, 90, 7, rate=2.6, accel=1.7, seed=seed + 20) * ramp(rs, 0.15, 1.0, 1.4), 0.3)
+        tp, gp = 0.15, 0.13
+        while tp < 0.78:
+            m.add(tp, thump(0.09, 110, 50, 0.025), 0.35)
+            tp += gp
+            gp *= 0.8
     m.add(0.15, riser(rs, 400, 9000, seed + 2), 0.3)
     bass = sine(sweep(32, 52, rs, 1.2)) * ramp(rs, 0.0, 1.0, 2.0) * (0.8 + 0.2 * np.sin(2 * np.pi * 12 * t))
     m.add(0.15, bass, 0.6)
@@ -485,6 +522,14 @@ def _rush_enter(chord, style, seed):
     m.add(1.0, noise_burst(0.4, 60, 3000, 0.08, seed + 6), 0.5)
     m.add(1.0, metal(D4, 0.9, 0.5, seed=seed + 7), 0.15)
     # 上昇する和音
+    if style == "d":
+        # 予想外の和音（B♭ の長和音）で衝撃を受け、0.18 秒後に主調 D の長和音へ解決する
+        for i, f in enumerate([note("Bb3"), D4, note("F4"), note("Bb4")]):
+            m.add(1.0, pad([f], 0.24, a=0.005, r=0.08, cutoff=4500, seed=seed + 30 + i), 0.45, -0.3 + 0.2 * i)
+        m.add(1.18, choir([D4, A4, D5, Fs5], 1.0, "a", a=0.03, r=0.6, seed=seed + 40), 0.7)
+        app = glide([(0, note("E6")), (0.14, note("E6")), (0.2, D6), (0.9, D6)], 0.9)
+        m.add(1.18, sine(vibrato(app, 6.0, 0.15, start=0.25)) * adsr(0.9, 0.01, 0.1, 0.7, 0.5), 0.12)
+        chord = [D4 * 2, Fs4 * 2, A4 * 2, D6]
     for i, f in enumerate(chord):
         p = -0.6 + 1.2 * i / max(1, len(chord) - 1)
         if style == "b":
@@ -493,21 +538,23 @@ def _rush_enter(chord, style, seed):
             v = blip(np.full(n_of(0.9), f), 0.9, "square", 0.9) * adsr(0.9, 0.01, 0.15, 0.55, 0.5)
         else:
             v = pad([f], 1.1, a=0.01, r=0.6, cutoff=5000, seed=seed + 10 + i)
-        m.add(1.0 + 0.06 * i, v, 0.4, p)
+        m.add((1.18 if style == "d" else 1.0) + 0.06 * i, v, 0.4, p)
     # 金属の煌めき・黄金の翼
     m.add(1.05, sparkle(1.0, 90, 3000, 9000, seed=seed + 8, tau=0.05) * ramp(1.0, 1, 0, 0.7)[:, None], 0.25)
     m.add(1.08, wings(0.9, seed=seed + 9, flaps=2), 0.4)
     m.add(1.1, bell(D5, 1.1, 0.6, seed=seed + 11), 0.15)
     out = reverb(m.out(), 0.25, 1.1, 7000)
+    out = bloom(out, 0.3, 1.0, ramp_s=0.3, at=1.0)   # 衝撃と同時に空間が開く
     return fit(saturate(out, 1.3), sec)
 
 
 for _k, _ch, _jp in [("a", [D4, Fs4, A4, D5, Fs5, A5], "A 黄金の翼（明るい長和音の上行）"),
                      ("b", [D4, A4, E5, Fs5, A5, D6], "B 神秘の合唱（sus2 から長和音へ、合唱の和音）"),
-                     ("c", [D4, A4, D5, Fs5, A5, D6], "C 電子の高揚（FM の回転音を強く、矩形波の和音）")]:
+                     ("c", [D4, A4, D5, Fs5, A5, D6], "C 電子の高揚（FM の回転音を強く、矩形波の和音）"),
+                     ("d", [D4, A4, D5, Fs5, A5, D6], "D 報酬予測型（無限上昇音と加速する脈で溜め、予想外の B♭ 和音から D へ解決、合唱と倚音）")]:
     sound(f"rush_enter_{_k}", "RUSH突入", "Rush", f"JACKPOT RUSH 突入 {_jp}。VFX と同じ時刻で区切る（2.3 秒）",
-          group="rush_enter", markers=RUSH_MARKERS, default=(_k == "a"))(
-        lambda c=_ch, s=_k, sd={"a": 600, "b": 700, "c": 800}[_k]: _rush_enter(c, s, sd))
+          group="rush_enter", markers=RUSH_MARKERS, default=(_k == "d"))(
+        lambda c=_ch, s=_k, sd={"a": 600, "b": 700, "c": 800, "d": 850}[_k]: _rush_enter(c, s, sd))
 
 
 # ================================================================ 6. RUSH 継続
@@ -695,7 +742,8 @@ def _reach_tone(sec, f0, f1, seed, pos):
 def reach():
     m = Mix(0.9)
     m.add(0, click(0.01, 1700, 1500, 6000), 0.4)
-    m.add(0, _reach_tone(0.8, 440, 880, 1701, 0.0), 0.3)
+    m.add(0, _reach_tone(0.8, 440, 880, 1701, 0.0), 0.22)
+    m.add(0, shepard(0.85, 150, 6, rate=1.6, accel=1.3, seed=1703) * adsr(0.85, 0.08, 0.1, 0.9, 0.15), 0.25)
     m.add(0, sub(0.8, 55, 0.5) * (0.6 + 0.4 * np.sin(2 * np.pi * 6 * tvec(0.8))), 0.35)
     m.add(0.0, metal(A5, 0.6, 0.25, seed=1702), 0.1)
     return fit(reverb(m.out(), 0.2, 0.7), 1.0)
@@ -710,6 +758,7 @@ def reach_double():
     m.add(0, _reach_tone(1.0, 440, 880, 1801, -0.6) * lp(alt, 60)[:, None], 0.3)
     m.add(0, _reach_tone(1.0, 660, 1320, 1802, 0.6) * lp(1 - alt, 60)[:, None], 0.25)
     m.add(0, sub(1.0, 49, 0.6) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t)), 0.4)
+    m.add(0, shepard(1.05, 150, 6, rate=2.2, accel=1.4, seed=1804) * adsr(1.05, 0.08, 0.1, 0.9, 0.15), 0.25)
     m.add(0.0, metal(D6, 0.8, 0.3, seed=1803), 0.1)
     return fit(reverb(m.out(), 0.22, 0.8), 1.2)
 
