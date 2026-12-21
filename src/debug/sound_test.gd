@@ -109,12 +109,19 @@ func _ready() -> void:
 	UiKit.button(g3, "RUSH 連チャン 1→25", _demo_rush_chain)
 	UiKit.button(g3, "運命干渉（スロー）→目押し成功", _demo_fate)
 	UiKit.button(g3, "SECOND WIND", _demo_second_wind)
-	UiKit.check(right, "BGM（仮）を流す（ダッキングの確認）", false, func(on: bool) -> void:
+	UiKit.check(right, "BGM を流す（ダッキングの確認）", false, func(on: bool) -> void:
 		_bgm_on = on
 		if on:
-			AudioManager.play_bgm(&"bgm_placeholder", 0.5)
+			AudioManager.set_bgm(&"bgm_battle", 0.5)
 		else:
 			AudioManager.stop_bgm(0.3))
+	var g4 := GridContainer.new()
+	g4.columns = 4
+	right.add_child(g4)
+	for b: Array in [["通常戦闘", &"bgm_battle"], ["RUSH", &"bgm_rush"], ["HEAVEN'S GATE", &"bgm_heavens"], ["GOD'S DOMAIN", &"bgm_gods"]]:
+		UiKit.button(g4, "BGM " + str(b[0]), func() -> void:
+			_bgm_on = true
+			AudioManager.set_bgm(b[1], 0.4))
 	UiKit.heading(right, "VFX 同期（赤線＝演出の合図。再生位置に合わせて光る）")
 	_sync = SyncView.new()
 	_sync.custom_minimum_size = Vector2(600, 420)
@@ -383,7 +390,7 @@ func _demo_spin_to_rush() -> void:
 	_sync.start(1.0)
 	AudioManager.play(&"rush_enter")
 	if _bgm_on and await _wait(1.5, t):
-		AudioManager.play_bgm(&"bgm_placeholder", 0.4)
+		AudioManager.set_bgm(&"bgm_rush", 0.3)
 
 
 func _demo_announce() -> void:

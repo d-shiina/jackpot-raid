@@ -1086,3 +1086,104 @@ def _rush_hot():
 
 sound("rush_enter_e", "RUSH突入", "Rush", "JACKPOT RUSH 突入 E パチスロ全開（加速するロールとサイレン→無音→爆発と歪んだファンファーレ）",
       group="rush_enter", markers=RUSH_MARKERS, default=True, hot=True)(_rush_hot)
+
+
+# ================================================================ 戦闘・汎用（仮音源の置き換え）
+
+@sound("freeze", "演出", "Jackpot", "フリーズ（レバーがガコッとロック→無音の中で身震いが強まり、最後に吸い込んで解放へ）。3.1 秒")
+def freeze():
+    sec = 3.1
+    m = Mix(sec)
+    m.add(0, _hot_kick(0.4, 150, 45, 0.12, 3.0), 0.9)
+    m.add(0, metal(310, 0.6, 0.25, seed=8001), 0.3)
+    m.add(0, click(0.02, 8002, 600, 4000), 0.7)
+    m.add(0.02, sine(sweep(1200, 80, 0.4, 0.5)) * decay(0.4, 0.12), 0.2)   # 電源が落ちるような下降
+    # 身震い（だんだん強く・速く）
+    t, gap, k = 0.6, 0.45, 0
+    while t < 2.85:
+        m.add(t, stone_hit(0.12, 140, 70, 0.03, seed=8010 + k, grit=0.5), 0.08 + 0.05 * k, (-1) ** k * 0.4)
+        t += gap
+        gap = max(0.18, gap * 0.85)
+        k += 1
+    m.add(0.5, lp(noise(2.4, 8003, "brown"), 120) * ramp(2.4, 0.0, 1.0, 2.0), 0.35)
+    m.add(2.55, reverse_swell(0.55, D6, seed=8004), 0.7)
+    return fit(reverb(m.out(), 0.25, 1.2, 4000), sec)
+
+
+@sound("reverse", "演出", "Reel", "逆回転（リールが巻き戻る。逆向きの回転音と下降する魔力）")
+def reverse_spin():
+    sec = 1.5
+    t = tvec(sec)
+    rate = 6 + 18 * np.sin(np.pi * t / sec)
+    ph = np.cumsum(rate) / SR
+    ticks = (0.5 + 0.5 * np.cos(2 * np.pi * ph)) ** 12
+    x = bp(noise(sec, 8100), 900, 3200) * ticks * 0.6 + lp(noise(sec, 8101, "brown"), 300) * 0.8
+    x = st(x) * np.sin(np.pi * t / sec)[:, None] ** 0.5
+    m = Mix(sec)
+    m.add(0, x, 1.0)
+    m.add(0, reverse(st(fm(sweep(200, 1400, sec, 0.7), 1.5, 1.5) * decay(sec, 0.6))), 0.15)
+    return fade(reverb(m.out(), 0.15, 0.6)[: n_of(sec)], 0.01, 0.1)
+
+
+@sound("impact", "戦闘", "Battle", "重い衝撃（被弾・フリーズ解放・画面の揺れ）")
+def impact():
+    m = Mix(0.8)
+    m.add(0, _hot_kick(0.6, 150, 38, 0.16, 2.5), 0.9)
+    m.add(0, noise_burst(0.3, 80, 2500, 0.05, 8200), 0.5)
+    m.add(0, stone_hit(0.3, 200, 90, 0.05, seed=8201), 0.4)
+    return fit(reverb(m.out(), 0.2, 0.7, 4000), 0.9)
+
+
+@sound("hit", "戦闘", "Battle", "攻撃が当たった（短く芯のある打撃＋金属のきらめき）")
+def hit():
+    m = Mix(0.4)
+    m.add(0, _hot_kick(0.2, 220, 70, 0.05, 2.5), 0.7)
+    m.add(0, noise_burst(0.1, 1500, 7000, 0.02, 8300), 0.45)
+    m.add(0.005, metal(1760, 0.25, 0.06, seed=8301), 0.15, 0.3)
+    return fit(reverb(m.out(), 0.12, 0.35), 0.45)
+
+
+@sound("spark", "戦闘", "Battle", "火花（パチパチと散る高い粒）")
+def spark():
+    m = Mix(0.6)
+    m.add(0, click(0.015, 8400, 2000, 9000), 0.6)
+    m.add(0, sparkle(0.5, 90, 2500, 7500, seed=8401, tau=0.025) * ramp(0.5, 1, 0, 0.6)[:, None], 0.5)
+    return fit(reverb(m.out(), 0.1, 0.3), 0.6)
+
+
+@sound("glow", "戦闘", "Battle", "魔力の光（柔らかく膨らんで消える和音）")
+def glow():
+    m = Mix(0.9)
+    m.add(0, pad([D5, A5, D6], 0.8, a=0.08, r=0.5, cutoff=4000, seed=8500, kind="tri"), 0.5)
+    m.add(0.05, glass(A6, 0.6, 0.2, seed=8501), 0.12)
+    m.add(0.05, sparkle(0.6, 30, 3000, 7000, seed=8502), 0.15)
+    return fit(reverb(m.out(), 0.3, 0.8), 1.0)
+
+
+@sound("hum", "演出", "Ambient", "低い魔力のうなり（SECOND WIND の始まり・不穏な気配）")
+def hum():
+    sec = 1.6
+    t = tvec(sec)
+    x = saw(np.full(n_of(sec), D2), seed=8600) + saw(np.full(n_of(sec), D2 * 1.006), seed=8601)
+    x = lp(x, 500) * (0.7 + 0.3 * np.sin(2 * np.pi * 4 * t)) * adsr(sec, 0.15, 0.2, 0.8, 0.6)
+    m = Mix(sec)
+    m.add(0, x, 0.5)
+    m.add(0, metal(D3, sec, 0.8, seed=8602, bright=0.5), 0.15)
+    return fit(reverb(m.out(), 0.4, 1.2, 2500), 1.9)
+
+
+@sound("bell", "演出", "Jackpot", "遺跡の鐘（天国の扉・神聖な場面）")
+def temple_bell():
+    m = Mix(2.6)
+    m.add(0, bell(D4, 2.4, 1.6, seed=8700), 0.6)
+    m.add(0, bell(A4, 2.2, 1.2, seed=8701), 0.25, 0.3)
+    m.add(0, thump(0.3, 120, 60, 0.08), 0.3)
+    return fit(reverb(m.out(), 0.5, 2.0, 5000), 2.8)
+
+
+@sound("count", "演出", "UI", "カウント（数字が進む短い電子音）")
+def count():
+    m = Mix(0.12)
+    m.add(0, blip(A6, 0.08, "square", 0.8) * decay(0.08, 0.02), 0.4)
+    m.add(0, click(0.005, 8800, 2000, 6000), 0.2)
+    return m.out()

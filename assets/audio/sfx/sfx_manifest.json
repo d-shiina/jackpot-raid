@@ -1082,5 +1082,113 @@
   "default": true,
   "hot": true,
   "length": 2.4
+ },
+ {
+  "id": "freeze",
+  "cat": "演出",
+  "bus": "Jackpot",
+  "desc": "フリーズ（レバーがガコッとロック→無音の中で身震いが強まり、最後に吸い込んで解放へ）。3.1 秒",
+  "group": "freeze",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 3.1
+ },
+ {
+  "id": "reverse",
+  "cat": "演出",
+  "bus": "Reel",
+  "desc": "逆回転（リールが巻き戻る。逆向きの回転音と下降する魔力）",
+  "group": "reverse",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.5
+ },
+ {
+  "id": "impact",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "重い衝撃（被弾・フリーズ解放・画面の揺れ）",
+  "group": "impact",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.863
+ },
+ {
+  "id": "hit",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "攻撃が当たった（短く芯のある打撃＋金属のきらめき）",
+  "group": "hit",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.418
+ },
+ {
+  "id": "spark",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "火花（パチパチと散る高い粒）",
+  "group": "spark",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.523
+ },
+ {
+  "id": "glow",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "魔力の光（柔らかく膨らんで消える和音）",
+  "group": "glow",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "hum",
+  "cat": "演出",
+  "bus": "Ambient",
+  "desc": "低い魔力のうなり（SECOND WIND の始まり・不穏な気配）",
+  "group": "hum",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.9
+ },
+ {
+  "id": "bell",
+  "cat": "演出",
+  "bus": "Jackpot",
+  "desc": "遺跡の鐘（天国の扉・神聖な場面）",
+  "group": "bell",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.8
+ },
+ {
+  "id": "count",
+  "cat": "演出",
+  "bus": "UI",
+  "desc": "カウント（数字が進む短い電子音）",
+  "group": "count",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.1
  }
 ]

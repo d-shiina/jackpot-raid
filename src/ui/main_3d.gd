@@ -53,6 +53,7 @@ func _ready() -> void:
 	game.debug_enabled = OS.is_debug_build()   # 予告・時間干渉のデバッグ指定（本番ビルドでは無効）
 	stage.cabinet.lever_gate = _can_pull_lever
 	game.turn_resolved.connect(_on_turn_resolved)
+	AudioManager.set_bgm.call_deferred(&"bgm_battle", 1.5)
 	game.enemy_turn_resolved.connect(_on_enemy_turn_resolved)
 	game.phase_changed.connect(_on_phase_changed)
 	game.reel_graded.connect(_on_reel_graded)
@@ -150,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_debug.visible = not _debug.visible
 		_flag_label.visible = _debug.visible
 	elif event.is_action_pressed(&"toggle_fx_test"):
-		AudioManager.stop_loop(&"reel_loop")
+		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_R:
@@ -343,6 +344,7 @@ func _restart() -> void:
 		v.clear_highlights()
 	hud.sync(game.battle)
 	_update_turn_ui()
+	AudioManager.set_bgm(&"bgm_battle", 1.0)
 
 
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
@@ -424,6 +426,8 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	hud.sync(game.battle)
 	if game.battle.outcome == Battle.Outcome.WIN:
 		stage.boss.play_down()
+		AudioManager.stop_bgm(0.4)
+		AudioManager.play(&"boss_defeat")
 		cam.go(BattleCameraController.State.VICTORY, 0.8)
 		game.finish_player_presentation()
 		return
@@ -488,6 +492,8 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 			return
 		# 番人が待機へ戻った。カメラを戻し、戻り切ってから次のターンへ。
 		var back := 0.9 if lost else cam.config.transition_time
+		if lost:
+			AudioManager.stop_bgm(1.2)
 		cam.go(BattleCameraController.State.DEFEAT if lost else BattleCameraController.State.PLAYER_SPIN, back)
 		_seq = create_tween().set_ignore_time_scale(true)
 		_seq.tween_interval(back)

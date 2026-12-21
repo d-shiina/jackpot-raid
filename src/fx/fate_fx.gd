@@ -56,16 +56,17 @@ func play_cue(p_cue: Cue) -> void:
 			stage.cabinet.flash_gems(0.35)
 			cue = Cue.NONE
 		Cue.WEAK:
-			AudioManager.play(&"hum", -8.0)
+			AudioManager.play(&"announce_normal", -2.0)
 			stage.cabinet.flash_gems(0.7)
 			equip.set_boost(0.35, Color(0.55, 0.95, 0.90))
 		Cue.STRONG:
-			AudioManager.play(&"hum", -3.0)
+			AudioManager.play(&"announce_strong")
 			AudioManager.duck_bgm(-16.0, 0.4)
 			stage.backdrop.tint = Color(0.62, 0.66, 0.78)
 			time.set_scale(TimeDirector.WORLD, 0.45, 0.5)
 			equip.set_boost(0.7, Color(0.60, 0.90, 1.0))
 		Cue.HOT:
+			AudioManager.play(&"announce_strong")
 			AudioManager.pause_bgm(0.05)
 			AudioManager.start_loop(&"heartbeat", -2.0, 0.05)
 			stage.backdrop.tint = Color(0.42, 0.46, 0.62)
@@ -74,7 +75,7 @@ func play_cue(p_cue: Cue) -> void:
 			_vignette.show_ring(Color(1.0, 0.80, 0.35), 0.55)
 		Cue.PREMIUM:
 			AudioManager.pause_bgm(0.05)
-			AudioManager.play(&"bell", -2.0)
+			AudioManager.play(&"announce_premium")
 			stage.backdrop.tint = Color(0.95, 0.72, 0.95)
 			time.set_scale(TimeDirector.WORLD, 0.0, 0.1)
 			time.set_scale(TimeDirector.VFX, 0.25, 0.1)
@@ -94,8 +95,11 @@ func begin_intervention() -> bool:
 		return false
 	_clear_cue()
 	active = true
-	AudioManager.pause_bgm(0.05)
+	AudioManager.play(&"fate_enter")
+	AudioManager.set_slow_motion(true)
 	AudioManager.start_loop(&"heartbeat", 0.0, 0.05)
+	AudioManager.start_loop(&"clock_tick", -4.0, 0.3)
+	AudioManager.play(&"fate_metal_far", -4.0)
 	stage.backdrop.tint = Color(0.36, 0.40, 0.58)
 	stage.backdrop.set_lanterns(0.7)
 	time.set_scale(TimeDirector.WORLD, 0.04, 0.3)
@@ -112,13 +116,15 @@ func resolve_intervention(success: bool) -> void:
 		return
 	active = false
 	AudioManager.stop_loop(&"heartbeat", 0.02)
+	AudioManager.stop_loop(&"clock_tick", 0.05)
+	AudioManager.set_slow_motion(false, 0.15 if success else 0.3)
 	_kill_seq()
 	_seq = create_tween().set_ignore_time_scale(true)
 	if success:
 		# 短い静寂 → 一気に解放
 		_seq.tween_interval(0.05 if FxSettings.skip_long_fx else 0.15)
 		_seq.tween_callback(func() -> void:
-			AudioManager.play(&"release")
+			AudioManager.play(&"aim_release")
 			stage.flash.flash(Color(1.0, 0.92, 0.65), FxSettings.flash_amount(0.5), 0.5)
 			stage.cabinet.flash_gems(2.0)
 			equip.set_boost(1.6)
@@ -145,7 +151,8 @@ func play_divine() -> bool:
 	_clear_cue()
 	divine = true
 	AudioManager.pause_bgm(0.02)
-	AudioManager.play(&"bell")
+	AudioManager.play(&"announce_premium")
+	AudioManager.play(&"fate_metal_far")
 	time.set_scale(TimeDirector.WORLD, 0.0, 0.0)
 	time.set_scale(TimeDirector.VFX, 0.0, 0.0)
 	stage.backdrop.tint = Color(1.0, 0.84, 0.55)
@@ -164,6 +171,8 @@ func reset() -> void:
 	active = false
 	divine = false
 	AudioManager.stop_loop(&"heartbeat", 0.02)
+	AudioManager.stop_loop(&"clock_tick", 0.05)
+	AudioManager.set_slow_motion(false, 0.1)
 	_clear_cue()
 	if was_divine:
 		stage.backdrop.set_circle_energy(0.0)

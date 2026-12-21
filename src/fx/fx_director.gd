@@ -180,8 +180,7 @@ func _on_stop_pressed(_reel: int, accepted: bool) -> void:
 func _on_reel_started(_reel: int) -> void:
 	if _spinning == 0:
 		AudioManager.play(&"reel_start", -3.0)
-		AudioManager.start_loop(&"reel_loop", -9.0, 0.35)
-		AudioManager.set_loop_pitch(&"reel_loop", cabinet.machine.speed_scale)
+		AudioManager.start_reel_spin(cabinet.machine.speed_scale)
 	_spinning += 1
 
 
@@ -189,15 +188,15 @@ func _on_reel_stopped(_reel: int, _index: int) -> void:
 	_spinning = maxi(_spinning - 1, 0)
 	# 止まるたびに少しずつ音を低く・重くして、3つ目で締まるようにする。
 	var order := 3 - _spinning
-	AudioManager.play(&"reel_stop", -1.0 + order * 0.5, 1.12 - 0.07 * order)
+	# 第一停止は硬いクリック、第二は高く、第三は重く締まる。止まるたびに回転音の密度を下げる。
+	AudioManager.play_reel_stop(order - 1)
+	AudioManager.on_reel_stopped(_spinning)
 	camera.shake(0.10 + 0.03 * order, 0.12)
-	if _spinning == 0:
-		AudioManager.stop_loop(&"reel_loop", 0.06)
 
 
 func _on_all_stopped(_indices: PackedInt32Array) -> void:
 	_spinning = 0
-	AudioManager.stop_loop(&"reel_loop", 0.06)
+	AudioManager.stop_reel_spin()
 	# 2D 版のみ: 中段ラインを軽く光らせる。3D 版は成立時以外ラインを光らせない。
 	if not cabinet.line_overlay.has_method(&"play_sequence"):
 		cabinet.line_overlay.highlight(0, 0.35, 0.5)

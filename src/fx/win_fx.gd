@@ -77,10 +77,17 @@ func on_lever() -> void:
 
 ## 1 本止まるたびの目押し評価。at はその列の上の画面座標。
 func on_grade(reel: int, grade: String) -> void:
+	if grade == "GREAT":
+		AudioManager.play(&"aim_good", -2.0)
+	elif grade == "GOOD":
+		AudioManager.play(&"aim_good", -8.0)
+	# MISS は毎回の停止で鳴ると煩わしいので、狙いを外したとき（リーチ中）だけ鳴らす
+	elif grade == "MISS" and _reach_on:
+		AudioManager.play(&"aim_miss", -4.0)
 	if grade != "PERFECT":
 		return
 	var cab := stage.cabinet
-	AudioManager.play(&"perfect", -4.0)
+	AudioManager.play(&"aim_perfect", -2.0)
 	cab.flash_gems(0.8)
 	SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(reel, 0) + Vector3(0, 0, 0.12), 0.7, 0.5, Color(1.0, 0.9, 0.45))
 

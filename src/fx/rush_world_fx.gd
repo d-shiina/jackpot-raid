@@ -246,7 +246,7 @@ func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH", sound: StringN
 	_seq.tween_interval(0.32 * quick)
 	# 1.50 BGM が戻り、時間が動き出す。操作できる
 	_seq.tween_callback(func() -> void:
-		AudioManager.restore_bgm(0.3)
+		AudioManager.set_bgm({&"heavens_gate": &"bgm_heavens", &"gods_domain": &"bgm_gods"}.get(sound, &"bgm_rush"), 0.3)
 		time_director.set_scale(TimeDirector.WORLD, 1.0, 0.2))
 	return 1.5 * quick + 0.1
 
@@ -356,7 +356,7 @@ func play_revive(p_stage: int) -> float:
 func end(time: float = 1.2) -> void:
 	_kill(_seq)
 	AudioManager.stop_loop(&"heartbeat", 0.1)
-	AudioManager.restore_bgm(0.6)
+	AudioManager.set_bgm(&"bgm_battle", 1.2)
 	time_director.set_scale(TimeDirector.WORLD, 1.0, 0.2)
 	set_stage(0, time)
 
