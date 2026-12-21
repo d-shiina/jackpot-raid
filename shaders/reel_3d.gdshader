@@ -111,6 +111,9 @@ void fragment() {
 	float angle = k * 6.2831853 / n;
 	// 実際の角度より強めに陰影を付けて、樽のような丸みを強調する
 	float shade = pow(max(cos(angle * 1.9), 0.0), 1.5);
+	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
+	float banded = 0.40 + 0.30 * smoothstep(0.30, 0.34, shade) + 0.30 * smoothstep(0.70, 0.74, shade);
+	shade = mix(shade, banded, 0.6);
 	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, abs(k));
 	col *= shade;
 	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);

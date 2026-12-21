@@ -20,8 +20,8 @@ var _circle_energy := 0.22
 
 
 func _ready() -> void:
-	var stone := _toon(Color(0.22, 0.29, 0.28), {"mottle": 1.0})
-	var stone_dark := _toon(Color(0.10, 0.16, 0.16), {"mottle": 1.0})
+	var stone := _toon(Color(0.27, 0.36, 0.34), {"mottle": 0.45})
+	var stone_dark := _toon(Color(0.11, 0.19, 0.20), {"mottle": 0.4})
 	var moss := _toon(Color(0.20, 0.38, 0.20), {"mottle": 0.6})
 	var brass := _toon(Color(0.86, 0.60, 0.22), {"metal": 1.0})
 	# 卓

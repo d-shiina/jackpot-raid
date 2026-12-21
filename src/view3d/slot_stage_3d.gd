@@ -23,18 +23,18 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.012, 0.045, 0.05)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.30, 0.52, 0.52)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.36, 0.56, 0.62)
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 1.6
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_threshold = 1.35
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.22, 0.24)
-	env.fog_density = 0.035
+	env.fog_light_color = Color(0.16, 0.42, 0.44)
+	env.fog_density = 0.042
 	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -43,7 +43,7 @@ func _ready() -> void:
 	# 主光源: 左上手前からの暖かい光。影で立体感を出す。
 	key_light = DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	key_light.light_color = Color(1.0, 0.90, 0.74)
+	key_light.light_color = Color(1.0, 0.88, 0.68)
 	key_light.light_energy = 1.0
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 12.0
@@ -52,7 +52,7 @@ func _ready() -> void:
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-20.0, 160.0, 0.0)
 	rim.light_color = Color(0.3, 0.95, 0.9)
-	rim.light_energy = 0.5
+	rim.light_energy = 0.7
 	add_child(rim)
 
 	backdrop = Backdrop3D.new()

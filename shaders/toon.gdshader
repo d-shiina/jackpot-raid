@@ -1,6 +1,7 @@
 shader_type spatial;
 // セルルック調の汎用マテリアル。木・真鍮・石・宝石をパラメータで描き分ける。
-// 光は段階的（明・暗の2〜3階調）に当たり、金属は視線に対する向きで帯状の濃淡が付く。
+// 光は明・暗の2階調。影は暗くするだけでなく寒色へ寄せ、光の当たる側の縁に細い光の帯（リムライト）を入れる。
+// 金属は視線に対する向きで帯状の濃淡と、くっきりしたハイライトが付く。
 
 uniform vec3 albedo : source_color = vec3(0.5);
 uniform float shade_strength = 0.55;      // 影の濃さ（0 で影なし）
@@ -11,6 +12,9 @@ uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 uniform vec3 rim_color : source_color = vec3(0.3, 0.9, 0.8);
 uniform float rim = 0.0;
+uniform vec3 shade_tint = vec3(0.62, 0.80, 1.0);   // 影の色味（寒色）
+uniform float gloss = 0.0;                // くっきりした白いハイライトの強さ
+uniform float light_rim = 0.35;           // 光の当たる側の縁の明るさ
 
 varying vec3 obj_pos;
 varying vec3 obj_normal;
@@ -54,11 +58,15 @@ void fragment() {
 		base = mix(base, vec3(0.10, 0.24, 0.15), mottle * 0.7 * mossy);
 	}
 	if (metal > 0.0) {
-		// 視線空間の法線の上下で3階調（簡易マットキャップ）
+		// 視線空間の法線の上下で3階調（簡易マットキャップ）＋細い光の筋
 		float up = NORMAL.y * 0.5 + 0.5;
-		float tone = 0.48 + 0.26 * step(0.38, up) + 0.26 * step(0.72, up) - 0.14 * step(0.93, up);
-		float side = smoothstep(0.55, 0.60, abs(NORMAL.x));
-		base *= mix(1.0, tone * (1.0 - 0.18 * side), metal);
+		float tone = 0.50 + 0.22 * step(0.36, up) + 0.16 * step(0.70, up);
+		float streak = step(0.80, up) * step(up, 0.87);
+		float under = step(up, 0.14);
+		vec3 m = base * tone;
+		m = mix(m, vec3(1.0, 0.93, 0.72), 0.45 * streak);
+		m = mix(m, m * vec3(0.55, 0.62, 0.78), under);
+		base = mix(base, m, metal);
 	}
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
@@ -74,12 +82,20 @@ void fragment() {
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float lit = smoothstep(0.0, 0.06, ndl);
-	float att = smoothstep(0.05, 0.35, ATTENUATION) * 0.6 + ATTENUATION * 0.4;
-	DIFFUSE_LIGHT += LIGHT_COLOR * att * mix(1.0 - shade_strength, 1.0, lit) * max(ndl * 0.25 + 0.75, 0.0) * step(-0.35, ndl) / PI;
-	if (metal > 0.0) {
+	// 明暗の境目は細く、少しだけ柔らかく
+	float lit = smoothstep(-0.02, 0.05, ndl);
+	// 距離による減衰と落ち影も2段に切る
+	float att = 0.55 * smoothstep(0.03, 0.07, ATTENUATION) + 0.45 * smoothstep(0.46, 0.54, ATTENUATION);
+	float bright = lit * att;
+	vec3 shade = shade_tint * (1.0 - shade_strength);
+	DIFFUSE_LIGHT += LIGHT_COLOR * mix(shade * (0.35 + 0.65 * att), vec3(1.0), bright) / PI;
+	// 光の当たる側の縁に入る細い光の帯
+	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float edge = smoothstep(0.66, 0.70, fres) * smoothstep(0.15, 0.30, ndl) * att;
+	DIFFUSE_LIGHT += LIGHT_COLOR * edge * light_rim / PI;
+	if (gloss > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
-		float s = smoothstep(0.955, 0.965, dot(NORMAL, h));
-		SPECULAR_LIGHT += LIGHT_COLOR * att * s * metal * 0.16;
+		float s = smoothstep(0.984, 0.987, dot(NORMAL, h));
+		SPECULAR_LIGHT += LIGHT_COLOR * att * s * gloss;
 	}
 }

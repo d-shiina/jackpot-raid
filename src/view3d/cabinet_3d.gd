@@ -337,14 +337,14 @@ func _build_model() -> void:
 
 
 func _define_materials() -> void:
-	_materials["Wood"] = _toon({"albedo": Color(0.38, 0.18, 0.115), "grain": 1.0, "shade_strength": 0.5}, 0.005)
-	_materials["WoodDark"] = _toon({"albedo": Color(0.25, 0.12, 0.08), "grain": 0.9, "shade_strength": 0.5}, 0.0)
-	_materials["Brass"] = _toon({"albedo": Color(0.86, 0.60, 0.22), "metal": 1.0, "shade_strength": 0.45}, 0.004)
-	_materials["Stone"] = _toon({"albedo": Color(0.36, 0.43, 0.39), "mottle": 1.0, "shade_strength": 0.5}, 0.005)
-	_materials["GemTeal"] = _toon({"albedo": Color(0.05, 0.42, 0.38), "emission": TEAL, "emission_energy": 0.6, "rim": 0.8, "rim_color": Color(0.7, 1.0, 0.95), "shade_strength": 0.3}, 0.004)
-	_materials["GemRed"] = _toon({"albedo": Color(0.55, 0.04, 0.07), "emission": Color(1.0, 0.12, 0.10), "emission_energy": 0.5, "rim": 0.7, "rim_color": Color(1.0, 0.6, 0.5), "shade_strength": 0.35}, 0.005)
-	_materials["ButtonCap"] = _toon({"albedo": Color(0.05, 0.3, 0.27), "emission": TEAL, "emission_energy": 0.1, "rim": 0.5, "rim_color": Color(0.8, 1.0, 0.95), "shade_strength": 0.3}, 0.004)
-	_materials["Inner"] = _toon({"albedo": Color(0.01, 0.015, 0.015), "shade_strength": 1.0}, 0.0)
+	_materials["Wood"] = _toon({"albedo": Color(0.47, 0.25, 0.15), "grain": 0.8, "shade_strength": 0.42}, 0.0075)
+	_materials["WoodDark"] = _toon({"albedo": Color(0.30, 0.15, 0.10), "grain": 0.7, "shade_strength": 0.42, "light_rim": 0.15}, 0.0)
+	_materials["Brass"] = _toon({"albedo": Color(0.84, 0.63, 0.30), "metal": 1.0, "shade_strength": 0.40, "gloss": 0.3, "light_rim": 0.3}, 0.0065)
+	_materials["Stone"] = _toon({"albedo": Color(0.40, 0.47, 0.42), "mottle": 0.7, "shade_strength": 0.42}, 0.0075)
+	_materials["GemTeal"] = _toon({"albedo": Color(0.08, 0.50, 0.45), "emission": TEAL, "emission_energy": 0.6, "rim": 0.8, "rim_color": Color(0.7, 1.0, 0.95), "shade_strength": 0.3, "gloss": 0.9}, 0.0065)
+	_materials["GemRed"] = _toon({"albedo": Color(0.62, 0.07, 0.09), "emission": Color(1.0, 0.12, 0.10), "emission_energy": 0.5, "rim": 0.7, "rim_color": Color(1.0, 0.6, 0.5), "shade_strength": 0.35, "gloss": 0.9}, 0.0075)
+	_materials["ButtonCap"] = _toon({"albedo": Color(0.07, 0.36, 0.32), "emission": TEAL, "emission_energy": 0.1, "rim": 0.5, "rim_color": Color(0.8, 1.0, 0.95), "shade_strength": 0.3, "gloss": 0.6}, 0.0065)
+	_materials["Inner"] = _toon({"albedo": Color(0.01, 0.015, 0.015), "shade_strength": 1.0, "light_rim": 0.0}, 0.0)
 
 
 func _toon(params: Dictionary, outline: float) -> ShaderMaterial:
