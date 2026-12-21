@@ -62,6 +62,9 @@ const JITTER := {
 	&"aim_good": [10.0, 0.6],
 	&"aim_perfect": [8.0, 0.5],
 	&"lever_on": [15.0, 0.8],
+	&"ui_select": [15.0, 0.5],
+	&"map_move": [30.0, 1.0],
+	&"gold_gain": [25.0, 0.8],
 }
 const SFX_DIRS := ["res://assets/audio/sfx/", "res://audio/sfx/", "res://audio/bgm/"]
 const MANIFEST := "res://assets/audio/sfx/sfx_manifest.json"
