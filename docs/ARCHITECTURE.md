@@ -145,3 +145,17 @@ Forward+ ＋ HDR 2D ＋ WorldEnvironment のグロー。Compatibility でも同�
 
 `RngService` がシードから2系列を作る: `game`（結果に効く）と `fx`（見た目だけ）。
 Phase 1A のロジックは乱数を使っていない（内部抽選は 1B）。演出は `FxSettings.rng` を使う。
+
+## 装備システム（予定。未実装）
+
+仕様と統合方針は `docs/EQUIPMENT_SYSTEM.md`。構成の要点だけここに書く。
+
+- データ: `EquipmentData` / `EquipmentSetData` / `EffectData`（`src/data`、Resource）と `data/equipment_rules.tres`。
+- 状態: `Loadout`（`src/core`）。プレイヤー 1 人ぶんの装備 ID・強化値・状態カウンター・発動済み記録。ID と整数だけ。
+- 計算: `LoadoutEval`（`src/core`）。セット数・覚醒段階・有効な効果の一覧を `Loadout` から求める。状態を持たない。
+- 差し込み: `SlotGame` が 1 ターンの 12 段階（EQUIPMENT_SYSTEM 8.3）で効果を引き、`GameRules` / `SlotConfig` を
+  書き換えずに「このターンの実効値」を作って `ReelControl` / `LineJudge` / `Battle` へ渡す。
+- 表示: `EquipmentVisuals3D`（`src/view3d`）。筐体シーンの `Marker3D`（CabinetAnchor / LeverAnchor / …ButtonAnchor /
+  ReelAnchor / CoreBoardAnchor / OracleLampAnchor / CoinAnchor / AuraAnchor / OrnamentAnchor）へ部位モデルを付け替える。
+  `Loadout` の変更を聞くだけで、結果には関与しない。
+- いまの `Cabinet3D` は 1 つの GLB から名前で部品を探している。装備の実装時に部位ごとの GLB とアンカーへ分ける。

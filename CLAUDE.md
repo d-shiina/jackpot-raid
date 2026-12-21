@@ -13,6 +13,7 @@
   本体は 1 メッシュのままで部品分けは未着手。以前の石の筐体（`stone`）と原画投影の試作（`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
+- **装備システムは仕様だけ決定（D-022、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-101〜U-119 が人間の判断待ち。
 
 ## コマンド
 
@@ -72,6 +73,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/GAME_DESIGN.md` | ゲーム全体の設計 |
 | `docs/ARCHITECTURE.md` | 構成・責務・データの流れ |
 | `docs/SLOT_SPEC.md` | スロットの仕様（リール・抽選・滑り・目押し） |
+| `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/ROADMAP.md` | フェーズ計画 |
 | `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |
 | `docs/DECISIONS.md` | 決定事項と理由、未決事項 |
