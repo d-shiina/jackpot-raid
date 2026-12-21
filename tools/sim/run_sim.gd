@@ -5,11 +5,13 @@ extends SceneTree
 ##
 ## 打ち手（すべて暫定の想定。人間の実測ではない）:
 ##   random  : 狙わずに適当な時刻に押す。防御回転は使わない。道は最初の候補、報酬は先頭。
-##   casual  : 剣（被ダメージが大きそうなら盾）を中段に早めに狙う（誤差 ±500mk）。確定告知・「狙え！」を見たら
+##   casual  : 剣（被ダメージが大きそうなら盾）を中段に早めに狙う（誤差 ±1000mk）。確定告知・「狙え！」を見たら
 ##             ボーナス絵柄を推測して狙う（赤 7 → BAR → 虹 7）。大技・大ダメージの予告で防御回転。道・報酬は単純な好み。
-##   skilled : casual と同じ考え方で誤差 ±250mk。予想被ダメージがブロックを超える分だけ盾を狙う。
+##   skilled : casual と同じ考え方で誤差 ±500mk。
 
 var _rng := RandomNumberGenerator.new()
+## 0 以外なら打ち手の誤差（mk）をこの値にする（測定用）。
+var ERR := 0
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 
@@ -36,6 +38,9 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
+	# 改造の確定時の蹴飛ばし検査（1 回 数秒）は省く。結果に効くのは不正な配列を拒むときだけで、シミュレーションでは影響が小さい
+	g.build_rules = g.build_rules.duplicate()
+	g.build_rules.check_kick_on_commit = false
 	var run := RunState.new()
 	run.start(seed_value, g)
 	var battles := []
@@ -208,7 +213,9 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var res := [{}]
 	var on_res := func(r: Dictionary) -> void: res[0] = r
 	g.turn_resolved.connect(on_res)
-	var error := 500 if profile == &"casual" else 250
+	var error := 1000 if profile == &"casual" else 500
+	if ERR > 0:
+		error = ERR
 	var spins := 0
 	while g.battle.outcome == Battle.Outcome.ONGOING and spins < 400:
 		if not g.can_play():
@@ -224,7 +231,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 			var big: bool = it.kind == &"charge" or int(pv.damage) >= 18 or int(pv.damage) * 100 >= g.battle.player_hp * 45
 			if big and not g.rush_spin_available():
 				g.set_guard_spin(true)
-			if int(pv.damage) > 0 and (profile == &"skilled" or big):
+			if int(pv.damage) > 0 and big:
 				target_normal = &"shield"
 			if g.battle.player_hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
 				target_normal = &"heart"
@@ -260,18 +267,22 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	g.turn_resolved.disconnect(on_res)
 
 
-## symbol が段 row に来るように、誤差ぶん早めに押す時刻。見つからなければ t0。
+## symbol が段 row に来るように、誤差ぶん早めに押す時刻。見つからなければ t0。定速で回っている前提で解析的に求める。
 func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, row: int = 0) -> int:
 	var model := g.machine.reels[reel]
 	var strip: ReelStrip = g.machine.config.strips[reel]
 	var span := strip.length() * ReelModel.MK
 	var err := _rng.randi_range(-error, error) - error
-	for k in 3000:
-		var t := t0 + k * 1000
-		var pos := model.pos_mk_at(t)
-		for idx in strip.length():
-			if strip.symbols[idx] == symbol:
-				var d := posmod((idx + row) * ReelModel.MK - pos + err, span)
-				if d <= 30:
-					return t
-	return t0
+	var v := model.velocity_at(t0)
+	if v <= 0:
+		return t0
+	var pos := model.pos_mk_at(t0)
+	var best := -1
+	for idx in strip.length():
+		if strip.symbols[idx] == symbol:
+			var d := posmod((idx + row) * ReelModel.MK + err - pos, span)
+			if best < 0 or d < best:
+				best = d
+	if best < 0:
+		return t0
+	return t0 + best * 1000000 / v

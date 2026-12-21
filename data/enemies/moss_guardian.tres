@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 7
+value = 8
 hits = 1
 
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"attack"
-value = 9
+value = 10
 hits = 1
 
 [sub_resource type="Resource" id="a2"]
@@ -24,7 +24,7 @@ hits = 1
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"attack"
-value = 11
+value = 12
 hits = 1
 label = "体当たり"
 
@@ -34,7 +34,7 @@ id = &"moss_guardian"
 display_name = "苔むした番人"
 tier = &"normal"
 acts = PackedInt32Array(1)
-max_hp = 64
+max_hp = 73
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 10

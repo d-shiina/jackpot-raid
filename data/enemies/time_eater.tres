@@ -13,7 +13,7 @@ label = "時喰らい"
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"attack"
-value = 17
+value = 34
 hits = 1
 
 [sub_resource type="Resource" id="a2"]
@@ -26,7 +26,7 @@ label = "腐食"
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"multi_attack"
-value = 6
+value = 12
 hits = 3
 
 [resource]
@@ -35,7 +35,7 @@ id = &"time_eater"
 display_name = "時喰い"
 tier = &"normal"
 acts = PackedInt32Array(3)
-max_hp = 130
+max_hp = 416
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 18

@@ -13,7 +13,7 @@ label = "口上"
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"multi_attack"
-value = 5
+value = 6
 hits = 3
 label = "札の雨"
 
@@ -33,7 +33,7 @@ hits = 1
 [sub_resource type="Resource" id="a4"]
 script = ExtResource("2")
 kind = &"attack"
-value = 32
+value = 38
 hits = 1
 label = "大勝負"
 
@@ -43,7 +43,7 @@ id = &"silver_tongue"
 display_name = "千枚舌の胴元"
 tier = &"elite"
 acts = PackedInt32Array(2)
-max_hp = 200
+max_hp = 300
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
 start_random = false
 gold_min = 35

@@ -703,7 +703,8 @@ func _log_spin(result: Dictionary) -> void:
 				L["gold_percent"] = int(L.get("gold_percent", 0)) + int(e.percent)
 			&"damage_player":
 				L["taken"] = int(L.get("taken", 0)) + int(e.amount)
-	L["max_chain"] = maxi(int(L.get("max_chain", 0)), rush.state.chain)
+	if result.spin_mode != RushState.Mode.NONE or rush.is_active():
+		L["max_chain"] = maxi(int(L.get("max_chain", 0)), rush.state.chain)
 
 
 ## 成立ラインごとのコマと効果。{ line_cells: [[instance_id ×3]], line_mods: [{power_percent, hits}], effects: {id: effect}, symbols: {id: 役} }

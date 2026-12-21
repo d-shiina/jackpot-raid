@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 18
+value = 29
 hits = 1
 
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"multi_attack"
-value = 7
+value = 11
 hits = 3
 label = "鱗粉の嵐"
 
@@ -38,7 +38,7 @@ hits = 1
 [sub_resource type="Resource" id="a5"]
 script = ExtResource("2")
 kind = &"attack"
-value = 48
+value = 79
 hits = 1
 label = "終の大勝負"
 
@@ -55,7 +55,7 @@ id = &"moth_masked_lord"
 display_name = "蛾の仮面の主"
 tier = &"boss"
 acts = PackedInt32Array(3)
-max_hp = 440
+max_hp = 1320
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4"), SubResource("a5"), SubResource("a6")])
 start_random = false
 gold_min = 0
