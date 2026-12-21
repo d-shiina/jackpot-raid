@@ -24,7 +24,10 @@ FxDirector3D ──▶ CameraRig3D / Backdrop3D / SparkBurst3D / DamageNumber / 
 
 | 場所 | 役割 |
 | --- | --- |
-| `src/core/` | ゲームロジック。`ReelModel`（リール1本）、`SlotMachine`（3リールの進行）、`RngService`（乱数）、`SlotGame`（抽選〜戦闘の進行）、`ReelControl`（滑りの決定）、`LineJudge`（役判定）、`Battle`（戦闘） |
+| `src/core/` | ゲームロジック。`ReelModel`（リール1本）、`SlotMachine`（3リールの進行）、`RngService`（乱数）、`SlotGame`（抽選〜戦闘〜RUSH の進行）、`ReelControl`（滑りの決定）、`LineJudge`（役判定）、`Battle`（戦闘） |
+| `src/core/lottery/` | `BonusLottery`（ボーナスの内部抽選と確率補正）、`ReelValidator`（配列の検査） |
+| `src/core/announce/` | `AnnouncePlanner`（告知の抽選。告知専用の乱数） |
+| `src/core/rush/` | `RushController`（RUSH の進行）`RushState` `MachineSetting`（設定）`RushModifiers`（レリック・装備の合算）`RushPhase`（フェーズ） |
 | `src/data/` | データ定義（Resource）。`SymbolData` `SymbolSet` `ReelStrip` `Payline` `SlotConfig` `GameRules` `ReelFxConfig` |
 | `src/view/` | 表示。`SlotStage`（舞台一式）`SlotCabinet`（筐体）`ReelView` `StopButton` `Lever` `LineOverlay` `SymbolAtlas` |
 | `src/view3d/` | 3D 表示。`SlotStage3D`（舞台一式）`Cabinet3D`（筐体）`Reel3D`（円筒リール）`LineGlow3D`（ライン発光）`CameraRig3D`（カメラ演出）`Backdrop3D`（簡易背景） |
@@ -38,6 +41,7 @@ FxDirector3D ──▶ CameraRig3D / Backdrop3D / SparkBurst3D / DamageNumber / 
 | `assets/art/` | 外部制作の画像の置き場（`docs/ASSET_SPEC.md`） |
 | `scenes/` | 3D: `main_3d.tscn`（起動シーン）`fx_test_3d.tscn` `3d/slot_stage_3d.tscn` / 2D: `main.tscn` `fx_test.tscn` `slot/slot_stage.tscn` / `fx/*.tscn` |
 | `tests/` | 自動テストと確認用シーン |
+| `tools/sim/` | バランス検証（`rush_sim.gd`・`lottery_sim.gd`）。結果は `docs/reports/` |
 
 責務の対応（今後追加するもの）: ゲーム進行管理・戦闘ロジック・内部抽選・成立役判定・目押し判定・
 効果解決は `src/core/` に、レリック効果は `src/core/` + `data/`、セーブは `src/core/save/` に置く予定。

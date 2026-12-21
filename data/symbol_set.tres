@@ -11,7 +11,9 @@
 [ext_resource type="Resource" path="res://data/symbols/seven.tres" id="9_ivedj"]
 [ext_resource type="Resource" path="res://data/symbols/wild.tres" id="10_4q283"]
 [ext_resource type="Resource" path="res://data/symbols/blank.tres" id="11_kf24t"]
+[ext_resource type="Resource" path="res://data/symbols/bar.tres" id="12_bar"]
+[ext_resource type="Resource" path="res://data/symbols/rainbow_seven.tres" id="13_rainbow"]
 
 [resource]
 script = ExtResource("1_gycsj")
-symbols = Array[ExtResource("2_tcdur")]([ExtResource("3_nslb0"), ExtResource("4_0ia0b"), ExtResource("5_pl0we"), ExtResource("6_68nnv"), ExtResource("7_iwx2m"), ExtResource("8_mi7li"), ExtResource("9_ivedj"), ExtResource("10_4q283"), ExtResource("11_kf24t")])
+symbols = Array[ExtResource("2_tcdur")]([ExtResource("3_nslb0"), ExtResource("4_0ia0b"), ExtResource("5_pl0we"), ExtResource("6_68nnv"), ExtResource("7_iwx2m"), ExtResource("8_mi7li"), ExtResource("9_ivedj"), ExtResource("10_4q283"), ExtResource("11_kf24t"), ExtResource("12_bar"), ExtResource("13_rainbow")])

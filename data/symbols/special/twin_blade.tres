@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/sword.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"twin_blade"
+display_name = "双刃の剣"
+texture = ExtResource("2")
+base_symbol = &"sword"
+rarity = &"rare"
+element = &"none"
+description = "剣として成立。2回攻撃"
+effect = {&"hits": 2}

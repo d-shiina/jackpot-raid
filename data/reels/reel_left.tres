@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_cfa17")
-symbols = Array[StringName]([&"seven", &"sword", &"blank", &"shield", &"bolt", &"sword", &"heart", &"blank", &"gem", &"sword", &"skull", &"shield", &"blank", &"bolt", &"sword", &"wild", &"heart", &"blank", &"shield", &"sword", &"gem"])
+symbols = Array[StringName]([&"seven", &"sword", &"blank", &"shield", &"bolt", &"bar", &"heart", &"blank", &"gem", &"sword", &"skull", &"shield", &"rainbow_seven", &"bolt", &"sword", &"wild", &"heart", &"bar", &"shield", &"sword", &"gem"])

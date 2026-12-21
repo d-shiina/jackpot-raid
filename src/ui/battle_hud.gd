@@ -211,11 +211,11 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 		_: _intent_pill.visible = false
 	if hold_player:
 		return
-	_player_bar.max_value = r.player_max_hp
+	_player_bar.max_value = battle.player_max_hp
 	if not _player_bar.has_meta("init"):
 		_init_bar(_player_bar, battle.player_hp)
 	_tween_bar(_player_bar, battle.player_hp)
-	_player_text.text = "HP %d / %d" % [battle.player_hp, r.player_max_hp]
+	_player_text.text = "HP %d / %d" % [battle.player_hp, battle.player_max_hp]
 	_block_pill.visible = battle.player_block > 0
 	_block_text.text = "%d" % battle.player_block
 	_status.text = "攻撃力 ×%.2f" % (battle.damage_percent() / 100.0)
@@ -286,7 +286,7 @@ func log_enemy(events: Array) -> void:
 
 
 ## ターン数と残りスピン（宝石）の表示。enemy_turn が真なら「敵のターン」。free は追加スピンの残り。
-func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0) -> void:
+func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0, rush: bool = false) -> void:
 	_turn_label.text = "TURN %d" % turn
 	var changed := _spin_gems.left != left or _spin_gems.total != total
 	_spin_gems.total = total
@@ -296,6 +296,9 @@ func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0
 	if enemy_turn:
 		_spin_text.text = "敵のターン"
 		_spin_text.add_theme_color_override("font_color", ATTACK_COLOR.lightened(0.35))
+	elif rush:
+		_spin_text.text = "RUSH 中（消費なし）"
+		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))
 	elif free > 0:
 		_spin_text.text = "追加 %d 回" % free
 		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))

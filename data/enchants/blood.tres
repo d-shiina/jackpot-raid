@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnchantData" format=3]
+
+[ext_resource type="Script" path="res://src/data/enchant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"blood"
+display_name = "血の刻印"
+element = &"blood"
+description = "与ダメージの5%を回復"
+effect = {&"lifesteal_percent": 5}

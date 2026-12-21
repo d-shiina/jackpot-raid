@@ -300,9 +300,12 @@ func _play_script(seed_value: int, games: int) -> String:
 	var m := SlotMachine.new(_config())
 	var g := SlotGame.new(m, _rules(), RngService.new(seed_value))
 	m.slip_provider = g.provide_slip
+	# ボーナスの内部抽選（数 % の確率）でシードの差が出るように、倒れずに games 回まわす
+	g.battle.player_hp = 100000
+	g.battle.enemy_hp = 100000
 	var log := PackedStringArray()
 	g.turn_resolved.connect(func(res: Dictionary) -> void:
-		log.append("%s|%d|%d|%d|%d" % [str(res.wins), res.grade_percent, g.battle.enemy_hp, g.battle.player_hp, int(g.jackpot_flag)]))
+		log.append("%s|%d|%d|%d|%s" % [str(res.wins), res.grade_percent, g.battle.enemy_hp, g.battle.player_hp, g.bonus_flag]))
 	var t := 0
 	for i in games:
 		if not g.can_play():

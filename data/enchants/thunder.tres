@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnchantData" format=3]
+
+[ext_resource type="Script" path="res://src/data/enchant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thunder"
+display_name = "雷の刻印"
+element = &"thunder"
+description = "次の同じ役の威力+25%"
+effect = {&"charge_next_percent": 25}

@@ -98,6 +98,24 @@ func velocity_at(t: int) -> int:
 	return _speed
 
 
+## 定速中のリールの速度を時刻 t から変える（ASSIST_SLOW）。位置は t で途切れずにつながる。
+## 停止操作の前（RUNNING かつ定速到達後）だけ。変えられたら true。
+## t より後の位置は新しい速度で解析的に求まるので、目押し判定と表示はそのまま一致する。
+func change_speed(t: int, speed_mk_per_sec: int) -> bool:
+	if state != State.RUNNING or t < _t_cruise:
+		return false
+	var pos := _unwrapped_at(t)
+	_cruise_base_mk = pos
+	_t_cruise = t
+	_speed = maxi(speed_mk_per_sec, 1)
+	return true
+
+
+## いまの定速（mk/秒）。
+func cruise_speed() -> int:
+	return _speed
+
+
 func stopped_index() -> int:
 	return _rest_mk / MK
 
