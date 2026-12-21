@@ -141,5 +141,7 @@ $GODOT --path . res://scenes/sound_test.tscn
 | ボス撃破 | `boss_defeat` | `main_3d.gd` |
 | フリーズ・逆回転・衝撃・打撃・火花・光・うなり・鐘・カウント | 同名の合成音（仮音源を置き換え） | 各所 |
 
+| ラン画面（マップ・報酬・ショップ・休憩・イベント・設定） | `ui_select`、`ui_cancel`、`ui_open`、`map_move`、`gold_gain`、`shop_buy`、`relic_gain`、`rest_heal`、`reel_edit`、`run_won`、`run_lost` | 表示側が組み込む |
+
 まだの音: `reach_double`（ダブルリーチの判定が表示側にない）、`equip_upgrade`・`set_bonus`・`enchant_awaken`・`true_awaken`（装備システム未実装）、
 `reel_stop_3_win`（第三停止の時点で役の成立を表示側が知らない。成立音は結果の演出で鳴る）。
