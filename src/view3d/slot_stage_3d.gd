@@ -18,6 +18,12 @@ var backdrop: Backdrop3D
 var fx_layer: Node3D
 var hud_fx: CanvasLayer
 var key_light: DirectionalLight3D
+var boss: Boss3D
+var battle_camera: BattleCameraController
+
+const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
+## 敵（3D の番人）の位置。筐体の向こうに浮かぶ。
+@export var boss_position: Vector3 = Vector3(0.0, 1.5, -3.6)
 
 
 func _ready() -> void:
@@ -62,6 +68,13 @@ func _ready() -> void:
 	cabinet.position = Vector3(0.0, 0.0, 0.0)
 	add_child(cabinet)
 
+	# 敵は 3D の番人。以前の 1 枚絵のディーラーは隠す（素材は残してある）。
+	boss = Boss3D.new()
+	boss.position = boss_position
+	add_child(boss)
+	if backdrop.dealer:
+		backdrop.dealer.visible = false
+
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
 
@@ -69,6 +82,9 @@ func _ready() -> void:
 	add_child(camera)
 	camera.setup(camera_position, camera_target, camera_fov)
 	camera.make_current()
+	battle_camera = BattleCameraController.new()
+	add_child(battle_camera)
+	battle_camera.setup(camera, CAMERA_CONFIG)
 
 	flash = FlashOverlay.new()
 	add_child(flash)

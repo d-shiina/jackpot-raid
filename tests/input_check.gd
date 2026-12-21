@@ -52,6 +52,10 @@ func _run(stage: SlotStage3D) -> void:
 	await _key(KEY_L)
 	await get_tree().create_timer(0.6).timeout
 	_check(m.state == SlotMachine.State.IDLE and m.stop_order() == [0, 1, 2], "J / K / L で停止")
+	# 敵の行動を映している間のクリックは、まず操作の構図へ戻すのに使われる（レバーは引かれない）
+	if not stage.battle_camera.is_player_view():
+		await _click(stage.cabinet.lever_world_position())
+		_check(stage.battle_camera.is_player_view() and m.state == SlotMachine.State.IDLE, "敵の行動中のクリックは操作の構図へ戻すだけ")
 	await _click(stage.cabinet.lever_world_position())
 	_check(m.state != SlotMachine.State.IDLE, "レバーのクリックでレバーオン")
 	await get_tree().create_timer(1.0).timeout

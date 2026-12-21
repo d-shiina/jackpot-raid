@@ -131,7 +131,8 @@ func _ready() -> void:
 
 
 ## 戦闘の状態をそのまま表示へ反映する。
-func sync(battle: Battle) -> void:
+## hold_player が真なら、プレイヤー側（HP・状態）の表示は更新しない（敵の攻撃が届く瞬間まで待たせるとき）。
+func sync(battle: Battle, hold_player: bool = false) -> void:
 	var r := battle.rules
 	_enemy_name.text = r.enemy_name
 	_enemy_bar.max_value = r.enemy_max_hp
@@ -143,6 +144,8 @@ func sync(battle: Battle) -> void:
 		&"attack": _intent.text = "次の行動：攻撃 %d%s" % [intent.value, guard]
 		&"guard": _intent.text = "次の行動：守りを固める（ブロック %d）%s" % [intent.value, guard]
 		_: _intent.text = guard
+	if hold_player:
+		return
 	_player_bar.max_value = r.player_max_hp
 	_tween_bar(_player_bar, battle.player_hp)
 	_player_text.text = "HP %d / %d" % [battle.player_hp, r.player_max_hp]
