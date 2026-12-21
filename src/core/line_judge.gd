@@ -9,7 +9,7 @@ extends RefCounted
 
 
 ## 1本のライン上の絵柄 syms が役になっていれば、その絵柄ID。なっていなければ &""。
-## ワイルドは他の絵柄の代わりになる（大当たり絵柄とブランクを除く）。ワイルドだけならワイルドの役。
+## ワイルドは他の絵柄の代わりになる（ボーナス絵柄とブランクを除く）。ワイルドだけならワイルドの役。
 static func match_symbol(syms: Array, rules: GameRules) -> StringName:
 	var found: StringName = &""
 	for s: StringName in syms:
@@ -23,7 +23,7 @@ static func match_symbol(syms: Array, rules: GameRules) -> StringName:
 			return &""
 	if found == &"":
 		return rules.wild_symbol
-	if found == rules.jackpot_symbol:
+	if rules.is_bonus(found):
 		for s: StringName in syms:
 			if s == rules.wild_symbol:
 				return &""

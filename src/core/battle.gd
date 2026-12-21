@@ -59,9 +59,11 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		var base: int = rules.role_power.get(sym, 0)
 		var mult: int = line_multipliers[w.line] if w.line < line_multipliers.size() else 1
 		# 整数のまま: 基本値 × ライン倍率 × 同時成立ボーナス × 目押し% ÷ 100
-		var amount := base * mult * line_bonus * grade_percent / 100
+		# 目押しの効果は通常役だけ。ボーナス役の恩恵は RUSH 側（ストック・昇格）で与える。
+		var aim := 100 if rules.is_bonus(sym) else grade_percent
+		var amount := base * mult * line_bonus * aim / 100
 		match sym:
-			&"sword", &"seven", &"wild":
+			&"sword", &"seven", &"wild", &"bar", &"rainbow_seven":
 				events.append(_hit_enemy(amount * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 			&"bolt":
 				events.append(_hit_enemy(amount * maxi(bolt_count, 3) * damage_percent() / 100 * attack_percent / 100, sym, w.line))

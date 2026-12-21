@@ -23,7 +23,7 @@ extends Resource
 
 @export_group("突入")
 ## 通常戦闘で成立したときに RUSH へ突入する絵柄と、突入するランク。
-@export var entry_rank_by_symbol: Dictionary = {&"seven": 0}
+@export var entry_rank_by_symbol: Dictionary = {&"seven": 0, &"rainbow_seven": 1}
 
 @export_group("ストックと昇格")
 @export var stock_max: int = 5

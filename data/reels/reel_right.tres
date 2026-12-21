@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_5pl3j")
-symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"sword", &"shield", &"gem", &"blank", &"heart", &"sword", &"bolt", &"skull", &"blank", &"shield", &"sword", &"wild", &"heart", &"blank", &"bolt", &"gem", &"sword", &"shield"])
+symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"sword", &"shield", &"gem", &"bar", &"heart", &"sword", &"bolt", &"skull", &"rainbow_seven", &"shield", &"sword", &"wild", &"heart", &"bar", &"bolt", &"gem", &"sword", &"shield"])

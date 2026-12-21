@@ -81,13 +81,22 @@ func enter(rank: int, reason: StringName) -> Array[Dictionary]:
 
 ## 回転の終了処理。symbols は成立したラインの絵柄（1 ラインにつき 1 個。複数ラインならその数だけ並ぶ）。
 ## damage はこの回転で敵に与えたダメージ（累計表示用）。rng はゲーム進行用の乱数（RngService.game）。
-func on_spin_end(symbols: Array, damage: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+## extra: 目押しの恩恵 { "stock": 追加ストック, "promote_bp": 昇格抽選の確率 }（ボーナスを揃えた回転だけ）。
+func on_spin_end(symbols: Array, damage: int, rng: RandomNumberGenerator, extra: Dictionary = {}) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	match state.mode:
 		RushState.Mode.RUSH:
-			_rush_spin_end(events, symbols, damage, rng)
+			_rush_spin_end(events, symbols, damage, rng, extra)
 		RushState.Mode.SECOND_WIND:
-			_second_wind_spin_end(events, symbols, damage, rng)
+			_second_wind_spin_end(events, symbols, damage, rng, extra)
+	return events
+
+
+## 目押しの恩恵（ストック・昇格抽選）を与える。突入した回転（通常時に揃えた回転）で使う。
+func apply_aim_reward(extra: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if state.mode == RushState.Mode.RUSH:
+		_apply_extra(events, extra, rng)
 	return events
 
 
@@ -129,13 +138,14 @@ func hud_snapshot() -> Dictionary:
 	}
 
 
-func _rush_spin_end(events: Array[Dictionary], symbols: Array, damage: int, rng: RandomNumberGenerator) -> void:
+func _rush_spin_end(events: Array[Dictionary], symbols: Array, damage: int, rng: RandomNumberGenerator, extra: Dictionary) -> void:
 	state.chain += 1
 	state.spins_since_entry += 1
 	state.total_damage += damage
 	_ev(events, {"type": &"rush_spin_end", "rank": state.rank, "chain": state.chain, "damage": damage})
-	# 2. ストック獲得・昇格
+	# 2. ストック獲得・昇格（役 → 目押しの恩恵の順）
 	_apply_roles(events, symbols, rng)
+	_apply_extra(events, extra, rng)
 	# 安全装置: 1 回の RUSH の回転数の上限
 	if rules.max_spins_per_rush > 0 and state.chain >= rules.max_spins_per_rush:
 		_end(events, &"safety_cap")
@@ -167,12 +177,13 @@ func _rush_spin_end(events: Array[Dictionary], symbols: Array, damage: int, rng:
 	_end(events, &"lost")
 
 
-func _second_wind_spin_end(events: Array[Dictionary], symbols: Array, damage: int, rng: RandomNumberGenerator) -> void:
+func _second_wind_spin_end(events: Array[Dictionary], symbols: Array, damage: int, rng: RandomNumberGenerator, extra: Dictionary) -> void:
 	state.total_damage += damage
 	state.second_wind_spins += 1
 	state.second_wind_left -= 1
 	if rules.second_wind_allows_stock:
 		_apply_roles(events, symbols, rng)
+		_apply_extra(events, extra, rng)
 	var bp := rules.second_wind_return_bp
 	var last := state.second_wind_left <= 0
 	if last:
@@ -206,6 +217,20 @@ func _apply_roles(events: Array[Dictionary], symbols: Array, rng: RandomNumberGe
 		for t: Dictionary in mods.stock_triggers:
 			if t.symbol == s and rng.randi_range(0, 9999) < int(t.bp):
 				_gain_stock(events, int(t.amount), t.source, s)
+
+
+func _apply_extra(events: Array[Dictionary], extra: Dictionary, rng: RandomNumberGenerator) -> void:
+	if extra.is_empty():
+		return
+	var bp: int = extra.get("promote_bp", 0)
+	if bp > 0:
+		var ok := rng.randi_range(0, 9999) < bp
+		_ev(events, {"type": &"promote_roll", "bp": bp, "success": ok})
+		if ok:
+			_promote(events, &"aim")
+	var st: int = extra.get("stock", 0)
+	if st > 0:
+		_gain_stock(events, st, &"aim", &"")
 
 
 func _promote(events: Array[Dictionary], source: StringName) -> void:

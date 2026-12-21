@@ -4,6 +4,9 @@ extends Node
 
 const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
 const RULES := preload("res://data/game_rules.tres")
+const RUSH_RULES := preload("res://data/rush_rules.tres")
+const LOTTERY := preload("res://data/bonus_lottery.tres")
+const ANNOUNCE := preload("res://data/announce_config.tres")
 
 @onready var stage: SlotStage3D = $SlotStage
 
@@ -20,7 +23,7 @@ var _flag_label: Label
 
 func _ready() -> void:
 	rng = RngService.new(seed_value)
-	game = SlotGame.new(stage.cabinet.machine, RULES, rng)
+	game = SlotGame.new(stage.cabinet.machine, RULES, rng, RUSH_RULES, LOTTERY, ANNOUNCE)
 	stage.cabinet.game_slip = game.provide_slip
 	stage.cabinet.lever_gate = game.can_play
 	game.turn_resolved.connect(_on_turn_resolved)
@@ -60,7 +63,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _flag_label.visible:
-		_flag_label.text = "内部状態　大当たりフラグ：%s　シード：%d　（F3：次ゲームで成立）" % ["成立中" if game.jackpot_flag else "なし", rng.seed_value]
+		var snap := game.rush.hud_snapshot()
+		var rush_text := "%s　継続率 %d%%　連 %d　ストック %d/%d　累計 %d　攻撃 ×%.1f　SW %s" % [snap.rush_name, snap.continue_bp / 100, snap.chain, snap.stock, snap.stock_max, snap.total_damage, snap.attack_percent / 100.0, "可" if snap.second_wind_available else "済"] if snap.active else "RUSH なし"
+		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで赤7成立）" % [String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -80,7 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _restart() -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
-	game.start_battle()
+	game.start_run()   # やり直し = 新しいラン（設定・フラグ・RUSH を初期化）
 	hud.clear_log()
 	stage.cabinet.line_overlay.clear()
 	for v in stage.cabinet.reel_views:

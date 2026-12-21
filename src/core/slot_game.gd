@@ -1,13 +1,26 @@
 class_name SlotGame
 extends RefCounted
 ## スロット1台と戦闘1つをつなぐ進行役（ロジック層）。
-## レバーオンで内部抽選 → 停止のたびにリール制御 → 全停止で役判定・目押し判定 → 戦闘を解決。
-## 表示側は turn_resolved / battle_started を聞いて見せるだけで、結果には関与しない。
+## レバーオンでボーナスの内部抽選 → 停止のたびにリール制御・目押し判定 → 全停止で役判定 → 戦闘 → RUSH の進行。
+## 表示側は各シグナルを聞いて見せるだけで、結果には関与しない。
+##
+## 内部抽選と目押し: docs/SLOT_SPEC.md、RUSH: docs/RUSH_SYSTEM.md。
 
+## 互換用: ボーナスのフラグを持っているか（旧「大当たりフラグ」）。
 signal lottery_drawn(jackpot_flag: bool)
+## ボーナスの内部抽選の結果。flag: 持っているフラグ（&"" なら無し）。new_flag: この回転で成立したか。
+signal bonus_drawn(flag: StringName, new_flag: bool)
+## 1 リールの目押し判定（全リールで毎回行う）。slip: 滑りコマ数。grade: 判定名。
 signal reel_graded(reel: int, slip: int, grade: String)
+## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip }
+signal reel_aimed(info: Dictionary)
+## 告知演出の合図。{ timing, cue, kind（&"confirm" = 確定 / &"expect" = 期待） }。timing になった瞬間に届く。
+signal announce_cue(cue: Dictionary)
+## 「狙え！」演出。{ symbol, reel_speed_percent }。告知済みのフラグを持ち越している回転のレバーオンで届く。
+signal aim_prompt(info: Dictionary)
 ## result: { wins, grade_percent, grade_name, line_bonus, player_events, enemy_events, jackpot,
-##           spin_mode, attack_percent, rush_events, rush, enemy_acted }
+##           bonus, bonus_grade, bonus_grade_name, reel_grades, spin_mode, attack_percent, rush_events, rush, enemy_acted,
+##           voided }
 signal turn_resolved(result: Dictionary)
 signal battle_started
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
@@ -28,45 +41,78 @@ var rush_mods: RushModifiers
 var rush: RushController
 ## RUSH フェーズ（1 フェーズの消化上限と繰り越し）。ソロはプレイヤー 0 の 1 人。
 var rush_phase: RushPhase
-## 大当たりフラグ（揃うまで持ち越す）。
-var jackpot_flag: bool = false
-## デバッグ用: 次のレバーオンで必ず大当たりフラグを立てる。
+## ボーナスの内部抽選。
+var lottery: BonusLottery
+## 内部抽選の確率補正（筐体・レバー・魔導基板・レリック・セットボーナス・覚醒・特殊イベント）。BonusLottery の形式。
+var lottery_mods: Array[Dictionary] = []
+## 告知の抽選。
+var announcer: AnnouncePlanner
+## 持っているボーナスのフラグ（&"" なら無し）。揃えるまで持ち越す。戦闘をまたいで残り、ラン開始で消える。
+var bonus_flag: StringName = &""
+## 互換用: フラグを持っているか（旧「大当たりフラグ」）。
+var jackpot_flag: bool:
+	get:
+		return bonus_flag != &""
+## デバッグ用: 次のレバーオンで必ず赤 7 を成立させる（フラグが無いときだけ）。
 var force_jackpot: bool = false
+## デバッグ・テスト用: 次のレバーオンで必ずこのボーナスを成立させる（フラグが無いときだけ）。
+var force_bonus: StringName = &""
 
 var _stopped: Dictionary = {}
-var _slips: Array[int] = []
+var _aims: Dictionary = {}
+var _stop_count: int = 0
+var _plan: Array[Dictionary] = []
 ## レバーオン時点の RUSH の状態（この回転がどの種類か）と攻撃倍率。
 var _spin_mode: RushState.Mode = RushState.Mode.NONE
 var _spin_attack: int = 100
 
 
-func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null) -> void:
+func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
+		p_lottery: BonusLotteryRules = null, p_announce: AnnounceConfig = null) -> void:
 	machine = p_machine
 	rules = p_rules
 	rng = p_rng
 	rush_rules = p_rush_rules if p_rush_rules != null else RushRules.new()
+	lottery = BonusLottery.new(p_lottery if p_lottery != null else BonusLotteryRules.new())
+	announcer = AnnouncePlanner.new(p_announce if p_announce != null else AnnounceConfig.new())
 	machine.lever_pulled.connect(_on_lever)
+	machine.reel_started.connect(_on_reel_started)
 	machine.reel_stop_accepted.connect(_on_stop_accepted)
+	machine.reel_stopped.connect(_on_reel_stopped)
 	machine.all_reels_stopped.connect(_on_all_stopped)
 	start_run()
 
 
-## ラン開始。設定を初期値へ戻し、RUSH 関連のレリック効果を外す。
+## ラン開始。設定を初期値へ戻し、RUSH 関連のレリック効果とボーナスのフラグを外す。
 func start_run() -> void:
 	setting = MachineSetting.new(rush_rules)
 	rush_mods = RushModifiers.new()
 	rush = RushController.new(rush_rules, setting, rush_mods)
 	rush_phase = RushPhase.new(rush_rules.spins_per_phase_solo)
+	lottery_mods.clear()
+	bonus_flag = &""
+	announcer.on_flag_cleared()
 	start_battle()
 
 
+## 次の戦闘を始める。ボーナスのフラグは持ち越す（ラン開始でだけ消える）。
 func start_battle() -> void:
 	if rush != null and rush.is_active():
 		_emit_rush(rush.force_end(&"battle_reset"))
 	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent)
-	jackpot_flag = false
 	battle_started.emit()
 	rush_changed.emit(rush.hud_snapshot())
+
+
+## レバーを引けるか（勝敗が付いたら引けない）。
+func can_play() -> bool:
+	return battle.outcome == Battle.Outcome.ONGOING
+
+
+## いまの設定・RUSH 状態・補正での内部抽選の確率（ppm）。[役] の並び（BonusLotteryRules.roles）。
+func lottery_table() -> PackedInt32Array:
+	var rank := rush.state.rank if rush.mode() == RushState.Mode.RUSH else -1
+	return lottery.table(setting.value(), rank, lottery_mods)
 
 
 ## RUSH 関連のレリックを得る（レリック・ショップ・ボス報酬など入手経路は問わない）。出来事を返す。
@@ -91,67 +137,125 @@ func change_setting(delta: int, source: StringName) -> Array[Dictionary]:
 	return events
 
 
-## レバーを引けるか（勝敗が付いたら引けない）。
-func can_play() -> bool:
-	return battle.outcome == Battle.Outcome.ONGOING
-
-
 ## SlotMachine.slip_provider に渡す関数。
 func provide_slip(reel: int, _press_pos_mk: int, base_index: int) -> int:
-	return ReelControl.choose_slip(machine.config, rules, _stopped, reel, base_index, jackpot_flag)
+	return ReelControl.choose_slip(machine.config, rules, _stopped, reel, base_index, bonus_flag)
 
 
 func _on_lever(_t: int, _lock: int) -> void:
 	_stopped.clear()
-	_slips.clear()
+	_aims.clear()
+	_stop_count = 0
 	_spin_mode = rush.mode()
 	_spin_attack = rush.spin_attack_percent()
-	# 抽選はレバーオンのたびに必ず1回引く（フラグ持ち越し中でも乱数の消費数を変えない）
-	var roll := rng.game.randi_range(1, maxi(rules.jackpot_odds, 1))
-	if roll == 1 or force_jackpot:
-		jackpot_flag = true
+	# 内部抽選はレバーオンのたびに必ず 1 回引く（フラグ持ち越し中は結果を捨てる。乱数の消費数を一定にする）
+	var drawn := lottery.draw(rng.game, lottery_table())
+	if force_jackpot and force_bonus == &"":
+		force_bonus = rules.jackpot_symbol
+	if force_bonus != &"":
+		drawn = force_bonus
 	force_jackpot = false
+	force_bonus = &""
+	var new_flag := false
+	if bonus_flag == &"" and drawn != &"":
+		bonus_flag = drawn
+		new_flag = true
+	bonus_drawn.emit(bonus_flag, new_flag)
 	lottery_drawn.emit(jackpot_flag)
+	# 狙え: 告知済みのフラグを持ち越している回転
+	var lr := lottery.rules
+	if bonus_flag != &"" and not new_flag and announcer.announced and lr.aim_prompt_after_announce:
+		aim_prompt.emit({"symbol": bonus_flag, "reel_speed_percent": lr.aim_reel_speed_percent})
+	# 告知（告知専用の乱数だけを使う）
+	_plan = announcer.plan(bonus_flag, new_flag, rng.announce)
+	_fire_announce(&"lever")
+
+
+func _on_reel_started(reel: int) -> void:
+	if reel == 0:
+		_fire_announce(&"reel_start")
 
 
 func _on_stop_accepted(reel: int, info: Dictionary) -> void:
+	var strip_len := machine.config.strips[reel].length()
 	_stopped[reel] = info.target_index
-	# 最初に止めたリールには狙う相手がいないので、目押し判定は2本目以降で行う
-	if _stopped.size() >= 2:
-		_slips.append(info.slip)
-		reel_graded.emit(reel, info.slip, rules.grade_name(info.slip))
+	# 目押し判定: 滑り制御の前の押し位置と、止まった絵柄の中心の距離（1 コマ = 1000mk）
+	var span := strip_len * ReelModel.MK
+	var d := posmod(int(info.target_index) * ReelModel.MK - int(info.press_pos_mk), span)
+	d = mini(d, span - d)
+	var grade := rules.aim_grade(d)
+	var aim := {"reel": reel, "order": info.get("order", _aims.size()), "distance_mk": d, "grade": grade,
+		"grade_name": rules.aim_grade_name(grade), "slip": info.slip}
+	_aims[reel] = aim
+	reel_aimed.emit(aim)
+	reel_graded.emit(reel, info.slip, aim.grade_name)
+
+
+func _on_reel_stopped(_reel: int, _index: int) -> void:
+	_stop_count += 1
+	if _stop_count == 1:
+		_fire_announce(&"first_stop")
+	elif _stop_count == 2:
+		_fire_announce(&"second_stop")
 
 
 func _on_all_stopped(indices: PackedInt32Array) -> void:
 	var config := machine.config
 	var wins := LineJudge.evaluate(config, rules, indices)
-	var percent_sum := 0
-	var worst := 0
-	for s in _slips:
-		percent_sum += rules.grade_percent(s)
-		worst = maxi(worst, s)
-	var grade_percent := percent_sum / _slips.size() if not _slips.is_empty() else 100
-	var jackpot := false
-	var bolt_count := 0
+	# 代替処理: 内部成立していないボーナスが揃っていたら（蹴飛ばし不能な配列）、その役を無効にする
+	var voided: Array[Dictionary] = []
+	var kept: Array[Dictionary] = []
 	for w in wins:
-		if w.symbol == rules.jackpot_symbol:
-			jackpot = true
+		if rules.is_bonus(w.symbol) and w.symbol != bonus_flag:
+			voided.append(w)
+		else:
+			kept.append(w)
+	wins = kept
+	# 目押しの集計: 通常役 = 3 リールの効果の平均、ボーナス = 最も悪い判定
+	var effect_sum := 0
+	var worst := 0
+	var grades := []
+	for r in indices.size():
+		var a: Dictionary = _aims.get(r, {"grade": rules.aim_window_mk.size()})
+		effect_sum += rules.aim_effect(a.grade)
+		worst = maxi(worst, a.grade)
+		grades.append(a.grade)
+	var grade_percent := effect_sum / maxi(indices.size(), 1)
+	# ボーナスの発動
+	var bonus: StringName = &""
+	for w in wins:
+		if w.symbol == bonus_flag and bonus_flag != &"":
+			bonus = bonus_flag
+	var auto := false
+	if bonus == &"" and bonus_flag != &"" and not ReelValidator.formable(config, bonus_flag):
+		# 代替処理: 物理的に揃えられない配列なのにフラグがある → 全停止で自動発動（判定は GOOD 扱い）
+		bonus = bonus_flag
+		worst = mini(worst, 2)
+		auto = true
+	if bonus != &"":
+		bonus_flag = &""
+		announcer.on_flag_cleared()
+	var bolt_count := 0
 	for r in indices.size():
 		for row in [-1, 0, 1]:
 			if config.strips[r].symbol_at(indices[r] - row) == &"bolt":
 				bolt_count += 1
-	if jackpot:
-		jackpot_flag = false
 	var mults := PackedInt32Array()
 	for line in config.paylines:
 		mults.append(line.multiplier)
-	var bonus := config.line_bonus(wins.size())
+	var bonus_line := config.line_bonus(wins.size())
 	var result := {
 		"wins": wins,
 		"grade_percent": grade_percent,
-		"grade_name": rules.grade_name(worst) if not wins.is_empty() else "",
-		"line_bonus": bonus,
-		"jackpot": jackpot,
+		"grade_name": rules.aim_grade_name(worst) if not wins.is_empty() else "",
+		"reel_grades": grades,
+		"line_bonus": bonus_line,
+		"jackpot": bonus == rules.jackpot_symbol,
+		"bonus": bonus,
+		"bonus_auto": auto,
+		"bonus_grade": worst if bonus != &"" else -1,
+		"bonus_grade_name": rules.aim_grade_name(worst) if bonus != &"" else "",
+		"voided": voided,
 		"player_events": [] as Array[Dictionary],
 		"enemy_events": [] as Array[Dictionary],
 		"spin_mode": _spin_mode,
@@ -161,9 +265,9 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 	}
 	if battle.outcome == Battle.Outcome.ONGOING:
 		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
-		result.player_events = battle.resolve_player(wins, grade_percent, bonus, mults, bolt_count, _spin_attack)
+		result.player_events = battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, _spin_attack)
 		# 2〜8. RUSH の進行
-		result.rush_events = _advance_rush(wins, result.player_events)
+		result.rush_events = _advance_rush(wins, bonus, worst, result.player_events)
 		# 敵の行動: RUSH フェーズ中は止める。RUSH が終わった回転、またはフェーズの上限に達した回転のあとに動く。
 		if _enemy_should_act():
 			result.enemy_events = battle.resolve_enemy()
@@ -174,31 +278,59 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
 	result["rush"] = rush.hud_snapshot()
 	_emit_rush(result.rush_events)
+	_fire_announce(&"all_stop")
 	turn_resolved.emit(result)
 
 
-func _advance_rush(wins: Array[Dictionary], player_events: Array[Dictionary]) -> Array[Dictionary]:
+## ボーナスを揃えた回転の目押しの恩恵。PERFECT = 昇格抽選＋ストック、GREAT = ストック、GOOD・MISS = なし。
+## 揃ったこと自体の基本報酬（突入・ストック・昇格）は判定にかかわらず保証する。
+func _aim_reward(bonus: StringName, grade: int) -> Dictionary:
+	if bonus == &"":
+		return {}
+	var lr := lottery.rules
+	match grade:
+		0:
+			return {"stock": lr.perfect_stock, "promote_bp": lr.perfect_promote_bp}
+		1:
+			return {"stock": lr.great_stock}
+	return {}
+
+
+func _advance_rush(wins: Array[Dictionary], bonus: StringName, grade: int, player_events: Array[Dictionary]) -> Array[Dictionary]:
+	# ボーナスは 1 回転に 1 回だけ発動として数える（複数ラインに揃っても 1 つ）。通常役はラインごと。
 	var symbols: Array[StringName] = []
 	for w in wins:
-		symbols.append(w.symbol)
+		if not rules.is_bonus(w.symbol):
+			symbols.append(w.symbol)
+	if bonus != &"":
+		symbols.append(bonus)
+	var extra := _aim_reward(bonus, grade)
 	if _spin_mode == RushState.Mode.NONE:
 		var entry := rush.entry_rank_for(symbols)
 		if entry < 0 or battle.outcome != Battle.Outcome.ONGOING:
 			return []
 		rush_phase.begin([0])
-		return rush.enter(entry, &"symbol")
+		var events := rush.enter(entry, &"symbol")
+		events.append_array(rush.apply_aim_reward(extra, rng.game))
+		return events
 	var dealt := 0
 	for e in player_events:
 		if e.type == &"damage_enemy":
 			dealt += int(e.amount)
 	rush_phase.record_spin(0)
-	return rush.on_spin_end(symbols, dealt, rng.game)
+	return rush.on_spin_end(symbols, dealt, rng.game, extra)
 
 
 func _enemy_should_act() -> bool:
 	if battle.outcome != Battle.Outcome.ONGOING:
 		return false
 	return not rush_phase.can_spin(0, rush.is_active())
+
+
+func _fire_announce(timing: StringName) -> void:
+	for c in _plan:
+		if c.timing == timing:
+			announce_cue.emit(c)
 
 
 func _emit_rush(events: Array[Dictionary]) -> void:

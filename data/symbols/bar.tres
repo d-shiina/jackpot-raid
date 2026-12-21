@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/bar.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"bar"
+display_name = "BAR"
+texture = ExtResource("2")
+glow_color = Color(1, 0.85, 0.45, 1)

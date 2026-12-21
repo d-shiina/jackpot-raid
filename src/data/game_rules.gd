@@ -3,9 +3,12 @@ extends Resource
 ## 役・抽選・目押し・戦闘の調整値（暫定）。結果に効く値はすべてここに置く。数値はすべて整数。
 
 @export_group("内部抽選")
-## 抽選で成立する特殊役の絵柄。成立していないゲームでは、この絵柄は有効ラインに揃わない。
+## ボーナス役の絵柄。レバーオン時の内部抽選で成立したときだけ有効ラインに揃う（未成立なら蹴飛ばす）。
+## 抽選の確率は data/bonus_lottery.tres（BonusLotteryRules）。
+@export var bonus_symbols: Array[StringName] = [&"bar", &"seven", &"rainbow_seven"]
+## 旧仕様の「大当たり」の絵柄（赤 7）。F3 の強制成立などで使う。
 @export var jackpot_symbol: StringName = &"seven"
-## 大当たりフラグの成立確率（jackpot_odds 分の 1）。成立したら揃うまで持ち越す。
+## 旧仕様の大当たり確率（未使用。内部抽選は BonusLotteryRules に移った）。
 @export var jackpot_odds: int = 10
 ## 何の代わりにもなる絵柄（大当たり絵柄の代わりにはならない）。
 @export var wild_symbol: StringName = &"wild"
@@ -16,7 +19,15 @@ extends Resource
 @export_range(0, 4) var assist_slip: int = 2
 
 @export_group("目押し判定")
-## 滑りコマ数（0〜4）ごとの倍率（%）。滑りなし = PERFECT。
+## 滑り制御の前の押し位置と、止まった絵柄の中心との距離（1 コマ = 1000mk）の判定幅。
+## 距離がこの値以下なら PERFECT / GREAT / GOOD、超えたら MISS。暫定 ±5% / ±15% / ±30%。
+@export var aim_window_mk: PackedInt32Array = PackedInt32Array([50, 150, 300])
+@export var aim_grade_names: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "MISS"])
+## 通常役の効果（%）。[PERFECT, GREAT, GOOD, MISS]。
+@export var aim_effect_percent: PackedInt32Array = PackedInt32Array([150, 125, 100, 100])
+## 3 リールの集計。通常役の効果 = 3 リールの効果の平均。ボーナスの判定 = 3 リールのうち最も悪い判定。
+## （提案。docs/SLOT_SPEC.md 7 章）
+## 旧仕様: 滑りコマ数（0〜4）ごとの倍率（%）。互換のために残す（grade_percent / grade_name）。
 @export var grade_percent_by_slip: PackedInt32Array = PackedInt32Array([200, 150, 100, 75, 50])
 @export var grade_name_by_slip: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "GOOD", "MISS"])
 
@@ -25,6 +36,7 @@ extends Resource
 ## ドクロ=ダメージ、宝石=倍率段階、赤7=ダメージ、ワイルド=ダメージ。
 @export var role_power: Dictionary = {
 	&"sword": 6, &"shield": 6, &"heart": 5, &"bolt": 3, &"skull": 14, &"gem": 1, &"seven": 40, &"wild": 12,
+	&"bar": 20, &"rainbow_seven": 60,
 }
 ## ドクロ成立時に自分が受けるダメージ。
 @export var skull_self_damage: int = 4
@@ -38,6 +50,26 @@ extends Resource
 ## 敵の行動の並び（順に繰り返す）。attack = 攻撃、guard = ブロック。
 @export var enemy_intent_kinds: Array[StringName] = [&"attack", &"attack", &"guard", &"attack"]
 @export var enemy_intent_values: PackedInt32Array = PackedInt32Array([7, 10, 12, 16])
+
+
+func is_bonus(symbol: StringName) -> bool:
+	return bonus_symbols.has(symbol)
+
+
+## 押し位置と絵柄の中心の距離（mk）から判定の段階（0 = PERFECT 〜 3 = MISS）。
+func aim_grade(distance_mk: int) -> int:
+	for i in aim_window_mk.size():
+		if distance_mk <= aim_window_mk[i]:
+			return i
+	return aim_window_mk.size()
+
+
+func aim_grade_name(grade: int) -> String:
+	return aim_grade_names[clampi(grade, 0, aim_grade_names.size() - 1)]
+
+
+func aim_effect(grade: int) -> int:
+	return aim_effect_percent[clampi(grade, 0, aim_effect_percent.size() - 1)]
 
 
 func grade_percent(slip: int) -> int:
