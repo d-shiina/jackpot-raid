@@ -54,7 +54,7 @@ func play_awaken() -> void:
 	AudioManager.play(&"impact")
 	AudioManager.play(&"glow")
 	var tw := _tween()
-	tw.tween_method(backdrop.set_circle_energy, 3.0 * intensity, 0.22, 2.5 * duration_scale).set_ease(Tween.EASE_IN)
+	tw.tween_method(backdrop.set_circle_energy, 3.0 * intensity, 0.0, 2.5 * duration_scale).set_ease(Tween.EASE_IN)
 	var tw2 := _tween()
 	tw2.tween_method(backdrop.set_lanterns, 2.2, 1.0, 2.0 * duration_scale)
 	for i in 3:
@@ -81,7 +81,7 @@ func _start_freeze(duration: float) -> void:
 	backdrop.motes.speed_scale = 0.0
 	var tw := _tween()
 	tw.tween_method(backdrop.set_lanterns, 1.0, 0.03, minf(0.4, release * 0.3))
-	rig.dolly_in(0.22, release, Vector3(0.0, Cabinet3D.REEL_Y, Cabinet3D.REEL_R))
+	rig.dolly_in(0.0, release, Vector3(0.0, Cabinet3D.REEL_Y, Cabinet3D.REEL_R))
 	rig.set_dof(0.10, 2.8, release * 0.5)
 	var end := _tween()
 	end.tween_interval(release)
@@ -91,7 +91,7 @@ func _start_freeze(duration: float) -> void:
 		cabinet.flash_gems(1.5)
 		rig.reset_view(0.35)
 		var glow := _tween()
-		glow.tween_method(backdrop.set_circle_energy, 2.2, 0.22, 1.8))
+		glow.tween_method(backdrop.set_circle_energy, 2.2, 0.0, 1.8))
 
 
 func _kill_tweens() -> void:
@@ -99,7 +99,7 @@ func _kill_tweens() -> void:
 	if backdrop:
 		backdrop.motes.speed_scale = 1.0
 		backdrop.set_lanterns(1.0)
-		backdrop.set_circle_energy(0.22)
+		backdrop.set_circle_energy(0.0)
 	if camera is CameraRig3D:
 		(camera as CameraRig3D).reset_view(0.2)
 

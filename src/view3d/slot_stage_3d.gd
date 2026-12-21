@@ -4,9 +4,11 @@ extends Node3D
 ## 通常のゲーム画面と演出テストシーンの両方がこれをインスタンスして使う。
 
 ## カメラの定位置。プレイヤーが筐体の前に座った視点。
-@export var camera_position: Vector3 = Vector3(0.0, 1.60, 3.0)
-@export var camera_target: Vector3 = Vector3(0.0, 0.98, 0.4)
-@export var camera_fov: float = 37.0
+@export var camera_position: Vector3 = Vector3(0.0, 2.05, 5.15)
+@export var camera_target: Vector3 = Vector3(0.0, 1.60, 0.0)
+@export var camera_fov: float = 40.0
+## 筐体の大きさ（ディーラーや背景との釣り合いをここで決める）。
+@export var cabinet_scale: float = 1.12
 
 var cabinet: Cabinet3D
 var camera: CameraRig3D
@@ -21,44 +23,42 @@ var key_light: DirectionalLight3D
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.012, 0.045, 0.05)
+	env.background_color = Color(0.47, 0.67, 0.89)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.36, 0.56, 0.62)
+	env.ambient_light_color = Color(0.72, 0.80, 0.95)
 	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.6
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.35
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.25
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.16, 0.42, 0.44)
-	env.fog_density = 0.042
-	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 
-	# 主光源: 左上手前からの暖かい光。影で立体感を出す。
+	# 日差し: 左上手前からの暖かい光。木漏れ日のような影を落とす。
 	key_light = DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	key_light.light_color = Color(1.0, 0.88, 0.68)
-	key_light.light_energy = 1.0
+	key_light.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
+	key_light.light_color = Color(1.0, 0.93, 0.78)
+	key_light.light_energy = 0.78
 	key_light.shadow_enabled = true
-	key_light.directional_shadow_max_distance = 12.0
+	key_light.directional_shadow_max_distance = 14.0
 	add_child(key_light)
-	# 補助光: 奥からの青緑の縁取り
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-20.0, 160.0, 0.0)
-	rim.light_color = Color(0.3, 0.95, 0.9)
-	rim.light_energy = 0.7
-	add_child(rim)
+	# 空からの照り返し（影の側を青く持ち上げる）
+	var sky_fill := DirectionalLight3D.new()
+	sky_fill.rotation_degrees = Vector3(-30.0, -150.0, 0.0)
+	sky_fill.light_color = Color(0.62, 0.78, 1.0)
+	sky_fill.light_energy = 0.25
+	add_child(sky_fill)
 
 	backdrop = Backdrop3D.new()
+	backdrop.sun = key_light
+	backdrop.sun_energy = key_light.light_energy
 	add_child(backdrop)
 
 	cabinet = Cabinet3D.new()
+	cabinet.scale = Vector3.ONE * cabinet_scale
 	cabinet.position = Vector3(0.0, 0.0, 0.0)
 	add_child(cabinet)
 

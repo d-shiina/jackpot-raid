@@ -10,6 +10,8 @@ extends Node3D
 const REEL_SHADER := preload("res://shaders/reel_3d.gdshader")
 const SEGMENTS := 96
 
+const PAPER_TEX := "res://assets/art/textures/reel_paper.png"
+
 var strip: ReelStrip
 var fx: ReelFxConfig
 var radius: float = 0.6
@@ -85,6 +87,12 @@ func rebuild_strip() -> void:
 
 func apply_fx_config() -> void:
 	_mat.set_shader_parameter("symbol_scale", fx.symbol_scale)
+	if ResourceLoader.exists(PAPER_TEX):
+		_mat.set_shader_parameter("paper_tex", load(PAPER_TEX))
+		_mat.set_shader_parameter("paper_tex_mix", 1.0)
+		_mat.set_shader_parameter("paper_gain", 1.12)
+		_mat.set_shader_parameter("paper_color", Vector3(1.0, 0.97, 0.90))
+		_mat.set_shader_parameter("backlight_color", Vector3(1.0, 0.99, 0.96))
 	_mat.set_shader_parameter("edge_shadow", fx.edge_shadow)
 	_mat.set_shader_parameter("paper_color", Vector3(fx.paper_color.r, fx.paper_color.g, fx.paper_color.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))

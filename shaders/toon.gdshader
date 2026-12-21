@@ -14,7 +14,12 @@ uniform vec3 rim_color : source_color = vec3(0.3, 0.9, 0.8);
 uniform float rim = 0.0;
 uniform vec3 shade_tint = vec3(0.62, 0.80, 1.0);   // 影の色味（寒色）
 uniform float gloss = 0.0;                // くっきりした白いハイライトの強さ
-uniform float light_rim = 0.35;           // 光の当たる側の縁の明るさ
+uniform float light_rim = 0.35;
+// 手描きの質感テクスチャ（任意）。物体の座標から3方向に貼るので UV 展開は不要。
+uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform float tex_mix = 0.0;              // 0 で使わない
+uniform float tex_scale = 1.0;            // 1m あたりの繰り返し数
+uniform vec3 tex_tint : source_color = vec3(1.0);           // 光の当たる側の縁の明るさ
 
 varying vec3 obj_pos;
 varying vec3 obj_normal;
@@ -33,6 +38,17 @@ float vnoise(vec3 p) {
 	return mix(a, b, f.z);
 }
 
+// 繰り返しの継ぎ目が出ないよう、1枚ごとに鏡写しで並べる
+vec3 tri_sample(vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(6.0));
+	w /= (w.x + w.y + w.z);
+	vec3 q = abs(fract(p * tex_scale * 0.5) * 2.0 - 1.0);
+	vec3 cx = texture(tex, q.zy).rgb;
+	vec3 cy = texture(tex, q.xz).rgb;
+	vec3 cz = texture(tex, q.xy).rgb;
+	return cx * w.x + cy * w.y + cz * w.z;
+}
+
 void vertex() {
 	obj_pos = VERTEX;
 	obj_normal = NORMAL;
@@ -40,6 +56,9 @@ void vertex() {
 
 void fragment() {
 	vec3 base = albedo;
+	if (tex_mix > 0.0) {
+		base = mix(base, tri_sample(obj_pos, normalize(obj_normal)) * tex_tint, tex_mix);
+	}
 	if (grain > 0.0) {
 		// 手描き風の木目: ゆるく波打つ縞を2階調に量子化する
 		vec3 p = obj_pos;

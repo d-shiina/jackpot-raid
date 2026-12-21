@@ -19,13 +19,15 @@ const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
 
 # tools/blender/build_cabinet.py の寸法と合わせること
-const REEL_R := 0.66
-const REEL_W := 0.27
-const REEL_GAP := 0.03
-const REEL_Y := 1.00
-const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0 + 0.02
+const REEL_R := 0.86
+const REEL_W := 0.34
+const REEL_GAP := 0.05
+const REEL_Y := 1.12
+const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0 + 0.05
 
-const TEAL := Color(0.25, 1.0, 0.85)
+const TEAL := Color(0.35, 1.0, 0.82)
+const TEX_DIR := "res://assets/art/textures/"
+const BUTTON_LETTERS: Array[String] = ["J", "K", "L"]
 const GOLD := Color(1.0, 0.72, 0.25)
 const LEVER_REST := 0.30
 const LEVER_PULLED := 1.15
@@ -78,7 +80,7 @@ func _ready() -> void:
 	_build_lines()
 	interior_light = OmniLight3D.new()
 	interior_light.position = Vector3(0.0, REEL_Y, REEL_R + 0.16)
-	interior_light.light_color = Color(0.75, 1.0, 0.92)
+	interior_light.light_color = Color(1.0, 0.95, 0.82)
 	interior_light.omni_range = 1.1
 	interior_light.light_energy = 0.5
 	interior_light.shadow_enabled = false
@@ -164,11 +166,11 @@ func _click(screen_pos: Vector2) -> bool:
 	var best := -1
 	var best_t := INF
 	for i in _button_caps.size():
-		var t := _ray_sphere(from, dir, _button_caps[i].global_position, 0.13)
+		var t := _ray_sphere(from, dir, _button_caps[i].global_position, 0.14 * global_basis.get_scale().x)
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			best = i
-	var t_lever := _ray_sphere(from, dir, _lever_knob.global_position, 0.14)
+	var t_lever := _ray_sphere(from, dir, _lever_knob.global_position, 0.15 * global_basis.get_scale().x)
 	if t_lever >= 0.0 and t_lever < best_t:
 		pull_lever()
 		return true
@@ -241,10 +243,10 @@ func _update_button(i: int, delta: float) -> void:
 	var sink := minf(_button_press[i] * 1.6, 1.0)
 	_button_caps[i].position.y = _button_rest_y[i] - 0.020 * sink
 	var col := TEAL
-	var energy := 0.38
+	var energy := 0.22
 	match _button_mode[i]:
 		1:
-			energy = 1.25 + 0.30 * sin(_time * 5.0)
+			energy = 0.85 + 0.25 * sin(_time * 5.0)
 		2:
 			col = GOLD
 			energy = 0.35
@@ -254,7 +256,7 @@ func _update_button(i: int, delta: float) -> void:
 	var mat := _button_mats[i]
 	mat.set_shader_parameter("emission", col)
 	mat.set_shader_parameter("emission_energy", energy)
-	mat.set_shader_parameter("albedo", Color(0.04, 0.22, 0.20).lerp(Color(0.10, 0.55, 0.48), clampf(energy, 0.0, 1.0)))
+	mat.set_shader_parameter("albedo", Color(0.42, 0.66, 0.60).lerp(Color(0.62, 0.92, 0.84), clampf(energy, 0.0, 1.0)))
 
 
 func _play_lever(accepted: bool) -> void:
@@ -330,6 +332,20 @@ func _build_model() -> void:
 		_button_caps.append(cap)
 		_button_rest_y.append(cap.position.y)
 		_button_mats.append(cap.get_surface_override_material(0))
+	# ボタンの文字（キャップの子なので一緒に沈む）
+	for i in _button_caps.size():
+		var label := Label3D.new()
+		label.text = BUTTON_LETTERS[i] if i < BUTTON_LETTERS.size() else ""
+		label.font_size = 96
+		label.pixel_size = 0.0014
+		label.modulate = Color(0.16, 0.36, 0.36)
+		label.outline_size = 0
+		label.shaded = false
+		label.double_sided = false
+		label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+		label.rotation.x = -PI * 0.5
+		label.position = Vector3(0.0, 0.0562, 0.0)
+		_button_caps[i].add_child(label)
 	_lever_arm = parts["Lever_Arm"]
 	_lever_knob = parts["Lever_Knob"]
 	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0)
@@ -337,14 +353,35 @@ func _build_model() -> void:
 
 
 func _define_materials() -> void:
-	_materials["Wood"] = _toon({"albedo": Color(0.47, 0.25, 0.15), "grain": 0.8, "shade_strength": 0.42}, 0.0075)
-	_materials["WoodDark"] = _toon({"albedo": Color(0.30, 0.15, 0.10), "grain": 0.7, "shade_strength": 0.42, "light_rim": 0.15}, 0.0)
-	_materials["Brass"] = _toon({"albedo": Color(0.84, 0.63, 0.30), "metal": 1.0, "shade_strength": 0.40, "gloss": 0.3, "light_rim": 0.3}, 0.0065)
-	_materials["Stone"] = _toon({"albedo": Color(0.40, 0.47, 0.42), "mottle": 0.7, "shade_strength": 0.42}, 0.0075)
-	_materials["GemTeal"] = _toon({"albedo": Color(0.08, 0.50, 0.45), "emission": TEAL, "emission_energy": 0.6, "rim": 0.8, "rim_color": Color(0.7, 1.0, 0.95), "shade_strength": 0.3, "gloss": 0.9}, 0.0065)
-	_materials["GemRed"] = _toon({"albedo": Color(0.62, 0.07, 0.09), "emission": Color(1.0, 0.12, 0.10), "emission_energy": 0.5, "rim": 0.7, "rim_color": Color(1.0, 0.6, 0.5), "shade_strength": 0.35, "gloss": 0.9}, 0.0075)
-	_materials["ButtonCap"] = _toon({"albedo": Color(0.07, 0.36, 0.32), "emission": TEAL, "emission_energy": 0.1, "rim": 0.5, "rim_color": Color(0.8, 1.0, 0.95), "shade_strength": 0.3, "gloss": 0.6}, 0.0065)
-	_materials["Inner"] = _toon({"albedo": Color(0.01, 0.015, 0.015), "shade_strength": 1.0, "light_rim": 0.0}, 0.0)
+	var stone := {"albedo": Color(0.80, 0.76, 0.66), "shade_strength": 0.40, "light_rim": 0.2}
+	var wood := {"albedo": Color(0.34, 0.20, 0.13), "grain": 0.8, "shade_strength": 0.42, "light_rim": 0.15}
+	var brass := {"albedo": Color(0.74, 0.60, 0.30), "metal": 1.0, "shade_strength": 0.40, "gloss": 0.25, "light_rim": 0.3}
+	_with_texture(stone, "stone_mossy.png", 0.55, Color(0.80, 0.83, 0.86))
+	_with_texture(wood, "wood_walnut.png", 1.3, Color(0.62, 0.52, 0.50))
+	_with_texture(brass, "brass_engraved.png", 1.6, Color(0.80, 0.76, 0.66))
+	_materials["Stone"] = _toon(stone, 0.0042)
+	_materials["Wood"] = _toon(wood, 0.0042)
+	_materials["WoodDark"] = _toon(wood, 0.0042)
+	_materials["Brass"] = _toon(brass, 0.0038)
+	_materials["Moss"] = _toon({"albedo": Color(0.50, 0.60, 0.28), "shade_strength": 0.30, "light_rim": 0.0}, 0.0)
+	_materials["Cloth"] = _toon({"albedo": Color(0.50, 0.48, 0.64), "shade_strength": 0.35, "light_rim": 0.1}, 0.0038)
+	_materials["GemTeal"] = _toon({"albedo": Color(0.50, 0.86, 0.76), "emission": TEAL, "emission_energy": 0.3, "rim": 0.5, "rim_color": Color(0.9, 1.0, 0.97), "shade_strength": 0.3, "gloss": 0.9}, 0.0038)
+	_materials["GemRed"] = _toon({"albedo": Color(0.80, 0.30, 0.17), "mottle": 0.5, "emission": Color(1.0, 0.35, 0.15), "emission_energy": 0.2, "shade_strength": 0.38, "gloss": 0.8, "light_rim": 0.5}, 0.0042)
+	_materials["ButtonCap"] = _toon({"albedo": Color(0.56, 0.86, 0.78), "emission": TEAL, "emission_energy": 0.1, "rim": 0.35, "rim_color": Color(0.9, 1.0, 0.97), "shade_strength": 0.28, "gloss": 0.7}, 0.0038)
+	_materials["Inner"] = _toon({"albedo": Color(0.05, 0.05, 0.06), "shade_strength": 1.0, "light_rim": 0.0}, 0.0)
+
+
+## 質感テクスチャ（assets/art/textures/）があれば使う。無ければ手続き的な模様のまま。
+func _with_texture(params: Dictionary, file: String, scale: float, tint: Color) -> void:
+	var path := TEX_DIR + file
+	if not ResourceLoader.exists(path):
+		return
+	params["tex"] = load(path)
+	params["tex_mix"] = 1.0
+	params["tex_scale"] = scale
+	params["tex_tint"] = tint
+	params["grain"] = 0.0
+	params["mottle"] = 0.0
 
 
 func _toon(params: Dictionary, outline: float) -> ShaderMaterial:
