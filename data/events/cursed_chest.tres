@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cursed_chest"
+title = "呪われた宝箱"
+text = "鎖の巻かれた宝箱。開ければ呪いを受けそうだ。"
+acts = PackedInt32Array(2, 3)
+options = Array[Dictionary]([{"label": "開ける", "description": "珍しいレリックを得る。HP −15。", "effects": {"relic": "rare", "hp": -15, "text": "鎖が解け、黒い光が身体を貫いた。"}}, {"label": "放っておく", "description": "何もしない。", "effects": {"text": "宝箱は静かなままだった。"}}])

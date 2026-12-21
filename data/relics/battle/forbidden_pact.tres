@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"forbidden_pact"
+display_name = "禁断の契約"
+description = "中央リールの中段が、すべての通常役を兼ねる。"
+center_wild = true

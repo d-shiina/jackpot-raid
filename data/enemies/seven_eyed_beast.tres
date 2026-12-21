@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 18
+hits = 1
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 42
+hits = 1
+label = "七眼の光"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"guard"
+value = 20
+hits = 1
+
+[sub_resource type="Resource" id="a4"]
+script = ExtResource("2")
+kind = &"buff"
+value = 20
+hits = 1
+label = "凝視"
+
+[resource]
+script = ExtResource("1")
+id = &"seven_eyed_beast"
+display_name = "七つ目の守護獣"
+tier = &"elite"
+acts = PackedInt32Array(3)
+max_hp = 270
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
+start_random = false
+gold_min = 45
+gold_max = 60
+tint = Color(0.9, 0.5, 0.5, 1)
+scale = 1.25
+glow = Color(1, 0.3, 0.3, 0.7)
+description = "七つの目で狙いを定め、大技を放つ。"

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dice_altar"
+title = "賽の祭壇"
+text = "苔むした祭壇に、黒い賽が一つ置かれている。振れば何かが起きそうだ。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "賽を振る", "description": "半々で 60 ゴールドか、HP −10。", "chance": 50, "effects": {"gold": 60, "text": "6 の目。祭壇の下から金貨がこぼれた。"}, "fail": {"hp": -10, "text": "1 の目。賽が弾けて手を焼いた。"}}, {"label": "立ち去る", "description": "何もしない。", "effects": {"text": "賽には触れずに先へ進んだ。"}}])

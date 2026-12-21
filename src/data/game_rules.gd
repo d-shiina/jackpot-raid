@@ -47,6 +47,8 @@ extends Resource
 @export var skull_self_damage: int = 4
 ## 宝石1段階あたりの与ダメージ増加（%）。戦闘中ずっと残る。
 @export var gem_bonus_percent: int = 25
+## 宝石の与ダメージ増加の上限（%）。1 ターン 3 回転で積みやすくなったため（U-210 の提案どおり +200%）。0 で上限なし。
+@export var gem_bonus_cap_percent: int = 200
 
 @export_group("戦闘")
 ## 1 ターンに回せる回数。使い切ると敵が 1 回行動する。
@@ -58,6 +60,12 @@ extends Resource
 ## 敵の行動の並び（順に繰り返す）。attack = 攻撃、guard = ブロック。
 @export var enemy_intent_kinds: Array[StringName] = [&"attack", &"attack", &"guard", &"attack"]
 @export var enemy_intent_values: PackedInt32Array = PackedInt32Array([10, 14, 16, 22])
+
+@export_group("防御回転（docs/BATTLE_SYSTEM.md 4 章）")
+## 防御回転で確定で得るブロック（U-201 の提案: 盾 1 ライン GOOD と同じくらい）。
+@export var guard_spin_block: int = 6
+## 防御回転の敵へのダメージ（%）。回復・ブロック・宝石には掛けない（U-202 の提案）。
+@export var guard_spin_attack_percent: int = 50
 
 
 func is_bonus(symbol: StringName) -> bool:

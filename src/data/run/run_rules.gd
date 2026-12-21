@@ -1,0 +1,65 @@
+class_name RunRules
+extends Resource
+## ラン構造の調整値（data/run_rules.tres、docs/RUN_SYSTEM.md）。数値はすべて暫定。
+
+@export_group("ラン")
+@export var acts: int = 3
+@export var start_gold: int = 60
+## 幕のボスを倒したあと、次の幕の開始時に回復する割合（失った HP の %）。
+@export var act_heal_percent: int = 100
+
+@export_group("マップ")
+## 1 幕の段数（最後の段の次がボス）。
+@export var map_rows: int = 12
+@export var map_columns: int = 5
+## 下から上へ引く道の本数（重なったところは合流する）。
+@export var map_paths: int = 5
+## 段ごとの種類の重み { 種類: 重み }。固定の段（最初・宝・最後）以外で使う。
+@export var node_weights: Dictionary = {&"battle": 46, &"event": 20, &"elite": 13, &"shop": 9, &"rest": 12}
+## この段より前（0 始まり）にはエリートと休憩を置かない。
+@export var elite_min_row: int = 4
+@export var rest_min_row: int = 4
+## 宝箱を置く段（-1 で置かない）。
+@export var treasure_row: int = 6
+## 同じ道で続けて置かない種類。
+@export var no_repeat: Array[StringName] = [&"elite", &"shop", &"rest"]
+
+@export_group("敵")
+## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
+@export var hp_growth_percent_per_battle: int = 4
+
+@export_group("報酬")
+## 通常戦のリール改造の候補数。
+@export var reel_reward_choices: int = 3
+## 通常戦でレリックが出る確率（%）。
+@export var normal_relic_percent: int = 0
+## ボスの報酬で選べるレリックの数。
+@export var boss_relic_choices: int = 3
+## 報酬・ショップのリール改造の種類の重み。
+@export var reel_offer_weights: Dictionary = {&"add_special": 30, &"add_symbol": 20, &"remove": 20, &"upgrade": 18, &"enchant": 12}
+## 報酬で追加できる通常の絵柄。
+@export var add_symbols: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"wild"]
+
+@export_group("レリックの希少度")
+## { レリック ID: common / uncommon / rare }。載っていなければ common。
+@export var relic_rarity: Dictionary = {}
+## 希少度ごとの出やすさ（エリート・宝箱・ショップ）。
+@export var rarity_weights: Dictionary = {&"common": 60, &"uncommon": 30, &"rare": 10}
+## 出さないレリック（デバッグ用・セット効果など）。
+@export var relic_excluded: Array[StringName] = []
+
+@export_group("ショップ")
+@export var shop_relics: int = 3
+@export var shop_reel_offers: int = 3
+@export var relic_price: Dictionary = {&"common": 120, &"uncommon": 160, &"rare": 220}
+@export var reel_offer_price: Dictionary = {&"add_special": 70, &"add_symbol": 45, &"remove": 60, &"upgrade": 55, &"enchant": 80}
+## 削除は買うたびに値上がりする。
+@export var remove_price_step: int = 20
+## 回復の品（最大 HP の % を回復）。
+@export var shop_heal_percent: int = 30
+@export var shop_heal_price: int = 50
+## 値段のゆらぎ（±%）。
+@export var price_jitter_percent: int = 10
+
+@export_group("休憩")
+@export var rest_heal_percent: int = 30

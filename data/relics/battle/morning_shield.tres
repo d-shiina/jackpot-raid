@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"morning_shield"
+display_name = "朝露の盾"
+description = "戦闘開始時にブロック 10。"
+start_block = 10

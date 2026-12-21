@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ruined_shrine"
+title = "崩れた祠"
+text = "崩れかけた小さな祠。供え物がまだ残っている。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "祈る", "description": "最大 HP の 25% を回復。", "effects": {"heal_percent": 25, "text": "温かい風が傷を撫でた。"}}, {"label": "供え物を漁る", "description": "45 ゴールド、HP −6。", "effects": {"gold": 45, "hp": -6, "text": "祠の石が崩れ、指を挟んだ。"}}])

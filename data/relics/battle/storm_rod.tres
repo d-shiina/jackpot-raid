@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"storm_rod"
+display_name = "嵐の避雷針"
+description = "雷の効果 +40%。"
+role_power_bonus = {
+&"bolt": 40
+}

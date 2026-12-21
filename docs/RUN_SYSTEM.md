@@ -86,6 +86,9 @@ func start_battle(enemy: EnemyData = null, run: RunState = null) -> void
 
 - `enemy` が null なら従来どおり `GameRules` の敵（宵の番人）。`run` が null なら HP は満タン（従来どおり）。
 - `run` を渡すと、HP・最大 HP を持ち越し、ランのレリックを効かせる。戦闘が終わったら `run.finish_battle(game)` で HP を戻す。
+- 戦闘の記録 `SlotGame.battle_log`: `{ spins, turns, dealt, taken, blocked, healed, max_hit, bonuses, perfects, max_chain, gold_percent, guard_spins }`（リザルト画面用）。
+- マップの座標: `row` は 0 始まりで上へ進むほど大きい。`col` は 0〜`map_columns`−1。ボスは `row` = `map_rows`、`type` = `boss`。
+- 改造の target: `add` は `{reel, at}`、それ以外は `{reel, index}`。`duplicate` は同じリールの元のコマのすぐ後ろに複製する。
 
 ## 4. 敵（`EnemyData`、`data/enemies/*.tres`）
 
@@ -117,7 +120,13 @@ class_name EnemyActionData extends Resource
 - `buff` = 以後の攻撃力 +value%。`poison` = ターン終了時に value ダメージ（ブロック無視、ターンごとに 1 減る）。
   `jam` = 次のターンの回転権 −value（最低 1）。目押しの視認性・入力精度には触れない（CLAUDE.md 決まり 9）。
 - 予告: `Battle.enemy_intent()` → `{ kind, value, hits, label, damage }`（damage は強化込みの 1 発のダメージ）。
-- 予想被ダメージ: `Battle.preview_incoming()` → `{ damage, blocked, hp_after }`（状態を変えない計算だけ）。
+- 予想被ダメージ: `Battle.preview_incoming()` → `{ damage, blocked, hp_after, poison }`（状態を変えない計算だけ。毒を含む）。
+- HUD が読める値（`Battle`）: `enemy`（EnemyData）、`enemy_name`、`enemy_max_hp`、`enemy_hp`、`enemy_block`、`enemy_strength_percent`（強化の累計 %）、
+  `player_hp`、`player_max_hp`、`player_block`、`player_poison`（毒。敵のターンの終わりにこの量を受けて 1 減る）、
+  `spin_penalty`（回転妨害。次のターンの開始で回転権から引いて 0 に戻る）、`gem_stacks`、`damage_percent()`。
+- 敵のターンの出来事（`enemy_turn_resolved`）: 多段攻撃は `damage_player` が回数ぶん（`hit` = 何発目）。
+  `enemy_block` / `enemy_buff {percent}` / `poisoned {amount}` / `jammed {amount}` / `enemy_charge {next_label}`、
+  毒のダメージは `damage_player {self: true, source: &"poison"}`。最後に必ず `enemy_action {kind, label, value, hits}`（どの行動だったか）。
 
 ## 5. 防御回転
 
@@ -130,7 +139,7 @@ class_name EnemyActionData extends Resource
 | 項目 | 状態 |
 | --- | --- |
 | この文書の API の形 | 決定（2026-12-22 未明） |
-| EnemyData・行動・予告・予想被ダメージ | 実装中 |
+| EnemyData・行動・予告・予想被ダメージ・敵 14 体 | 実装済み（2026-12-22） |
 | RunState・マップ・報酬・ショップ・休憩・イベント | 未実装 |
-| 戦闘レリック（役の成立条件を壊す系） | 未実装 |
-| 防御回転 | 未実装 |
+| 戦闘レリック 19 種（役の成立条件を壊す 5 種を含む、`data/relics/battle/`） | 実装済み（テストは途中） |
+| 防御回転・戦闘の記録 | 実装済み（テストは途中） |

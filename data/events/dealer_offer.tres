@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dealer_offer"
+title = "胴元の誘い"
+text = "仮面の胴元が手招きする。「筐体の設定、少しいじってやろうか」"
+acts = PackedInt32Array(2, 3)
+options = Array[Dictionary]([{"label": "頼む", "description": "90 ゴールドで設定 +1。", "cost_gold": 90, "effects": {"gold": -90, "setting": 1, "text": "胴元が筐体の裏で何かを回した。"}}, {"label": "断る", "description": "何もしない。", "effects": {"text": "胴元は笑って闇に消えた。"}}])
