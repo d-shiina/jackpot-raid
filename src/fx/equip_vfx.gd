@@ -1,0 +1,143 @@
+class_name EquipVfx
+extends Node3D
+## 装備の強化・覚醒・系統の発光を筐体へ掛ける係（見た目だけ。結果には関与しない）。
+## 部品ごとの material_overlay に加算の膜を重ねるので、元のマテリアルは触らない。
+## リールの帯には掛けない（目押し中の視認性を落とさないため）。粒も筐体の外側だけに出す。
+## 装備のロジックは未実装なので、いまはデバッグキーと確認シーンから呼ぶ。
+
+const SHADER := preload("res://shaders/equip_aura.gdshader")
+const CONFIG: EquipVfxConfig = preload("res://data/equip_vfx.tres")
+enum Awaken { NONE, ENCHANT, TRUE }
+
+var level: int = 0
+var awaken: Awaken = Awaken.NONE
+var element: StringName = &"none"
+
+var _cabinet: Cabinet3D
+var _mat: ShaderMaterial
+var _targets: Array[MeshInstance3D] = []
+var _motes: GPUParticles3D
+var _mote_mat: StandardMaterial3D
+var _light: OmniLight3D
+
+
+func setup(cabinet: Cabinet3D) -> void:
+	_cabinet = cabinet
+	_mat = ShaderMaterial.new()
+	_mat.shader = SHADER
+	for key: String in cabinet.parts:
+		var mi: MeshInstance3D = cabinet.parts[key]
+		# ボタンの水晶とレバーの玉は自前で光るので除く
+		if key.begins_with("Button_Cap") or key == "Lever_Knob":
+			continue
+		_targets.append(mi)
+	_light = OmniLight3D.new()
+	_light.position = Vector3(0.0, 1.2, 1.2)
+	_light.omni_range = 4.0
+	_light.light_energy = 0.0
+	_light.shadow_enabled = false
+	cabinet.add_child(_light)
+	_build_motes(cabinet)
+	apply()
+
+
+func set_level(p_level: int) -> void:
+	level = clampi(p_level, 0, CONFIG.levels.size() - 1)
+	apply()
+
+
+func set_awaken(p_awaken: Awaken) -> void:
+	awaken = p_awaken
+	apply()
+
+
+func set_element(p_element: StringName) -> void:
+	element = p_element if CONFIG.elements.has(p_element) else &"none"
+	apply()
+
+
+## いまの系統の色。
+func tint() -> Color:
+	return CONFIG.elements[element].tint
+
+
+func element_ids() -> Array:
+	return CONFIG.elements.keys()
+
+
+## いまの状態を短い文で（デバッグ表示用）。
+func describe() -> String:
+	var a: String = ["", "　エンチャント覚醒", "　真覚醒"][awaken]
+	return "強化 +%d%s　系統 %s" % [level, a, CONFIG.elements[element].name]
+
+
+func apply() -> void:
+	if _mat == null:
+		return
+	var p: Dictionary = CONFIG.levels[level]
+	if awaken == Awaken.ENCHANT:
+		p = CONFIG.enchant
+	elif awaken == Awaken.TRUE:
+		p = CONFIG.true_awaken
+	var e: Dictionary = CONFIG.elements[element]
+	var on: bool = p.intensity > 0.0
+	for mi in _targets:
+		mi.material_overlay = _mat if on else null
+	var tint: Color = e.tint
+	var tint2: Color = e.tint2
+	_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	_mat.set_shader_parameter("tint2", Vector3(tint2.r, tint2.g, tint2.b))
+	_mat.set_shader_parameter("intensity", p.intensity)
+	_mat.set_shader_parameter("face_glow", p.face)
+	_mat.set_shader_parameter("band", p.band)
+	_mat.set_shader_parameter("pulse", p.pulse)
+	_mat.set_shader_parameter("noise_amount", e.noise)
+	_mat.set_shader_parameter("scroll_speed", e.scroll)
+	_mat.set_shader_parameter("shell", p.get("shell", 0.0))
+	_mat.set_shader_parameter("iridescence", p.get("iridescence", 0.0))
+	_light.light_color = tint
+	_light.light_energy = p.light * 0.5
+	var count: int = p.particles
+	_motes.emitting = count > 0
+	_motes.amount_ratio = clampf(count / 90.0, 0.0, 1.0)
+	_mote_mat.albedo_color = tint.lerp(tint2, 0.4)
+
+
+## 筐体の左右と上を立ちのぼる光の粒。リール窓の前には出さない（左右の柱の外側と屋根の上だけ）。
+func _build_motes(cabinet: Node3D) -> void:
+	_motes = GPUParticles3D.new()
+	_motes.amount = 90
+	_motes.lifetime = 2.4
+	_motes.emitting = false
+	_motes.position = Vector3(0.0, 0.3, 0.2)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 1.35
+	pm.emission_ring_inner_radius = 1.15
+	pm.emission_ring_height = 0.2
+	pm.direction = Vector3.UP
+	pm.spread = 8.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 1.1
+	pm.gravity = Vector3(0.0, 0.25, 0.0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 0.0))
+	curve.add_point(Vector2(0.2, 1.0))
+	curve.add_point(Vector2(1.0, 0.0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	_motes.process_material = pm
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.06, 0.06)
+	_mote_mat = StandardMaterial3D.new()
+	_mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mote_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mote_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_mote_mat.billboard_keep_scale = true
+	quad.material = _mote_mat
+	_motes.draw_pass_1 = quad
+	cabinet.add_child(_motes)

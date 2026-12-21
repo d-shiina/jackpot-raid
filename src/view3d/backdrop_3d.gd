@@ -39,6 +39,18 @@ var _dealer_base_y := 0.0
 func _ready() -> void:
 	# 遠景（雲海と遺跡）
 	_far_mat = _picture(FAR_TEX, Vector2(96.0, 54.0), Vector3(0.0, 9.0, -44.0), false)
+	if _far_mat:
+		# カメラを横や上へ振る構図でも空が途切れないよう、鏡写しの板を左右と上に足す（継ぎ目が目立たない）
+		_far_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var far := get_child(get_child_count() - 1) as MeshInstance3D
+		for ix in [-1, 0, 1]:
+			for iy in [-1, 0, 1]:
+				if ix == 0 and iy == 0:
+					continue
+				var copy := far.duplicate() as MeshInstance3D
+				copy.position = far.position + Vector3(96.0 * ix, 54.0 * iy, 0.0)
+				copy.scale = Vector3(-1.0 if ix != 0 else 1.0, -1.0 if iy != 0 else 1.0, 1.0)
+				add_child(copy)
 	# 中景（手前の柱と蔦の額縁）
 	# 画面の左右の端に柱と蔦が来る大きさにする（カメラの画角に合わせた値）
 	_mid_mat = _picture(MID_TEX, mid_size, mid_position, true)

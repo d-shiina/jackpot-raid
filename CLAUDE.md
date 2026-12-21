@@ -13,7 +13,7 @@
   本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
-- **RUSH（D-028、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-029、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
+- **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   HUD と演出は表示側がシグナル（`SlotGame.rush_event` / `rush_changed` / `announce_cue` / `aim_prompt` / `reel_aimed`）につなぐ段階。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
 

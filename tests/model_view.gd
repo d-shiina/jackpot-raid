@@ -70,8 +70,13 @@ func _shot(name: String) -> void:
 
 func _run(cam: Camera3D) -> void:
 	var target := Vector3(0.0, 0.88, 0.2)
-	for view: Array in [["front", Vector3(0.0, 1.25, 4.6)], ["oblique", Vector3(3.0, 1.9, 3.6)], ["oblique_left", Vector3(-2.6, 2.6, 3.4)], ["top", Vector3(0.0, 4.2, 2.6)]]:
+	for view: Array in [["front", Vector3(0.0, 1.25, 4.6)], ["oblique", Vector3(3.0, 1.9, 3.6)], ["oblique_left", Vector3(-2.6, 2.6, 3.4)], ["top", Vector3(0.0, 4.2, 2.6)], ["side", Vector3(5.2, 1.1, 0.4)]]:
 		cam.position = view[1]
+		if view[0] == "side" and get_child_count() > 0:
+			# 側面: レバーを引いた状態にして、筐体や操作台とぶつからないかを見る
+			for c in get_children():
+				if c is Cabinet3D:
+					(c as Cabinet3D).preview_lever(1.0)
 		cam.look_at(target)
 		await _shot("%s_%s" % [_style, view[0]])
 	get_tree().quit()

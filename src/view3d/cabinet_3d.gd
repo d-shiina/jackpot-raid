@@ -38,8 +38,8 @@ const LAYOUTS := {
 	# Tripo の石の祠（D-027）。ボタンとレバーも Tripo のモデルで、色は GLB のテクスチャのまま。
 	&"shrine": {
 		"model": "res://assets/models/slot_cabinet_shrine.glb",
-		"reel_r": 0.4108, "reel_w": 0.398, "reel_gap": 0.03, "reel_y": 1.111, "win_margin": 0.0, "drum_koma": 11,
-		"label_y": 0.138, "label_z": 0.098, "label_rot": -0.85, "lever_rest": 0.0, "lever_pulled": 0.55,
+		"reel_r": 0.4108, "reel_w": 0.410, "reel_gap": 0.012, "reel_y": 1.111, "win_margin": 0.0, "drum_koma": 11,
+		"label_y": 0.152, "label_z": 0.108, "label_rot": -0.85,
 	},
 }
 
@@ -230,6 +230,13 @@ func _click(screen_pos: Vector2) -> bool:
 		press_stop(best)
 		return true
 	return false
+
+
+## レバーを指定の割合（0 待機 〜 1 引き切り）で止めて見せる（モデル確認用）。
+func preview_lever(travel: float) -> void:
+	_lever_travel = travel
+	set_process(false)
+	_lever_arm.rotation.x = lerpf(_lever_rest, _lever_pulled, travel)
 
 
 ## レバーのつまみのワールド座標（テスト・演出用）。

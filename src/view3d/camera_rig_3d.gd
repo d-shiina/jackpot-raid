@@ -44,6 +44,33 @@ func setup(p_position: Vector3, p_target: Vector3, p_fov: float) -> void:
 	_apply_look()
 
 
+## 定位置そのものを変えて、そこへ移る（戦闘カメラの構図の切り替え）。duration 0 で即座に。
+func set_home(p_position: Vector3, p_target: Vector3, p_fov: float, duration: float = 0.35) -> void:
+	home_position = p_position
+	home_target = p_target
+	home_fov = p_fov
+	if duration <= 0.0:
+		if _tween:
+			_tween.kill()
+		position = p_position
+		_target = p_target
+		fov = p_fov
+		_apply_look()
+		return
+	var tw := _move().set_parallel(true).set_ignore_time_scale(true)
+	tw.tween_property(self, "position", p_position, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "_target", p_target, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "fov", p_fov, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## 揺れをすぐ止める（目押しが始まるとき）。
+func stop_shake() -> void:
+	_trauma = 0.0
+	h_offset = 0.0
+	v_offset = 0.0
+	rotation.z = 0.0
+
+
 ## カメラシェイク。intensity は 0..1 程度。
 func shake(intensity: float = 0.5, duration: float = 0.35) -> void:
 	var amount := FxSettings.shake_amount(intensity)

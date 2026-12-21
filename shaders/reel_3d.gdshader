@@ -28,6 +28,14 @@ uniform vec3 backlight = vec3(1.0, 1.0, 1.0); // 上段・中段・下段
 uniform float backlight_strength = 1.0;
 uniform float hdr_boost = 1.5;
 uniform float time_sec = 0.0;
+// ---- 石板 ----
+uniform float stone = 0.0;          // 1 で石板の見た目（面取りの陰影・刻印）
+uniform float slab_gap = 0.05;      // コマの高さに対する比
+uniform float slab_bevel = 0.06;
+uniform float rim_uv = 0.05;        // 左右の縁（UV.x）
+uniform float engrave = 0.45;
+// 強化（行 1: RGB = 系統の色、A = 強化値/3）
+uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
 const int BLUR_TAPS = 12;
 
@@ -100,9 +108,60 @@ void fragment() {
 	paper *= lit * lamp_shape * backlight_strength * paper_gain;
 	float grain = fract(sin(dot(floor(vec2(UV.x * 80.0, s * 36.0)), vec2(12.9898, 78.233))) * 43758.5453);
 	paper *= 0.97 + 0.03 * grain;
+	if (stone > 0.5) {
+		// 石の粒: 配列上の位置に固定した細かい斑点と、ゆるいむら
+		float speck = fract(sin(dot(floor(vec2(UV.x * 150.0, s * 70.0)), vec2(39.3468, 11.135))) * 24634.6345);
+		float cloud = sin(UV.x * 9.0 + s * 4.1) * sin(s * 7.3 - UV.x * 5.0);
+		paper *= 0.95 + 0.05 * cloud - 0.10 * step(0.93, speck);
+	}
+
+	float dcell = fract(s + 0.5) - 0.5;   // コマの中での縦位置（+ が上）
+	vec4 up = texelFetch(upgrade_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0);
+	float level = up.a * 3.0;
+	float still = step(abs(smear), 0.02);
+	float carve_dark = 0.0;
+	float carve_light = 0.0;
+	if (stone > 0.5) {
+		// 面取り: 上の縁は明るく、下の縁は暗く（上から光が当たっている石板）
+		float half_h = 0.5 - slab_gap * 0.5;
+		float top = smoothstep(half_h - slab_bevel, half_h, dcell);
+		float bot = smoothstep(half_h - slab_bevel, half_h, -dcell);
+		float sx = slab_bevel * 0.5 / max(aspect, 0.001) + rim_uv;
+		float left = smoothstep(sx + 0.03, sx, UV.x);
+		float right = smoothstep(1.0 - sx - 0.03, 1.0 - sx, UV.x);
+		paper *= 1.0 + 0.16 * top - 0.30 * bot - 0.18 * left - 0.18 * right;
+		// 刻印: 絵柄の上の内縁に影、下の外縁に光（止まっているときだけ。回転中は省く）
+		if (still > 0.5 && engrave > 0.0) {
+			float g3;
+			float d3;
+			float e = 0.022;
+			float a_up = sample_strip(s + e, UV.x, 0.0, g3, d3).a;
+			float a_dn = sample_strip(s - e, UV.x, 0.0, g3, d3).a;
+			carve_dark = clamp(sym.a - a_up, 0.0, 1.0) * engrave;
+			carve_light = clamp(a_up - sym.a, 0.0, 1.0) * engrave;
+		}
+	}
 
 	vec3 sym_lit = sym.rgb * (0.42 + 0.58 * lit * lamp_shape);
+	if (stone > 0.5) {
+		// 石に染み込んだ顔料: 少し石の色へ寄せる（色の識別は保つ）
+		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
+	}
 	vec3 col = mix(paper, sym_lit, sym.a);
+	col *= 1.0 - carve_dark * 0.55;
+	col += vec3(1.0, 0.97, 0.90) * carve_light * 0.22 * lit;
+	// 強化の発光（絵柄の読みやすさを優先して弱め。+1 刻印の縁、+2 絵柄が系統色に光る、+3 石板を光が巡る）
+	if (level > 0.5) {
+		float breathe = 0.8 + 0.2 * sin(time_sec * 2.4 + s);
+		col += up.rgb * (carve_dark + carve_light) * 0.9 * breathe;
+		if (level > 1.5) {
+			col += up.rgb * sym.a * 0.07 * breathe * hdr_boost;
+		}
+		if (level > 2.5) {
+			float run = pow(0.5 + 0.5 * sin((UV.x * 2.0 + dcell * 3.0) * 3.14159 - time_sec * 2.2), 10.0);
+			col += up.rgb * run * (1.0 - sym.a) * 0.16 * still;
+		}
+	}
 	col *= 1.0 - dim * 0.72;
 
 	if (glow > 0.003) {

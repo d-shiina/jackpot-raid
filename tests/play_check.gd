@@ -13,6 +13,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.seed_value = 20261221
+	main.play_intro = false
 	add_child(main)
 	_run.call_deferred(main)
 

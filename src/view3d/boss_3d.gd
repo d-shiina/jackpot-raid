@@ -1,0 +1,203 @@
+class_name Boss3D
+extends Node3D
+## 3D の敵（石の番人）。骨は使わず、切り分けた部品（胴体・両腕・光輪）を動かして待機・攻撃・防御・被弾を見せる。
+## 見せ方だけで、戦闘の結果には関与しない。動きは実時間で進み、入力を待たせない。
+
+const MODEL := "res://assets/models/boss_stone_guardian.glb"
+
+## 全高（メートル）。モデルは高さ約 1。
+@export var height: float = 5.0
+## 待機中の上下の揺れ幅。
+@export var bob: float = 0.12
+
+var body: Node3D
+var arm_l: Node3D
+var arm_r: Node3D
+var halo: Node3D
+var eye_light: OmniLight3D
+
+var _time := 0.0
+var _base_y := 0.0
+var _busy := false
+var _tween: Tween
+var _eye := 1.0
+var _down := false
+
+
+func _ready() -> void:
+	var scene := load(MODEL) as PackedScene
+	if scene == null:
+		push_warning("Boss3D: モデルがありません: " + MODEL)
+		return
+	var model: Node3D = scene.instantiate()
+	model.scale = Vector3.ONE * height
+	add_child(model)
+	body = model.find_child("Body", true, false)
+	arm_l = model.find_child("Arm_L", true, false)
+	arm_r = model.find_child("Arm_R", true, false)
+	halo = model.find_child("Halo", true, false)
+	# 目のコアの光（モデル基準で顔の中央あたり）
+	eye_light = OmniLight3D.new()
+	eye_light.light_color = Color(0.4, 1.0, 0.9)
+	eye_light.omni_range = 0.9 * height
+	eye_light.light_energy = 1.2
+	eye_light.shadow_enabled = false
+	eye_light.position = Vector3(0.0, 0.72, 0.30) * height
+	add_child(eye_light)
+	_base_y = position.y
+
+
+func _process(delta: float) -> void:
+	if body == null:
+		return
+	_time += delta
+	if halo:
+		halo.rotation.z += delta * (0.25 if not _down else 0.02)
+	eye_light.light_energy = _eye * (1.2 + 0.35 * sin(_time * 2.3))
+	if _busy or _down:
+		return
+	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
+	position.y = _base_y + bob * sin(_time * 1.1)
+	arm_l.rotation.x = 0.05 * sin(_time * 0.9)
+	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3)
+	arm_l.rotation.z = -0.03 * (1.0 + sin(_time * 0.7))
+	arm_r.rotation.z = 0.03 * (1.0 + sin(_time * 0.7))
+
+
+## 登場: 上から降りてきて、目が点く。
+func play_intro(duration: float = 1.6) -> void:
+	if body == null:
+		return
+	var tw := _begin()
+	position.y = _base_y + 5.0
+	_eye = 0.0
+	tw.tween_property(self, "position:y", _base_y, duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_eye", 2.5, duration * 0.15)
+	tw.tween_property(self, "_eye", 1.0, duration * 0.15)
+	tw.tween_callback(_end)
+
+
+## 攻撃。kind: attack（片腕の振り下ろし）/ heavy（溜めてから両腕）。impact は腕が届いた瞬間に呼ぶ。
+func play_attack(kind: StringName = &"attack", impact: Callable = Callable()) -> void:
+	if body == null:
+		if impact.is_valid():
+			impact.call()
+		return
+	var tw := _begin()
+	var heavy := kind == &"heavy"
+	var wind := 0.45 if heavy else 0.28
+	# 予備動作: 腕を後ろへ引き上げる（x の正の回転で後ろ、負で手前）
+	tw.set_parallel(true)
+	tw.tween_property(arm_r, "rotation:x", 0.9, wind).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if heavy:
+		tw.tween_property(arm_l, "rotation:x", 0.9, wind).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "_eye", 3.0, wind)
+	tw.tween_property(self, "rotation:x", -0.06, wind)
+	tw.set_parallel(false)
+	tw.tween_interval(0.10 if not heavy else 0.25)
+	# 振り下ろし
+	tw.set_parallel(true)
+	tw.tween_property(arm_r, "rotation:x", -1.25, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if heavy:
+		tw.tween_property(arm_l, "rotation:x", -1.25, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "rotation:x", 0.10, 0.11)
+	tw.tween_property(self, "position:z", position.z + 0.5, 0.11)
+	tw.set_parallel(false)
+	if impact.is_valid():
+		tw.tween_callback(impact)
+	tw.tween_interval(0.16)
+	# 戻る
+	tw.set_parallel(true)
+	tw.tween_property(arm_r, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(arm_l, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "rotation:x", 0.0, 0.4)
+	tw.tween_property(self, "position:z", position.z, 0.4)
+	tw.tween_property(self, "_eye", 1.0, 0.4)
+	tw.set_parallel(false)
+	tw.tween_callback(_end)
+
+
+## 防御: 両腕を前で交差して固める。
+func play_guard() -> void:
+	if body == null:
+		return
+	var tw := _begin()
+	tw.set_parallel(true)
+	tw.tween_property(arm_r, "rotation:x", -0.9, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arm_l, "rotation:x", -0.9, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arm_r, "rotation:z", -0.45, 0.22)
+	tw.tween_property(arm_l, "rotation:z", 0.45, 0.22)
+	tw.set_parallel(false)
+	tw.tween_interval(0.6)
+	tw.set_parallel(true)
+	for arm: Node3D in [arm_l, arm_r]:
+		tw.tween_property(arm, "rotation:x", 0.0, 0.35)
+		tw.tween_property(arm, "rotation:z", 0.0, 0.35)
+	tw.set_parallel(false)
+	tw.tween_callback(_end)
+
+
+## 被弾: のけぞって、目が点滅する。strength 0..1。
+func play_hit(strength: float = 0.5) -> void:
+	if body == null or _down:
+		return
+	var tw := _begin()
+	var s := clampf(strength, 0.1, 1.0)
+	tw.set_parallel(true)
+	tw.tween_property(self, "rotation:x", -0.10 - 0.16 * s, 0.06)
+	tw.tween_property(self, "position:z", position.z - 0.25 * s, 0.06)
+	tw.tween_property(self, "_eye", 0.1, 0.06)
+	tw.set_parallel(false)
+	for i in 2:
+		tw.tween_property(self, "_eye", 2.2, 0.05)
+		tw.tween_property(self, "_eye", 0.2, 0.05)
+	tw.set_parallel(true)
+	tw.tween_property(self, "rotation:x", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position:z", position.z, 0.3)
+	tw.tween_property(self, "_eye", 1.0, 0.3)
+	tw.set_parallel(false)
+	tw.tween_callback(_end)
+
+
+## 撃破: 目が消えて、傾きながら沈む。
+func play_down() -> void:
+	if body == null:
+		return
+	var tw := _begin()
+	_down = true
+	tw.tween_property(self, "_eye", 0.0, 0.3)
+	tw.set_parallel(true)
+	tw.tween_property(self, "rotation:z", 0.22, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "position:y", _base_y - 1.4, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(arm_l, "rotation:x", -0.3, 1.2)
+	tw.tween_property(arm_r, "rotation:x", -0.5, 1.2)
+
+
+## 待機の姿に戻す（やり直し用）。
+func reset_pose() -> void:
+	if body == null:
+		return
+	if _tween:
+		_tween.kill()
+	_down = false
+	_busy = false
+	_eye = 1.0
+	rotation = Vector3.ZERO
+	position.y = _base_y
+	for arm: Node3D in [arm_l, arm_r]:
+		arm.rotation = Vector3.ZERO
+
+
+func _begin() -> Tween:
+	if _tween:
+		_tween.kill()
+	# 途中で別の動きに切り替わっても姿勢が崩れないよう、基準へ戻してから始める
+	rotation = Vector3.ZERO
+	position.y = _base_y
+	_busy = true
+	_tween = create_tween().set_ignore_time_scale(true)
+	return _tween
+
+
+func _end() -> void:
+	_busy = false
