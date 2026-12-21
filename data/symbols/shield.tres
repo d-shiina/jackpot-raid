@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_wubvi"]
+[ext_resource type="Texture2D" path="res://assets/symbols/shield.svg" id="2_8djtx"]
+
+[resource]
+script = ExtResource("1_wubvi")
+id = &"shield"
+display_name = "盾"
+texture = ExtResource("2_8djtx")
+glow_color = Color(0.3, 1, 0.6, 1)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SlotConfig" format=3]
+
+[ext_resource type="Script" path="res://src/data/slot_config.gd" id="1_7svhp"]
+[ext_resource type="Script" path="res://src/data/reel_strip.gd" id="2_wi2k6"]
+[ext_resource type="Resource" path="res://data/reels/reel_left.tres" id="3_sccmf"]
+[ext_resource type="Resource" path="res://data/reels/reel_center.tres" id="4_e56oa"]
+[ext_resource type="Resource" path="res://data/reels/reel_right.tres" id="5_d05sr"]
+
+[resource]
+script = ExtResource("1_7svhp")
+start_delay_ms = PackedInt32Array(0, 70, 140)
+strips = Array[ExtResource("2_wi2k6")]([ExtResource("3_sccmf"), ExtResource("4_e56oa"), ExtResource("5_d05sr")])

@@ -1,0 +1,19 @@
+class_name RngService
+extends RefCounted
+## 乱数の管理。ゲーム進行用と演出用を別の系列にして、
+## 演出の有無や回数がゲーム結果に影響しないようにする。
+
+var seed_value: int
+var game: RandomNumberGenerator = RandomNumberGenerator.new()
+var fx: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _init(p_seed: int = 0) -> void:
+	reseed(p_seed if p_seed != 0 else int(Time.get_unix_time_from_system() * 1000.0))
+
+
+func reseed(p_seed: int) -> void:
+	seed_value = p_seed
+	game.seed = p_seed
+	game.state = hash(p_seed)
+	fx.seed = hash([p_seed, "fx"])

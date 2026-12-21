@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SymbolSet" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_set.gd" id="1_gycsj"]
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="2_tcdur"]
+[ext_resource type="Resource" path="res://data/symbols/sword.tres" id="3_nslb0"]
+[ext_resource type="Resource" path="res://data/symbols/shield.tres" id="4_0ia0b"]
+[ext_resource type="Resource" path="res://data/symbols/heart.tres" id="5_pl0we"]
+[ext_resource type="Resource" path="res://data/symbols/bolt.tres" id="6_68nnv"]
+[ext_resource type="Resource" path="res://data/symbols/skull.tres" id="7_iwx2m"]
+[ext_resource type="Resource" path="res://data/symbols/gem.tres" id="8_mi7li"]
+[ext_resource type="Resource" path="res://data/symbols/seven.tres" id="9_ivedj"]
+[ext_resource type="Resource" path="res://data/symbols/wild.tres" id="10_4q283"]
+[ext_resource type="Resource" path="res://data/symbols/blank.tres" id="11_kf24t"]
+
+[resource]
+script = ExtResource("1_gycsj")
+symbols = Array[ExtResource("2_tcdur")]([ExtResource("3_nslb0"), ExtResource("4_0ia0b"), ExtResource("5_pl0we"), ExtResource("6_68nnv"), ExtResource("7_iwx2m"), ExtResource("8_mi7li"), ExtResource("9_ivedj"), ExtResource("10_4q283"), ExtResource("11_kf24t")])

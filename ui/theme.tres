@@ -1,0 +1,9 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[sub_resource type="SystemFont" id="1"]
+font_names = PackedStringArray("Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "IPAGothic", "sans-serif")
+font_weight = 600
+
+[resource]
+default_font = SubResource("1")
+default_font_size = 22

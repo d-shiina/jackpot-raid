@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_8yccp"]
+[ext_resource type="Texture2D" path="res://assets/symbols/bolt.svg" id="2_qomhr"]
+
+[resource]
+script = ExtResource("1_8yccp")
+id = &"bolt"
+display_name = "雷"
+texture = ExtResource("2_qomhr")
+glow_color = Color(1, 0.9, 0.3, 1)

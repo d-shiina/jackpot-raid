@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="ReelStrip" format=3]
+
+[ext_resource type="Script" path="res://src/data/reel_strip.gd" id="1_5pl3j"]
+
+[resource]
+script = ExtResource("1_5pl3j")
+symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"sword", &"shield", &"gem", &"blank", &"heart", &"sword", &"bolt", &"skull", &"blank", &"shield", &"sword", &"wild", &"heart", &"blank", &"bolt", &"gem", &"sword", &"shield"])

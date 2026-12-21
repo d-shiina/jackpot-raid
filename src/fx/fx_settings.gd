@@ -1,0 +1,55 @@
+extends Node
+## 演出に関するユーザー設定（アクセシビリティ含む）。autoload 名: FxSettings
+## 演出側のコードはここを見て強さを決める。ゲームロジックからは参照しない。
+
+signal changed
+
+## 画面振動・リール振動を有効にするか。
+var shake_enabled: bool = true:
+	set(v):
+		shake_enabled = v
+		changed.emit()
+## 振動の強さの倍率。
+var shake_scale: float = 1.0:
+	set(v):
+		shake_scale = v
+		changed.emit()
+## モーションブラーを有効にするか。
+var motion_blur_enabled: bool = true:
+	set(v):
+		motion_blur_enabled = v
+		changed.emit()
+## モーションブラーの強さの倍率。
+var motion_blur_scale: float = 1.0:
+	set(v):
+		motion_blur_scale = v
+		changed.emit()
+## 点滅軽減。true のとき全画面フラッシュや高速点滅を弱める。
+var reduce_flashing: bool = false:
+	set(v):
+		reduce_flashing = v
+		changed.emit()
+## 演出スキップ。true のとき始動演出（フリーズ等）を最短にする。
+var skip_long_fx: bool = false:
+	set(v):
+		skip_long_fx = v
+		changed.emit()
+
+## 演出専用の乱数。ゲーム進行用の乱数とは別系列。
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	rng.randomize()
+
+
+func shake_amount(base: float) -> float:
+	return base * shake_scale if shake_enabled else 0.0
+
+
+func flash_amount(base: float) -> float:
+	return base * (0.25 if reduce_flashing else 1.0)
+
+
+func blur_amount(base: float) -> float:
+	return base * motion_blur_scale if motion_blur_enabled else 0.0
