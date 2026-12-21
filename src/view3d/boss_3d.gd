@@ -28,6 +28,8 @@ var _busy := false
 var _tween: Tween
 var _eye := 1.0
 var _down := false
+var _model: Node3D
+var _tint_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func _ready() -> void:
 	var model: Node3D = scene.instantiate()
 	model.scale = Vector3.ONE * height
 	add_child(model)
+	_model = model
 	body = model.find_child("Body", true, false)
 	arm_l = model.find_child("Arm_L", true, false)
 	arm_r = model.find_child("Arm_R", true, false)
@@ -71,6 +74,24 @@ func _process(delta: float) -> void:
 	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3)
 	arm_l.rotation.z = -0.03 * (1.0 + sin(_time * 0.7))
 	arm_r.rotation.z = 0.03 * (1.0 + sin(_time * 0.7))
+
+
+## 敵ごとの見た目（EnemyData の tint・scale・glow）。モデルが 1 種類のあいだは、色・大きさ・目の光で区別する。
+func set_look(tint: Color, size: float, glow: Color) -> void:
+	if _model == null:
+		return
+	_model.scale = Vector3.ONE * height * clampf(size, 0.4, 1.6)
+	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * clampf(size, 0.4, 1.6)
+	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
+	var plain := tint.is_equal_approx(Color.WHITE)
+	if _tint_mat == null:
+		_tint_mat = StandardMaterial3D.new()
+		_tint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_tint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_tint_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	_tint_mat.albedo_color = Color(tint.r, tint.g, tint.b, 1.0)
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = null if plain else _tint_mat
 
 
 ## 登場: 上から降りてきて、目が点く。

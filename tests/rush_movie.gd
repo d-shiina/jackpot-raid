@@ -5,6 +5,7 @@ extends Node
 
 func _ready() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.run_enabled = false   # 1 戦だけの確認（ランの画面を出さない）
 	main.seed_value = 20261221
 	main.play_intro = false
 	add_child(main)

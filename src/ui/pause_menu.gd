@@ -1,0 +1,146 @@
+class_name PauseMenu
+extends Control
+## 設定とメニュー（Esc）。音量・演出の強さ（点滅・揺れ・長い演出・VFX 品質）を変え、user://settings.cfg に保存する。
+## 見た目と音だけの設定で、ゲームの結果には関与しない。リールが回っている間は開かない（呼ぶ側で守る）。
+
+signal closed
+signal new_run_requested
+
+const PATH := "user://settings.cfg"
+const NAVY := Color(0.05, 0.08, 0.13, 0.985)
+const GOLD := Color(0.86, 0.70, 0.36)
+const INK := Color(0.97, 0.94, 0.84)
+
+## 「新しいランを始める」を出すか（1 戦だけのモードでは出さない）。
+var show_new_run := true
+var _confirm_new := false
+var _new_button: Button
+
+
+## 保存してある設定を読み込んで反映する（起動時に 1 回）。
+static func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return
+	for bus: String in ["Master", "BGM"]:
+		var idx := AudioServer.get_bus_index(bus)
+		if idx >= 0:
+			var v := float(cfg.get_value("audio", bus, 1.0))
+			AudioServer.set_bus_volume_db(idx, linear_to_db(clampf(v, 0.0001, 1.0)))
+			AudioServer.set_bus_mute(idx, v <= 0.001)
+	FxSettings.reduce_flashing = bool(cfg.get_value("fx", "reduce_flashing", false))
+	FxSettings.shake_enabled = bool(cfg.get_value("fx", "shake_enabled", true))
+	FxSettings.skip_long_fx = bool(cfg.get_value("fx", "skip_long_fx", false))
+	FxSettings.vfx_quality = int(cfg.get_value("fx", "vfx_quality", 2))
+
+
+static func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	for bus: String in ["Master", "BGM"]:
+		cfg.set_value("audio", bus, _bus_linear(bus))
+	cfg.set_value("fx", "reduce_flashing", FxSettings.reduce_flashing)
+	cfg.set_value("fx", "shake_enabled", FxSettings.shake_enabled)
+	cfg.set_value("fx", "skip_long_fx", FxSettings.skip_long_fx)
+	cfg.set_value("fx", "vfx_quality", FxSettings.vfx_quality)
+	cfg.save(PATH)
+
+
+static func _bus_linear(bus: String) -> float:
+	var idx := AudioServer.get_bus_index(bus)
+	if idx < 0 or AudioServer.is_bus_mute(idx):
+		return 0.0
+	return clampf(db_to_linear(AudioServer.get_bus_volume_db(idx)), 0.0, 1.0)
+
+
+static func _set_bus(bus: String, v: float) -> void:
+	var idx := AudioServer.get_bus_index(bus)
+	if idx < 0:
+		return
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clampf(v, 0.0001, 1.0)))
+	AudioServer.set_bus_mute(idx, v <= 0.001)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+
+func open() -> void:
+	_confirm_new = false
+	_build()
+	visible = true
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	save_settings()
+	closed.emit()
+
+
+func _build() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = NAVY
+	sb.border_color = GOLD
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(760, 0)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(panel)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 12)
+	panel.add_child(root)
+	var title := Label.new()
+	title.text = "設定とメニュー"
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", GOLD.lightened(0.3))
+	root.add_child(title)
+	UiKit.heading(root, "音量")
+	UiKit.slider(root, "全体", 0.0, 1.0, 0.05, _bus_linear("Master"), func(v: float) -> void: _set_bus("Master", v))
+	UiKit.slider(root, "BGM", 0.0, 1.0, 0.05, _bus_linear("BGM"), func(v: float) -> void: _set_bus("BGM", v))
+	UiKit.heading(root, "演出")
+	UiKit.check(root, "画面の点滅を弱める", FxSettings.reduce_flashing, func(on: bool) -> void: FxSettings.reduce_flashing = on)
+	UiKit.check(root, "画面の揺れ", FxSettings.shake_enabled, func(on: bool) -> void: FxSettings.shake_enabled = on)
+	UiKit.check(root, "長い演出を短くする", FxSettings.skip_long_fx, func(on: bool) -> void: FxSettings.skip_long_fx = on)
+	UiKit.option(root, "VFX の品質", ["低", "中", "高"], FxSettings.vfx_quality, func(i: int) -> void: FxSettings.vfx_quality = i)
+	UiKit.heading(root, "操作")
+	var help := Label.new()
+	help.text = "SPACE：レバー　　J / K / L：左・中・右リールの停止\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
+	help.add_theme_font_size_override("font_size", 20)
+	help.add_theme_color_override("font_color", INK)
+	root.add_child(help)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	root.add_child(buttons)
+	UiKit.button(buttons, "閉じる（Esc）", close)
+	if show_new_run:
+		_new_button = UiKit.button(buttons, "新しいランを始める", _on_new_run)
+	UiKit.button(buttons, "ゲームを終了", func() -> void:
+		save_settings()
+		get_tree().quit())
+
+
+func _on_new_run() -> void:
+	# 押し間違いでランを失わないよう、2 回押して確定
+	if not _confirm_new:
+		_confirm_new = true
+		_new_button.text = "いまのランを捨てる（もう一度押す）"
+		return
+	close()
+	new_run_requested.emit()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		close()

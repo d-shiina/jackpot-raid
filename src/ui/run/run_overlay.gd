@@ -1,0 +1,551 @@
+class_name RunOverlay
+extends Control
+## ランの画面（マップ・報酬・ショップ・休憩・イベント・リール改造の対象選び・ランの終わり）。
+## RunState（ロジック側、docs/RUN_SYSTEM.md）の screen を見て中身を切り替え、changed シグナルで読み直すだけ。
+## 選択はすべて RunState の関数へ渡す。ここでは結果を決めない。
+## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」。
+
+## ランが終わったあと、新しいランを始めたい。
+signal new_run_requested
+
+const NAVY := Color(0.05, 0.08, 0.13, 0.985)
+const NAVY_LIGHT := Color(0.10, 0.15, 0.23, 1.0)
+const GOLD := Color(0.86, 0.70, 0.36)
+const GOLD_LIGHT := Color(0.99, 0.88, 0.56)
+const INK := Color(0.97, 0.94, 0.84)
+const INK_DIM := Color(0.70, 0.72, 0.74)
+const GOOD := Color(0.50, 0.92, 0.72)
+const BAD := Color(1.0, 0.52, 0.45)
+const SCREEN_TITLES := ["道を選ぶ", "", "戦利品", "ショップ", "休憩所", "出来事", "踏破", "力尽きた"]
+
+## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
+var run: RunState
+var game: SlotGame
+
+var _title: Label
+var _stats: Label
+var _relics: HBoxContainer
+var _body: VBoxContainer
+var _message: Label
+var _footer: HBoxContainer
+var _map: RunMapView
+## 数字キーで押せるボタン（上から順）。
+var _hotkeys: Array[Button] = []
+var _enter_button: Button
+## 報酬の 3 択を開いている報酬の番号（-1 なら一覧）。
+var _open_reward := -1
+var _last_screen := -1
+## 真の間はキー入力を受けない（設定メニューが上に出ているとき）。
+var input_blocked := false
+## タイトルを出しているか（起動直後だけ）。
+var _title_shown := false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _box(NAVY, GOLD, 2, 10, 26))
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 150
+	panel.offset_top = 70
+	panel.offset_right = -150
+	panel.offset_bottom = -70
+	add_child(panel)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 14)
+	panel.add_child(root)
+	# 上段: 画面名・幕・HP・ゴールド・レリック
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 24)
+	root.add_child(head)
+	_title = _label("", 40, GOLD_LIGHT)
+	head.add_child(_title)
+	_stats = _label("", 26, INK)
+	_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(_stats)
+	_relics = HBoxContainer.new()
+	_relics.add_theme_constant_override("separation", 8)
+	root.add_child(_relics)
+	var rule := ColorRect.new()
+	rule.color = Color(GOLD, 0.55)
+	rule.custom_minimum_size.y = 2
+	root.add_child(rule)
+	_body = VBoxContainer.new()
+	_body.add_theme_constant_override("separation", 12)
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(_body)
+	_message = _label("", 24, GOOD)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_message)
+	_footer = HBoxContainer.new()
+	_footer.alignment = BoxContainer.ALIGNMENT_END
+	_footer.add_theme_constant_override("separation", 14)
+	root.add_child(_footer)
+
+
+func bind(p_run: RunState, p_game: SlotGame) -> void:
+	if run != null and run.changed.is_connected(refresh):
+		run.changed.disconnect(refresh)
+	run = p_run
+	game = p_game
+	run.changed.connect(refresh)
+	refresh()
+
+
+## いまの RunState を読み直して描き直す。
+func refresh() -> void:
+	if run == null or not is_inside_tree():
+		return
+	var screen: int = run.screen
+	visible = screen != RunState.Screen.BATTLE
+	if not visible:
+		_last_screen = screen
+		return
+	if screen != _last_screen:
+		_open_reward = -1
+		if _last_screen == RunState.Screen.BATTLE or _last_screen == -1 or screen == RunState.Screen.BATTLE:
+			_message.text = ""
+		_last_screen = screen
+	_clear(_body)
+	_clear(_footer)
+	_hotkeys.clear()
+	_enter_button = null
+	_map = null
+	if _title_shown:
+		_build_title()
+		return
+	_stats.text = "第 %d 幕　　HP %d / %d　　ゴールド %d" % [run.act, run.hp, run.max_hp, run.gold]
+	_refresh_relics()
+	var edit: Dictionary = run.pending_reel_edit()
+	if not edit.is_empty() and screen != RunState.Screen.RUN_WON and screen != RunState.Screen.RUN_LOST:
+		_title.text = "リール改造"
+		_build_reel_pick(edit)
+		return
+	_title.text = SCREEN_TITLES[screen]
+	match screen:
+		RunState.Screen.MAP: _build_map()
+		RunState.Screen.REWARD: _build_reward()
+		RunState.Screen.SHOP: _build_shop()
+		RunState.Screen.REST: _build_rest()
+		RunState.Screen.EVENT: _build_event()
+		RunState.Screen.RUN_WON: _build_end(true)
+		RunState.Screen.RUN_LOST: _build_end(false)
+
+
+## 数字キーの n 番目（0 始まり）を押す。押せたら true。テストからも使う。
+func press_hotkey(n: int) -> bool:
+	if not visible or n < 0 or n >= _hotkeys.size() or _hotkeys[n].disabled:
+		return false
+	_hotkeys[n].pressed.emit()
+	return true
+
+
+## 「先へ進む・出る」を押す。
+func press_enter() -> bool:
+	if not visible or _enter_button == null or _enter_button.disabled:
+		return false
+	_enter_button.pressed.emit()
+	return true
+
+
+## いま押せる数字キーの数。
+func hotkey_count() -> int:
+	return _hotkeys.size()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if input_blocked or not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var code: Key = (event as InputEventKey).physical_keycode
+	var handled := false
+	if code >= KEY_1 and code <= KEY_9:
+		handled = press_hotkey(code - KEY_1)
+	elif code == KEY_ENTER or code == KEY_KP_ENTER:
+		handled = press_enter()
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+# ---- タイトル ----
+
+## 起動直後のタイトル。「はじめる」でマップへ。
+func show_title() -> void:
+	_title_shown = true
+	refresh()
+
+
+func _build_title() -> void:
+	_title.text = ""
+	_stats.text = ""
+	_clear(_relics)
+	_relics.visible = false
+	var name := _label("JACKPOT RAID", 96, GOLD_LIGHT)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	name.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	name.add_theme_color_override("font_outline_color", Color(0.25, 0.16, 0.05))
+	name.add_theme_constant_override("outline_size", 10)
+	_body.add_child(name)
+	var sub := _label("雲海の遺跡に眠る石の筐体で、番人たちを打ち破れ", 28, INK)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_child(sub)
+	var help := _label("SPACE：レバーを引く　　J / K / L：左・中・右のリールを止める\n絵柄を有効ラインにそろえると攻撃・防御・回復。赤 7 がそろうと RUSH。\n1 ターンに 3 回まわすと、敵が動く。", 22, INK_DIM)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_body.add_child(help)
+	_message.text = ""
+	_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	_footer_button("はじめる", func() -> void:
+		_title_shown = false
+		_footer.alignment = BoxContainer.ALIGNMENT_END
+		AudioManager.play(&"aim_good", -4.0)
+		refresh())
+
+
+# ---- マップ ----
+
+func _build_map() -> void:
+	_map = RunMapView.new()
+	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map.nodes = run.map_nodes()
+	_map.picked.connect(_choose_node)
+	_body.add_child(_map)
+	var next: Array = run.next_nodes()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	_body.add_child(row)
+	for i in next.size():
+		var n: Dictionary = next[i]
+		var b := _button("%d　%s" % [i + 1, RunMapView.type_name(n.type)], _choose_node.bind(int(n.id)))
+		b.add_theme_color_override("font_color", RunMapView.type_color(n.type).lightened(0.45))
+		row.add_child(b)
+		_hotkeys.append(b)
+	var hint := _label("光っているマスか、下のボタン（数字キー）で次の行き先を選んでください。", 20, INK_DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_child(hint)
+
+
+func _choose_node(id: int) -> void:
+	var r: Dictionary = run.choose_node(id)
+	if not r.get("ok", false):
+		_say(str(r.get("error", "そこへは進めません")), false)
+		return
+	_message.text = ""
+	AudioManager.play(&"aim_good", -4.0)
+
+
+# ---- 報酬 ----
+
+func _build_reward() -> void:
+	var list: Array = run.rewards()
+	if _open_reward >= 0 and _open_reward < list.size() and not list[_open_reward].get("taken", false):
+		var rw: Dictionary = list[_open_reward]
+		_body.add_child(_label("%s　　1 つ選んでください" % rw.label, 28, GOLD_LIGHT))
+		var choices: Array = rw.get("choices", [])
+		var cards := HBoxContainer.new()
+		cards.add_theme_constant_override("separation", 16)
+		cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_body.add_child(cards)
+		for c in choices.size():
+			var ch: Dictionary = choices[c]
+			cards.add_child(_card("%d　%s" % [c + 1, ch.get("label", "")], str(ch.get("description", "")), "これにする", true, _take.bind(_open_reward, c), true))
+		_footer_button("戻る", func() -> void:
+			_open_reward = -1
+			refresh())
+		return
+	var left := 0
+	for i in list.size():
+		var rw: Dictionary = list[i]
+		var taken: bool = rw.get("taken", false)
+		if not taken:
+			left += 1
+		var has_choices: bool = not (rw.get("choices", []) as Array).is_empty()
+		var text := "受け取り済み" if taken else ("選ぶ" if has_choices else "受け取る")
+		var cb := (func() -> void:
+			_open_reward = i
+			refresh()) if has_choices else _take.bind(i, -1)
+		_body.add_child(_card("%d　%s" % [i + 1, rw.label], str(rw.get("description", "")), text, not taken, cb, true))
+	_footer_button("先へ進む" if left == 0 else "残りを置いて先へ進む", func() -> void:
+		_message.text = ""
+		run.skip_rewards())
+
+
+func _take(index: int, choice: int) -> void:
+	var r: Dictionary = run.take_reward(index, choice)
+	_open_reward = -1
+	if not r.get("ok", false):
+		_say(str(r.get("error", "受け取れません")), false)
+	else:
+		AudioManager.play(&"aim_good", -4.0)
+	refresh()
+
+
+# ---- ショップ ----
+
+func _build_shop() -> void:
+	var items: Array = run.shop_items()
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(grid)
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var sold: bool = it.get("sold", false)
+		var can: bool = it.get("affordable", true) and not sold
+		var text := "売り切れ" if sold else "%d ゴールド" % int(it.price)
+		var card := _card("%d　%s" % [i + 1, it.label], str(it.get("description", "")), text, can, _buy.bind(i), i < 9)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(card)
+	_footer_button("店を出る", func() -> void:
+		_message.text = ""
+		run.leave())
+
+
+func _buy(index: int) -> void:
+	var r: Dictionary = run.buy(index)
+	if not r.get("ok", false):
+		_say(str(r.get("error", "買えません")), false)
+	else:
+		AudioManager.play(&"aim_good", -4.0)
+		_say("購入しました。", true)
+	refresh()
+
+
+# ---- 休憩 ----
+
+func _build_rest() -> void:
+	var opts: Array = run.rest_options()
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 16)
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(cards)
+	for i in opts.size():
+		var o: Dictionary = opts[i]
+		cards.add_child(_card("%d　%s" % [i + 1, o.label], str(o.get("description", "")), "これにする", o.get("enabled", true), _rest.bind(o.kind), true))
+	_footer_button("何もせず出る", func() -> void: run.leave())
+
+
+func _rest(kind: StringName) -> void:
+	var r: Dictionary = run.rest(kind)
+	if not r.get("ok", false):
+		_say(str(r.get("error", "選べません")), false)
+		refresh()
+	else:
+		AudioManager.play(&"aim_good", -4.0)
+
+
+# ---- イベント ----
+
+func _build_event() -> void:
+	var ev: Dictionary = run.event_view()
+	_body.add_child(_label(str(ev.get("title", "")), 32, GOLD_LIGHT))
+	var text := _label(str(ev.get("text", "")), 24, INK)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(text)
+	var opts: Array = ev.get("options", [])
+	for i in opts.size():
+		var o: Dictionary = opts[i]
+		_body.add_child(_card("%d　%s" % [i + 1, o.label], str(o.get("description", "")), "選ぶ", o.get("enabled", true), _event.bind(i), true))
+	if opts.is_empty():
+		_footer_button("先へ進む", func() -> void: run.leave())
+
+
+func _event(index: int) -> void:
+	var r: Dictionary = run.choose_event(index)
+	if not r.get("ok", false):
+		_say(str(r.get("error", "選べません")), false)
+	else:
+		AudioManager.play(&"aim_good", -4.0)
+		_say(str(r.get("result_text", "")), true)
+	refresh()
+
+
+# ---- ランの終わり ----
+
+func _build_end(won: bool) -> void:
+	var big := _label("すべての幕を踏破した" if won else "第 %d 幕で力尽きた" % run.act, 44, GOLD_LIGHT if won else BAD)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_body.add_child(big)
+	_footer_button("新しいランを始める", func() -> void:
+		_message.text = ""
+		new_run_requested.emit())
+
+
+# ---- リール改造の対象選び ----
+
+func _build_reel_pick(edit: Dictionary) -> void:
+	var op: StringName = edit.get("op", &"")
+	var verbs := {&"add": "入れる場所（このコマの上に入ります）", &"remove": "取り除くコマ", &"upgrade": "強化するコマ",
+		&"enchant": "エンチャントを付けるコマ", &"convert": "変えるコマ", &"duplicate": "複製するコマ"}
+	_body.add_child(_label("%s　　%sを選んでください" % [edit.get("label", ""), verbs.get(op, "対象のコマ")], 26, GOLD_LIGHT))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(cols)
+	var build: ReelBuild = game.build
+	for r in build.reel_count():
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cols.add_child(col)
+		col.add_child(_label("%sリール（%d コマ）" % [["左", "中", "右"][r], build.length(r)], 22, INK_DIM))
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		col.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 3)
+		scroll.add_child(list)
+		# 配列は index の大きい方が上（回すと上から降りてくる順）
+		for i in range(build.length(r) - 1, -1, -1):
+			var v: Dictionary = build.cell_visual(r, i)
+			var def: SymbolData = build.catalog.get_symbol(v.symbol_id) if build.catalog != null else null
+			var name := def.display_name if def != null and def.display_name != "" else String(v.symbol_id)
+			if int(v.upgrade_level) > 0:
+				name += "　+%d" % int(v.upgrade_level)
+			if v.enchantment_id != &"":
+				name += "　◆"
+			if v.is_locked:
+				name += "　（固定）"
+			var b := Button.new()
+			b.text = "%02d　%s" % [i, name]
+			b.icon = def.texture if def != null else null
+			b.expand_icon = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.custom_minimum_size = Vector2(0, 40)
+			b.focus_mode = Control.FOCUS_NONE
+			b.add_theme_font_size_override("font_size", 20)
+			b.add_theme_constant_override("icon_max_width", 34)
+			_style_button(b)
+			b.pressed.connect(_apply_edit.bind(op, r, i))
+			list.add_child(b)
+	_footer_button("改造をやめる", func() -> void:
+		_say("改造をやめました。", false)
+		run.cancel_reel_edit())
+
+
+func _apply_edit(op: StringName, reel: int, index: int) -> void:
+	var target := {"reel": reel, "index": index}
+	if op == &"add":
+		target = {"reel": reel, "at": index + 1}
+	var r: Dictionary = run.apply_reel_edit(game, target)
+	if r.get("ok", false):
+		AudioManager.play(&"equip_upgrade")
+		_say("リールを改造しました。", true)
+	else:
+		var text := str(r.get("error", "改造できません"))
+		var problems: PackedStringArray = r.get("problems", PackedStringArray())
+		if not problems.is_empty():
+			text += "　" + "、".join(problems)
+		_say(text, false)
+	refresh()
+
+
+# ---- 部品 ----
+
+func _refresh_relics() -> void:
+	_clear(_relics)
+	var list: Array = run.relics()
+	_relics.visible = not list.is_empty()
+	if list.is_empty():
+		return
+	_relics.add_child(_label("レリック", 20, INK_DIM))
+	for rl: Dictionary in list:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", _box(NAVY_LIGHT, Color(GOLD, 0.7), 1, 14, 8))
+		chip.tooltip_text = "%s\n%s" % [rl.get("label", ""), rl.get("description", "")]
+		chip.add_child(_label(str(rl.get("label", "")), 20, GOLD_LIGHT))
+		_relics.add_child(chip)
+
+
+func _say(text: String, good: bool) -> void:
+	_message.text = text
+	_message.add_theme_color_override("font_color", GOOD if good else BAD)
+	if not good:
+		AudioManager.play(&"button_empty")
+
+
+func _card(title: String, description: String, button_text: String, enabled: bool, on_press: Callable, hotkey: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(NAVY_LIGHT, Color(GOLD, 0.75 if enabled else 0.25), 1, 8, 16))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	card.add_child(row)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(texts)
+	texts.add_child(_label(title, 26, INK if enabled else INK_DIM))
+	if description != "":
+		var d := _label(description, 20, INK_DIM)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texts.add_child(d)
+	var b := _button(button_text, on_press)
+	b.disabled = not enabled
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(b)
+	if hotkey:
+		_hotkeys.append(b)
+	return card
+
+
+func _footer_button(text: String, on_press: Callable) -> Button:
+	var b := _button(text + "（Enter）", on_press)
+	_footer.add_child(b)
+	_enter_button = b
+	return b
+
+
+func _button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(190, 52)
+	b.add_theme_font_size_override("font_size", 24)
+	_style_button(b)
+	b.pressed.connect(on_press)
+	return b
+
+
+func _style_button(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _box(Color(0.13, 0.19, 0.28), Color(GOLD, 0.8), 1, 6, 10))
+	b.add_theme_stylebox_override("hover", _box(Color(0.20, 0.29, 0.40), GOLD_LIGHT, 2, 6, 10))
+	b.add_theme_stylebox_override("pressed", _box(Color(0.30, 0.26, 0.14), GOLD_LIGHT, 2, 6, 10))
+	b.add_theme_stylebox_override("disabled", _box(Color(0.09, 0.11, 0.14), Color(GOLD, 0.2), 1, 6, 10))
+	b.add_theme_color_override("font_color", INK)
+	b.add_theme_color_override("font_hover_color", GOLD_LIGHT)
+	b.add_theme_color_override("font_disabled_color", Color(INK_DIM, 0.6))
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _box(bg: Color, border: Color, width: int, radius: int, margin: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(width)
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(margin)
+	return sb
+
+
+func _clear(node: Node) -> void:
+	for c in node.get_children():
+		node.remove_child(c)
+		c.queue_free()
