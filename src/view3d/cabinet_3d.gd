@@ -38,7 +38,7 @@ const LAYOUTS := {
 }
 
 ## 筐体の種類（LAYOUTS のキー）。add_child の前に決める。
-@export var style: StringName = &"stone"
+@export var style: StringName = &"tripo"
 
 var REEL_R := 0.86
 var REEL_W := 0.34

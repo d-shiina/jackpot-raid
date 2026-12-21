@@ -9,7 +9,8 @@
 - **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
 - 見た目は「明るい屋外の遺跡」（D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
-  **筐体の 3D モデルは目標画像の品質に届いていない**（原因は `docs/PROGRESS.md`）。人間から「現時点では見た目の修正をしない」と指示あり。作り方を決めてから再開する。
+  **筐体は人間が Tripo Studio で生成したモデル**（`assets/models/slot_cabinet_tripo.glb`、`Cabinet3D.style = &"tripo"`、D-021）。
+  本体は 1 メッシュのままで部品分けは未着手。以前の石の筐体（`stone`）と原画投影の試作（`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
 
@@ -24,7 +25,9 @@ $GODOT --headless --path . -s tests/test_logic.gd   # ロジックの自動テ�
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-pip install bpy && python3 tools/blender/build_cabinet.py   # 筐体モデル（GLB）の再生成。その後 --import
+pip install bpy && python3 tools/blender/build_cabinet_tripo.py   # 筐体モデル（Tripo の本体＋ボタン・レバー）の再生成。その後 --import
+python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
+$GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo]   # 筐体単体の撮影
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -43,7 +46,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
 8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
-   形は `tools/blender/build_cabinet.py` を直して再生成する。GLB を手で編集しない。
+   ボタン・レバーの形や位置は `tools/blender/build_cabinet_tripo.py` を直して再生成する。GLB を手で編集しない。
+   （Tripo の本体はまだ 1 メッシュ。光らせたい部品から切り分ける。）
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 入力はアニメーションの完了を待たない。
 10. 有効ライン・倍率はデータ（`Payline` / `SlotConfig`）。コードに直書きしない。
 11. 有料素材・有料 API は使わない。Tripo AI は、人間がアプリ（Tripo Studio）で生成して渡した GLB だけを使う。
