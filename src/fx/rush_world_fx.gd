@@ -159,7 +159,7 @@ func set_stage(p_stage: int, time: float = 0.8) -> void:
 
 
 ## 突入演出（約 1.6 秒）。第三停止の直後に呼ぶ。終わると p_stage の状態になっている。かかる秒数を返す。
-func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH") -> float:
+func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH", sound: StringName = &"rush_enter") -> float:
 	_kill(_seq)
 	_kill(_mix)
 	current_stage = p_stage
@@ -175,13 +175,13 @@ func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH") -> float:
 	var quick := 0.5 if FxSettings.skip_long_fx else 1.0
 	_seq = create_tween().set_ignore_time_scale(true)
 	# 0.00 音が消え、周囲の時間が止まる
+	# 突入音は 1 本で、0.15 / 0.40 / 0.75 / 1.00 秒の合図がこの段取りと合うように作られている（BGM も自動で下がる）
 	_seq.tween_callback(func() -> void:
-		AudioManager.pause_bgm(0.05)
+		AudioManager.play(sound)
 		time_director.set_scale(TimeDirector.WORLD, 0.0, 0.05))
 	_seq.tween_interval(0.15 * quick)
 	# 0.15 蝶の紋章が光り、低い振動。リールの内側に光が集まる
 	_seq.tween_callback(func() -> void:
-		AudioManager.play(&"hum", -2.0)
 		stage.camera.shake(FxSettings.shake_amount(0.18), 0.5)
 		_tw("_emblem", 1.6, 0.25)
 		var inner := create_tween().set_ignore_time_scale(true)
@@ -195,14 +195,11 @@ func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH") -> float:
 	_seq.tween_interval(0.35 * quick)
 	# 0.75 空に魔法陣、敵に拘束リング、石片が浮く
 	_seq.tween_callback(func() -> void:
-		AudioManager.play(&"glow", -2.0)
 		if p_stage >= 2:
 			_tw("_armor", 1.0, 0.5))
 	_seq.tween_interval(0.25 * quick)
 	# 1.00 黄金の衝撃波、確定音、立体の題字
 	_seq.tween_callback(func() -> void:
-		AudioManager.play(&"win_big", 0.0)
-		AudioManager.play(&"impact", -3.0)
 		stage.camera.shake(FxSettings.shake_amount(0.35), 0.35)
 		_shockwave(1.0)
 		_show_title(title, 1.3)
@@ -226,8 +223,9 @@ func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH") -> float:
 ## pattern を指定すると、その型を出す（デバッグ用。0 水晶 / 1 羽ばたき / 2 雷 / 3 無音からの再始動）。
 func play_continue(chain: int, milestone: bool, pattern: int = -1) -> float:
 	_kill(_fx)
+	# 継続音は連チャン数で音色と音程が変わる（上限あり）
+	AudioManager.play_rush_continue(chain)
 	if milestone:
-		AudioManager.play(&"win_big", -1.0)
 		stage.camera.shake(FxSettings.shake_amount(0.25), 0.3)
 		_shockwave(0.8)
 		_strike()
@@ -239,7 +237,6 @@ func play_continue(chain: int, milestone: bool, pattern: int = -1) -> float:
 	match pattern:
 		0:
 			# 水晶が弾ける
-			AudioManager.play(&"perfect", -2.0)
 			for i in 3:
 				SparkBurst3D.spawn(stage.fx_layer, stage.cabinet.button_world_position(i) + Vector3(0.0, 0.15, 0.0), 0.7, 0.5, PALE)
 			for m in _gem_mats:
@@ -251,14 +248,12 @@ func play_continue(chain: int, milestone: bool, pattern: int = -1) -> float:
 			return 0.35
 		1:
 			# 蝶の紋章が羽ばたく
-			AudioManager.play(&"glow", -1.0)
 			_flap_now(1.0)
 			_emblem = 2.2
 			_tw("_emblem", 1.0, 0.45)
 			return 0.4
 		2:
 			# 黄金の雷が落ちる
-			AudioManager.play(&"impact", -4.0)
 			_strike()
 			return 0.35
 		_:
@@ -270,7 +265,6 @@ func play_continue(chain: int, milestone: bool, pattern: int = -1) -> float:
 			_fx.tween_interval(0.22)
 			_fx.tween_callback(func() -> void:
 				AudioManager.restore_bgm(0.1)
-				AudioManager.play(&"release", -3.0)
 				_shockwave(0.5))
 			_fx.tween_property(self, "_gold", from if from > 0.5 else 1.0, 0.15)
 			return 0.5
@@ -281,7 +275,7 @@ func play_fade() -> float:
 	_kill(_seq)
 	_kill(_mix)
 	AudioManager.pause_bgm(0.3)
-	AudioManager.play(&"reverse", -4.0)
+	AudioManager.play(&"second_wind_fall")
 	_mix = create_tween().set_parallel(true).set_ignore_time_scale(true)
 	_mix.tween_property(self, "_wing_dissolve", 1.0, 0.7)
 	_mix.tween_property(self, "_gold", 0.0, 0.9)
@@ -301,7 +295,7 @@ func play_fade() -> float:
 func play_revive(p_stage: int) -> float:
 	AudioManager.stop_loop(&"heartbeat", 0.05)
 	AudioManager.restore_bgm(0.3)
-	AudioManager.play(&"win_big", 0.0)
+	AudioManager.play(&"second_wind_return")
 	stage.camera.shake(FxSettings.shake_amount(0.4), 0.4)
 	_shockwave(1.0)
 	_strike()

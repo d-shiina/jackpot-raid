@@ -56,7 +56,7 @@ func setup(p_stage: SlotStage3D, p_world: RushWorldFx) -> void:
 	_sub = _make_label(40)
 	_sub.visible = false
 	_layer.add_child(_sub)
-	for id: StringName in [&"win_big", &"perfect", &"bell", &"release", &"glow", &"impact", &"hum", &"reverse"]:
+	for id: StringName in [&"rush_enter", &"rush_end", &"stock_gain", &"stock_use", &"second_wind_fall", &"second_wind_return"]:
 		AudioManager.get_stream(id)
 
 
@@ -147,12 +147,12 @@ func _add_event(e: Dictionary) -> float:
 		&"rush_enter":
 			var d := world.entry_time
 			_seq.tween_callback(func() -> void:
-				world.play_entry(world.stage_for_chain(0), _rank_name(int(e.rank))))
+				world.play_entry(world.stage_for_chain(0), _rank_name(int(e.rank)), [&"rush_enter", &"heavens_gate", &"gods_domain"][clampi(int(e.rank), 0, 2)]))
 			_seq.tween_interval(d)
 			return d
 		&"rank_up":
 			_seq.tween_callback(func() -> void:
-				world.play_entry(world.stage_for_chain(chain), _rank_name(int(e.to))))
+				world.play_entry(world.stage_for_chain(chain), _rank_name(int(e.to)), [&"rush_enter", &"heavens_gate", &"gods_domain"][clampi(int(e.to), 0, 2)]))
 			_seq.tween_interval(world.entry_time)
 			return world.entry_time
 		&"continue_roll":
@@ -170,12 +170,12 @@ func _add_event(e: Dictionary) -> float:
 			return d2
 		&"stock_consume":
 			_seq.tween_callback(func() -> void: world.play_continue(chain, false, 3))
-			_step("ストック使用", "残り %d" % int(e.stock), GOLD, 60, 0.7, &"release")
+			_step("ストック使用", "残り %d" % int(e.stock), GOLD, 60, 0.7, &"stock_use")
 			return 0.7
 		&"stock_gain":
 			if int(e.amount) <= 0:
 				return 0.0
-			_step("ストック ＋%d" % int(e.amount), "", GOLD, 56, pop_hold, &"glow")
+			_step("ストック ＋%d" % int(e.amount), "", GOLD, 56, pop_hold, &"stock_gain")
 			return pop_hold
 		&"second_wind_start":
 			_seq.tween_callback(func() -> void: world.play_fade())
@@ -194,7 +194,7 @@ func _add_event(e: Dictionary) -> float:
 		&"rush_end":
 			if int(e.chain) <= 0:
 				return 0.0
-			_step("RUSH 終了", "%d 連　TOTAL %d" % [int(e.chain), int(e.total_damage)], INK, 76, result_hold, &"bell")
+			_step("RUSH 終了", "%d 連　TOTAL %d" % [int(e.chain), int(e.total_damage)], INK, 76, result_hold, &"rush_end")
 			return result_hold
 		&"heaven_door":
 			_step("天国の扉", "設定が最高に達した", GOLD, 76, 1.2, &"bell")
