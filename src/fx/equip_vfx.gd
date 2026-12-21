@@ -19,6 +19,8 @@ var _targets: Array[MeshInstance3D] = []
 var _motes: GPUParticles3D
 var _mote_mat: StandardMaterial3D
 var _light: OmniLight3D
+var _boost := 0.0
+var _boost_color := Color(1.0, 0.82, 0.35)
 
 
 func setup(cabinet: Cabinet3D) -> void:
@@ -71,6 +73,19 @@ func describe() -> String:
 	return "強化 +%d%s　系統 %s" % [level, a, CONFIG.elements[element].name]
 
 
+## 一時的に筐体の魔力回路を光らせる（予告・運命干渉用）。amount 0 で元へ戻る。装備の状態は変えない。
+func set_boost(amount: float, color: Color = Color(1.0, 0.82, 0.35)) -> void:
+	_boost = maxf(amount, 0.0)
+	_boost_color = color
+	apply()
+
+
+## 演出用の時間の倍率（粒の速さ）。
+func set_time_scale(scale: float) -> void:
+	if _motes:
+		_motes.speed_scale = scale
+
+
 func apply() -> void:
 	if _mat == null:
 		return
@@ -80,6 +95,17 @@ func apply() -> void:
 	elif awaken == Awaken.TRUE:
 		p = CONFIG.true_awaken
 	var e: Dictionary = CONFIG.elements[element]
+	if _boost > 0.0:
+		# 予告・運命干渉の間は、装備の光より強い回路の光で上書きする
+		p = p.duplicate()
+		p.intensity = maxf(p.intensity, 0.9 * _boost)
+		p.band = maxf(p.band, 0.8 * _boost)
+		p.face = maxf(p.face, 0.05 * _boost)
+		p.light = maxf(p.light, 1.2 * _boost)
+		p.particles = maxi(p.particles, int(40 * _boost))
+		e = e.duplicate()
+		e.tint = (e.tint as Color).lerp(_boost_color, clampf(_boost, 0.0, 1.0))
+		e.tint2 = Color(1.0, 0.97, 0.80)
 	var on: bool = p.intensity > 0.0
 	for mi in _targets:
 		mi.material_overlay = _mat if on else null

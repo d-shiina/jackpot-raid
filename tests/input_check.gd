@@ -9,6 +9,8 @@ var _fail := 0
 
 func _ready() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	# 結果が毎回同じになるようシードを固定する（当たりの大きさで演出の長さが変わり、待ち時間がずれるため）
+	main.seed_value = 20261221
 	add_child(main)
 	_run.call_deferred(main.get_node("SlotStage"))
 
