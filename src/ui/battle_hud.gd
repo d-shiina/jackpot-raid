@@ -143,9 +143,9 @@ func sync(battle: Battle) -> void:
 		&"attack": _intent.text = "次の行動：攻撃 %d%s" % [intent.value, guard]
 		&"guard": _intent.text = "次の行動：守りを固める（ブロック %d）%s" % [intent.value, guard]
 		_: _intent.text = guard
-	_player_bar.max_value = r.player_max_hp
+	_player_bar.max_value = battle.player_max_hp
 	_tween_bar(_player_bar, battle.player_hp)
-	_player_text.text = "HP %d / %d" % [battle.player_hp, r.player_max_hp]
+	_player_text.text = "HP %d / %d" % [battle.player_hp, battle.player_max_hp]
 	var parts := PackedStringArray()
 	if battle.player_block > 0:
 		parts.append("ブロック %d" % battle.player_block)

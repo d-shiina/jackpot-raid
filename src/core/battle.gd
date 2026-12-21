@@ -6,6 +6,8 @@ extends RefCounted
 enum Outcome { ONGOING, WIN, LOSE }
 
 var rules: GameRules
+## 最大 HP（レリックで増減する。GameRules.player_max_hp × max_hp_percent / 100）。
+var player_max_hp: int
 var player_hp: int
 var player_block: int = 0
 var enemy_hp: int
@@ -17,10 +19,17 @@ var outcome: Outcome = Outcome.ONGOING
 var _intent_index: int = 0
 
 
-func _init(p_rules: GameRules) -> void:
+func _init(p_rules: GameRules, max_hp_percent: int = 100) -> void:
 	rules = p_rules
-	player_hp = rules.player_max_hp
+	player_max_hp = maxi(rules.player_max_hp * max_hp_percent / 100, 1)
+	player_hp = player_max_hp
 	enemy_hp = rules.enemy_max_hp
+
+
+## 最大 HP の割合を変える（戦闘中にレリックを得たとき）。今の HP は新しい最大値を超えないように切り詰める。
+func set_max_hp_percent(max_hp_percent: int) -> void:
+	player_max_hp = maxi(rules.player_max_hp * max_hp_percent / 100, 1)
+	player_hp = mini(player_hp, player_max_hp)
 
 
 ## 敵が次に取る行動。{ "kind": attack / guard, "value": 数値 }
@@ -39,7 +48,8 @@ func damage_percent() -> int:
 ## プレイヤーの1ターンを解決する。
 ## wins: LineJudge.evaluate の結果。grade_percent: 目押しの倍率（%）。line_bonus: 同時成立ボーナス（倍）。
 ## line_multipliers: ラインごとの倍率。bolt_count: 盤面に見えている雷の数（連鎖攻撃の威力）。
-func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int) -> Array[Dictionary]:
+## attack_percent: 攻撃倍率（%）。RUSH のランク倍率など。敵へのダメージだけに掛かる。
+func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int, attack_percent: int = 100) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
@@ -52,18 +62,18 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		var amount := base * mult * line_bonus * grade_percent / 100
 		match sym:
 			&"sword", &"seven", &"wild":
-				events.append(_hit_enemy(amount * damage_percent() / 100, sym, w.line))
+				events.append(_hit_enemy(amount * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 			&"bolt":
-				events.append(_hit_enemy(amount * maxi(bolt_count, 3) * damage_percent() / 100, sym, w.line))
+				events.append(_hit_enemy(amount * maxi(bolt_count, 3) * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 			&"skull":
-				events.append(_hit_enemy(amount * damage_percent() / 100, sym, w.line))
+				events.append(_hit_enemy(amount * damage_percent() / 100 * attack_percent / 100, sym, w.line))
 				events.append(_hit_player(rules.skull_self_damage, true))
 			&"shield":
 				player_block += amount
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
 			&"heart":
 				var before := player_hp
-				player_hp = mini(player_hp + amount, rules.player_max_hp)
+				player_hp = mini(player_hp + amount, player_max_hp)
 				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line})
 			&"gem":
 				var add := maxi(base * mult * line_bonus, 1)

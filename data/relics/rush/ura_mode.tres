@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RushRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/rush_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ura_mode"
+display_name = "裏モード"
+description = "設定1固定、攻撃倍率上昇"
+setting_fixed = 1
+attack_bonus_percent = 50
