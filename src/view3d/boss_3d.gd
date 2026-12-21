@@ -1,5 +1,8 @@
 class_name Boss3D
 extends Node3D
+
+## 攻撃・防御などの動きが終わり、待機の姿へ戻った。進行役はこれを待って次へ進む。
+signal action_finished
 ## 3D の敵（石の番人）。骨は使わず、切り分けた部品（胴体・両腕・光輪）を動かして待機・攻撃・防御・被弾を見せる。
 ## 見せ方だけで、戦闘の結果には関与しない。動きは実時間で進み、入力を待たせない。
 
@@ -82,6 +85,7 @@ func play_attack(kind: StringName = &"attack", impact: Callable = Callable()) ->
 	if body == null:
 		if impact.is_valid():
 			impact.call()
+		action_finished.emit.call_deferred()
 		return
 	var tw := _begin()
 	var heavy := kind == &"heavy"
@@ -120,6 +124,7 @@ func play_attack(kind: StringName = &"attack", impact: Callable = Callable()) ->
 ## 防御: 両腕を前で交差して固める。
 func play_guard() -> void:
 	if body == null:
+		action_finished.emit.call_deferred()
 		return
 	var tw := _begin()
 	tw.set_parallel(true)
@@ -201,3 +206,4 @@ func _begin() -> Tween:
 
 func _end() -> void:
 	_busy = false
+	action_finished.emit()

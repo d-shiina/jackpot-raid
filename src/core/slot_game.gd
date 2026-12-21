@@ -6,6 +6,20 @@ extends RefCounted
 ##
 ## 内部抽選と目押し: docs/SLOT_SPEC.md、RUSH: docs/RUSH_SYSTEM.md、予告・時間干渉: docs/FATE_SYSTEM.md。
 
+## 戦闘の進行状態。レバーを引けるのは PLAYER_READY だけ。
+## 表示側は「見せ終わった」ことを finish_player_presentation() / finish_enemy_turn() で知らせ、
+## それまで次の PLAYER_READY へは進まない（固定の秒数ではなく、演出の完了で進む）。
+## RUSH 中の回転は通常の残りスピンを使わない（rush_spin_available()）。RUSH フェーズが続く間は敵のターンへ移らない。
+enum Phase {
+	TURN_START, PLAYER_READY, SPINNING, REEL_STOPPING, RESULT_RESOLVING, PLAYER_ATTACK, RUSH,
+	ENEMY_PREPARING, ENEMY_ATTACK, ENEMY_RESOLVING, TURN_END, VICTORY, DEFEAT,
+}
+
+signal phase_changed(phase: Phase)
+## ターンが始まった（残りスピンが回復した）。
+signal turn_started(turn: int)
+## 残りスピンを使い切り（RUSH フェーズも終わり）、敵が行動した。events は Battle.resolve_enemy の結果（確定済み）。
+signal enemy_turn_resolved(events: Array)
 ## 互換用: ボーナスのフラグを持っているか（旧「大当たりフラグ」）。
 signal lottery_drawn(jackpot_flag: bool)
 ## ボーナスの内部抽選の結果。flag: 持っているフラグ（&"" なら無し）。new_flag: この回転で成立したか。
@@ -33,7 +47,9 @@ signal fate_reversal(info: Dictionary)
 signal divine_intervention(info: Dictionary)
 ## result: { wins, grade_percent, grade_name, line_bonus, player_events, enemy_events, jackpot,
 ##           bonus, bonus_grade, bonus_grade_name, reel_grades, spin_mode, attack_percent, rush_events, rush, enemy_acted,
-##           voided, omens, fate, assist, reversal, divine }
+##           voided, omens, fate, assist, reversal, divine, turn, spins_left, rush_spin }
+## 1 スピンごとに届く（名前は 1 ターン 1 スピンだった頃の名残）。敵の行動は enemy_turn_resolved で別に届くので、
+## enemy_events はいつも空、enemy_acted はいつも false（互換のため残す）。
 signal turn_resolved(result: Dictionary)
 signal battle_started
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
@@ -93,6 +109,14 @@ var jackpot_flag: bool:
 var force_jackpot: bool = false
 ## デバッグ・テスト用: 次のレバーオンで必ずこのボーナスを成立させる（フラグが無いときだけ）。
 var force_bonus: StringName = &""
+var phase: Phase = Phase.TURN_START
+## このターンの残りスピン（通常）。
+var spins_left: int = 0
+## 通常スピンを消費しない追加スピン。残っている間はこちらから先に使い、敵のターンへは移らない。
+var free_spins: int = 0
+## 真なら演出の完了を待たずに進める（表示のないテスト・シミュレーション用）。
+## 表示側は偽にして、finish_player_presentation() / finish_enemy_turn() で進める。
+var auto_advance: bool = true
 
 var _stopped: Dictionary = {}
 var _aims: Dictionary = {}
@@ -113,6 +137,8 @@ var _slowed: Dictionary = {}
 var _assist_spins_left: int = 0
 var _assist_next: Dictionary = {}
 var _reversal_left: int = 0
+## この回転が RUSH の回転（通常の残りスピンを使っていない）か。
+var _rush_spin: bool = false
 
 
 func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
@@ -166,14 +192,93 @@ func start_battle() -> void:
 	battle.player_max_hp += run_max_hp_bonus
 	battle.player_hp = battle.player_max_hp
 	_reversal_left = time_mods.reversal_charges
+	free_spins = 0
 	_prepare_next_spin()
 	battle_started.emit()
 	rush_changed.emit(rush.hud_snapshot())
+	_begin_turn()
 
 
-## レバーを引けるか（勝敗が付いたら引けない）。
+## レバーを引けるか。PLAYER_READY で、残りスピン・追加スピン・RUSH の回転のどれかがあるときだけ。
+## キーボード・マウスなど、どの入力経路もここを通す（Cabinet3D の lever_gate）。
 func can_play() -> bool:
-	return battle.outcome == Battle.Outcome.ONGOING
+	return phase == Phase.PLAYER_READY and _has_spin() and battle.outcome == Battle.Outcome.ONGOING
+
+
+## 次のレバーオンが RUSH の回転になるか（通常の残りスピンを使わない）。HUD 用。
+func rush_spin_available() -> bool:
+	return rush.is_active() and rush_phase.can_spin(0, true)
+
+
+## RUSH 中は RUSH フェーズの回転だけ。フェーズの上限に達したら（マルチプレイ）通常スピンが残っていても敵のターンへ移り、
+## RUSH は次のターンへ繰り越す。ソロは上限なし（RushRules.spins_per_phase_solo = 0）。
+func _has_spin() -> bool:
+	if rush.is_active():
+		return rush_spin_available()
+	return spins_left > 0 or free_spins > 0
+
+
+## 表示側: スピンの結果（当たりの演出・攻撃・RUSH の演出）を見せ終わった。
+func finish_player_presentation() -> void:
+	if phase != Phase.PLAYER_ATTACK:
+		return
+	if battle.outcome == Battle.Outcome.WIN:
+		_set_phase(Phase.VICTORY)
+	elif battle.outcome == Battle.Outcome.LOSE:
+		_set_phase(Phase.DEFEAT)
+	elif _has_spin():
+		_set_phase(Phase.PLAYER_READY)
+	else:
+		_start_enemy_turn()
+
+
+## 表示側: 敵の攻撃の動きが始まった / 攻撃が届いて被弾・防御を見せている。
+func begin_enemy_attack() -> void:
+	if phase == Phase.ENEMY_PREPARING:
+		_set_phase(Phase.ENEMY_ATTACK)
+
+
+func begin_enemy_resolving() -> void:
+	if phase == Phase.ENEMY_PREPARING or phase == Phase.ENEMY_ATTACK:
+		_set_phase(Phase.ENEMY_RESOLVING)
+
+
+## 表示側: 敵の行動（待機への復帰とカメラの戻りまで）を見せ終わった。二重に呼ばれても 1 回しか進まない。
+func finish_enemy_turn() -> void:
+	if phase != Phase.ENEMY_PREPARING and phase != Phase.ENEMY_ATTACK and phase != Phase.ENEMY_RESOLVING:
+		return
+	_set_phase(Phase.TURN_END)
+	if battle.outcome == Battle.Outcome.LOSE:
+		_set_phase(Phase.DEFEAT)
+	elif battle.outcome == Battle.Outcome.WIN:
+		_set_phase(Phase.VICTORY)
+	else:
+		_begin_turn()
+
+
+func _set_phase(p: Phase) -> void:
+	if phase == p:
+		return
+	phase = p
+	phase_changed.emit(p)
+
+
+func _begin_turn() -> void:
+	spins_left = rules.spins_per_turn
+	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
+	if rush.is_active():
+		rush_phase.begin([0])
+	_set_phase(Phase.TURN_START)
+	turn_started.emit(battle.turn)
+	_set_phase(Phase.PLAYER_READY)
+
+
+func _start_enemy_turn() -> void:
+	_set_phase(Phase.ENEMY_PREPARING)
+	var events := battle.resolve_enemy()
+	enemy_turn_resolved.emit(events)
+	if auto_advance:
+		finish_enemy_turn()
 
 
 ## いまの設定・RUSH 状態・補正での内部抽選の確率（ppm）。[役] の並び（BonusLotteryRules.roles）。
@@ -214,15 +319,15 @@ func add_time_relic(relic: TimeRelicData) -> void:
 
 
 ## リール改造を始める（戦闘の決着後だけ）。source: battle_reward / shop / smith / event / debug。
-## 操作は戻り値の ReelEditor で行い、commit_reel_edit で確定する。始められなければ null。
-func begin_reel_edit(source: StringName) -> ReelEditor:
-	var ed := ReelEditor.new(build_rules, rules, base_config)
+## 操作は戻り値の ReelBuildEditor で行い、commit_reel_edit で確定する。始められなければ null。
+func begin_reel_edit(source: StringName) -> ReelBuildEditor:
+	var ed := ReelBuildEditor.new(build_rules, rules, base_config)
 	var r := ed.begin(build, source, battle.outcome == Battle.Outcome.ONGOING)
 	return ed if r.ok else null
 
 
 ## 改造を確定し、配列を差し替える。{ ok, error, problems }
-func commit_reel_edit(ed: ReelEditor) -> Dictionary:
+func commit_reel_edit(ed: ReelBuildEditor) -> Dictionary:
 	if machine.state != SlotMachine.State.IDLE:
 		return {"ok": false, "error": "リールが回っている", "problems": PackedStringArray()}
 	var r := ed.commit()
@@ -240,6 +345,14 @@ func provide_slip(reel: int, _press_pos_mk: int, base_index: int) -> int:
 
 
 func _on_lever(_t: int, _lock: int) -> void:
+	# RUSH の回転 → 追加スピン → 通常の残りスピン の順に使う
+	_rush_spin = rush_spin_available()
+	if not _rush_spin:
+		if free_spins > 0:
+			free_spins -= 1
+		else:
+			spins_left = maxi(spins_left - 1, 0)
+	_set_phase(Phase.SPINNING)
 	_stopped.clear()
 	_aims.clear()
 	_stop_count = 0
@@ -304,6 +417,7 @@ func _on_reel_started(reel: int) -> void:
 
 
 func _on_stop_accepted(reel: int, info: Dictionary) -> void:
+	_set_phase(Phase.REEL_STOPPING)
 	var strip_len := machine.config.strips[reel].length()
 	_stopped[reel] = info.target_index
 	# 目押し判定: 滑り制御の前の押し位置と、止まった絵柄の中心の距離（1 コマ = 1000mk）
@@ -378,6 +492,7 @@ func _on_second_stop(reel: int) -> void:
 
 
 func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
+	_set_phase(Phase.RESULT_RESOLVING)
 	var config := machine.config
 	var indices := stop_indices
 	var wins := LineJudge.evaluate(config, rules, indices)
@@ -451,6 +566,9 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"assist": _slowed.duplicate(),
 		"reversal": reversal,
 		"divine": _divine,
+		"turn": battle.turn,
+		"spins_left": spins_left,
+		"rush_spin": _rush_spin,
 	}
 	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
 	var cell_info := _cell_effects(wins, indices)
@@ -465,12 +583,6 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 				run_max_hp_bonus += int(e.amount)
 		# 2〜8. RUSH の進行
 		result.rush_events = _advance_rush(wins, bonus, worst, result.player_events)
-		# 敵の行動: RUSH フェーズ中は止める。RUSH が終わった回転、またはフェーズの上限に達した回転のあとに動く。
-		if _enemy_should_act():
-			result.enemy_events = battle.resolve_enemy()
-			result.enemy_acted = true
-			if rush.is_active():
-				rush_phase.begin([0])   # 上限で区切ったぶんは次ターンの RUSH フェーズへ繰り越す
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
 	result["rush"] = rush.hud_snapshot()
@@ -479,7 +591,10 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	_prepare_next_spin()
 	if not reversal.is_empty():
 		fate_reversal.emit(reversal)
+	_set_phase(Phase.PLAYER_ATTACK)
 	turn_resolved.emit(result)
+	if auto_advance:
+		finish_player_presentation()
 
 
 ## 成立ラインごとのコマと効果。{ line_cells: [[instance_id ×3]], line_mods: [{power_percent, hits}], effects: {id: effect}, symbols: {id: 役} }
@@ -568,12 +683,6 @@ func _advance_rush(wins: Array[Dictionary], bonus: StringName, grade: int, playe
 			dealt += int(e.amount)
 	rush_phase.record_spin(0)
 	return rush.on_spin_end(symbols, dealt, rng.game, extra)
-
-
-func _enemy_should_act() -> bool:
-	if battle.outcome != Battle.Outcome.ONGOING:
-		return false
-	return not rush_phase.can_spin(0, rush.is_active())
 
 
 func _fire_announce(timing: StringName) -> void:

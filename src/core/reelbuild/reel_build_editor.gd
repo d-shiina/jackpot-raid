@@ -1,4 +1,4 @@
-class_name ReelEditor
+class_name ReelBuildEditor
 extends RefCounted
 ## リールの改造（追加・削除・変換・複製・強化・入れ替え・エンチャント）。下書きに対して操作し、確定（commit）で本体へ反映する。
 ## 戦闘中は始められない。報酬・ショップ・鍛冶屋・イベントなど出どころごとに回数の上限がある（ReelBuildRules）。

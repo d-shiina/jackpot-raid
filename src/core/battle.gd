@@ -13,7 +13,10 @@ var player_block: int = 0
 var enemy_hp: int
 var enemy_block: int = 0
 var gem_stacks: int = 0
-var turn: int = 0
+## いまのターン（1 始まり）。敵が行動し終えるたびに進む。
+var turn: int = 1
+## これまでに解決したスピンの数（通算）。
+var spin_count: int = 0
 ## 特殊絵柄の蓄電: { 役: 次の成立の威力 +% }。成立したら消える。
 var charge_percent: Dictionary = {}
 ## このターン、ブロックで防いだダメージの何 % を反撃するか（反射の盾など）。ターンの終わりに 0。
@@ -49,7 +52,7 @@ func damage_percent() -> int:
 	return 100 + gem_stacks * rules.gem_bonus_percent
 
 
-## プレイヤーの1ターンを解決する。
+## プレイヤーの 1 スピンを解決する（1 ターンに複数回。結果はすぐ反映し、ブロックは敵の行動まで積み上がる）。
 ## wins: LineJudge.evaluate の結果。grade_percent: 目押しの倍率（%）。line_bonus: 同時成立ボーナス（倍）。
 ## line_multipliers: ラインごとの倍率。bolt_count: 盤面に見えている雷の数（連鎖攻撃の威力）。
 ## attack_percent: 攻撃倍率（%）。RUSH のランク倍率など。敵へのダメージだけに掛かる。
@@ -58,7 +61,7 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
-	turn += 1
+	spin_count += 1
 	var used_charge := {}
 	for wi in wins.size():
 		var w: Dictionary = wins[wi]
@@ -180,7 +183,8 @@ func resolve_enemy() -> Array[Dictionary]:
 	# ブロックと反撃の準備はターンの終わりに消える
 	player_block = 0
 	reflect_percent = 0
-	_check_outcome(events)
+	if not _check_outcome(events):
+		turn += 1
 	return events
 
 

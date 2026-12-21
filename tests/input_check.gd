@@ -41,9 +41,25 @@ func _check(cond: bool, what: String) -> void:
 		_fail += 1
 
 
+func _wait_ready(game: SlotGame, limit: float = 12.0) -> void:
+	var waited := 0.0
+	while not game.can_play() and game.battle.outcome == Battle.Outcome.ONGOING and waited < limit:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+
+
 func _run(stage: SlotStage3D) -> void:
 	var m := stage.cabinet.machine
+	var game: SlotGame = get_child(0).game
 	await get_tree().create_timer(0.3).timeout
+	# 登場演出中はレバーを引けない。Enter で飛ばせる（飛ばす操作とレバーは別）
+	# ソフトウェア描画は最初のフレームに数秒かかり、起動時の登場演出が終わっていることがあるので、ここで流し直す
+	get_child(0)._play_intro()
+	await get_tree().process_frame
+	await _key(KEY_SPACE)
+	_check(m.state == SlotMachine.State.IDLE, "登場演出中の SPACE は破棄される")
+	await _key(KEY_ENTER)
+	_check(m.state == SlotMachine.State.IDLE and stage.battle_camera.is_player_view(), "Enter で登場演出を飛ばす（レバーは引かれない）")
 	await _key(KEY_SPACE)
 	_check(m.state != SlotMachine.State.IDLE, "SPACE でレバーオン")
 	await get_tree().create_timer(1.0).timeout
@@ -52,10 +68,7 @@ func _run(stage: SlotStage3D) -> void:
 	await _key(KEY_L)
 	await get_tree().create_timer(0.6).timeout
 	_check(m.state == SlotMachine.State.IDLE and m.stop_order() == [0, 1, 2], "J / K / L で停止")
-	# 敵の行動を映している間のクリックは、まず操作の構図へ戻すのに使われる（レバーは引かれない）
-	if not stage.battle_camera.is_player_view():
-		await _click(stage.cabinet.lever_world_position())
-		_check(stage.battle_camera.is_player_view() and m.state == SlotMachine.State.IDLE, "敵の行動中のクリックは操作の構図へ戻すだけ")
+	await _wait_ready(game)
 	await _click(stage.cabinet.lever_world_position())
 	_check(m.state != SlotMachine.State.IDLE, "レバーのクリックでレバーオン")
 	await get_tree().create_timer(1.0).timeout
@@ -72,14 +85,23 @@ func _run(stage: SlotStage3D) -> void:
 	Input.parse_input_event(ev)
 	await get_tree().process_frame
 	_check(m.state == SlotMachine.State.IDLE, "筐体の外のクリックでは動かない")
-	# 演出の再生中でも入力を待たせない: レバー直後（アニメーション中）に次の操作を受け付ける
+	# 3 回目のスピン。止めた直後の SPACE もレバーのクリックも、敵の行動が終わるまで通らない
+	await _wait_ready(game)
 	await _key(KEY_SPACE)
 	await get_tree().create_timer(1.0).timeout
 	await _key(KEY_J)
 	await _key(KEY_K)
 	await _key(KEY_L)
 	await _key(KEY_SPACE)
-	_check(m.state != SlotMachine.State.IDLE, "停止直後（停止アニメーション中）でも次のレバーオンが通る")
+	_check(m.state == SlotMachine.State.IDLE and game.spins_left == 0, "3 回使い切った直後の SPACE は破棄される")
+	await get_tree().create_timer(0.6).timeout
+	await _click(stage.cabinet.lever_world_position())
+	_check(m.state == SlotMachine.State.IDLE and not game.can_play(), "敵の行動中はレバーのクリックも通らない")
+	await _wait_ready(game)
+	await get_tree().create_timer(0.3).timeout
+	_check(m.state == SlotMachine.State.IDLE and game.battle.spin_count == 3, "ためておいた入力で次のターンが勝手に始まらない")
+	await _key(KEY_SPACE)
+	_check(m.state != SlotMachine.State.IDLE, "敵の行動が終わったあとの SPACE でレバーオン")
 	await _key(KEY_F1)
 	_check(true, "F1 でデバッグ表示（エラーなし）")
 	get_tree().quit(_fail)

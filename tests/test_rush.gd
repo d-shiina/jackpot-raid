@@ -328,7 +328,9 @@ func _game(seed_value: int, r: RushRules = null) -> SlotGame:
 func _spin(g: SlotGame, t: int, v: int = 0, aim: StringName = &"") -> Array:
 	var out: Array = [{}]
 	var cb := func(res: Dictionary) -> void: out[0] = res
+	var enemy := func(_ev: Array) -> void: out[0]["enemy_acted"] = true
 	g.turn_resolved.connect(cb)
+	g.enemy_turn_resolved.connect(enemy)
 	g.machine.lever_on(t)
 	t += 800000 + (v * 37123) % 400000
 	for reel in [0, 1, 2]:
@@ -339,6 +341,7 @@ func _spin(g: SlotGame, t: int, v: int = 0, aim: StringName = &"") -> Array:
 	t += 500000
 	g.machine.advance(t)
 	g.turn_resolved.disconnect(cb)
+	g.enemy_turn_resolved.disconnect(enemy)
 	return [out[0], t + 100000]
 
 
@@ -359,7 +362,8 @@ func _test_slot_game() -> void:
 		var res: Dictionary = out[0]
 		acted = acted or res.enemy_acted
 		mode_ok = mode_ok and res.spin_mode == RushState.Mode.RUSH and res.attack_percent == 200
-	_check(not acted and g.battle.player_hp == hp and g.battle.turn == 6, "RUSH 中は敵の通常行動が止まる")
+	_check(not acted and g.battle.player_hp == hp and g.battle.turn == 1 and g.spins_left == g.rules.spins_per_turn,
+		"RUSH 中は敵の通常行動が止まり、通常の残りスピンも減らない（ターン %d、残り %d）" % [g.battle.turn, g.spins_left])
 	_check(mode_ok and g.rush.state.chain == 6 and rushes.has(&"rush_spin_end"), "RUSH 回転として数え、シグナルで出来事を流す")
 	# 消化上限で区切ると、敵が動いて RUSH は次ターンへ繰り越す
 	var rc := _rules(10000)
@@ -380,7 +384,14 @@ func _test_slot_game() -> void:
 	g3.rush_phase.begin([0])
 	g3.rush.enter(0, &"debug")
 	var out3 := _spin(g3, t)
-	_check(not g3.rush.is_active() and out3[0].enemy_acted and out3[0].rush.active == false, "RUSH 終了の回転のあとは敵が行動する")
+	t = out3[1]
+	var after := [out3[0].get("enemy_acted", false)]
+	for i in g3.rules.spins_per_turn:
+		var o := _spin(g3, t)
+		t = o[1]
+		after.append(o[0].get("enemy_acted", false))
+	_check(not g3.rush.is_active() and out3[0].rush.active == false and after == [false, false, false, true],
+		"RUSH が終わったら残りの通常スピンを使い切ってから敵が行動する（%s）" % str(after))
 	# 戦闘の決着で RUSH を終える
 	var g4 := _game(3, _rules(10000))
 	g4.rush_phase.begin([0])

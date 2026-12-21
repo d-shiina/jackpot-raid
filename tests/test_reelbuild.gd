@@ -48,8 +48,8 @@ func _game(seed_value: int = 1) -> SlotGame:
 	return g
 
 
-func _editor(b: ReelBuild, kick: bool = false, source: StringName = &"debug") -> ReelEditor:
-	var ed := ReelEditor.new(_brules(kick), _rules(), _config())
+func _editor(b: ReelBuild, kick: bool = false, source: StringName = &"debug") -> ReelBuildEditor:
+	var ed := ReelBuildEditor.new(_brules(kick), _rules(), _config())
 	ed.begin(b, source, false)
 	return ed
 
@@ -163,7 +163,7 @@ func _test_commit_validation() -> void:
 	var b := ReelBuild.from_strips(_config().strips, cat)
 	var rules := _brules(true)
 	rules.bonus_editable = true
-	var ed := ReelEditor.new(rules, _rules(), _config())
+	var ed := ReelBuildEditor.new(rules, _rules(), _config())
 	ed.begin(b, &"debug", false)
 	var i := 0
 	while i < ed.draft.length(2):
