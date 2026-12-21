@@ -130,6 +130,8 @@ var _fresh: bool = true
 ## この回転の内部抽選の確率 { 役: ppm }。
 var _spin_ppm: Dictionary = {}
 var _divine: bool = false
+## この回転で予告・運命干渉を抽選するか（レバーオンでフラグなし、かつ告知前）。
+var _omen_ok: bool = true
 var _omens: Array[StringName] = []
 var _fate: Dictionary = {}
 ## この回転で減速したリール { リール: 速度% }。
@@ -390,7 +392,9 @@ func _on_lever(_t: int, _lock: int) -> void:
 	var lr := lottery.rules
 	if bonus_flag != &"" and not new_flag and announcer.announced and lr.aim_prompt_after_announce:
 		aim_prompt.emit({"symbol": bonus_flag, "reel_speed_percent": lr.aim_reel_speed_percent})
-	# 告知と予告（告知専用の乱数だけを使う）
+	# 告知と予告（告知専用の乱数だけを使う）。予告を抽選するかは、この回転の告知より前の状態で決める
+	# （この回転の確定告知で知らされたかどうかで抽選の有無を変えると、成立時だけ予告が減って期待度がずれる）
+	_omen_ok = _fresh and not announcer.announced
 	_plan = announcer.plan(bonus_flag, new_flag, rng.announce)
 	if _divine:
 		_plan.clear()   # 神域干渉は予告なしで突然起こる
@@ -484,7 +488,7 @@ func _on_second_stop(reel: int) -> void:
 		_fate = {"tier": forced, "symbol": bonus_flag if bonus_flag != &"" else rules.jackpot_symbol,
 			"cue": (omen.config.tier_cues.get(forced, [forced]) as Array)[0], "kind": &"fate", "debug": true}
 	else:
-		_fate = omen.plan_fate(bonus_flag, _fresh and not announcer.announced, syms, _spin_ppm, announcer.config.mode, rng.announce)
+		_fate = omen.plan_fate(bonus_flag, _omen_ok, syms, _spin_ppm, announcer.config.mode, rng.announce)
 	if not _fate.is_empty():
 		_fate["reel"] = remaining
 		_fate["assist_percent"] = machine.reel_speed_percent(remaining) * 100 / maxi(time_mods.base_speed_percent, 1)
@@ -707,7 +711,7 @@ func _plan_omens() -> void:
 		var list: Array = omen.config.tier_cues.get(forced, [forced])
 		cues.append({"timing": &"lever", "tier": forced, "cue": list[0], "kind": &"omen", "debug": true})
 	else:
-		cues = omen.plan_lever(bonus_flag, _fresh and not announcer.announced, _spin_ppm, mode, rng.announce)
+		cues = omen.plan_lever(bonus_flag, _omen_ok, _spin_ppm, mode, rng.announce)
 	for c in cues:
 		_omens.append(c.tier)
 		_plan.append(c)

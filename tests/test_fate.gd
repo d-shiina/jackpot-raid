@@ -132,7 +132,8 @@ func _test_fate_weights() -> void:
 	var wf := planner.fate_weights(&"seven", &"seven", ppm, &"normal")
 	var wn := planner.fate_weights(&"", &"seven", ppm, &"normal")
 	_check(wf[0] == 2500 and wf[1] == 1500, "運命干渉: 成立時の発生率はデータどおり")
-	_check(wn[0] < wf[0] and wn[1] < wn[0], "非成立時は低く、超スローは時間停止より低い（%s）" % str(wn))
+	# 非成立時のリーチはまれなので、非成立時の発生率は成立時より高くなることがある（リーチ自体が強い示唆。期待度は式で決まる）
+	_check(wn[0] > 0 and wn[1] < wn[0], "非成立時も出る。超スローは時間停止より出にくい（%s）" % str(wn))
 	# 期待度の式（R1・R0 込み）: P(成立|リーチ) を q として a q / (a q + b (1 - q)) が目標
 	var reach: PackedInt32Array = planner.config.reach_bp[&"seven"]
 	var p := 12500 / 1000000.0

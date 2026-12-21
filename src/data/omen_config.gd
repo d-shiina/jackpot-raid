@@ -51,10 +51,12 @@ const FATE_TIERS: Array[StringName] = [&"time_stop", &"super_slow"]
 }
 ## リーチの起こりやすさ（bp）。運命干渉の非成立時の発生率の計算に使う。{ 絵柄: [成立時, 非成立時] }
 ## プレイヤーの押し方で変わるので、tools/sim/omen_sim.gd の実測値で合わせる（目押しの腕前の想定は docs/FATE_SYSTEM.md）。
+## 2026-12-21 の実測（2 万回転 × 4 条件）: BAR 成立時 31〜43% / 非成立時 1.1〜1.2%、赤 7・虹 7 の非成立時のリーチはほぼ 0。
+## 赤 7・虹 7 は非成立でリーチがほとんど出ない（蹴飛ばし）ので、リーチそのものが強い示唆になり、運命干渉の期待度は目標より上がる（U-603）。
 @export var reach_bp: Dictionary = {
-	&"bar": PackedInt32Array([9000, 1500]),
-	&"seven": PackedInt32Array([9000, 500]),
-	&"rainbow_seven": PackedInt32Array([9000, 500]),
+	&"bar": PackedInt32Array([3500, 115]),
+	&"seven": PackedInt32Array([1500, 3]),
+	&"rainbow_seven": PackedInt32Array([2000, 3]),
 }
 
 
