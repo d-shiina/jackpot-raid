@@ -24,8 +24,8 @@ FxDirector3D ──▶ CameraRig3D / Backdrop3D / SparkBurst3D / DamageNumber / 
 
 | 場所 | 役割 |
 | --- | --- |
-| `src/core/` | ゲームロジック。`ReelModel`（リール1本）、`SlotMachine`（3リールの進行）、`RngService`（乱数） |
-| `src/data/` | データ定義（Resource）。`SymbolData` `SymbolSet` `ReelStrip` `Payline` `SlotConfig` `ReelFxConfig` |
+| `src/core/` | ゲームロジック。`ReelModel`（リール1本）、`SlotMachine`（3リールの進行）、`RngService`（乱数）、`SlotGame`（抽選〜戦闘の進行）、`ReelControl`（滑りの決定）、`LineJudge`（役判定）、`Battle`（戦闘） |
+| `src/data/` | データ定義（Resource）。`SymbolData` `SymbolSet` `ReelStrip` `Payline` `SlotConfig` `GameRules` `ReelFxConfig` |
 | `src/view/` | 表示。`SlotStage`（舞台一式）`SlotCabinet`（筐体）`ReelView` `StopButton` `Lever` `LineOverlay` `SymbolAtlas` |
 | `src/view3d/` | 3D 表示。`SlotStage3D`（舞台一式）`Cabinet3D`（筐体）`Reel3D`（円筒リール）`LineGlow3D`（ライン発光）`CameraRig3D`（カメラ演出）`Backdrop3D`（簡易背景） |
 | `src/fx/` | 演出。`FxDirector`（進行役）と独立した演出部品、`FxSettings`（autoload） |
@@ -53,6 +53,18 @@ FxDirector3D ──▶ CameraRig3D / Backdrop3D / SparkBurst3D / DamageNumber / 
 - 描画は毎フレーム `pos_mk_at(now)` を読んで描くだけ。60fps でも 240fps でも同じ速度で回る。
 
 `tests/test_logic.gd` が、同じ操作列を 7 通りの更新間隔で流して結果が一致することを確認している。
+
+## 1ターンの流れ
+
+```
+レバーオン ─▶ SlotGame が大当たりフラグを抽選（RngService.game）
+停止 ×3   ─▶ SlotMachine が slip_provider を呼ぶ ─▶ ReelControl.choose_slip（配列とフラグから毎回計算）
+全停止    ─▶ LineJudge.evaluate（成立ライン）＋ 目押し評価 ─▶ Battle.resolve_player ─▶ Battle.resolve_enemy
+          ─▶ turn_resolved(result) を発行 ─▶ 表示側（main_3d.gd / BattleHud / FxDirector3D）が見せる
+```
+
+状態は全停止の瞬間にロジック側で確定する。表示はその結果を後から見せるだけなので、演出中でも次のレバーを引ける。
+同じシード・同じ操作時刻なら戦闘の経過は完全に一致する（テストあり）。
 
 ## 3D の構成
 

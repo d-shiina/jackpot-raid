@@ -6,11 +6,12 @@
 
 ## 現在地
 
-- **Phase 1A（3D 筐体単体）実装済み。人間による操作感・見た目の確認待ち。** 確認が済むまで 1B に進まない。
-- 画面は 3D（`scenes/main_3d.tscn`）。最初に作った 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチに残してある（D-012）。
-- 美術は D-011（古代文明の神秘的な賭博場）。絵柄・背景・ディーラーなどの絵は `docs/ASSET_SPEC.md` の仕様で外部から受け取る。届くまでは仮素材。
-- 有効ラインは標準5本・データ定義（`data/paylines/`）。役の判定そのものは 1B。
-- 次は Phase 1B（内部抽選・滑り制御・目押し判定・ライン判定）。着手前に `docs/SLOT_SPEC.md` の「要相談」を解決する。
+- **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
+  人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
+- 見た目は「明るい屋外の遺跡」（D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
+  **筐体の 3D モデルは目標画像の品質に届いていない**（原因は `docs/PROGRESS.md`）。人間から「現時点では見た目の修正をしない」と指示あり。作り方を決めてから再開する。
+- 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
+- 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
 
 ## コマンド
 
@@ -21,6 +22,7 @@ $GODOT --path .                              # ゲーム起動（main_3d.tscn）
 $GODOT --path . res://scenes/fx_test_3d.tscn # 演出テストシーン
 $GODOT --headless --path . -s tests/test_logic.gd   # ロジックの自動テスト（必須・数秒）
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
+$GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 pip install bpy && python3 tools/blender/build_cabinet.py   # 筐体モデル（GLB）の再生成。その後 --import
 ```
@@ -35,7 +37,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 2. **演出は結果に影響しない。** 演出は `SlotMachine` のシグナルを聞くだけ。
    演出の追加・変更でロジックを書き換える必要が出たら設計が間違っている。
 3. **乱数は2系列。** ゲーム進行用（`RngService.game`）と演出用（`FxSettings.rng` / `RngService.fx`）を混ぜない。
-4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、
+4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）と `data/game_rules.tres`（GameRules）、
    見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。

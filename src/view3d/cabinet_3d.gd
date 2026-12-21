@@ -41,6 +41,10 @@ var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
 var forced_slip: int = -1
+## ゲーム進行側のリール制御。func(reel, press_pos_mk, base_index) -> int。未設定なら滑りなし。
+var game_slip: Callable
+## レバーを引いてよいかを返す関数（勝敗が付いたあとは引けない、など）。未設定なら常に可。
+var lever_gate: Callable
 var last_stop_info: Array[Dictionary] = [{}, {}, {}]
 ## リール窓の内側を照らす灯り。レバーオンで強まる。
 var interior_light: OmniLight3D
@@ -95,7 +99,8 @@ func now_usec() -> int:
 ## レバーオン。start_fx を指定すると、fx_duration 秒の始動演出のあとに回り出す。
 func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
 	var lock := int(fx_duration * 1000000.0) if start_fx != &"" else 0
-	var ok := machine.lever_on(now_usec(), lock)
+	var allowed: bool = not lever_gate.is_valid() or lever_gate.call()
+	var ok := allowed and machine.lever_on(now_usec(), lock)
 	_play_lever(ok)
 	lever_feedback.emit(ok)
 	if ok:
@@ -217,7 +222,7 @@ func _process(delta: float) -> void:
 		_button_mode[i] = mode
 		_update_button(i, delta)
 	# レバーの玉: 引ける時はゆっくり明滅
-	var ready := machine.can_lever(_logic_time)
+	var ready: bool = machine.can_lever(_logic_time) and (not lever_gate.is_valid() or lever_gate.call())
 	_knob_mat.set_shader_parameter("emission_energy", (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12)
 	_lever_arm.rotation.x = lerpf(LEVER_REST, LEVER_PULLED, _lever_travel)
 	# 内部の灯りと宝石
@@ -270,8 +275,12 @@ func _play_lever(accepted: bool) -> void:
 
 
 func _provide_slip(_reel: int, _press_pos_mk: int, _base_index: int) -> int:
-	# Phase 1B でここが内部抽選に基づくリール制御に置き換わる。
-	return forced_slip if forced_slip >= 0 else 0
+	# デバッグの強制指定が最優先。通常は SlotGame のリール制御（内部抽選に基づく）に任せる。
+	if forced_slip >= 0:
+		return forced_slip
+	if game_slip.is_valid():
+		return game_slip.call(_reel, _press_pos_mk, _base_index)
+	return 0
 
 
 func _build_reels() -> void:
