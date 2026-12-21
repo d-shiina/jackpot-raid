@@ -8,6 +8,7 @@ uniform sampler2D symbol_atlas : filter_linear_mipmap, repeat_disable;
 // R: 絵柄番号/255, G: 発光量, B: 減光量
 uniform sampler2D strip_tex : filter_nearest, repeat_disable;
 uniform int strip_len = 21;
+uniform int drum_len = 21;          // 円筒1周ぶんのコマ数（strip_len と違ってもよい）
 uniform ivec2 atlas_grid = ivec2(3, 3);
 
 uniform float pos = 0.0;            // いま正面（中段）にあるコマ位置
@@ -16,6 +17,7 @@ uniform float blur_strength = 0.45; // 0 で無効
 uniform float symbol_scale = 0.95;
 uniform float aspect = 2.0;         // リール幅 / コマの高さ
 uniform float edge_shadow = 0.85;
+uniform float shade_curve = 1.75;   // 円筒の陰影の強調（大きいほど上下が早く暗くなる）
 uniform vec3 paper_color = vec3(0.93, 0.88, 0.76);
 uniform sampler2D paper_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 paper_tex_mean = vec3(0.97, 0.885, 0.76);
@@ -49,11 +51,12 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 }
 
 void fragment() {
-	float n = float(strip_len);
-	float s = UV.y * n;
-	// 正面から見て何コマ下にあるか（-n/2 .. n/2）
-	float k = pos - s;
+	float n = float(drum_len);
+	// 正面から見て何コマ下にあるか（-n/2 .. n/2）。円筒の向きと UV から求める
+	float k = pos - UV.y * n;
 	k = mod(k + n * 0.5, n) - n * 0.5;
+	// 配列上の位置。正面のコマを基準に数えるので、円筒1周のコマ数が配列と違っても合う
+	float s = pos - k;
 
 	float smear = velocity * blur_strength / 60.0;
 	vec4 sym = vec4(0.0);
@@ -120,7 +123,7 @@ void fragment() {
 	// 円筒の陰影（正面から離れるほど暗く）と、帯の左右の縁
 	float angle = k * 6.2831853 / n;
 	// 実際の角度より強めに陰影を付けて、樽のような丸みを強調する
-	float shade = pow(max(cos(angle * 1.75), 0.0), 1.2);
+	float shade = pow(max(cos(angle * shade_curve), 0.0), 1.2);
 	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
 	float banded = 0.50 + 0.28 * smoothstep(0.24, 0.28, shade) + 0.22 * smoothstep(0.52, 0.56, shade);
 	shade = mix(shade, banded, 0.6);

@@ -8,7 +8,7 @@ extends Resource
 ## 窓に見えるコマ数（3 より少し大きくすると上下のコマが覗く）。
 @export_range(3.0, 4.0, 0.01) var visible_rows: float = 3.24
 ## 絵柄の表示倍率（コマの高さに対する比）。
-@export_range(0.5, 1.2, 0.01) var symbol_scale: float = 0.95
+@export_range(0.5, 1.2, 0.01) var symbol_scale: float = 1.06
 
 @export_group("陰影・バックライト")
 @export_range(0.0, 1.0, 0.01) var edge_shadow: float = 0.85

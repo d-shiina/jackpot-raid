@@ -5,7 +5,7 @@ extends Node3D
 
 ## カメラの定位置。プレイヤーが筐体の前に座った視点。
 @export var camera_position: Vector3 = Vector3(0.0, 2.05, 5.15)
-@export var camera_target: Vector3 = Vector3(0.0, 1.60, 0.0)
+@export var camera_target: Vector3 = Vector3(0.0, 1.72, 0.0)
 @export var camera_fov: float = 40.0
 ## 筐体の大きさ（ディーラーや背景との釣り合いをここで決める）。
 @export var cabinet_scale: float = 1.12
@@ -26,7 +26,7 @@ func _ready() -> void:
 	env.background_color = Color(0.47, 0.67, 0.89)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.80, 0.95)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.70
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
 	env.glow_intensity = 0.45
@@ -41,7 +41,7 @@ func _ready() -> void:
 	key_light = DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
 	key_light.light_color = Color(1.0, 0.93, 0.78)
-	key_light.light_energy = 0.78
+	key_light.light_energy = 0.66
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 14.0
 	add_child(key_light)

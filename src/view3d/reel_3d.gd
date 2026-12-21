@@ -16,6 +16,9 @@ var strip: ReelStrip
 var fx: ReelFxConfig
 var radius: float = 0.6
 var width: float = 0.3
+## 円筒1周ぶんのコマ数。0 なら配列のコマ数（1コマ = 360°/コマ数）。
+## 筐体に収まる小さな円筒にしたいとき、配列より少ない数にする（裏側は見えないので絵柄は正面基準で貼る）。
+var drum_koma: int = 0
 ## 演出による位置の上乗せ（コマ）。逆回転などが動かす。
 var visual_offset: float = 0.0
 var blur_scale: float = 1.0
@@ -69,7 +72,12 @@ func setup(p_strip: ReelStrip, symbol_set: SymbolSet, atlas: SymbolAtlas, p_fx: 
 
 ## 1コマあたりの回転角（ラジアン）。コマ数から毎回求める。
 func koma_angle() -> float:
-	return TAU / float(strip.length())
+	return TAU / float(drum_len())
+
+
+## 円筒1周ぶんのコマ数。
+func drum_len() -> int:
+	return drum_koma if drum_koma > 0 else strip.length()
 
 
 ## 配列が変わったとき（絵柄の追加・削除など）に呼ぶ。
@@ -82,7 +90,10 @@ func rebuild_strip() -> void:
 	_write_strip_image()
 	_mat.set_shader_parameter("strip_len", n)
 	# コマの高さ = 円周 / コマ数
-	_mat.set_shader_parameter("aspect", width / (TAU * radius / float(n)))
+	_mat.set_shader_parameter("drum_len", drum_len())
+	_mat.set_shader_parameter("aspect", width / (TAU * radius / float(drum_len())))
+	# 1コマあたりの陰影の付き方を、円筒の大きさによらず同じにする
+	_mat.set_shader_parameter("shade_curve", 1.75 * float(drum_len()) / float(n))
 
 
 func apply_fx_config() -> void:

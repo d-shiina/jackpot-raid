@@ -31,7 +31,7 @@ func play_camera_zoom() -> void:
 ## リールへゆっくり寄って戻る（ドリーイン）。
 func play_camera_dolly() -> void:
 	var rig: CameraRig3D = camera
-	rig.dolly_in(0.30 * intensity, 1.2 / speed, Vector3(0.0, Cabinet3D.REEL_Y, Cabinet3D.REEL_R))
+	rig.dolly_in(0.30 * intensity, 1.2 / speed, Vector3(0.0, cabinet.REEL_Y, cabinet.REEL_R))
 	_later(1.2 / speed + 0.8 * duration_scale, func() -> void: rig.reset_view(0.7 / speed))
 
 
@@ -62,7 +62,7 @@ func play_awaken() -> void:
 
 
 func _spawn_sparks() -> void:
-	SparkBurst3D.spawn(fx_layer, cabinet.global_position + Vector3(0.0, Cabinet3D.REEL_Y, 0.75), intensity, 0.9 * duration_scale)
+	SparkBurst3D.spawn(fx_layer, cabinet.global_position + Vector3(0.0, cabinet.REEL_Y, 0.75), intensity, 0.9 * duration_scale)
 
 
 func _spawn_damage(value: int) -> void:
@@ -81,7 +81,7 @@ func _start_freeze(duration: float) -> void:
 	backdrop.motes.speed_scale = 0.0
 	var tw := _tween()
 	tw.tween_method(backdrop.set_lanterns, 1.0, 0.03, minf(0.4, release * 0.3))
-	rig.dolly_in(0.0, release, Vector3(0.0, Cabinet3D.REEL_Y, Cabinet3D.REEL_R))
+	rig.dolly_in(0.0, release, Vector3(0.0, cabinet.REEL_Y, cabinet.REEL_R))
 	rig.set_dof(0.10, 2.8, release * 0.5)
 	var end := _tween()
 	end.tween_interval(release)

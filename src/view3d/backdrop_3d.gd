@@ -36,7 +36,7 @@ func _ready() -> void:
 	# 中景（手前の柱と蔦の額縁）
 	_mid_mat = _picture(MID_TEX, Vector2(21.3, 12.0), Vector3(0.0, 4.3, -6.5), true)
 	# ディーラー
-	_dealer_mat = _picture(DEALER_TEX, Vector2(4.4, 4.4), Vector3(0.0, 3.05, -1.9), true)
+	_dealer_mat = _picture(DEALER_TEX, Vector2(3.5, 3.5), Vector3(0.0, 2.32, -1.9), true)
 	if _dealer_mat:
 		dealer = get_child(get_child_count() - 1)
 		_dealer_base_y = dealer.position.y
@@ -136,39 +136,6 @@ func _build_ground() -> void:
 	_box(Vector3(1.6, 0.55, 0.5), Vector3(-3.3, 0.36, -2.6), stone)
 	_box(Vector3(0.9, 0.32, 0.5), Vector3(-2.0, 0.25, -2.9), stone)
 	_box(Vector3(2.0, 0.42, 0.5), Vector3(3.2, 0.30, -2.7), stone)
-	# 草むら（左右と奥）
-	var grass := MultiMeshInstance3D.new()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	var blade := ArrayMesh.new()
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.022, 0, 0), Vector3(0.022, 0, 0), Vector3(0.006, 0.26, 0.04)])
-	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
-	blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var gm := StandardMaterial3D.new()
-	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.vertex_color_use_as_albedo = true
-	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	blade.surface_set_material(0, gm)
-	mm.mesh = blade
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261221   # 見た目だけの固定配置（ゲーム進行の乱数とは無関係）
-	var count := 2600
-	mm.instance_count = count
-	for i in count:
-		var x := rng.randf_range(-5.2, 5.2)
-		var z := rng.randf_range(-3.4, 2.2)
-		# 筐体の前と足元は石畳を見せる
-		if absf(x) < 2.4 and z > -1.9:
-			x = signf(x if x != 0.0 else 1.0) * rng.randf_range(2.4, 5.6)
-		var t := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3)), Vector3(x, 0.10, z))
-		mm.set_instance_transform(i, t)
-		mm.set_instance_color(i, Color(0.86, 0.74, 0.30).lerp(Color(0.56, 0.66, 0.30), rng.randf()))
-	grass.multimesh = mm
-	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(grass)
 
 
 func _build_motes() -> void:

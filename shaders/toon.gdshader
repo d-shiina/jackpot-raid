@@ -15,6 +15,7 @@ uniform float rim = 0.0;
 uniform vec3 shade_tint = vec3(0.62, 0.80, 1.0);   // 影の色味（寒色）
 uniform float gloss = 0.0;                // くっきりした白いハイライトの強さ
 uniform float light_rim = 0.35;
+uniform float band_soft = 0.30;           // 明暗の境目の柔らかさ（0 でくっきり2階調）
 // 手描きの質感テクスチャ（任意）。物体の座標から3方向に貼るので UV 展開は不要。
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform float tex_mix = 0.0;              // 0 で使わない
@@ -79,7 +80,7 @@ void fragment() {
 	if (metal > 0.0) {
 		// 視線空間の法線の上下で3階調（簡易マットキャップ）＋細い光の筋
 		float up = NORMAL.y * 0.5 + 0.5;
-		float tone = 0.50 + 0.22 * step(0.36, up) + 0.16 * step(0.70, up);
+		float tone = 0.62 + 0.16 * smoothstep(0.30, 0.42, up) + 0.12 * smoothstep(0.64, 0.76, up);
 		float streak = step(0.80, up) * step(up, 0.87);
 		float under = step(up, 0.14);
 		vec3 m = base * tone;
@@ -102,7 +103,7 @@ void fragment() {
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	// 明暗の境目は細く、少しだけ柔らかく
-	float lit = smoothstep(-0.02, 0.05, ndl);
+	float lit = smoothstep(-band_soft, band_soft + 0.03, ndl);
 	// 距離による減衰と落ち影も2段に切る
 	float att = 0.55 * smoothstep(0.03, 0.07, ATTENUATION) + 0.45 * smoothstep(0.46, 0.54, ATTENUATION);
 	float bright = lit * att;

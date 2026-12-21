@@ -8,4 +8,4 @@ script = ExtResource("1")
 
 [node name="SlotStage" parent="." instance=ExtResource("2")]
 camera_position = Vector3(1.0, 2.05, 5.8)
-camera_target = Vector3(1.0, 1.60, 0)
+camera_target = Vector3(1.0, 1.72, 0)

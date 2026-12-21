@@ -14,18 +14,36 @@ signal lever_feedback(accepted: bool)
 signal stop_feedback(reel: int, accepted: bool)
 signal start_fx_requested(fx_name: StringName, duration: float)
 
-const MODEL := preload("res://assets/models/slot_cabinet.glb")
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
+const PAINTED := preload("res://shaders/painted.gdshader")
 
-# tools/blender/build_cabinet.py の寸法と合わせること
-const REEL_R := 0.86
-const REEL_W := 0.34
-const REEL_GAP := 0.05
-const REEL_Y := 1.12
-const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0 + 0.05
+## 筐体の種類ごとの配置。モデルを生成するスクリプト（tools/blender/）の寸法と合わせること。
+## drum_koma: リールの円筒1周ぶんのコマ数。0 なら配列のコマ数（本来の 360°/コマ数）。
+const LAYOUTS := {
+	&"stone": {
+		"model": "res://assets/models/slot_cabinet.glb",
+		"reel_r": 0.86, "reel_w": 0.34, "reel_gap": 0.05, "reel_y": 1.12, "win_margin": 0.05, "drum_koma": 0,
+	},
+	&"sky": {
+		"model": "res://assets/models/slot_cabinet_sky.glb", "painting": "res://assets/art/cabinet/sky_cabinet.png",
+		"reel_r": 0.445, "reel_w": 0.455, "reel_gap": 0.04, "reel_y": 0.9752, "win_margin": 0.0, "drum_koma": 12,
+	},
+}
+
+## 筐体の種類（LAYOUTS のキー）。add_child の前に決める。
+@export var style: StringName = &"stone"
+
+var REEL_R := 0.86
+var REEL_W := 0.34
+var REEL_GAP := 0.05
+var REEL_Y := 1.12
+var WIN_W := 1.17
+var _drum_koma := 0
 
 const TEAL := Color(0.35, 1.0, 0.82)
+## 輪郭線（裏面押し出し）。人間の指示で一旦無効（2026-12-21）。
+const OUTLINE_ENABLED := false
 const TEX_DIR := "res://assets/art/textures/"
 const BUTTON_LETTERS: Array[String] = ["J", "K", "L"]
 const GOLD := Color(1.0, 0.72, 0.25)
@@ -74,6 +92,13 @@ var _materials: Dictionary = {}
 
 
 func _ready() -> void:
+	var layout: Dictionary = LAYOUTS[style]
+	REEL_R = layout.reel_r
+	REEL_W = layout.reel_w
+	REEL_GAP = layout.reel_gap
+	REEL_Y = layout.reel_y
+	WIN_W = REEL_W * 3.0 + REEL_GAP * 2.0 + float(layout.win_margin)
+	_drum_koma = layout.drum_koma
 	machine = SlotMachine.new(config)
 	machine.slip_provider = _provide_slip
 	machine.reel_started.connect(func(reel: int) -> void: reel_views[reel].play_start_kick())
@@ -290,6 +315,7 @@ func _build_reels() -> void:
 		reel.name = "Reel_%d" % i
 		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, 0.0)
 		add_child(reel)
+		reel.drum_koma = _drum_koma
 		reel.setup(config.strips[i], symbol_set, atlas, fx_config, REEL_R, REEL_W)
 		reel_views.append(reel)
 
@@ -315,7 +341,7 @@ func _build_lines() -> void:
 
 
 func _build_model() -> void:
-	_model = MODEL.instantiate()
+	_model = (load(LAYOUTS[style].model) as PackedScene).instantiate()
 	_model.name = "Model"
 	add_child(_model)
 	_define_materials()
@@ -355,6 +381,8 @@ func _build_model() -> void:
 		label.rotation.x = -PI * 0.5
 		label.position = Vector3(0.0, 0.0562, 0.0)
 		_button_caps[i].add_child(label)
+	if parts.has("Moss"):
+		(parts["Moss"] as Node3D).visible = false   # 不自然な苔は撤去（人間の指示）
 	_lever_arm = parts["Lever_Arm"]
 	_lever_knob = parts["Lever_Knob"]
 	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0)
@@ -362,9 +390,9 @@ func _build_model() -> void:
 
 
 func _define_materials() -> void:
-	var stone := {"albedo": Color(0.80, 0.76, 0.66), "shade_strength": 0.40, "light_rim": 0.2}
-	var wood := {"albedo": Color(0.34, 0.20, 0.13), "grain": 0.8, "shade_strength": 0.42, "light_rim": 0.15}
-	var brass := {"albedo": Color(0.74, 0.60, 0.30), "metal": 1.0, "shade_strength": 0.40, "gloss": 0.25, "light_rim": 0.3}
+	var stone := {"albedo": Color(0.80, 0.76, 0.66), "shade_strength": 0.26, "light_rim": 0.1}
+	var wood := {"albedo": Color(0.34, 0.20, 0.13), "grain": 0.8, "shade_strength": 0.28, "light_rim": 0.1}
+	var brass := {"albedo": Color(0.74, 0.60, 0.30), "metal": 1.0, "shade_strength": 0.28, "gloss": 0.15, "light_rim": 0.15}
 	_with_texture(stone, "stone_mossy.png", 0.55, Color(0.80, 0.83, 0.86))
 	_with_texture(wood, "wood_walnut.png", 1.3, Color(0.62, 0.52, 0.50))
 	_with_texture(brass, "brass_engraved.png", 1.6, Color(0.80, 0.76, 0.66))
@@ -376,7 +404,12 @@ func _define_materials() -> void:
 	_materials["Cloth"] = _toon({"albedo": Color(0.50, 0.48, 0.64), "shade_strength": 0.35, "light_rim": 0.1}, 0.0038)
 	_materials["GemTeal"] = _toon({"albedo": Color(0.50, 0.86, 0.76), "emission": TEAL, "emission_energy": 0.3, "rim": 0.5, "rim_color": Color(0.9, 1.0, 0.97), "shade_strength": 0.3, "gloss": 0.9}, 0.0038)
 	_materials["GemRed"] = _toon({"albedo": Color(0.80, 0.30, 0.17), "mottle": 0.5, "emission": Color(1.0, 0.35, 0.15), "emission_energy": 0.2, "shade_strength": 0.38, "gloss": 0.8, "light_rim": 0.5}, 0.0042)
-	_materials["ButtonCap"] = _toon({"albedo": Color(0.56, 0.86, 0.78), "emission": TEAL, "emission_energy": 0.1, "rim": 0.35, "rim_color": Color(0.9, 1.0, 0.97), "shade_strength": 0.28, "gloss": 0.7}, 0.0038)
+	_materials["ButtonCap"] = _toon({"albedo": Color(0.56, 0.86, 0.78), "emission": TEAL, "emission_energy": 0.1, "rim": 0.35, "rim_color": Color(0.9, 1.0, 0.97), "shade_strength": 0.24, "gloss": 0.25}, 0.0038)
+	if LAYOUTS[style].has("painting"):
+		var painted := ShaderMaterial.new()
+		painted.shader = PAINTED
+		painted.set_shader_parameter("tex", load(LAYOUTS[style].painting))
+		_materials["Painted"] = painted
 	_materials["Inner"] = _toon({"albedo": Color(0.05, 0.05, 0.06), "shade_strength": 1.0, "light_rim": 0.0}, 0.0)
 
 
@@ -398,7 +431,7 @@ func _toon(params: Dictionary, outline: float) -> ShaderMaterial:
 	m.shader = TOON
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
-	if outline > 0.0:
+	if OUTLINE_ENABLED and outline > 0.0:
 		var o := ShaderMaterial.new()
 		o.shader = OUTLINE
 		o.set_shader_parameter("width", outline)
