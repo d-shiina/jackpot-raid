@@ -111,6 +111,7 @@ func refresh() -> void:
 		if _last_screen == RunState.Screen.BATTLE or _last_screen == -1 or screen == RunState.Screen.BATTLE:
 			_message.text = ""
 		_last_screen = screen
+		AudioManager.play({RunState.Screen.RUN_WON: &"run_won", RunState.Screen.RUN_LOST: &"run_lost"}.get(screen, &"ui_open"))
 	_clear(_body)
 	_clear(_footer)
 	_hotkeys.clear()
@@ -205,7 +206,7 @@ func _build_title() -> void:
 	_footer_button("はじめる", func() -> void:
 		_title_shown = false
 		_footer.alignment = BoxContainer.ALIGNMENT_END
-		AudioManager.play(&"aim_good", -4.0)
+		AudioManager.play(&"ui_select")
 		refresh())
 
 
@@ -239,7 +240,7 @@ func _choose_node(id: int) -> void:
 		_say(str(r.get("error", "そこへは進めません")), false)
 		return
 	_message.text = ""
-	AudioManager.play(&"aim_good", -4.0)
+	AudioManager.play(&"map_move")
 
 
 # ---- 報酬 ----
@@ -278,12 +279,14 @@ func _build_reward() -> void:
 
 
 func _take(index: int, choice: int) -> void:
+	var list: Array = run.rewards()
+	var kind: StringName = list[index].get("kind", &"") if index < list.size() else &""
 	var r: Dictionary = run.take_reward(index, choice)
 	_open_reward = -1
 	if not r.get("ok", false):
 		_say(str(r.get("error", "受け取れません")), false)
 	else:
-		AudioManager.play(&"aim_good", -4.0)
+		AudioManager.play({&"gold": &"gold_gain", &"relic": &"relic_gain"}.get(kind, &"ui_select"))
 	refresh()
 
 
@@ -315,7 +318,7 @@ func _buy(index: int) -> void:
 	if not r.get("ok", false):
 		_say(str(r.get("error", "買えません")), false)
 	else:
-		AudioManager.play(&"aim_good", -4.0)
+		AudioManager.play(&"shop_buy")
 		_say("購入しました。", true)
 	refresh()
 
@@ -339,7 +342,7 @@ func _rest(kind: StringName) -> void:
 		_say(str(r.get("error", "選べません")), false)
 		refresh()
 	else:
-		AudioManager.play(&"aim_good", -4.0)
+		AudioManager.play(&"rest_heal" if kind == &"heal" else &"ui_select")
 
 
 # ---- イベント ----
@@ -363,7 +366,7 @@ func _event(index: int) -> void:
 	if not r.get("ok", false):
 		_say(str(r.get("error", "選べません")), false)
 	else:
-		AudioManager.play(&"aim_good", -4.0)
+		AudioManager.play(&"ui_select")
 		_say(str(r.get("result_text", "")), true)
 	refresh()
 
@@ -440,7 +443,7 @@ func _apply_edit(op: StringName, reel: int, index: int) -> void:
 		target = {"reel": reel, "at": index + 1}
 	var r: Dictionary = run.apply_reel_edit(game, target)
 	if r.get("ok", false):
-		AudioManager.play(&"equip_upgrade")
+		AudioManager.play(&"reel_edit")
 		_say("リールを改造しました。", true)
 	else:
 		var text := str(r.get("error", "改造できません"))
@@ -472,7 +475,7 @@ func _say(text: String, good: bool) -> void:
 	_message.text = text
 	_message.add_theme_color_override("font_color", GOOD if good else BAD)
 	if not good:
-		AudioManager.play(&"button_empty")
+		AudioManager.play(&"ui_cancel")
 
 
 func _card(title: String, description: String, button_text: String, enabled: bool, on_press: Callable, hotkey: bool) -> PanelContainer:

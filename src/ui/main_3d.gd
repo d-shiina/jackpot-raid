@@ -157,7 +157,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：レバー　J / K / L：停止　Esc：メニュー"
+		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		layer.add_child(run_overlay)
@@ -187,7 +187,11 @@ func _process(_delta: float) -> void:
 ## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
 ## 引けないときの入力は捨てる（ためておかない）。長押しのキーリピートは筐体側で無視している。
 func _can_pull_lever() -> bool:
-	return game.can_play() and not _intro_playing and (run == null or _in_battle) and not pause_menu.visible
+	var ok := game.can_play() and not _intro_playing and (run == null or _in_battle) and not pause_menu.visible
+	if ok:
+		# Shift を押しながら引くと防御回転（ブロックを得るかわりに攻撃が弱まる。docs/RUN_SYSTEM.md 5 章）
+		game.set_guard_spin(Input.is_key_pressed(KEY_SHIFT))
+	return ok
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -413,6 +417,10 @@ func _begin_run_battle() -> void:
 func _finish_run_battle(won: bool) -> void:
 	if _run_seq and _run_seq.is_valid():
 		return
+	if won:
+		_show_notice("%s を撃破！" % game.battle.enemy_name, Color(1.0, 0.88, 0.45), 1.8)
+	else:
+		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
 	_run_seq = create_tween().set_ignore_time_scale(true)
 	_run_seq.tween_interval(1.0 if FxSettings.skip_long_fx else (2.2 if won else 1.8))
 	_run_seq.tween_callback(func() -> void:
@@ -665,10 +673,21 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 	var token := _enemy_token
 	var cam := stage.battle_camera
 	cam.go(BattleCameraController.State.ENEMY_ATTACK)
+	# 攻撃（多段は合計）。毒のダメージは攻撃の動きにしない
 	var attack: Dictionary = {}
+	var poison := 0
 	for e: Dictionary in events:
+		if e.type == &"enemy_action" and str(e.get("label", "")) != "":
+			# どの行動か（技の名前）を短く出す
+			_show_notice(str(e.label), Color(1.0, 0.62, 0.50), 1.3)
 		if e.type == &"damage_player":
-			attack = e
+			if e.get("source", &"") == &"poison":
+				poison += int(e.amount)
+			elif attack.is_empty():
+				attack = {"type": &"damage_player", "amount": int(e.amount), "blocked": int(e.get("blocked", 0))}
+			else:
+				attack.amount += int(e.amount)
+				attack.blocked += int(e.get("blocked", 0))
 	var impact := func() -> void:
 		if token != _enemy_token:
 			return
@@ -685,6 +704,8 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 				barrier.play(&"perfect")
 				AudioManager.play(&"glow")
 				AudioManager.play(&"perfect")
+		if poison > 0:
+			stage.flash.flash(Color(0.55, 0.35, 0.80), FxSettings.flash_amount(0.22), 0.4)
 		if _pending_sync:
 			_pending_sync = false
 			hud.sync(game.battle)

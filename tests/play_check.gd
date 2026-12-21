@@ -105,6 +105,7 @@ func _run(main: Node) -> void:
 	await _wait_ready(game)
 	await get_tree().create_timer(0.3).timeout
 	_check(saw_enemy_turn and enemy_acts[0] == 1, "3 回スピン後に敵が 1 回行動する")
+	print("     フェーズ %d　ターン %d　残り %d　スピン数 %d（敵ターン前 %d）　敵の行動 %d　RUSH %s　追加 %d" % [game.phase, b.turn, game.spins_left, b.spin_count, spins_before, enemy_acts[0], game.rush.is_active(), game.free_spins])
 	_check(b.spin_count == spins_before and main.stage.cabinet.machine.state == SlotMachine.State.IDLE, "敵の行動中に SPACE を連打・長押ししても次のスピンは始まらない")
 	_check(b.turn == 2 and game.spins_left == 3 and game.can_play(), "敵の行動が終わると次のターン（残り 3 回）")
 	await _shot("05_turn2")
