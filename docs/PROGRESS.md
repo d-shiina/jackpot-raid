@@ -83,3 +83,21 @@
 1. 試遊のフィードバックを反映（ルール・数値）
 2. 筐体モデルの作り方を決めて作り直す
 3. 大当たり演出、リール配列の設計、敵の種類
+
+## 2026-12-21 夜: 新しい筐体（Tripo Studio のモデル）
+
+- 人間が Tripo Studio で `sky_cabinet.png` から生成した GLB を受領（195 万ポリゴン・85MB・1 メッシュ）。
+  `tools/blender/lighten_glb.py` で約 12 万ポリゴン・テクスチャ 2048 に軽量化 → `assets/models/tripo/sky_cabinet_tripo.glb`。
+- `tools/blender/build_cabinet_tripo.py` がボタン 3 個とレバーを別オブジェクトで足して `assets/models/slot_cabinet_tripo.glb` を作る。
+  `Cabinet3D.LAYOUTS[&"tripo"]`（仮想ドラム 11 コマ）。**ゲームの既定はまだ石の筐体（`style = &"stone"`）。**
+- B 案（原画の正面投影、`slot_cabinet_sky.glb`）は比較用に残してあるが、Tripo 版のほうが良い。
+
+| 項目 | 状況 |
+| --- | --- |
+| Tripo 版の単体レンダリング（正面・斜め、リール・ボタン・レバー込み） | 画像で確認済み（`tests/model_view.tscn -- <出力先> tripo`） |
+| ロジックの自動テスト | 207 件通過（この変更のあとに再実行） |
+| 入力確認（石の筐体） | 7/7 通過（この変更のあとに再実行） |
+| 通し確認 play_check（石の筐体） | この変更のあとは未実行 |
+| Tripo 版でのゲーム画面・入力・クリック判定・演出の位置 | 未確認 |
+| 本体の部品分け（宝石・羽飾りを個別に光らせる） | 未着手（本体は 1 メッシュのまま。決まり 8 を満たしていない） |
+| 実 GPU での負荷（12 万ポリゴン） | 未確認 |

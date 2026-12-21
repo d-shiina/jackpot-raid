@@ -1,6 +1,6 @@
 extends Node3D
 ## 筐体モデル単体の確認: 無地の背景に置いて、正面と斜めから撮る。
-## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|<assets/models からの GLB パス>]
+## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|<assets/models からの GLB パス>]
 
 var _out := "/tmp/model"
 var _style: StringName = &"sky"

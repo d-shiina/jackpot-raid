@@ -29,6 +29,12 @@ const LAYOUTS := {
 		"model": "res://assets/models/slot_cabinet_sky.glb", "painting": "res://assets/art/cabinet/sky_cabinet.png",
 		"reel_r": 0.445, "reel_w": 0.455, "reel_gap": 0.04, "reel_y": 0.9752, "win_margin": 0.0, "drum_koma": 12,
 	},
+	# Tripo Studio で生成した筐体（人間から受領）＋ bpy で足したボタンとレバー。数値は build_cabinet_tripo.py の出力と合わせる。
+	&"tripo": {
+		"model": "res://assets/models/slot_cabinet_tripo.glb",
+		"reel_r": 0.4237, "reel_w": 0.442, "reel_gap": 0.03, "reel_y": 0.924, "win_margin": 0.0, "drum_koma": 11,
+		"label_y": 0.040, "label_z": 0.045,
+	},
 }
 
 ## 筐体の種類（LAYOUTS のキー）。add_child の前に決める。
@@ -379,7 +385,7 @@ func _build_model() -> void:
 		label.double_sided = false
 		label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 		label.rotation.x = -PI * 0.5
-		label.position = Vector3(0.0, 0.0562, 0.0)
+		label.position = Vector3(0.0, float(LAYOUTS[style].get("label_y", 0.0562)), float(LAYOUTS[style].get("label_z", 0.0)))
 		_button_caps[i].add_child(label)
 	if parts.has("Moss"):
 		(parts["Moss"] as Node3D).visible = false   # 不自然な苔は撤去（人間の指示）
