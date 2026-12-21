@@ -22,6 +22,12 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"glow": return _glow()
 		&"hit": return _hit()
 		&"bgm_placeholder": return _bgm()
+		&"win": return _chime([659.3, 784.0, 987.8], 0.07, 0.5)
+		&"win_big": return _chime([523.3, 659.3, 784.0, 1046.5, 1318.5], 0.07, 0.9)
+		&"perfect": return _chime([1568.0, 2093.0], 0.045, 0.35)
+		&"reach": return _reach()
+		&"jackpot": return _jackpot()
+		&"count": return _chime([1760.0], 0.0, 0.05)
 	return null
 
 
@@ -224,3 +230,39 @@ static func _bgm() -> AudioStreamWAV:
 			_add_sweep(b, start, minf(0.6, total - start), f, f, 0.16, 5.0)
 			_add_sweep(b, start, minf(0.3, total - start), f * 2.0, f * 2.0, 0.04, 9.0)
 	return _build(b, true)
+
+
+## 音を順に重ねる上昇音（当たりの効果音）。step 秒ずつずらして鳴らす。
+static func _chime(freqs: Array, step: float, length: float) -> AudioStreamWAV:
+	var b := _buf(length + step * freqs.size())
+	for i in freqs.size():
+		var f: float = freqs[i]
+		_add_sweep(b, step * i, length, f, f * 1.003, 0.5, 7.0)
+		_add_sweep(b, step * i, length * 0.5, f * 2.0, f * 2.0, 0.18, 14.0)
+	return _build(b)
+
+
+## テンパイ: じわじわ上がっていく音。
+static func _reach() -> AudioStreamWAV:
+	var b := _buf(1.2)
+	_add_sweep(b, 0.0, 1.2, 220.0, 660.0, 0.5, 0.6)
+	_add_sweep(b, 0.0, 1.2, 331.0, 990.0, 0.3, 0.6)
+	for i in 8:
+		_add_sweep(b, 0.15 * i, 0.08, 1320.0, 1320.0, 0.25, 30.0)
+	return _build(b)
+
+
+## 大当たりのファンファーレ（仮）。
+static func _jackpot() -> AudioStreamWAV:
+	var b := _buf(2.6)
+	_add_noise(b, 0.0, 0.25, 1.0, 14.0, 0.6, 77)
+	_add_sweep(b, 0.0, 0.5, 110.0, 40.0, 1.0, 6.0)
+	var notes := [523.3, 659.3, 784.0, 1046.5, 784.0, 1046.5, 1318.5, 1568.0]
+	for i in notes.size():
+		var f: float = notes[i]
+		var t := 0.12 + 0.11 * i
+		_add_sweep(b, t, 0.5, f, f, 0.45, 6.0)
+		_add_sweep(b, t, 0.3, f * 2.0, f * 2.0, 0.2, 10.0)
+	for f2: float in [1046.5, 1318.5, 1568.0, 2093.0]:
+		_add_sweep(b, 1.05, 1.5, f2, f2 * 1.004, 0.35, 2.2)
+	return _build(b)

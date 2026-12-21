@@ -23,6 +23,8 @@ const SOUND_BUS := {
 	&"glow": &"SFX",
 	&"hit": &"SFX",
 	&"freeze": &"Jackpot",
+	&"jackpot": &"Jackpot",
+	&"reach": &"Jackpot",
 }
 const EXTENSIONS := ["ogg", "wav", "mp3"]
 const POOL_SIZE := 16
