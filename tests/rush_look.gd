@@ -13,6 +13,7 @@ func _ready() -> void:
 		FxSettings.vfx_quality = int(args[1])
 	DirAccess.make_dir_recursive_absolute(_out)
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.run_enabled = false   # 1 戦だけの確認（ランの画面を出さない）
 	main.seed_value = 20261221
 	main.play_intro = false
 	add_child(main)

@@ -13,11 +13,15 @@
   **筐体・ボタン・レバーは人間が Tripo Studio で生成したモデル**（石の祠。`assets/models/slot_cabinet_shrine.glb`、`Cabinet3D.style = &"shrine"`、D-027）。
   本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
-- 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
+- **ランとして遊べる（2026-12-22）。** タイトル → マップ → 戦闘 → 報酬（レリック・リール改造）→ ショップ・休憩・出来事 → ボス、を 3 幕。
+  ロジックは `RunState`（`src/core/run/`、`docs/RUN_SYSTEM.md`）、画面は `RunOverlay`（`src/ui/run/`）、連戦の遷移は `main_3d.gd`。
+  敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
+  `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
+- 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、協力プレイ。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・突入と継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
   確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
-  予告・「狙え」（`announce_cue` / `aim_prompt` / `reel_aimed`）は表示側がこれからつなぐ。
+  予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
@@ -43,11 +47,14 @@ $GODOT --headless --path . -s tools/sim/lottery_sim.gd   # 内部抽選の 100 �
 GODOT=$GODOT sh tools/sim/run_rush_sim.sh 100000          # RUSH のバランス検証（4 並列で数十分）→ docs/reports/RUSH_SIM_REPORT.md
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
+$GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>   # ランの通し確認（タイトル〜連戦〜敗北〜新しいラン。要ディスプレイ、約 2 分）
+$GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
+python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
 $GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）
 $GODOT --headless --path . res://tests/sound_check.tscn   # 効果音の組み込み確認
 ```

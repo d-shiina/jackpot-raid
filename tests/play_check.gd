@@ -12,6 +12,7 @@ func _ready() -> void:
 		_out = args[0]
 	DirAccess.make_dir_recursive_absolute(_out)
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.run_enabled = false   # 1 戦だけの確認（ランの画面を出さない）
 	main.seed_value = 20261221
 	main.play_intro = false
 	add_child(main)
@@ -91,10 +92,13 @@ func _run(main: Node) -> void:
 			if not saw_enemy_turn:
 				saw_enemy_turn = true
 				await _shot("04_enemy_turn")
-			await _key(KEY_SPACE)
-			var echo := hold.duplicate() as InputEventKey
-			echo.echo = true
-			Input.parse_input_event(echo)
+			# 押すのは準備・攻撃の間だけ。決着の見せ終わり（RESOLVING）の最後のフレームで押すと、
+			# 入力が処理される前に次のターンが始まり、正しく受け付けられてしまう（テスト側の競合）
+			if game.phase != SlotGame.Phase.ENEMY_RESOLVING:
+				await _key(KEY_SPACE)
+				var echo := hold.duplicate() as InputEventKey
+				echo.echo = true
+				Input.parse_input_event(echo)
 		await get_tree().create_timer(0.1).timeout
 		if game.can_play():
 			break
@@ -104,6 +108,7 @@ func _run(main: Node) -> void:
 	await _wait_ready(game)
 	await get_tree().create_timer(0.3).timeout
 	_check(saw_enemy_turn and enemy_acts[0] == 1, "3 回スピン後に敵が 1 回行動する")
+	print("     フェーズ %d　ターン %d　残り %d　スピン数 %d（敵ターン前 %d）　敵の行動 %d　RUSH %s　追加 %d" % [game.phase, b.turn, game.spins_left, b.spin_count, spins_before, enemy_acts[0], game.rush.is_active(), game.free_spins])
 	_check(b.spin_count == spins_before and main.stage.cabinet.machine.state == SlotMachine.State.IDLE, "敵の行動中に SPACE を連打・長押ししても次のスピンは始まらない")
 	_check(b.turn == 2 and game.spins_left == 3 and game.can_play(), "敵の行動が終わると次のターン（残り 3 回）")
 	await _shot("05_turn2")

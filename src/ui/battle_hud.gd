@@ -5,6 +5,9 @@ extends Control
 
 signal restart_requested
 
+## ランの中の戦闘か。真なら、決着の表示（勝利・敗北とやり直し）は出さない（ランの画面が引き継ぐ）。
+var run_mode := false
+
 const PORTRAIT := "res://assets/art/portraits/player_01.png"
 const ICONS := "res://assets/art/symbols/%s.png"
 ## 文字の色（明るい象牙色）と、その縁取り。パネルは暗い石板に金の縁。
@@ -14,6 +17,8 @@ const SLATE := Color(0.07, 0.10, 0.12, 0.80)
 const GOLD := Color(0.86, 0.70, 0.36)
 const ATTACK_COLOR := Color(0.86, 0.30, 0.24)
 const GUARD_COLOR := Color(0.30, 0.52, 0.86)
+const CHARGE_COLOR := Color(0.88, 0.62, 0.22)
+const POISON_COLOR := Color(0.52, 0.36, 0.72)
 ## 戦闘ログの幅と、残しておくターン数。
 const LOG_WIDTH := 400.0
 const LOG_KEEP := 3
@@ -195,20 +200,32 @@ func _ready() -> void:
 ## hold_player が真なら、プレイヤー側（HP・状態）の表示は更新しない（敵の攻撃が届く瞬間まで待たせるとき）。
 func sync(battle: Battle, hold_player: bool = false) -> void:
 	var r := battle.rules
-	_enemy_name.text = r.enemy_name
-	_enemy_bar.max_value = r.enemy_max_hp
+	_enemy_name.text = battle.enemy_name
+	if battle.enemy_strength_percent > 0:
+		_enemy_name.text += "　攻撃 +%d%%" % battle.enemy_strength_percent
+	_enemy_bar.max_value = battle.enemy_max_hp
 	if not _enemy_bar.has_meta("init"):
 		_init_bar(_enemy_bar, battle.enemy_hp)
 	_tween_bar(_enemy_bar, battle.enemy_hp)
-	_enemy_text.text = "%d / %d" % [battle.enemy_hp, r.enemy_max_hp]
+	_enemy_text.text = "%d / %d" % [battle.enemy_hp, battle.enemy_max_hp]
 	var intent := battle.enemy_intent()
 	(_enemy_block.get_parent() as Control).visible = battle.enemy_block > 0
 	_enemy_block.text = "ブロック %d" % battle.enemy_block
 	_intent_pill.visible = battle.outcome == Battle.Outcome.ONGOING
+	# 次の行動の予告と、いまのブロックを引いたあとに受ける見込み
+	var incoming: Dictionary = battle.preview_incoming()
+	var take := ""
+	if int(incoming.blocked) > 0 or int(incoming.get("poison", 0)) > 0:
+		take = "　受ける見込み %d" % int(incoming.damage) if int(incoming.damage) > 0 else "　防ぎ切れる"
 	match intent.kind:
-		&"attack": _set_intent(&"sword", "次は攻撃　%d" % intent.value, ATTACK_COLOR)
-		&"guard": _set_intent(&"shield", "次は守り　+%d" % intent.value, GUARD_COLOR)
-		_: _intent_pill.visible = false
+		&"attack": _set_intent(&"sword", "次は%s　%d%s" % [intent.label, intent.damage, take], ATTACK_COLOR)
+		&"multi_attack": _set_intent(&"sword", "次は%s　%d × %d 回%s" % [intent.label, intent.damage, intent.hits, take], ATTACK_COLOR)
+		&"charge": _set_intent(&"bolt", "力をためている　次は%s" % (intent.next_label if intent.next_label != "" else "大技"), CHARGE_COLOR)
+		&"guard": _set_intent(&"shield", "次は%s　+%d" % [intent.label, intent.value], GUARD_COLOR)
+		&"buff": _set_intent(&"gem", "次は%s　攻撃 +%d%%" % [intent.label, intent.value], CHARGE_COLOR)
+		&"poison": _set_intent(&"skull", "次は%s　毒 %d" % [intent.label, intent.value], POISON_COLOR)
+		&"jam": _set_intent(&"skull", "次は%s　回転 −%d" % [intent.label, intent.value], POISON_COLOR)
+		_: _set_intent(&"blank", "次は%s" % intent.label, GUARD_COLOR)
 	if hold_player:
 		return
 	_player_bar.max_value = battle.player_max_hp
@@ -219,8 +236,12 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 	_block_pill.visible = battle.player_block > 0
 	_block_text.text = "%d" % battle.player_block
 	_status.text = "攻撃力 ×%.2f" % (battle.damage_percent() / 100.0)
+	if battle.player_poison > 0:
+		_status.text += "　毒 %d" % battle.player_poison
+	if battle.spin_penalty > 0:
+		_status.text += "　次の回転 −%d" % battle.spin_penalty
 	match battle.outcome:
-		Battle.Outcome.WIN: _show_over("勝利", "%d ターンで %s を倒した" % [battle.turn, r.enemy_name])
+		Battle.Outcome.WIN: _show_over("勝利", "%d ターンで %s を倒した" % [battle.turn, battle.enemy_name])
 		Battle.Outcome.LOSE: _show_over("敗北", "%d ターン目に力尽きた" % battle.turn)
 		_: _over.visible = false
 
@@ -262,12 +283,8 @@ func show_result(result: Dictionary, turn: int) -> void:
 			lines.append("　".join(detail))
 	if result.jackpot:
 		lines.insert(0, "★ 大当たり ★")
-	for e: Dictionary in result.get("enemy_events", []):
-		match e.type:
-			&"damage_player":
-				lines.append("敵の攻撃：%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.blocked > 0 else ""])
-			&"enemy_block":
-				lines.append("敵は守りを固めた")
+	if result.get("guard_spin", false):
+		lines.insert(0, "防御回転")
 	var spin: int = result.get("spins_left", -1)
 	_add_log_entry("ターン %d" % turn if spin < 0 else "ターン %d　残り %d 回" % [turn, spin], lines)
 
@@ -277,10 +294,23 @@ func log_enemy(events: Array) -> void:
 	var lines := PackedStringArray()
 	for e: Dictionary in events:
 		match e.type:
+			&"enemy_action":
+				lines.insert(0, str(e.get("label", "")))
 			&"damage_player":
-				lines.append("敵の攻撃：%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.blocked > 0 else ""])
+				if e.get("source", &"") == &"poison":
+					lines.append("毒：%d ダメージ" % e.amount)
+				else:
+					lines.append("%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.get("blocked", 0) > 0 else ""])
 			&"enemy_block":
 				lines.append("敵は守りを固めた")
+			&"enemy_buff":
+				lines.append("敵の攻撃力 +%d%%" % int(e.get("percent", 0)))
+			&"poisoned":
+				lines.append("毒を受けた（%d）" % int(e.get("amount", 0)))
+			&"jammed":
+				lines.append("次のターンの回転 −%d" % int(e.get("amount", 0)))
+			&"enemy_charge":
+				lines.append("力をためている…　次は%s" % str(e.get("next_label", "大技")))
 	if not lines.is_empty():
 		_add_log_entry("敵のターン", lines)
 
@@ -367,6 +397,9 @@ func show_grade(at: Vector2, grade: String) -> void:
 
 
 func _show_over(title: String, sub: String) -> void:
+	if run_mode:
+		_over.visible = false
+		return
 	_over_title.text = title
 	_over_sub.text = sub
 	_over.visible = true

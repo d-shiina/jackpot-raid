@@ -15,6 +15,12 @@ const ANNOUNCE := preload("res://data/announce_config.tres")
 @export var seed_value: int = 0
 ## 戦闘開始の登場演出を見せるか（入力の自動テストでは切る）。
 @export var play_intro: bool = true
+## ラン（マップ → 戦闘 → 報酬 …）として遊ぶか。偽なら従来どおり 1 戦だけ（入力・進行の自動テスト用）。
+@export var run_enabled: bool = true
+## 起動直後にタイトルを出すか。
+@export var show_title: bool = true
+## ランの途中経過の保存先（戦闘の外で自動保存。空なら保存しない）。
+@export var save_path: String = "user://run_save.dat"
 
 var game: SlotGame
 var rng: RngService
@@ -28,6 +34,15 @@ var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
 var rush_world: RushWorldFx
+## ランの進行（ロジック側。docs/RUN_SYSTEM.md）と、その画面。
+var run: RunState
+var run_overlay: RunOverlay
+var pause_menu: PauseMenu
+## ランの中で戦闘の最中か（マップや報酬の画面ではレバーを引けない）。
+var _in_battle := false
+## 真の間はセーブを書かない（タイトルで「つづきから」を選べる間、前のセーブを守る）。
+var _save_hold := false
+var _run_seq: Tween
 var _demo_stage := 0
 var _demo_pattern := 0
 var _demo_wind := false
@@ -42,6 +57,9 @@ var _enemy_token := 0
 
 var _debug: DebugPanel
 var _flag_label: Label
+var _notice: Label
+var _relic_line: Label
+var _notice_tween: Tween
 
 
 func _ready() -> void:
@@ -53,9 +71,15 @@ func _ready() -> void:
 	game.debug_enabled = OS.is_debug_build()   # 予告・時間干渉のデバッグ指定（本番ビルドでは無効）
 	stage.cabinet.lever_gate = _can_pull_lever
 	game.turn_resolved.connect(_on_turn_resolved)
+	AudioManager.set_bgm.call_deferred(&"bgm_battle", 1.5)
 	game.enemy_turn_resolved.connect(_on_enemy_turn_resolved)
 	game.phase_changed.connect(_on_phase_changed)
 	game.reel_graded.connect(_on_reel_graded)
+	game.announce_cue.connect(_on_announce_cue)
+	game.aim_prompt.connect(_on_aim_prompt)
+	game.fate_intervention.connect(func(_info: Dictionary) -> void: fate.begin_intervention())
+	game.divine_intervention.connect(func(_info: Dictionary) -> void: fate.play_divine())
+	game.fate_reversal.connect(_on_fate_reversal)
 	game.rush_event.connect(func(e: Dictionary) -> void: rush_fx.on_event(e))
 	game.rush_changed.connect(func(snap: Dictionary) -> void:
 		rush_fx.on_changed(snap)
@@ -123,8 +147,39 @@ func _ready() -> void:
 	layer.add_child(reel_editor)
 	reel_editor.confirmed.connect(_on_reels_edited)
 	reel_editor.cancelled.connect(func() -> void: stage.cabinet.input_enabled = true)
+	game.reel_build_changed.connect(_on_reel_build_changed)
+	PauseMenu.load_settings()
+	var top := CanvasLayer.new()
+	top.layer = 20
+	add_child(top)
+	pause_menu = PauseMenu.new()
+	pause_menu.show_new_run = run_enabled
+	top.add_child(pause_menu)
+	pause_menu.closed.connect(func() -> void:
+		stage.cabinet.input_enabled = true
+		if run_overlay:
+			run_overlay.input_blocked = false)
+	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
-	if play_intro:
+	if run_enabled:
+		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　Esc：メニュー"
+		hud.run_mode = true
+		run_overlay = RunOverlay.new()
+		layer.add_child(run_overlay)
+		run_overlay.new_run_requested.connect(_new_run)
+		run_overlay.continue_requested.connect(_load_run)
+		run = RunState.new()
+		run.changed.connect(_on_run_changed)
+		var saved := _read_save()
+		run.start(seed_value, game)
+		run_overlay.bind(run, game)
+		if show_title:
+			run_overlay.show_title(not saved.is_empty())
+			if not saved.is_empty():
+				# 「はじめから」を選ぶまで、前のセーブを上書きしない
+				_save_hold = true
+		_update_turn_ui()
+	elif play_intro:
 		_play_intro()
 
 
@@ -142,7 +197,11 @@ func _process(_delta: float) -> void:
 ## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
 ## 引けないときの入力は捨てる（ためておかない）。長押しのキーリピートは筐体側で無視している。
 func _can_pull_lever() -> bool:
-	return game.can_play() and not _intro_playing
+	var ok := game.can_play() and not _intro_playing and (run == null or _in_battle) and not pause_menu.visible
+	if ok:
+		# Shift を押しながら引くと防御回転（ブロックを得るかわりに攻撃が弱まる。docs/RUN_SYSTEM.md 5 章）
+		game.set_guard_spin(Input.is_key_pressed(KEY_SHIFT))
+	return ok
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -150,13 +209,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		_debug.visible = not _debug.visible
 		_flag_label.visible = _debug.visible
 	elif event.is_action_pressed(&"toggle_fx_test"):
-		AudioManager.stop_loop(&"reel_loop")
+		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_R:
+		if event.physical_keycode == KEY_R and run != null:
+			# ランの途中でのやり直しは、デバッグ表示中だけ（うっかり押してランを失わないように）
+			if _debug.visible:
+				_new_run()
+		elif event.physical_keycode == KEY_R:
 			_restart()
-		elif event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_ESCAPE:
+		elif _intro_playing and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_ESCAPE):
 			_skip_intro()
+		elif event.physical_keycode == KEY_ESCAPE:
+			# 設定とメニュー。リールが回っている間は開かない（目押しを邪魔しない）
+			if stage.cabinet.machine.state == SlotMachine.State.IDLE and not reel_editor.visible:
+				stage.cabinet.input_enabled = false
+				if run_overlay:
+					run_overlay.input_blocked = true
+				pause_menu.open()
 		elif event.physical_keycode == KEY_F3:
 			game.force_jackpot = true
 		elif _debug.visible:
@@ -306,8 +376,169 @@ func _update_turn_ui() -> void:
 	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
 
 
-func _on_phase_changed(_phase: SlotGame.Phase) -> void:
+func _on_phase_changed(phase: SlotGame.Phase) -> void:
 	_update_turn_ui()
+	if run != null and _in_battle and (phase == SlotGame.Phase.VICTORY or phase == SlotGame.Phase.DEFEAT):
+		_finish_run_battle(phase == SlotGame.Phase.VICTORY)
+
+
+## ---- ラン（マップ → 戦闘 → 報酬 → …）----
+
+## セーブを読む。無い・壊れている・版が違うなら {}。
+func _read_save() -> Dictionary:
+	if save_path == "" or not FileAccess.file_exists(save_path):
+		return {}
+	var f := FileAccess.open(save_path, FileAccess.READ)
+	if f == null:
+		return {}
+	var v: Variant = f.get_var()
+	if not (v is Dictionary) or int((v as Dictionary).get("version", 0)) != 1 or not (v as Dictionary).has("map"):
+		return {}
+	return v
+
+
+## ランの途中経過を保存する（戦闘の外だけ。戦闘中に閉じたら、その戦闘の前から）。ランが終わったら消す。
+func _save_run() -> void:
+	if save_path == "" or _save_hold or run == null or _in_battle:
+		return
+	if run.screen == RunState.Screen.RUN_WON or run.screen == RunState.Screen.RUN_LOST:
+		if FileAccess.file_exists(save_path):
+			DirAccess.remove_absolute(save_path)
+		return
+	if run.screen == RunState.Screen.BATTLE:
+		return
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f != null:
+		f.store_var(run.to_dict())
+
+
+## つづきから: セーブからランを戻す。戻せたら true。
+func _load_run() -> bool:
+	var d := _read_save()
+	_save_hold = false
+	if d.is_empty() or stage.cabinet.machine.state != SlotMachine.State.IDLE:
+		return false
+	var loaded := RunState.from_dict(d, game)
+	if loaded == null:
+		return false
+	run.changed.disconnect(_on_run_changed)
+	run = loaded
+	run.changed.connect(_on_run_changed)
+	_in_battle = false
+	run_overlay.bind(run, game)
+	_on_run_changed()
+	return true
+
+
+func _on_run_changed() -> void:
+	_save_run()
+	# ランの画面が出ている間は、戦闘の HUD を隠す（重なって読みにくくなるため）
+	hud.visible = run.screen == RunState.Screen.BATTLE
+	if run.screen == RunState.Screen.BATTLE and not _in_battle:
+		_begin_run_battle()
+
+
+## マップで戦闘のマスを選んだ。敵を差し替えて戦闘を始める（HP・レリックは RunState が渡す）。
+func _begin_run_battle() -> void:
+	_in_battle = true
+	_enemy_token += 1
+	if _seq:
+		_seq.kill()
+		_seq = null
+	if _run_seq:
+		_run_seq.kill()
+		_run_seq = null
+	_pending_sync = false
+	fate.reset()
+	time_director.reset()
+	rush_fx.reset()
+	run.begin_battle(game)
+	AudioManager.set_bgm(&"bgm_battle", 1.0)
+	var enemy: EnemyData = run.current_enemy()
+	if enemy != null:
+		stage.boss.set_look(enemy.tint, enemy.scale, enemy.glow)
+	stage.boss.reset_pose()
+	hud.clear_log()
+	stage.cabinet.line_overlay.clear()
+	for v in stage.cabinet.reel_views:
+		v.clear_highlights()
+	hud.sync(game.battle)
+	_refresh_relic_line()
+	if play_intro:
+		_play_intro()
+	else:
+		stage.battle_camera.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
+	_update_turn_ui()
+
+
+## 戦闘中に、持っているレリックの名前を左下に小さく出す（効果の説明はマップなどの画面で読める）。
+func _refresh_relic_line() -> void:
+	if _relic_line == null:
+		_relic_line = Label.new()
+		_relic_line.add_theme_font_size_override("font_size", 18)
+		_relic_line.add_theme_color_override("font_color", Color(0.99, 0.88, 0.56))
+		_relic_line.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.04, 0.9))
+		_relic_line.add_theme_constant_override("outline_size", 5)
+		_relic_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_relic_line.position = Vector2(30, -282)
+		_relic_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.add_child(_relic_line)
+	var names := PackedStringArray()
+	for rl: Dictionary in run.relics():
+		names.append(str(rl.get("label", "")))
+	_relic_line.text = "" if names.is_empty() else "レリック：" + "・".join(names)
+
+
+## 戦闘の決着を見せ終わった。少し余韻を置いてから、結果を RunState へ渡す（報酬か、ランの終わりの画面になる）。
+func _finish_run_battle(won: bool) -> void:
+	if _run_seq and _run_seq.is_valid():
+		return
+	if won:
+		_show_notice("%s を撃破！" % game.battle.enemy_name, Color(1.0, 0.88, 0.45), 1.8)
+	else:
+		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
+	_run_seq = create_tween().set_ignore_time_scale(true)
+	_run_seq.tween_interval(1.0 if FxSettings.skip_long_fx else (2.2 if won else 1.8))
+	_run_seq.tween_callback(func() -> void:
+		_in_battle = false
+		fate.reset()
+		time_director.reset()
+		run.finish_battle(game)
+		_update_turn_ui())
+
+
+## 新しいランを最初から。
+func _new_run() -> void:
+	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
+		return
+	_in_battle = false
+	_save_hold = false
+	if _run_seq:
+		_run_seq.kill()
+		_run_seq = null
+	_restart()
+	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
+	run.start(0, game)
+
+
+## リール構成が変わった（改造の確定・ラン開始）。リールの石板を作り直し、強化・エンチャントの光を付け直す。
+func _on_reel_build_changed(build: ReelBuild) -> void:
+	var cab := stage.cabinet
+	if cab.reel_views.is_empty():
+		return
+	cab.config = cab.machine.config
+	var elements := {&"fire": Color(1.0, 0.5, 0.25), &"ice": Color(0.55, 0.85, 1.0), &"thunder": Color(1.0, 0.9, 0.4),
+		&"blood": Color(0.95, 0.25, 0.3), &"light": Color(1.0, 0.95, 0.75), &"time": Color(0.7, 0.6, 1.0)}
+	for r in mini(cab.reel_views.size(), build.reel_count()):
+		var view := cab.reel_views[r]
+		view.strip = cab.config.strips[r]
+		view.rebuild_strip()
+		view.clear_highlights()
+		for i in build.length(r):
+			var v := build.cell_visual(r, i)
+			var lv: int = int(v.upgrade_level) + (1 if v.enchantment_id != &"" else 0)
+			if lv > 0:
+				view.set_symbol_upgrade(i, lv, elements.get(v.element, Color(0.55, 0.9, 1.0)))
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
@@ -343,6 +574,7 @@ func _restart() -> void:
 		v.clear_highlights()
 	hud.sync(game.battle)
 	_update_turn_ui()
+	AudioManager.set_bgm(&"bgm_battle", 1.0)
 
 
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
@@ -367,12 +599,68 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			if target < 0 or cab.config.strips[r].symbol_at(target - line.rows[r]) != RULES.jackpot_symbol:
 				hit = false
 		if hit:
+			# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
 			win_fx.set_reach(true)
-			# 仮の条件: 大当たりの内部成立中にリーチになったら運命干渉を出す（見せるだけ。結果は変えない）。
-			# 本来は演出抽選（ロジック側、別ブランチ）の指示で出す。つながったらこの条件は外す。
-			if game.jackpot_flag:
-				fate.begin_intervention()
 			return
+
+
+## 告知・予告の合図（ロジック側の演出抽選の結果）。見せるだけで、結果には関与しない。
+func _on_announce_cue(c: Dictionary) -> void:
+	var kind: StringName = c.get("kind", &"")
+	if kind == &"omen":
+		var tiers := {&"oddity": FateFx.Cue.ODD, &"weak": FateFx.Cue.WEAK, &"strong": FateFx.Cue.STRONG, &"hot": FateFx.Cue.HOT}
+		fate.play_cue(tiers.get(c.get("tier", &"weak"), FateFx.Cue.WEAK))
+	elif kind == &"confirm":
+		if ANNOUNCE.premium_cues.has(c.get("cue", &"")):
+			fate.play_cue(FateFx.Cue.PREMIUM)
+		else:
+			# 確定告知: 告知ランプ（筐体の宝石）が強く光り、文字で知らせる
+			stage.cabinet.flash_gems(2.2)
+			AudioManager.play(&"announce_strong")
+		_show_notice("ボーナス確定！", Color(1.0, 0.86, 0.42), 1.6)
+	elif kind == &"foresight":
+		stage.cabinet.flash_gems(1.2)
+		_show_notice("未来視", Color(0.62, 0.92, 1.0), 0.9)
+
+
+## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。
+func _on_aim_prompt(info: Dictionary) -> void:
+	var names := {&"seven": "赤7", &"rainbow_seven": "虹7", &"bar": "BAR"}
+	var symbol: StringName = info.get("symbol", &"seven")
+	_show_notice("%s を狙え！" % names.get(symbol, String(symbol)), Color(1.0, 0.45, 0.38), 1.4)
+	stage.cabinet.flash_gems(1.0)
+
+
+## 運命逆転（ゲーム効果で許された復活。結果はロジック側で確定済み）。
+func _on_fate_reversal(_info: Dictionary) -> void:
+	for v in stage.cabinet.reel_views:
+		v.clear_highlights()
+	stage.flash.flash(Color(0.75, 0.95, 1.0), FxSettings.flash_amount(0.45), 0.4)
+	AudioManager.play(&"release")
+	_show_notice("FATE REVERSAL", Color(0.70, 0.95, 1.0), 1.4)
+
+
+## 画面上部の短い告知文字（リール窓には重ねない）。
+func _show_notice(text: String, color: Color, hold: float) -> void:
+	if _notice == null:
+		_notice = Label.new()
+		_notice.add_theme_font_size_override("font_size", 44)
+		_notice.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03))
+		_notice.add_theme_constant_override("outline_size", 12)
+		_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_notice.position.y = 96
+		_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.get_parent().add_child(_notice)
+	_notice.text = text
+	_notice.add_theme_color_override("font_color", color)
+	_notice.modulate.a = 1.0
+	_notice.visible = true
+	if _notice_tween:
+		_notice_tween.kill()
+	_notice_tween = create_tween().set_ignore_time_scale(true)
+	_notice_tween.tween_interval(hold)
+	_notice_tween.tween_property(_notice, "modulate:a", 0.0, 0.3)
 
 
 ## ここから下は見せ方だけ。ゲームの状態は SlotGame がすでに確定させている。
@@ -424,6 +712,8 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	hud.sync(game.battle)
 	if game.battle.outcome == Battle.Outcome.WIN:
 		stage.boss.play_down()
+		AudioManager.stop_bgm(0.4)
+		AudioManager.play(&"boss_defeat")
 		cam.go(BattleCameraController.State.VICTORY, 0.8)
 		game.finish_player_presentation()
 		return
@@ -460,10 +750,21 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 	var token := _enemy_token
 	var cam := stage.battle_camera
 	cam.go(BattleCameraController.State.ENEMY_ATTACK)
+	# 攻撃（多段は合計）。毒のダメージは攻撃の動きにしない
 	var attack: Dictionary = {}
+	var poison := 0
 	for e: Dictionary in events:
+		if e.type == &"enemy_action" and str(e.get("label", "")) != "":
+			# どの行動か（技の名前）を短く出す
+			_show_notice(str(e.label), Color(1.0, 0.62, 0.50), 1.3)
 		if e.type == &"damage_player":
-			attack = e
+			if e.get("source", &"") == &"poison":
+				poison += int(e.amount)
+			elif attack.is_empty():
+				attack = {"type": &"damage_player", "amount": int(e.amount), "blocked": int(e.get("blocked", 0))}
+			else:
+				attack.amount += int(e.amount)
+				attack.blocked += int(e.get("blocked", 0))
 	var impact := func() -> void:
 		if token != _enemy_token:
 			return
@@ -480,6 +781,8 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 				barrier.play(&"perfect")
 				AudioManager.play(&"glow")
 				AudioManager.play(&"perfect")
+		if poison > 0:
+			stage.flash.flash(Color(0.55, 0.35, 0.80), FxSettings.flash_amount(0.22), 0.4)
 		if _pending_sync:
 			_pending_sync = false
 			hud.sync(game.battle)
@@ -488,6 +791,8 @@ func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> voi
 			return
 		# 番人が待機へ戻った。カメラを戻し、戻り切ってから次のターンへ。
 		var back := 0.9 if lost else cam.config.transition_time
+		if lost:
+			AudioManager.stop_bgm(1.2)
 		cam.go(BattleCameraController.State.DEFEAT if lost else BattleCameraController.State.PLAYER_SPIN, back)
 		_seq = create_tween().set_ignore_time_scale(true)
 		_seq.tween_interval(back)

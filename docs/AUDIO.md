@@ -110,8 +110,38 @@ $GODOT --path . res://scenes/sound_test.tscn
 通し再生: 通常スピン→大当たり→RUSH 突入／通常スピン／先告知 3 段階／RUSH 連チャン 1→25／運命干渉→目押し成功／SECOND WIND。
 「BGM（仮）を流す」を入れるとダッキングを確かめられる。キー: Space 再生、S 停止、A / B、Tab で A/B 交互、F お気に入り。
 
-## ゲームへの組み込み（まだ）
+## BGM
 
-本体のシーン・スクリプトは書き換えていない。以前の音 ID（`lever`・`reel_loop`・`reel_stop`・`button`・`perfect`・`jackpot`・`win`・`win_big`）は
-新しい音源へ振り替えたので、いまの呼び出しのままでも本番の音で鳴る。停止順で音を変える・回転音の密度を下げる・先告知／確定／RUSH の
-呼び出しは、演出側が上の API で呼ぶ。
+`tools/audio/bgm.py` が `audio/bgm/` に 4 曲を合成する（継ぎ目のないループ、既存曲の旋律・音源は使っていない）。
+
+| ID | 場面 | 作り |
+| --- | --- | --- |
+| `bgm_battle` | 通常の戦闘 | D ドリア、116BPM、Dm–C–B♭–C。撥弦の 16 分アルペジオ、控えめなドラム、4 小節ごとに鐘 |
+| `bgm_rush` | JACKPOT RUSH | D メジャー、140BPM、D–A–Bm–G。四つ打ち、16 分で走るベース、スーパーソウの刻み、歪んだリード |
+| `bgm_heavens` | HEAVEN'S GATE | 140BPM、D–Bm–G–A。上に合唱と鐘 |
+| `bgm_gods` | GOD'S DOMAIN | 148BPM、D リディア。重低音・合唱・鐘・全開のリード |
+
+`AudioManager.set_bgm(id)` で場面の曲にする（同じ曲なら頭から鳴らし直さない）。戦闘開始・やり直しで `bgm_battle`、RUSH 突入の 1.5 秒で
+段階に合った曲、RUSH 終了で `bgm_battle` に戻る。勝敗が付くと止まる。
+
+## ゲームへの組み込み（2026-12-22）
+
+人間の指示「基本は推奨で完成にもっていけ」により、候補はおすすめ案（全開版）で確定し、本体に組み込んだ。
+
+| 場面 | 鳴る音 | 場所 |
+| --- | --- | --- |
+| レバー・停止ボタン | `lever_on`、`stop_button`／`button_empty` | `fx_director.gd`（以前の ID のまま振り替え） |
+| 回転と停止 | `start_reel_spin` → 停止ごとに `play_reel_stop(順番)` と `on_reel_stopped(残り)` | `fx_director.gd` |
+| 予告（弱・強・激熱・プレミア） | `announce_normal`／`announce_strong`／`announce_strong`＋鼓動／`announce_premium` | `fate_fx.gd` |
+| 運命干渉 | `fate_enter`、`set_slow_motion`、鼓動と時計のループ、`fate_metal_far` → 成功で `aim_release` | `fate_fx.gd` |
+| 神域干渉 | `announce_premium`＋`fate_metal_far` | `fate_fx.gd` |
+| 目押し評価 | PERFECT `aim_perfect`、GREAT／GOOD `aim_good`、MISS はリーチ中だけ `aim_miss` | `win_fx.gd` |
+| リーチ・役成立・確定 | `reach`、`win_normal`／`win_rare`、`jackpot_confirm` | `win_fx.gd`（表示側が組み込み） |
+| RUSH・ストック・SECOND WIND | `rush_enter`／`heavens_gate`／`gods_domain`、`play_rush_continue`、`stock_*`、`rush_end`、`second_wind_*` | `rush_fx.gd`・`rush_world_fx.gd`（表示側が組み込み） |
+| ボス撃破 | `boss_defeat` | `main_3d.gd` |
+| フリーズ・逆回転・衝撃・打撃・火花・光・うなり・鐘・カウント | 同名の合成音（仮音源を置き換え） | 各所 |
+
+| ラン画面（マップ・報酬・ショップ・休憩・イベント・設定） | `ui_select`、`ui_cancel`、`ui_open`、`map_move`、`gold_gain`、`shop_buy`、`relic_gain`、`rest_heal`、`reel_edit`、`run_won`、`run_lost` | 表示側が組み込む |
+
+まだの音: `reach_double`（ダブルリーチの判定が表示側にない）、`equip_upgrade`・`set_bonus`・`enchant_awaken`・`true_awaken`（装備システム未実装）、
+`reel_stop_3_win`（第三停止の時点で役の成立を表示側が知らない。成立音は結果の演出で鳴る）。

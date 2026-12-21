@@ -62,6 +62,9 @@ const JITTER := {
 	&"aim_good": [10.0, 0.6],
 	&"aim_perfect": [8.0, 0.5],
 	&"lever_on": [15.0, 0.8],
+	&"ui_select": [15.0, 0.5],
+	&"map_move": [30.0, 1.0],
+	&"gold_gain": [25.0, 0.8],
 }
 const SFX_DIRS := ["res://assets/audio/sfx/", "res://audio/sfx/", "res://audio/bgm/"]
 const MANIFEST := "res://assets/audio/sfx/sfx_manifest.json"
@@ -88,6 +91,7 @@ var _loops: Dictionary = {}       # 音ID → AudioStreamPlayer
 var _bgm: AudioStreamPlayer
 var _bgm_tween: Tween
 var _bgm_level_db := 0.0          # ダッキング前の BGM プレイヤー音量
+var _bgm_id: StringName = &""
 var _duck_until_ms := 0
 var _duck_db := 0.0
 var _reel_loop_id: StringName = &""
@@ -190,11 +194,13 @@ func get_stream(id: StringName) -> AudioStream:
 	if _streams.has(id):
 		return _streams[id]
 	var stream: AudioStream = null
+	var is_bgm := false
 	for dir: String in SFX_DIRS:
 		for ext: String in EXTENSIONS:
 			var path := "%s%s.%s" % [dir, id, ext]
 			if ResourceLoader.exists(path):
 				stream = load(path)
+				is_bgm = dir.ends_with("bgm/")
 				break
 		if stream:
 			break
@@ -202,7 +208,7 @@ func get_stream(id: StringName) -> AudioStream:
 		stream = PlaceholderSynth.make(id)
 	if stream == null:
 		push_warning("AudioManager: 音ID '%s' の音源がありません" % id)
-	elif stream is AudioStreamWAV and sounds.has(id) and bool(sounds[id].get("loop", false)):
+	elif stream is AudioStreamWAV and (is_bgm or (sounds.has(id) and bool(sounds[id].get("loop", false)))):
 		var wav := stream as AudioStreamWAV
 		if wav.loop_mode == AudioStreamWAV.LOOP_DISABLED:   # .import の設定が無くてもループさせる
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -342,6 +348,7 @@ func play_bgm(id: StringName, fade_in: float = 0.8) -> void:
 	_duck_until_ms = 0   # 新しい BGM は自動ダッキングを引き継がない（RUSH 突入の無音化のあと等）
 	_duck_db = 0.0
 	_bgm.stream = stream
+	_bgm_id = id
 	_bgm.volume_db = -50.0
 	_bgm.stream_paused = false
 	_bgm.play()
@@ -349,11 +356,24 @@ func play_bgm(id: StringName, fade_in: float = 0.8) -> void:
 	_bgm_tween.tween_property(_bgm, "volume_db", _bgm_level_db + _duck_db, fade_in)
 
 
+## 場面の BGM にする。同じ曲が流れていれば頭から鳴らし直さず、音量だけ戻す。
+func set_bgm(id: StringName, fade: float = 0.8) -> void:
+	if _bgm_id == id and _bgm.playing:
+		restore_bgm(fade)
+	else:
+		play_bgm(id, fade)
+
+
+func current_bgm() -> StringName:
+	return _bgm_id if _bgm.playing else &""
+
+
 func stop_bgm(fade_out: float = 0.5) -> void:
 	_kill_bgm_tween()
 	_bgm_tween = _tween()
 	_bgm_tween.tween_property(_bgm, "volume_db", -50.0, fade_out)
 	_bgm_tween.tween_callback(_bgm.stop)
+	_bgm_id = &""
 
 
 func is_bgm_playing() -> bool:

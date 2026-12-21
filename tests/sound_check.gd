@@ -67,7 +67,7 @@ func _run() -> void:
 		p = maxf(p, last.pitch_scale)
 	_check(p <= pow(2.0, 4.0 / 12.0) * pow(2.0, 8.0 / 1200.0) + 0.001, "RUSH 継続の音程は +4 半音まで（最大 %.3f 倍）" % p)
 	# ダッキング
-	am.play_bgm(&"bgm_placeholder", 0.01)
+	am.play_bgm(&"bgm_battle", 0.01)
 	await get_tree().create_timer(0.1).timeout
 	var before: float = am._bgm.volume_db
 	am.play(&"jackpot_confirm")
@@ -99,6 +99,19 @@ func _run() -> void:
 	am.on_reel_stopped(0)
 	await get_tree().create_timer(0.2).timeout
 	_check(am._loops.is_empty(), "全停止で回転音が止まる")
+	# BGM: 4 曲がループで読み込め、同じ曲を指定し直しても頭から鳴らし直さない
+	for id: StringName in [&"bgm_battle", &"bgm_rush", &"bgm_heavens", &"bgm_gods"]:
+		var w := am.get_stream(id) as AudioStreamWAV
+		_check(w != null and w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.get_length() > 10.0, "BGM %s がループで読み込める" % id)
+	am.set_bgm(&"bgm_battle", 0.01)
+	await get_tree().create_timer(0.5).timeout
+	var pos0: float = am._bgm.get_playback_position()
+	am.set_bgm(&"bgm_battle", 0.01)
+	await get_tree().create_timer(0.1).timeout
+	_check(am._bgm.get_playback_position() > pos0, "同じ BGM の指定し直しで頭に戻らない")
+	am.set_bgm(&"bgm_rush", 0.01)
+	_check(am.current_bgm() == &"bgm_rush", "場面の BGM を切り替えられる")
+	am.stop_bgm(0.01)
 	# サウンドテスト画面
 	var st: Node = (load("res://scenes/sound_test.tscn") as PackedScene).instantiate()
 	add_child(st)
