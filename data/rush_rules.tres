@@ -15,6 +15,7 @@ entry_rank_by_symbol = {
 &"seven": 0
 }
 stock_max = 5
+stock_gain_percent_by_rank = PackedInt32Array(100, 35, 15)
 stock_by_symbol = {
 &"bar": 1,
 &"seven": 2

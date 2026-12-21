@@ -154,21 +154,21 @@ func _test_stock_and_rank() -> void:
 	_check(c.state.rank == 2 and c.spin_attack_percent() == 500 and c.state.max_rank == 2, "さらに GOD'S DOMAIN（5 倍）")
 	c.state.stock = 0
 	ev = c.on_spin_end([&"rainbow_seven"], 0, rng)
-	_check(c.state.rank == 2 and c.state.stock == 0 and c.state.stock_fraction == 75, "最上位での虹 777 はストック +3 × 25%（端数 0.75 を積み立て）")
-	# U-411: ランク別のストック倍率（100% / 50% / 25%）。端数は積み立てて期待値どおり
+	_check(c.state.rank == 2 and c.state.stock == 0 and c.state.stock_fraction == 45, "最上位での虹 777 はストック +3 × 15%（端数 0.45 を積み立て）")
+	# U-411・U-415: ランク別のストック倍率（100% / 35% / 15%）。端数は積み立てて期待値どおり
 	for rank in 3:
 		var cr := _ctrl(_rules(10000))
 		cr.enter(rank, &"debug")
 		for i in 4:
 			cr.on_spin_end([&"seven"], 0, rng)   # 赤 7 = ストック 2
-		var want: int = [5, 4, 2][rank]   # 8 × 100% は上限 5、8 × 50% = 4、8 × 25% = 2
+		var want: int = [5, 2, 1][rank]   # 8 × 100% は上限 5、8 × 35% = 2.8、8 × 15% = 1.2（端数は積み立て）
 		_check(cr.state.stock == want, "ランク %d: 赤 7 を 4 回でストック %d（%d）" % [rank, want, cr.state.stock])
 	var rc := _rules(10000)
 	rc.stock_cut_attack_percent = 10
 	var cc := _ctrl(rc)
 	cc.enter(2, &"debug")
-	cc.on_spin_end([&"seven"], 0, rng)   # 2 × 75% = 1.5 個ぶんを減らす → 攻撃 +15%
-	_check(cc.state.cut_attack_percent == 15 and cc.spin_attack_percent() == 515, "減らしたストックを攻撃倍率へ振り替え（%d）" % cc.spin_attack_percent())
+	cc.on_spin_end([&"seven"], 0, rng)   # 2 × 85% = 1.7 個ぶんを減らす → 攻撃 +17%
+	_check(cc.state.cut_attack_percent == 17 and cc.spin_attack_percent() == 517, "減らしたストックを攻撃倍率へ振り替え（%d）" % cc.spin_attack_percent())
 	# 処理順: ストック獲得 → 継続抽選
 	var r0 := _rules(0)
 	r0.second_wind_enabled = false

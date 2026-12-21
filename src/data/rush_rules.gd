@@ -36,7 +36,7 @@ extends Resource
 ## ランクごとのストック獲得の倍率（%）。[JACKPOT RUSH, HEAVEN'S GATE, GOD'S DOMAIN]。U-411（2026-12-21 の人間の指示）:
 ## 上位は 50%、最上位は 25%。端数は RUSH ごとに積み立てて、たまったら 1 個にする（期待値どおり。乱数は使わない）。
 ## 全部の獲得経路（絵柄・目押し・最上位の昇格・レリック）に掛かる。
-@export var stock_gain_percent_by_rank: PackedInt32Array = PackedInt32Array([100, 50, 25])
+@export var stock_gain_percent_by_rank: PackedInt32Array = PackedInt32Array([100, 35, 15])
 ## 減らしたストック 1 個ぶんを、その RUSH の攻撃倍率の加算（%）に振り替える。0 なら振り替えない（検討中の案、U-411）。
 @export var stock_cut_attack_percent: int = 0
 ## 振り替えの上限（%）。
