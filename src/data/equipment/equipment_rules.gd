@@ -26,6 +26,8 @@ extends Resource
 @export var boss_material: int = 1
 ## シリーズを持たないボスが落とす素材。
 @export var default_material: StringName = &"moth_dust"
+## 素材の表示名。
+@export var material_names: Dictionary = {&"blood_crystal": "血の結晶", &"thunder_core": "雷の核", &"moth_dust": "鱗粉"}
 ## 休憩の「部位を鍛える」で上がる段階。
 @export var rest_upgrade_levels: int = 1
 ## 持ち込みなしでランを始めたときの、レア装備の候補数（7B.2 B）。

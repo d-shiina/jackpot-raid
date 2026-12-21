@@ -24,7 +24,8 @@
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
-- **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
+- **装備システムは土台をロジックだけ実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 17 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）。
+  効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。画面・覚醒・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
 
 ## コマンド
 
@@ -39,7 +40,7 @@ $GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制�
 $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテスト（必須・約 40 秒）
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
-python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py   # 敵・戦闘レリックのデータを表から生成（数値はこの表で直す）
+python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
 python3 tools/sim/run_report.py docs/reports/RUN_SIM_REPORT.md /tmp/run_*.json         # → クリア率・敵ごとの勝率
 $GODOT --headless --path . -s tools/sim/omen_sim.gd -- 100000   # 予告の期待度の実測 → docs/reports/OMEN_REPORT.md

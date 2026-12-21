@@ -517,6 +517,9 @@ func _test_equipment() -> void:
 	var ro := run.rest_options()
 	_check(ro.any(func(o: Dictionary) -> bool: return o.kind == &"forge" and o.enabled), "休憩に「部位を鍛える」")
 	_check(run.rest(&"forge", &"lever").ok and run.loadout.upgrades[&"lever"] == 1, "休憩で部位強化")
+	run._rest_done = false
+	run.screen = RunState.Screen.REST
+	_check(run.rest(&"forge").ok and run.loadout.upgrades[&"cabinet"] == 2 and run.loadout.upgrades[&"lever"] == 1, "スロットを指定しなければ、段階の低い装備付きのスロット")
 	# 持ち込みなしの見返り
 	var run_nb := RunState.new()
 	run_nb.start(56, _game(91))

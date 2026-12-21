@@ -57,8 +57,8 @@ func shop_items() -> Array[Dictionary]     # { kind, id, label, description, pri
 func buy(index: int) -> Dictionary         # { ok, error?, reel_edit?: {...} }
 func leave() -> void                       # SHOP / REST / EVENT を出て MAP へ
 # --- 休憩 ---
-func rest_options() -> Array[Dictionary]   # { kind: &"heal" / &"upgrade", label, description, enabled }
-func rest(kind: StringName) -> Dictionary  # { ok, error?, reel_edit?: {...} }
+func rest_options() -> Array[Dictionary]   # { kind: &"heal" / &"upgrade" / &"forge", label, description, enabled }
+func rest(kind: StringName, slot: StringName = &"") -> Dictionary  # { ok, error?, reel_edit?: {...}, level? }。forge の slot を省くと、装備付きで段階の最も低いスロット
 # --- イベント ---
 func event_view() -> Dictionary            # { id, title, text, options: [{ label, description, enabled }] }
 func choose_event(index: int) -> Dictionary   # { ok, result_text, reel_edit?: {...} }
@@ -69,6 +69,16 @@ func apply_reel_edit(game: SlotGame, target: Dictionary) -> Dictionary
 func cancel_reel_edit() -> void            # 改造をやめる（報酬は消費したまま）
 # --- レリック ---
 func relics() -> Array[Dictionary]         # 持っているレリック { id, label, description, kind }
+# --- 装備（7 章） ---
+var loadout: Loadout                       # ラン内の装備
+var collection: Collection                 # 永続の所持品。表示側が読み込んで start の前に入れる（null なら永続の処理なし）
+func start(seed, game, bring: StringName = &"")   # bring = 持ち込む永続装備の ID
+func offer_starting_equipment() -> void    # 持ち込みなしの見返り。start 直後に呼ぶと REWARD（レア装備 3 択）から始まる
+func equipment_view() -> Dictionary        # { slots: [...], items: [...], sets: [...], can_change, can_buy_upgrade }
+func equip(index: int, slot: StringName) -> Dictionary
+func unequip(slot: StringName) -> Dictionary
+func discard_equipment(index: int) -> Dictionary
+func buy_upgrade(slot: StringName) -> Dictionary   # SHOP のときだけ。{ ok, level, cost }
 # --- セーブ ---
 func to_dict() -> Dictionary
 static func from_dict(d: Dictionary) -> RunState
@@ -143,3 +153,21 @@ class_name EnemyActionData extends Resource
 | RunState・マップ・報酬・ショップ・休憩・イベント 8 種・セーブ | 実装済み（`tests/test_run.gd`）。数値の調整は未 |
 | 戦闘レリック 19 種（役の成立条件を壊す 5 種を含む、`data/relics/battle/`） | 実装済み（テストは途中） |
 | 防御回転・戦闘の記録 | 実装済み（テストは途中） |
+| 装備（7 章）・パス | 実装済み（`tests/test_run.gd` の装備 50 項目余り）。画面は未接続 |
+
+## 7. 装備（`docs/EQUIPMENT_SYSTEM.md`、2026-12-22 に土台を実装、D-037）
+
+- ランは初期の筐体「石の祠」を付けて始まる。持ち込み（`start(..., bring)`）は `collection.owned` にある装備だけ。空いている合うスロットに付く。
+- 入手: 強敵の報酬（60%）、ボスの報酬（3 択。そのボスのシリーズを優先）、ショップ（1 品）、持ち込みなしの見返り（レア以上 3 択）。
+  報酬・ショップの `kind` は `&"equipment"`。報酬は `choices` から `take_reward(i, choice)` で選ぶ（1 択でも choice = 0）。
+  受け取った装備は、合う部位のスロットが空いていれば自動で付く。埋まっていれば手持ちに入るだけ（画面で `equip` する）。
+- 付け替え・外す・分解は戦闘の外ならいつでも（`can_change`）。筐体は外せない（付け替えはできる）。持ち込みと初期の筐体は分解できない。
+- 部位強化: ショップで `buy_upgrade(slot)`（+1: 60、+2: 90、+3: 130 ゴールド）、休憩所の「部位を鍛える」（無料で +1）。強化値はスロットが持つ（装備を替えても残る）。魔導基板は強化しない。
+- `equipment_view()`:
+  - `slots`: `{ slot, item（手持ちの番号、空は -1）, id, label, upgrade, upgrade_cost（-1 は強化不可） }`。スロットは `cabinet, core_board, lever, button_left, button_center, button_right`。
+  - `items`: `{ index, id, label, description, slot_kind, rarity, set_id, set_label, glow, origin（starter / brought / run）, equipped }`。
+  - `sets`: `{ id, label, count, counts: [2,3,5], texts: [...] }`（付けているシリーズだけ）。
+- ボスを倒すと素材（永続）が `collection.materials` に入る（宵の番人 → 血の結晶、天秤の審問官 → 雷の核、蛾の仮面の主 → 鱗粉）。`last_battle.material` に素材 ID。
+- ランが終わると `collection.runs` / `clears` が増え、手持ちの装備が図鑑（`codex`）に載る。`Collection` の保存は表示側（`to_dict` / `from_dict`、例 `user://collection.dat`）。
+  制作は `collection.craft(EquipmentData)`（ランの外の画面から。設計図は未決 U-125 のため、いまは素材だけで作れる）。
+- `SlotGame.pass_turn()`: 回転権を残してターンを終える（U-207）。RUSH 中はできない。

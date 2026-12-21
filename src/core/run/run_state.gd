@@ -112,6 +112,15 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	_start_act()
 
 
+## 装備が付いていて、強化できるスロットのうち段階が最も低いもの（並びの先が優先）。無ければ &""。
+func _weakest_slot() -> StringName:
+	var best: StringName = &""
+	for s in equipment_rules.upgradable_slots:
+		if loadout.equipped(s) != null and loadout.can_upgrade(s) and (best == &"" or int(loadout.upgrades[s]) < int(loadout.upgrades[best])):
+			best = s
+	return best
+
+
 ## 持ち込みなしの見返り（7B.2 B）: レア以上の装備 no_bring_choices 択から 1 つを、最初の報酬として出す。
 ## ラン開始直後（start のあと、最初のマスを選ぶ前）に呼ぶ。報酬画面から始まり、受け取るとマップへ。
 func offer_starting_equipment() -> void:
@@ -575,6 +584,8 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 	var res := {"ok": true}
 	match kind:
 		&"forge":
+			if slot == &"":
+				slot = _weakest_slot()
 			if not loadout.can_upgrade(slot):
 				return {"ok": false, "error": "そのスロットは鍛えられない"}
 			for i in equipment_rules.rest_upgrade_levels:
