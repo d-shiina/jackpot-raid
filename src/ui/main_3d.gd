@@ -27,6 +27,10 @@ var reel_editor: ReelEditor
 var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
+var rush_world: RushWorldFx
+var _demo_stage := 0
+var _demo_pattern := 0
+var _demo_wind := false
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
@@ -105,9 +109,13 @@ func _ready() -> void:
 	time_director.register(TimeDirector.WORLD, stage.boss)
 	time_director.register(TimeDirector.WORLD, stage.backdrop)
 	time_director.register(TimeDirector.VFX, equip_vfx)
+	rush_world = RushWorldFx.new()
+	stage.add_child(rush_world)
+	rush_world.setup(stage, equip_vfx, time_director)
+	time_director.register(TimeDirector.WORLD, rush_world)
 	rush_fx = RushFx.new()
 	add_child(rush_fx)
-	rush_fx.setup(stage, equip_vfx)
+	rush_fx.setup(stage, rush_world)
 	fate = FateFx.new()
 	add_child(fate)
 	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
@@ -127,6 +135,7 @@ func _process(_delta: float) -> void:
 		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで赤7成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
+		_flag_label.text += "\n%s" % rush_fx.describe()
 		_flag_label.text += "\n%s（Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
 
 
@@ -195,6 +204,31 @@ func _debug_key(code: Key) -> void:
 			time_director.reset()
 	elif code == KEY_M:
 		fate.play_divine()
+	elif code == KEY_F9:
+		# RUSH の見た目の段階: 通常 → STAGE 1 → … → STAGE 5
+		_demo_stage = (_demo_stage + 1) % 6
+		_demo_wind = false
+		rush_world.set_stage(_demo_stage, 0.8)
+	elif code == KEY_F10:
+		# 突入演出（いまの段階で。通常なら STAGE 1）
+		_demo_stage = maxi(_demo_stage, 1)
+		rush_world.play_entry(_demo_stage)
+	elif code == KEY_F11:
+		# 継続演出: 水晶 → 羽ばたき → 雷 → 無音からの再始動 → 節目
+		if _demo_pattern == 4:
+			rush_world.play_continue(10, true)
+		else:
+			rush_world.play_continue(3, false, _demo_pattern)
+		_demo_pattern = (_demo_pattern + 1) % 5
+	elif code == KEY_F12:
+		# SECOND WIND（魔力が消える）→ もう一度で復帰
+		_demo_wind = not _demo_wind
+		if _demo_wind:
+			rush_world.play_fade()
+		else:
+			rush_world.play_revive(maxi(_demo_stage, 1))
+	elif code == KEY_Q:
+		FxSettings.vfx_quality = (FxSettings.vfx_quality + 1) % 3
 	elif code == KEY_P:
 		# 攻撃の見た目だけを試す（剣 → 雷 → 盾 → ハートの順に切り替わる）
 		var symbols: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart"]
@@ -358,8 +392,11 @@ func _on_turn_resolved(result: Dictionary) -> void:
 		fate.resolve_intervention(result.jackpot)
 	else:
 		fate.end_cue()
-	rush_fx.apply_ambient()
+	var rush_entry := rush_fx.has_entry()
 	var tier := win_fx.on_result(result)
+	if rush_entry:
+		# RUSH 突入の演出が題字を出すので、当たりの文字は重ねない
+		win_fx._hide_banner(0.05)
 	var cam := stage.battle_camera
 	var dealt := 0
 	for e: Dictionary in result.player_events:

@@ -103,24 +103,6 @@ func _run(main: Node) -> void:
 	_check(main.rush_fx._panel.visible, "RUSH 中は RUSH の HUD が出る")
 	_check(game.can_play() and game.phase == SlotGame.Phase.RUSH or game.can_play(), "RUSH 中はレバーを引ける")
 	await _shot("02_rush_hud")
-	# 文字の演出（突入・継続・復活・終了）を 1 つずつ出して撮る
-	var samples := [
-		{"type": &"rush_enter", "rank": 0, "reason": &"check"},
-		{"type": &"continue_roll", "rank": 0, "bp": 7000, "success": true, "guaranteed": false},
-		{"type": &"stock_consume", "stock": 1, "rank": 0},
-		{"type": &"second_wind_start", "spins": 3, "from_rank": 0},
-		{"type": &"rush_end", "reason": &"check", "chain": 7, "total_damage": 312, "max_rank": 0},
-	]
-	for i in samples.size():
-		main.rush_fx.enter_delay = 0.0
-		main.rush_fx.hold_scale = 30.0
-		main.rush_fx.on_event(samples[i])
-		main.rush_fx.flush()
-		await get_tree().create_timer(1.2).timeout
-		await _shot("banner_%d_%s" % [i, samples[i].type])
-		main.rush_fx.on_lever()
-	main.rush_fx.enter_delay = 0.9
-	main.rush_fx.hold_scale = 1.0
 	var left := game.spins_left
 	var spins := 0
 	var shot_cont := false

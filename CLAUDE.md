@@ -15,7 +15,8 @@
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
-  RUSH の HUD と文字の演出は `RushFx`（`src/fx/rush_fx.gd`）でつないだ（確認は `tests/rush_check.tscn`）。
+  RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・突入と継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
+  確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
   予告・「狙え」（`announce_cue` / `aim_prompt` / `reel_aimed`）は表示側がこれからつなぐ。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
 
