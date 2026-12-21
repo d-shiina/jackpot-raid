@@ -8,6 +8,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.419
  },
  {
@@ -19,6 +20,7 @@
   "loop": true,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -30,6 +32,7 @@
   "loop": true,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -41,6 +44,7 @@
   "loop": true,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -52,6 +56,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.4
  },
  {
@@ -63,6 +68,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.265
  },
  {
@@ -74,6 +80,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.365
  },
  {
@@ -85,6 +92,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.644
  },
  {
@@ -96,6 +104,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.726
  },
  {
@@ -107,6 +116,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.069
  },
  {
@@ -118,6 +128,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.08
  },
  {
@@ -128,7 +139,8 @@
   "group": "announce_normal",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
+  "hot": false,
   "length": 0.675
  },
  {
@@ -140,6 +152,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.618
  },
  {
@@ -150,7 +163,8 @@
   "group": "announce_strong",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
+  "hot": false,
   "length": 0.888
  },
  {
@@ -162,6 +176,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.858
  },
  {
@@ -172,7 +187,8 @@
   "group": "announce_premium",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
+  "hot": false,
   "length": 1.15
  },
  {
@@ -184,6 +200,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.15
  },
  {
@@ -224,6 +241,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -264,6 +282,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -304,6 +323,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -344,6 +364,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -384,6 +405,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -423,7 +445,8 @@
     "鐘・煌めき"
    ]
   ],
-  "default": true,
+  "default": false,
+  "hot": false,
   "length": 1.65
  },
  {
@@ -460,6 +483,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 2.3
  },
  {
@@ -496,6 +520,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 2.3
  },
  {
@@ -532,6 +557,7 @@
    ]
   ],
   "default": false,
+  "hot": false,
   "length": 2.3
  },
  {
@@ -567,7 +593,8 @@
     "BGM 開始"
    ]
   ],
-  "default": true,
+  "default": false,
+  "hot": false,
   "length": 2.3
  },
  {
@@ -579,6 +606,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.42
  },
  {
@@ -590,6 +618,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.42
  },
  {
@@ -601,6 +630,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.42
  },
  {
@@ -612,6 +642,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.42
  },
  {
@@ -623,6 +654,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.5
  },
  {
@@ -634,6 +666,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.702
  },
  {
@@ -645,6 +678,7 @@
   "loop": true,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -656,6 +690,7 @@
   "loop": true,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -667,6 +702,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 3.0
  },
  {
@@ -678,6 +714,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.6
  },
  {
@@ -689,6 +726,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.2
  },
  {
@@ -700,6 +738,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.958
  },
  {
@@ -711,6 +750,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 2.6
  },
  {
@@ -722,6 +762,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 7.55
  },
  {
@@ -733,6 +774,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.536
  },
  {
@@ -744,6 +786,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.921
  },
  {
@@ -755,6 +798,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.0
  },
  {
@@ -766,6 +810,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.2
  },
  {
@@ -777,6 +822,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.424
  },
  {
@@ -788,6 +834,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.336
  },
  {
@@ -799,6 +846,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.35
  },
  {
@@ -810,6 +858,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.8
  },
  {
@@ -821,6 +870,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.8
  },
  {
@@ -832,6 +882,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.8
  },
  {
@@ -843,6 +894,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 2.6
  },
  {
@@ -854,6 +906,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 3.2
  },
  {
@@ -865,6 +918,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 0.845
  },
  {
@@ -876,6 +930,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.2
  },
  {
@@ -887,6 +942,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 1.4
  },
  {
@@ -898,6 +954,7 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 2.3
  },
  {
@@ -909,6 +966,121 @@
   "loop": false,
   "markers": [],
   "default": false,
+  "hot": false,
   "length": 2.8
+ },
+ {
+  "id": "announce_normal_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 通常先告知: 歪んだ矩形波の束が 2400Hz へ駆け上がり、速いビブラートで鳴き続ける",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.668
+ },
+ {
+  "id": "announce_strong_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 強先告知: 2 段で 3200Hz へ。オクターブ下と 5 度を重ね、シンバルの炸裂",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.807
+ },
+ {
+  "id": "announce_premium_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 プレミア先告知: ポポポの 3 連打→サイレンで揺れる和音のキュイィン＋32 分音符の虹色アルペジオ",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 1.183
+ },
+ {
+  "id": "jackpot_confirm_g",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 G パチスロ全開（歪んだ和音の連打→鳴き続ける高音・サイレン・32 分音符・シンバル）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": true,
+  "hot": true,
+  "length": 1.8
+ },
+ {
+  "id": "rush_enter_e",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 E パチスロ全開（加速するロールとサイレン→無音→爆発と歪んだファンファーレ）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": true,
+  "hot": true,
+  "length": 2.4
  }
 ]

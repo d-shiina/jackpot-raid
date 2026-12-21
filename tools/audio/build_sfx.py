@@ -41,6 +41,8 @@ LOUDNESS = {
     "運命干渉": -20.0, "SECOND WIND": -16.0, "役成立": -19.0, "目押し": -20.0, "ストック": -18.0,
     "装備": -18.0, "戦闘": -15.0,
 }
+# パチスロ全開版の目標（通常版より 4〜6dB 大きい）
+HOT_LOUDNESS = {"先告知": -12.0, "大当たり確定": -10.0, "RUSH突入": -9.5}
 PER_ID = {"reel_spin_3": -27.0, "reel_spin_2": -28.0, "reel_spin_1": -29.0, "stop_button": -24.0,
           "button_empty": -26.0, "heartbeat": -19.0, "clock_tick": -24.0, "fate_metal_far": -24.0,
           "reel_stop_3_win": -20.0}
@@ -71,7 +73,10 @@ def finish(x: np.ndarray, meta: dict) -> tuple[np.ndarray, float]:
     if meta["loop"]:
         x = np.concatenate([x, x, x])  # ループは 3 周つないでフィルターし、真ん中を使う（継ぎ目で段差を作らない）
     x = dsp.hp(x, 28.0, 2)
-    x = dsp.shelf_tame(x, 9500.0, 0.55)
+    if meta.get("hot"):
+        x = dsp.shelf_tame(x, 11000.0, 0.8)   # 全開版は高域を残す
+    else:
+        x = dsp.shelf_tame(x, 9500.0, 0.55)
     x = dsp.lp(x, 17000.0, 2)
     if meta["loop"]:
         x = x[n: 2 * n]
@@ -83,6 +88,8 @@ def finish(x: np.ndarray, meta: dict) -> tuple[np.ndarray, float]:
         if len(idx):
             x = dsp.fade(x[: min(len(x), idx[-1] + dsp.n_of(0.02))], 0.0, 0.01)
     target = PER_ID.get(meta["id"], LOUDNESS.get(meta["cat"], -18.0))
+    if meta.get("hot"):
+        target = HOT_LOUDNESS.get(meta["cat"], target + 5.0)
     gain = 10 ** ((target - db(max_rms(x))) / 20)
     x = x * gain
     tp = true_peak(x)
@@ -211,9 +218,12 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
         write_wav(PREVIEW / "compare_announce_all.wav", concat([(rendered[i], 0.8) for i in [
             "announce_normal_a", "announce_strong_a", "announce_premium_a",
             "announce_normal_b", "announce_strong_b", "announce_premium_b"]]))
+    hot = ["announce_normal_c", "announce_strong_c", "announce_premium_c", "jackpot_confirm_g", "rush_enter_e"]
+    if all(i in rendered for i in hot):
+        write_wav(PREVIEW / "hot_pachislot_all.wav", concat([(rendered[i], 0.9) for i in hot]))
     # 通常スピン→大当たり→RUSH 突入 の通し（ゲームと同じ重ね方を近似）
     need = ["lever_on", "reel_start", "reel_spin_3", "reel_spin_2", "reel_spin_1", "stop_button", "reel_stop_1",
-            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_f", "rush_enter_d", "reel_stop_3_win"]
+            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_g", "rush_enter_e", "reel_stop_3_win", "announce_strong_c"]
     if all(i in rendered for i in need):
         mix = dsp.Mix(14.0)
 
@@ -234,9 +244,9 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
                 mix.add(stops[-1], rendered["reel_stop_3_win"])
 
         spin(0.2, [1.4, 1.85, 2.3], win=True)
-        spin(3.5, [4.7, 5.15, 5.6], announce="announce_strong_a")
-        mix.add(5.6, rendered["jackpot_confirm_f"])
-        mix.add(8.0, rendered["rush_enter_d"])
+        spin(3.5, [4.7, 5.15, 5.6], announce="announce_strong_c")
+        mix.add(5.6, rendered["jackpot_confirm_g"])
+        mix.add(8.0, rendered["rush_enter_e"])
         write_wav(PREVIEW / "sequence_spin_jackpot_rush.wav", np.clip(mix.out()[: dsp.n_of(11.0)], -0.98, 0.98))
 
 
