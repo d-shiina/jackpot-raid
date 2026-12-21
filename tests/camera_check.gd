@@ -35,12 +35,14 @@ func _run(main: Node) -> void:
 	var stage: SlotStage3D = main.stage
 	var cam := stage.battle_camera
 	await _wait(0.5)
-	var only_attack := OS.get_cmdline_user_args().has("attack")
+	var only_attack := OS.get_cmdline_user_args().has("attack") or OS.get_cmdline_user_args().has("fate")
 	var boss := stage.boss
 	var vfx: EquipVfx = main.equip_vfx
 	if not only_attack:
 		await _run_states(main, stage, cam, boss, vfx)
-	await _run_attacks(main, cam, vfx)
+	if not OS.get_cmdline_user_args().has("fate"):
+		await _run_attacks(main, cam, vfx)
+	await _run_fate(main, cam)
 	print("done")
 	get_tree().quit(0)
 
@@ -119,3 +121,33 @@ func _run_attacks(main: Node, cam: BattleCameraController, vfx: EquipVfx) -> voi
 		for c in main.attack_fx.get_children():
 			c.queue_free()
 		await _wait(0.2)
+
+
+func _run_fate(main: Node, cam: BattleCameraController) -> void:
+	# 予告と運命干渉・神域干渉。操作の構図で、リール窓の上に何も重なっていないことを見る
+	main.attack_fx.freeze_progress = -1.0
+	cam.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
+	var fate: FateFx = main.fate
+	for c: int in [FateFx.Cue.WEAK, FateFx.Cue.STRONG, FateFx.Cue.HOT, FateFx.Cue.PREMIUM]:
+		fate.play_cue(c)
+		await _wait(0.8)
+		await _shot("fate_cue_%d" % c)
+		fate.end_cue()
+		await _wait(0.4)
+	fate.begin_intervention()
+	await _wait(0.8)
+	await _shot("fate_intervention")
+	var slowed: bool = main.time_director.get_scale(TimeDirector.WORLD) < 0.1 and main.stage.boss.time_scale < 0.1
+	fate.resolve_intervention(true)
+	await _wait(1.5)
+	var restored: bool = is_equal_approx(main.time_director.get_scale(TimeDirector.WORLD), 1.0) and is_equal_approx(main.stage.boss.time_scale, 1.0) and main.stage.backdrop.tint == Color.WHITE and is_equal_approx(Engine.time_scale, 1.0)
+	print("%s 運命干渉中は世界の時間が遅くなる" % ("ok  " if slowed else "FAIL"))
+	print("%s 決着のあと、時間・色が元へ戻る" % ("ok  " if restored else "FAIL"))
+	fate.play_divine()
+	await _wait(1.6)
+	await _shot("fate_divine")
+	fate.reset()
+	main.time_director.reset()
+	await _wait(0.5)
+	var clean: bool = is_equal_approx(main.stage.boss.time_scale, 1.0) and not fate.divine
+	print("%s 神域干渉のあと reset で元へ戻る" % ("ok  " if clean else "FAIL"))

@@ -27,6 +27,14 @@ var mid_size := Vector2(15.6, 8.8)
 var mid_position := Vector3(0.0, 2.1, -6.5)
 
 var _time := 0.0
+## 演出用の時間の倍率（VISUAL_SLOW）。舞う葉と背景の動きに掛かる。
+var time_scale: float = 1.0:
+	set(v):
+		time_scale = v
+		if motes:
+			motes.speed_scale = v
+## 背景の絵に掛ける色（時間干渉で色を沈める）。白で通常。
+var tint := Color.WHITE
 var _light_level := 1.0
 var _circle_energy := 0.0
 var _far_mat: StandardMaterial3D
@@ -79,15 +87,15 @@ func set_circle_energy(energy: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	_time += delta * time_scale
 	var lv := clampf(_light_level, 0.0, 2.5)
 	if sun:
 		sun.light_energy = sun_energy * lv
 	var shade := clampf(0.12 + 0.88 * lv, 0.0, 1.25)
 	if _far_mat:
-		_far_mat.albedo_color = Color(shade, shade, shade)
+		_far_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b)
 	if _mid_mat:
-		_mid_mat.albedo_color = Color(shade, shade, shade)
+		_mid_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b)
 	if _dealer_mat:
 		_dealer_mat.albedo_color = Color(shade, shade, shade)
 		# ゆっくりした呼吸のような上下

@@ -3,6 +3,9 @@ extends Node3D
 
 ## 攻撃・防御などの動きが終わり、待機の姿へ戻った。進行役はこれを待って次へ進む。
 signal action_finished
+
+## 演出用の時間の倍率（VISUAL_SLOW）。待機の揺れと動きの速さに掛かる。結果や入力には関与しない。
+var time_scale: float = 1.0
 ## 3D の敵（石の番人）。骨は使わず、切り分けた部品（胴体・両腕・光輪）を動かして待機・攻撃・防御・被弾を見せる。
 ## 見せ方だけで、戦闘の結果には関与しない。動きは実時間で進み、入力を待たせない。
 
@@ -53,6 +56,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if body == null:
 		return
+	delta *= time_scale
+	if _tween and _tween.is_valid():
+		_tween.set_speed_scale(maxf(time_scale, 0.001))
 	_time += delta
 	if halo:
 		halo.rotation.z += delta * (0.25 if not _down else 0.02)

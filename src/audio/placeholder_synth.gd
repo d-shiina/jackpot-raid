@@ -28,6 +28,10 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"reach": return _reach()
 		&"jackpot": return _jackpot()
 		&"count": return _chime([1760.0], 0.0, 0.05)
+		&"heartbeat": return _heartbeat()
+		&"hum": return _hum()
+		&"release": return _release()
+		&"bell": return _bell()
 	return null
 
 
@@ -265,4 +269,38 @@ static func _jackpot() -> AudioStreamWAV:
 		_add_sweep(b, t, 0.3, f * 2.0, f * 2.0, 0.2, 10.0)
 	for f2: float in [1046.5, 1318.5, 1568.0, 2093.0]:
 		_add_sweep(b, 1.05, 1.5, f2, f2 * 1.004, 0.35, 2.2)
+	return _build(b)
+
+
+## 心臓の鼓動（仮。1 拍ぶんのループ）。
+static func _heartbeat() -> AudioStreamWAV:
+	var b := _buf(1.0)
+	_add_sweep(b, 0.0, 0.16, 62.0, 38.0, 1.0, 16.0)
+	_add_sweep(b, 0.24, 0.20, 52.0, 32.0, 0.8, 13.0)
+	return _build(b, true)
+
+
+## 低い共鳴音（仮）。
+static func _hum() -> AudioStreamWAV:
+	var b := _buf(1.4)
+	_add_sweep(b, 0.0, 1.4, 55.0, 58.0, 0.7, 1.6)
+	_add_sweep(b, 0.0, 1.4, 110.5, 111.0, 0.3, 2.2)
+	return _build(b)
+
+
+## 魔力の解放（仮。重低音と高音）。
+static func _release() -> AudioStreamWAV:
+	var b := _buf(1.8)
+	_add_sweep(b, 0.0, 0.9, 90.0, 30.0, 1.0, 4.0)
+	_add_noise(b, 0.0, 0.3, 1.0, 10.0, 0.5, 31)
+	for f: float in [1046.5, 1568.0, 2093.0, 3136.0]:
+		_add_sweep(b, 0.02, 1.6, f, f * 1.003, 0.28, 2.4)
+	return _build(b)
+
+
+## 遠くの鐘（仮）。
+static func _bell() -> AudioStreamWAV:
+	var b := _buf(2.4)
+	for f: float in [196.0, 392.5, 587.0, 831.0, 1175.0]:
+		_add_sweep(b, 0.0, 2.4, f, f, 0.3, 1.5)
 	return _build(b)

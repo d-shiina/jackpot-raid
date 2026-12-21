@@ -24,6 +24,8 @@ var barrier: BarrierOverlay
 var equip_vfx: EquipVfx
 var attack_fx: AttackFx3D
 var reel_editor: ReelEditor
+var time_director: TimeDirector
+var fate: FateFx
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
@@ -92,6 +94,15 @@ func _ready() -> void:
 	attack_fx = AttackFx3D.new()
 	stage.add_child(attack_fx)
 	attack_fx.target = stage.boss_position + Vector3(0.0, 2.6, 0.0)
+	# 演出用の時間制御（敵・背景・粒を個別に遅くする。リールと入力には触れない）
+	time_director = TimeDirector.new()
+	add_child(time_director)
+	time_director.register(TimeDirector.WORLD, stage.boss)
+	time_director.register(TimeDirector.WORLD, stage.backdrop)
+	time_director.register(TimeDirector.VFX, equip_vfx)
+	fate = FateFx.new()
+	add_child(fate)
+	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
 	reel_editor = ReelEditor.new()
 	layer.add_child(reel_editor)
 	reel_editor.confirmed.connect(_on_reels_edited)
@@ -108,6 +119,7 @@ func _process(_delta: float) -> void:
 		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで赤7成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
+		_flag_label.text += "\n%s（Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
 
 
 ## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
@@ -157,6 +169,24 @@ func _debug_key(code: Key) -> void:
 		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
 	elif code == KEY_E:
 		open_reel_editor()
+	elif code == KEY_Y:
+		# 予告: なし → 違和感 → 弱 → 強 → 激熱 → プレミア
+		var next := (fate.cue + 1) % FateFx.Cue.size()
+		fate.end_cue()
+		fate.play_cue(next as FateFx.Cue)
+	elif code == KEY_H:
+		# 運命干渉: 開始 → もう一度で成功の決着
+		if not fate.begin_intervention():
+			fate.resolve_intervention(true)
+	elif code == KEY_N:
+		# 運命干渉の失敗の決着、または全部を元へ戻す
+		if fate.active:
+			fate.resolve_intervention(false)
+		else:
+			fate.reset()
+			time_director.reset()
+	elif code == KEY_M:
+		fate.play_divine()
 	elif code == KEY_P:
 		# 攻撃の見た目だけを試す（剣 → 雷 → 盾 → ハートの順に切り替わる）
 		var symbols: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart"]
@@ -255,6 +285,8 @@ func _restart() -> void:
 		return
 	_enemy_token += 1
 	_intro_playing = false
+	fate.reset()
+	time_director.reset()
 	game.start_run()   # やり直し = 新しいラン（設定・フラグ・RUSH を初期化）
 	if _seq:
 		_seq.kill()
@@ -292,6 +324,10 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 				hit = false
 		if hit:
 			win_fx.set_reach(true)
+			# 仮の条件: 大当たりの内部成立中にリーチになったら運命干渉を出す（見せるだけ。結果は変えない）。
+			# 本来は演出抽選（ロジック側、別ブランチ）の指示で出す。つながったらこの条件は外す。
+			if game.jackpot_flag:
+				fate.begin_intervention()
 			return
 
 
@@ -308,6 +344,10 @@ func _on_turn_resolved(result: Dictionary) -> void:
 				cab.reel_views[r].set_symbol_glow(cab.strip_index_at(r, payline.rows[r]), 1.0)
 		stage.director.play_lines(lines)
 		cab.flash_gems(1.0)
+	if fate.active:
+		fate.resolve_intervention(result.jackpot)
+	else:
+		fate.end_cue()
 	var tier := win_fx.on_result(result)
 	var cam := stage.battle_camera
 	var dealt := 0
@@ -342,10 +382,11 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	var back_to_spin := cam.state != BattleCameraController.State.PLAYER_SPIN
 	_seq = create_tween().set_ignore_time_scale(true)
 	_seq.tween_interval(lead)
-	_seq.tween_callback(func() -> void:
-		if back_to_spin and (game.spins_left > 0 or game.free_spins > 0):
-			cam.go(BattleCameraController.State.PLAYER_SPIN)
-		game.finish_player_presentation())
+	if back_to_spin and (game.spins_left > 0 or game.free_spins > 0):
+		# カメラが操作の構図へ戻り切ってからレバーを引けるようにする（戻る途中は筐体の位置がずれて見えるため）
+		_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.PLAYER_SPIN))
+		_seq.tween_interval(cam.config.transition_time)
+	_seq.tween_callback(game.finish_player_presentation)
 
 
 ## 残りスピンを使い切って敵が行動した（結果は確定済み）。見せ終わったら finish_enemy_turn() で次のターンへ。
