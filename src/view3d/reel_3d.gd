@@ -8,7 +8,10 @@ extends Node3D
 ## コマ数が変わっても rebuild_strip() で 1コマの角度を計算し直す。
 
 const REEL_SHADER := preload("res://shaders/reel_3d.gdshader")
+const BRASS_SHADER := preload("res://shaders/reel_brass.gdshader")
 const SEGMENTS := 96
+## 石板 1 枚の、回転方向の分割数（丸みを出す）。
+const SLAB_STEPS := 5
 
 const PAPER_TEX := "res://assets/art/textures/reel_paper.png"
 
@@ -33,6 +36,11 @@ var _mat: ShaderMaterial
 var _drum: MeshInstance3D
 var _strip_image: Image
 var _strip_tex: ImageTexture
+var _upgrade_image: Image
+var _upgrade_tex: ImageTexture
+var _brass: MeshInstance3D
+var _brass_mat: ShaderMaterial
+var _sink_t := -1.0
 var _symbol_set: SymbolSet
 var _glow: PackedFloat32Array
 var _dim: PackedFloat32Array
@@ -57,9 +65,16 @@ func setup(p_strip: ReelStrip, symbol_set: SymbolSet, atlas: SymbolAtlas, p_fx: 
 	_symbol_set = symbol_set
 	_base_pos = position
 	_drum = MeshInstance3D.new()
-	_drum.mesh = _build_cylinder()
 	_drum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_drum)
+	# 真鍮の境界と縁（石板と一緒に回る別オブジェクト）
+	_brass = MeshInstance3D.new()
+	_brass.name = "Brass"
+	_brass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drum.add_child(_brass)
+	_brass_mat = ShaderMaterial.new()
+	_brass_mat.shader = BRASS_SHADER
+	_brass.material_override = _brass_mat
 	_mat = ShaderMaterial.new()
 	_mat.shader = REEL_SHADER
 	_drum.material_override = _mat
@@ -87,7 +102,12 @@ func rebuild_strip() -> void:
 	_dim.resize(n)
 	_strip_image = Image.create(n, 1, false, Image.FORMAT_RGBA8)
 	_strip_tex = null
+	_upgrade_image = Image.create(n, 1, false, Image.FORMAT_RGBA8)
+	_upgrade_image.fill(Color(0, 0, 0, 0))
+	_upgrade_tex = ImageTexture.create_from_image(_upgrade_image)
+	_mat.set_shader_parameter("upgrade_tex", _upgrade_tex)
 	_write_strip_image()
+	_rebuild_mesh()
 	_mat.set_shader_parameter("strip_len", n)
 	# コマの高さ = 円周 / コマ数
 	_mat.set_shader_parameter("drum_len", drum_len())
@@ -96,8 +116,35 @@ func rebuild_strip() -> void:
 	_mat.set_shader_parameter("shade_curve", 1.75 * float(drum_len()) / float(n))
 
 
+## 円筒のメッシュを作り直す。石板は円筒1周ぶんのコマ数（drum_len）だけ並べ、配列の長さ（15〜30 コマ）が
+## 変わっても枚数は変えない。裏へ回った石板の絵柄をシェーダーが差し替えるので、同じ石板を使い回せる。
+func _rebuild_mesh() -> void:
+	if fx.stone_slabs:
+		_drum.mesh = _build_slabs()
+		_brass.mesh = _build_brass()
+		_brass.visible = true
+	else:
+		_drum.mesh = _build_cylinder()
+		_brass.visible = false
+
+
+## コマ（配列上の位置）ごとの強化の見た目を設定する。level 0〜3、color は系統の色。見た目だけ。
+func set_symbol_upgrade(index: int, level: int, color: Color = Color(0.55, 0.9, 1.0)) -> void:
+	if _upgrade_image == null:
+		return
+	_upgrade_image.set_pixel(posmod(index, strip.length()), 0, Color(color.r, color.g, color.b, clampi(level, 0, 3) / 3.0))
+	_upgrade_tex.update(_upgrade_image)
+
+
 func apply_fx_config() -> void:
 	_mat.set_shader_parameter("symbol_scale", fx.symbol_scale)
+	_mat.set_shader_parameter("stone", 1.0 if fx.stone_slabs else 0.0)
+	_mat.set_shader_parameter("slab_gap", fx.slab_gap)
+	_mat.set_shader_parameter("slab_bevel", fx.slab_bevel)
+	_mat.set_shader_parameter("rim_uv", fx.rim_width / maxf(width, 0.001))
+	_mat.set_shader_parameter("engrave", fx.engrave)
+	_brass_mat.set_shader_parameter("brass", Vector3(fx.brass_color.r, fx.brass_color.g, fx.brass_color.b))
+	_rebuild_mesh()
 	if ResourceLoader.exists(PAPER_TEX):
 		_mat.set_shader_parameter("paper_tex", load(PAPER_TEX))
 		_mat.set_shader_parameter("paper_tex_mix", 1.0)
@@ -105,7 +152,8 @@ func apply_fx_config() -> void:
 		_mat.set_shader_parameter("paper_color", Vector3(1.0, 0.97, 0.90))
 		_mat.set_shader_parameter("backlight_color", Vector3(1.0, 0.99, 0.96))
 	_mat.set_shader_parameter("edge_shadow", fx.edge_shadow)
-	_mat.set_shader_parameter("paper_color", Vector3(fx.paper_color.r, fx.paper_color.g, fx.paper_color.b))
+	var base := fx.stone_color if fx.stone_slabs else fx.paper_color
+	_mat.set_shader_parameter("paper_color", Vector3(base.r, base.g, base.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
 	_mat.set_shader_parameter("backlight_strength", fx.backlight_strength)
 
@@ -122,6 +170,7 @@ func play_start_kick() -> void:
 func play_stop_bounce(intensity: float = 1.0) -> void:
 	_bounce_t = 0.0
 	_bounce_scale = intensity
+	_sink_t = 0.0
 	play_shake(intensity)
 
 
@@ -184,6 +233,15 @@ func _process(delta: float) -> void:
 			var amp := FxSettings.shake_amount(fx.stop_shake_px) * 0.0012 * _shake_scale * s * s
 			shake = Vector3(FxSettings.rng.randf_range(-0.3, 0.3), FxSettings.rng.randf_range(-1.0, 1.0), 0.0) * amp
 	position = _base_pos + shake
+	# 停止の瞬間に石板が奥へ沈んで戻る（機械的な反動）
+	if _sink_t >= 0.0:
+		_sink_t += delta
+		var se := exp(-18.0 * _sink_t)
+		if se < 0.01:
+			_sink_t = -1.0
+			_drum.position.z = 0.0
+		else:
+			_drum.position.z = -fx.stop_sink * _bounce_scale * se
 
 	var offset_vel := (visual_offset - _prev_offset) / maxf(delta, 0.0001)
 	_prev_offset = visual_offset
@@ -235,3 +293,72 @@ func _build_cylinder() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## 石板を並べた円筒。1 枚ごとに面取りと厚みを持つ。UV は円筒と同じ（絵柄はシェーダーが貼る）。
+func _build_slabs() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := drum_len()
+	var half := 0.5 - fx.slab_gap * 0.5
+	var bevel := minf(fx.slab_bevel, half * 0.5)
+	# 回転方向の断面: (コマ単位の位置, 半径の引き込み量)
+	var prof: Array[Vector2] = [Vector2(-half, fx.slab_thickness), Vector2(-half, fx.slab_bevel_depth)]
+	for i in SLAB_STEPS + 1:
+		prof.append(Vector2(lerpf(-half + bevel, half - bevel, float(i) / SLAB_STEPS), 0.0))
+	prof.append(Vector2(half, fx.slab_bevel_depth))
+	prof.append(Vector2(half, fx.slab_thickness))
+	# 幅方向の断面: (x, 半径の引き込み量)
+	var xw := width * 0.5 - fx.rim_width
+	var bx := bevel * TAU * radius / float(n)
+	var xs: Array[Vector2] = [Vector2(-xw, fx.slab_bevel_depth), Vector2(-xw + bx, 0.0), Vector2(xw - bx, 0.0), Vector2(xw, fx.slab_bevel_depth)]
+	for j in n:
+		for a in prof.size() - 1:
+			for b in xs.size() - 1:
+				var quad: Array[Vector3] = []
+				var uv: Array[Vector2] = []
+				for corner: Vector2i in [Vector2i(a, b), Vector2i(a + 1, b), Vector2i(a, b + 1), Vector2i(a + 1, b + 1)]:
+					var pp := prof[corner.x]
+					var xx := xs[corner.y]
+					var v := (float(j) + pp.x) / float(n)
+					var ang := v * TAU
+					var r := radius - maxf(pp.y, xx.y)
+					quad.append(Vector3(xx.x, sin(ang) * r, cos(ang) * r))
+					uv.append(Vector2(xx.x / width + 0.5, v))
+				for idx: int in [0, 2, 1, 1, 2, 3]:
+					st.set_uv(uv[idx])
+					st.add_vertex(quad[idx])
+	st.generate_normals()
+	return st.commit()
+
+
+## 石板の間の真鍮の境界と、左右の真鍮の縁。
+func _build_brass() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := drum_len()
+	var xw := width * 0.5 - fx.rim_width
+	var r_gap := radius - fx.slab_bevel_depth * 1.3
+	var hg := fx.slab_gap * 0.5 + 0.01
+	for j in n:
+		var a0 := (float(j) + 0.5 - hg) / float(n) * TAU
+		var a1 := (float(j) + 0.5 + hg) / float(n) * TAU
+		_band(st, -xw, xw, a0, a1, r_gap)
+	# 左右の縁（石板より少し高い輪）
+	var r_rim := radius + 0.004
+	for j in SEGMENTS:
+		var a0 := float(j) / SEGMENTS * TAU
+		var a1 := float(j + 1) / SEGMENTS * TAU
+		_band(st, -width * 0.5, -xw, a0, a1, r_rim)
+		_band(st, xw, width * 0.5, a0, a1, r_rim)
+	return st.commit()
+
+
+func _band(st: SurfaceTool, x0: float, x1: float, a0: float, a1: float, r: float) -> void:
+	var pts := [[x0, a0], [x0, a1], [x1, a0], [x1, a1]]
+	for idx: int in [0, 1, 2, 2, 1, 3]:
+		var x: float = pts[idx][0]
+		var a: float = pts[idx][1]
+		st.set_normal(Vector3(0.0, sin(a), cos(a)))
+		st.set_uv(Vector2((x / width + 0.5), a / TAU))
+		st.add_vertex(Vector3(x, sin(a) * r, cos(a) * r))

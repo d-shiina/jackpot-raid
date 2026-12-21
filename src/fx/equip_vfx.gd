@@ -56,6 +56,11 @@ func set_element(p_element: StringName) -> void:
 	apply()
 
 
+## いまの系統の色。
+func tint() -> Color:
+	return CONFIG.elements[element].tint
+
+
 func element_ids() -> Array:
 	return CONFIG.elements.keys()
 

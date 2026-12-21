@@ -84,11 +84,13 @@ func _run(main: Node) -> void:
 	var vfx: EquipVfx = main.equip_vfx
 	for lv in [1, 2, 3]:
 		vfx.set_level(lv)
+		main.demo_reel_upgrade()
 		await _wait(0.4)
 		await _shot("equip_%d_plus%d" % [lv, lv])
 	vfx.set_awaken(EquipVfx.Awaken.ENCHANT)
 	for el: StringName in [&"thunder", &"flame", &"frost", &"blood", &"spirit", &"time", &"guard", &"gold"]:
 		vfx.set_element(el)
+		main.demo_reel_upgrade()
 		await _wait(0.4)
 		await _shot("equip_4_enchant_%s" % el)
 	vfx.set_awaken(EquipVfx.Awaken.TRUE)

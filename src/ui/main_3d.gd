@@ -138,6 +138,16 @@ func _debug_key(code: Key) -> void:
 	elif code == KEY_O:
 		# なし → エンチャント覚醒 → 真覚醒
 		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
+	if code in [KEY_U, KEY_I, KEY_O]:
+		demo_reel_upgrade()
+
+
+## 確認用: いまの強化値と系統の色を、リールの石板へ 1 つおきに掛ける（絵柄ごとの強化データは未実装のため）。
+func demo_reel_upgrade() -> void:
+	var lv := 3 if equip_vfx.awaken != EquipVfx.Awaken.NONE else equip_vfx.level
+	for view in stage.cabinet.reel_views:
+		for i in view.strip.length():
+			view.set_symbol_upgrade(i, lv if i % 2 == 0 else 0, equip_vfx.tint())
 
 
 ## 戦闘開始の登場演出。フィールド全体と敵の全身を見せてから、操作の構図へ移る。レバーを引けば飛ばせる。

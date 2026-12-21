@@ -10,6 +10,26 @@ extends Resource
 ## 絵柄の表示倍率（コマの高さに対する比）。
 @export_range(0.5, 1.5, 0.01) var symbol_scale: float = 1.24
 
+@export_group("石板")
+## 石板が連結した魔導装置の見た目にする。偽なら以前の紙の帯（なめらかな円筒）。
+@export var stone_slabs: bool = true
+## 石板どうしの隙間（コマの高さに対する比）。真鍮の境界が見える。
+@export_range(0.0, 0.2, 0.005) var slab_gap: float = 0.05
+## 石板の角の面取りの幅（コマの高さに対する比）と深さ（メートル）。
+@export_range(0.0, 0.2, 0.005) var slab_bevel: float = 0.06
+@export_range(0.0, 0.05, 0.001) var slab_bevel_depth: float = 0.010
+## 石板の厚み（メートル）。
+@export_range(0.0, 0.1, 0.001) var slab_thickness: float = 0.030
+## 左右の真鍮の縁の幅（メートル）。
+@export_range(0.0, 0.08, 0.001) var rim_width: float = 0.015
+## 石の色（絵柄が読みやすい明るい石灰岩）と、真鍮の色。
+@export var stone_color: Color = Color(0.87, 0.85, 0.79)
+@export var brass_color: Color = Color(0.66, 0.50, 0.24)
+## 刻印の彫りの深さ（影とハイライトの強さ）。
+@export_range(0.0, 1.0, 0.01) var engrave: float = 0.45
+## 停止時に石板が奥へ沈む量（メートル）。
+@export_range(0.0, 0.05, 0.001) var stop_sink: float = 0.012
+
 @export_group("陰影・バックライト")
 @export_range(0.0, 1.0, 0.01) var edge_shadow: float = 0.85
 @export_range(0.0, 2.0, 0.01) var backlight_strength: float = 1.0
