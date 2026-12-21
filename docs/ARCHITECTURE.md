@@ -159,3 +159,22 @@ Phase 1A のロジックは乱数を使っていない（内部抽選は 1B）�
   ReelAnchor / CoreBoardAnchor / AuraAnchor / OrnamentAnchor）へ部位モデルを付け替える。
   `Loadout` の変更を聞くだけで、結果には関与しない。
 - いまの `Cabinet3D` は 1 つの GLB から名前で部品を探している。装備の実装時に部位ごとの GLB とアンカーへ分ける。
+
+
+## 表示側の追加（2026-12-21、D-028 以降）
+
+どれも「見せるだけ」で、`src/core/` の結果には関与しない。調整値は `data/*.tres`。
+
+| 役割 | クラス | データ | 入口 |
+| --- | --- | --- | --- |
+| 戦闘カメラの構図切り替え | `BattleCameraController`（`CameraRig3D` を動かす） | `data/battle_camera.tres` | `go(state)`、`show_then_return()`、`on_lever()` |
+| 敵（3D の番人）の動き | `Boss3D` | — | `play_intro/attack/guard/hit/down` |
+| 被弾・防御の障壁 | `BarrierOverlay` | — | `play(&"perfect" / &"partial" / &"guard")` |
+| 当たりの演出 | `WinFx` | — | `on_result(result)` |
+| 装備の強化・覚醒・系統の発光 | `EquipVfx`（部品の `material_overlay`） | `data/equip_vfx.tres` | `set_level / set_awaken / set_element` |
+| 攻撃の見た目（成立役 × 系統） | `AttackFx3D` | `data/equip_vfx.tres` の `attack_shapes` / `attack_styles` | `play(symbol, element, power)` |
+| 石板のリール | `Reel3D`（石板・真鍮は動的メッシュ） | `data/reel_fx_config.tres` の「石板」 | `rebuild_strip()`、`set_symbol_upgrade(index, level, color)` |
+
+- リールは論理配列（`ReelStrip`、15〜30 コマ）と表示メッシュ（円筒 1 周ぶんの石板。祠の筐体で 11 枚）を分けている。配列が変わったら `Reel3D.rebuild_strip()` を呼ぶだけでよく、石板の大きさは変わらない。
+- コマごとの個体データ（強化値・系統・エンチャント）はロジック側（別ブランチ）で定義中。表示側は「配列上の位置 → 強化値と色」を `set_symbol_upgrade` で受け取る。
+- 装備・系統のロジックができたら、`main_3d.gd` のデバッグキー（U/I/O/P）の代わりに、その状態を `EquipVfx` と `AttackFx3D` へ渡す。
