@@ -1,6 +1,6 @@
 extends Node3D
 ## 筐体モデル単体の確認: 無地の背景に置いて、正面と斜めから撮る。
-## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky]
+## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|<assets/models からの GLB パス>]
 
 var _out := "/tmp/model"
 var _style: StringName = &"sky"
@@ -37,10 +37,18 @@ func _ready() -> void:
 	fm.albedo_color = Color(0.66, 0.68, 0.70)
 	floor_mesh.material_override = fm
 	add_child(floor_mesh)
-	var cab := Cabinet3D.new()
-	cab.style = _style
-	cab.input_enabled = false
-	add_child(cab)
+	if String(_style).ends_with(".glb"):
+		# 受け取った GLB をそのまま置く（幅 1 のモデルを筐体の幅に合わせる）
+		var scene: PackedScene = load("res://assets/models/" + String(_style))
+		var model: Node3D = scene.instantiate()
+		model.scale = Vector3.ONE * 2.2
+		add_child(model)
+		_style = StringName(String(_style).get_file().get_basename())
+	else:
+		var cab := Cabinet3D.new()
+		cab.style = _style
+		cab.input_enabled = false
+		add_child(cab)
 	var cam := Camera3D.new()
 	cam.fov = 35.0
 	add_child(cam)
