@@ -44,6 +44,22 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 - 音量は分類ごとに「最大 300ms の RMS」をそろえた（例: 確定音 -15dB、先告知 -17dB、停止音 -21dB、回転ループ -27dB）。
   トゥルーピークは -1 dBTP 以下。
 
+### 研究にもとづく「快感」の設計（2026-12-22、人間の指示「科学的に脳汁出す音に」）
+
+脳の反応は測っていない。次の研究で快感と結び付けられている音の性質を、確定音・RUSH 突入・リーチに組み込んだ。
+
+| 研究で分かっていること | 音への落とし込み |
+| --- | --- |
+| 音楽の快感の頂点で側坐核に、その直前の「期待」の間に尾状核にドーパミンが出る（Salimpoor ほか 2011） | 解放の前に必ず「溜め」を置く。終わりなく昇るシェパード・トーン、間隔が縮む脈（心拍が速まる感覚）、吸い込む逆再生音 |
+| 鳥肌（フリッソン）の引き金: 急な音量の増加、新しい声部の登場、予想外の和音、倚音（解決する不協和音）、音域の拡大（Sloboda 1991、Grewe ほか 2007 など） | 解放の直前に 35ms の息継ぎ（無音）→ 合唱が加わる → 高い E が D へ解決 → サブベースと高音が同時に入る。確定音 F は短調で溜めて長調で解放、RUSH 突入 D は予想外の B♭ 和音から D へ解決 |
+| 空間が開く感覚 | 解放の瞬間に狭いステレオから一気に広げる（`bloom`） |
+| 勝利の音は興奮（皮膚電気反応）を高め、勝ちを多く見積もらせる（Dixon ほか 2014） | 当たりの大きさで音の大きさ・長さ・層を段階的に変える（通常役 < レア役 < 確定 < RUSH） |
+| 同じ刺激の繰り返しには慣れる | 停止音・RUSH 継続などは鳴らすたびに音程（±8〜25 セント）と音量（±1dB 以内）をわずかに揺らす（`AudioManager.JITTER`） |
+
+数値での確認（`docs/reports/AUDIO_REPORT.md` の最後の表）: 溜めから解放で RMS が +6〜9dB 上がり、ステレオ幅が約 4 倍に広がる。
+
+現金を賭けない本作では、外れを当たりのように聞かせる音（負けを勝ちに見せかける音）は作らない。
+
 ### 主な音 ID
 
 | 用途 | 音 ID（候補） | 呼び方 |
@@ -53,8 +69,8 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 | 停止 | `reel_stop_1` / `_2` / `_3`、役成立の追加 `reel_stop_3_win` | `play_reel_stop(order 0..2, win)` |
 | 停止ボタン | `stop_button`、`button_empty` | `&"button"` でも鳴る |
 | 先告知 | `announce_normal` / `announce_strong` / `announce_premium`（各 `_a` FM の金属音・`_b` 結晶の澄んだ音） | グループ名で `play(&"announce_strong")` |
-| 大当たり確定 | `jackpot_confirm`（`_a`〜`_e`） | `play(&"jackpot_confirm")` |
-| RUSH 突入 | `rush_enter`（`_a` 黄金の翼・`_b` 神秘の合唱・`_c` 電子の高揚） | `play(&"rush_enter")`。0.15/0.40/0.75/1.00/1.50 が VFX の合図と一致 |
+| 大当たり確定 | `jackpot_confirm`（`_a`〜`_f`。既定 `_f` 報酬予測型） | `play(&"jackpot_confirm")` |
+| RUSH 突入 | `rush_enter`（`_a` 黄金の翼・`_b` 神秘の合唱・`_c` 電子の高揚・`_d` 報酬予測型＝既定） | `play(&"rush_enter")`。0.15/0.40/0.75/1.00/1.50 が VFX の合図と一致 |
 | RUSH 継続 | `rush_continue_1`〜`_5` | `play_rush_continue(連チャン数)`。1〜3・4〜6・7〜9・10〜19・20〜 で音色が変わり、段階内は半音ずつ（上限 +4 半音） |
 | RUSH 終了・上位 | `rush_end`、`heavens_gate`、`gods_domain` | |
 | 運命干渉 | `fate_enter`、`heartbeat`（ループ）、`clock_tick`（ループ）、`fate_metal_far`、`reel_slowdown`、`aim_release` | `set_slow_motion(true/false)` で BGM を下げ、BGM と環境音にローパス |

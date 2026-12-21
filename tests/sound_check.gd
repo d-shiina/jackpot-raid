@@ -56,7 +56,7 @@ func _run() -> void:
 	_check(String(am.resolve(&"rush_enter")).begins_with("rush_enter_"), "rush_enter → %s" % am.resolve(&"rush_enter"))
 	_check(String(am.resolve(&"announce_premium")).begins_with("announce_premium_"), "announce_premium → 候補")
 	_check(am.resolve(&"lever") == &"lever_on" and am.resolve(&"reel_loop") == &"reel_spin_3", "以前の音ID が新しい音源へ")
-	_check(am.groups[&"jackpot_confirm"].size() >= 5 and am.groups[&"rush_enter"].size() >= 3, "確定音 5 案・RUSH 突入 3 案")
+	_check(am.groups[&"jackpot_confirm"].size() >= 6 and am.groups[&"rush_enter"].size() >= 4, "確定音 6 案・RUSH 突入 4 案")
 	for g: StringName in [&"announce_normal", &"announce_strong", &"announce_premium"]:
 		_check(am.groups[g].size() >= 2, "%s に複数案" % g)
 	# RUSH 継続: 段階と音程の上限
@@ -65,7 +65,7 @@ func _run() -> void:
 		am.play_rush_continue(chain)
 		var last: AudioStreamPlayer = am._pool[(am._pool_next - 1 + am.POOL_SIZE) % am.POOL_SIZE]
 		p = maxf(p, last.pitch_scale)
-	_check(p <= pow(2.0, 4.0 / 12.0) + 0.001, "RUSH 継続の音程は +4 半音まで（最大 %.3f 倍）" % p)
+	_check(p <= pow(2.0, 4.0 / 12.0) * pow(2.0, 8.0 / 1200.0) + 0.001, "RUSH 継続の音程は +4 半音まで（最大 %.3f 倍）" % p)
 	# ダッキング
 	am.play_bgm(&"bgm_placeholder", 0.01)
 	await get_tree().create_timer(0.1).timeout

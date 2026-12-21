@@ -489,3 +489,37 @@ def lay(*items) -> np.ndarray:
         s = st(a) if stereo else a
         out[: len(s)] += s * g
     return out
+
+
+# ---------------------------------------------------------------- 期待と解放のための部品
+
+def shepard(sec: float, f_lo: float = 80.0, octaves: int = 7, rate: float = 1.0, accel: float = 1.0,
+            seed: int = 0) -> np.ndarray:
+    """シェパード・トーン（終わりなく上がり続けるように聞こえる音）。期待を高める上昇音に使う。
+    rate は 1 秒あたり何オクターブ上がるか。accel > 1 で後半ほど速く上がる。"""
+    n = n_of(sec)
+    t = np.arange(n) / SR
+    x = (t / sec) ** accel * sec * rate          # 経過オクターブ
+    out = np.zeros(n)
+    center = np.log2(f_lo) + octaves / 2
+    r = rng(seed)
+    for k in range(octaves):
+        pos = (k + x) % octaves                   # 各声部のオクターブ位置（上まで行くと下へ戻る）
+        lf = np.log2(f_lo) + pos
+        f = 2.0 ** lf
+        amp = np.exp(-0.5 * ((lf - center) / (octaves / 5)) ** 2)
+        ph = r.random() * 2 * np.pi + 2 * np.pi * np.cumsum(f) / SR
+        out += amp * np.sin(ph)
+    return out / octaves * 2.5
+
+
+def bloom(x: np.ndarray, start: float, end: float, ramp_s: float = 0.25, at: float = 0.0) -> np.ndarray:
+    """モノラルから一気にステレオへ広がる（空間が開く感覚）。at 秒から ramp_s 秒で幅 start → end。"""
+    s = st(x)
+    mid = s.mean(axis=1)
+    d1, d2 = n_of(0.011), n_of(0.017)
+    side = np.concatenate([np.zeros(d1), mid[:-d1]]) - np.concatenate([np.zeros(d2), mid[:-d2]])
+    side = hp(side, 300)
+    t = np.arange(len(mid)) / SR
+    w = start + (end - start) * np.clip((t - at) / max(ramp_s, 1e-4), 0, 1)
+    return np.stack([mid + side * w * 0.5, mid - side * w * 0.5], axis=1) + (s - mid[:, None]) * 0.5

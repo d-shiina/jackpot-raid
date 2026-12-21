@@ -263,7 +263,7 @@
     "鐘・煌めき"
    ]
   ],
-  "default": true,
+  "default": false,
   "length": 1.65
  },
  {
@@ -387,6 +387,46 @@
   "length": 1.65
  },
  {
+  "id": "jackpot_confirm_f",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 F 報酬予測型（短調で溜めて長調で解放、無限上昇音と加速する脈）（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": true,
+  "length": 1.65
+ },
+ {
   "id": "rush_enter_a",
   "cat": "RUSH突入",
   "bus": "Rush",
@@ -419,7 +459,7 @@
     "BGM 開始"
    ]
   ],
-  "default": true,
+  "default": false,
   "length": 2.3
  },
  {
@@ -492,6 +532,42 @@
    ]
   ],
   "default": false,
+  "length": 2.3
+ },
+ {
+  "id": "rush_enter_d",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 D 報酬予測型（無限上昇音と加速する脈で溜め、予想外の B♭ 和音から D へ解決、合唱と倚音）。VFX と同じ時刻で区切る（2.3 秒）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": true,
   "length": 2.3
  },
  {
