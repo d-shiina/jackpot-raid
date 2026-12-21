@@ -41,8 +41,8 @@ func _run(main: Node) -> void:
 		run.screen = s
 		run.changed.emit()
 		await _shot(names[s])
-	run.screen = RunState.Screen.REWARD
+	run.screen = RunState.Screen.MAP
+	main.run_overlay._viewing_reels = true
 	run.changed.emit()
-	main.run_overlay.press_hotkey(1)
-	await _shot("reward_choice")
+	await _shot("reels")
 	get_tree().quit()

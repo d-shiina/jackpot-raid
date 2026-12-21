@@ -97,9 +97,23 @@ func _run(stage: SlotStage3D) -> void:
 	await _key(KEY_L)
 	await _key(KEY_SPACE)
 	_check(m.state == SlotMachine.State.IDLE and game.spins_left == 0, "3 回使い切った直後の SPACE は破棄される")
-	await get_tree().create_timer(0.6).timeout
-	await _click(stage.cabinet.lever_world_position())
-	_check(m.state == SlotMachine.State.IDLE and not game.can_play(), "敵の行動中はレバーのクリックも通らない")
+	# 敵の行動が始まるのを待ってからクリックする（秒数で待つと、描画の遅い環境では敵のターンが先に終わってしまう）
+	for i in 60:
+		if game.phase == SlotGame.Phase.ENEMY_PREPARING or game.phase == SlotGame.Phase.ENEMY_ATTACK:
+			break
+		await get_tree().process_frame
+	var in_enemy_turn := game.phase == SlotGame.Phase.ENEMY_PREPARING or game.phase == SlotGame.Phase.ENEMY_ATTACK
+	var ev2 := InputEventMouseButton.new()
+	ev2.button_index = MOUSE_BUTTON_LEFT
+	ev2.pressed = true
+	ev2.position = get_viewport().get_camera_3d().unproject_position(stage.cabinet.lever_world_position())
+	ev2.global_position = ev2.position
+	# 同じフレームで処理させる（フレームをまたぐと、その間に敵のターンが終わることがある）
+	get_viewport().push_input(ev2)
+	_check(in_enemy_turn and m.state == SlotMachine.State.IDLE and game.battle.spin_count == 3, "敵の行動中はレバーのクリックも通らない")
+	ev2 = ev2.duplicate()
+	ev2.pressed = false
+	get_viewport().push_input(ev2)
 	await _wait_ready(game)
 	await get_tree().create_timer(0.3).timeout
 	_check(m.state == SlotMachine.State.IDLE and game.battle.spin_count == 3, "ためておいた入力で次のターンが勝手に始まらない")
