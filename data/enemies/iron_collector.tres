@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 13
+value = 21
 hits = 1
 
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"attack"
-value = 15
+value = 24
 hits = 1
 
 [sub_resource type="Resource" id="a2"]
@@ -25,7 +25,7 @@ label = "差し押さえ"
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"attack"
-value = 17
+value = 28
 hits = 1
 label = "取り立て"
 
@@ -35,7 +35,7 @@ id = &"iron_collector"
 display_name = "黒鉄の取り立て人"
 tier = &"normal"
 acts = PackedInt32Array(2)
-max_hp = 118
+max_hp = 236
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 14

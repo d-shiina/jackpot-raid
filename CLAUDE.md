@@ -38,6 +38,10 @@ $GODOT --headless --path . -s tests/test_rush.gd    # RUSH・設定・SECOND WIN
 $GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制御・目押し・告知のテスト（必須・約 50 秒。全押し順の総当たりを含む）
 $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテスト（必須・約 40 秒）
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
+$GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
+python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py   # 敵・戦闘レリックのデータを表から生成（数値はこの表で直す）
+$GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
+python3 tools/sim/run_report.py docs/reports/RUN_SIM_REPORT.md /tmp/run_*.json         # → クリア率・敵ごとの勝率
 $GODOT --headless --path . -s tools/sim/omen_sim.gd -- 100000   # 予告の期待度の実測 → docs/reports/OMEN_REPORT.md
 for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/aim_sim.gd -- 100000 /tmp/aim$p.json $p/4 & done; wait   # 目押しと引き込みの実測（数十分）
 python3 tools/sim/aim_report.py docs/reports/AIM_REPORT.md /tmp/aim?.json                                   # → 内部成立率・同回転入賞率・持ち越し率
@@ -108,6 +112,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/REEL_BUILD.md` | リール構築（個体データ・改造・制限・特殊絵柄・エンチャント。ロジック実装済み） |
 | `docs/FATE_SYSTEM.md` | 予告・期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉・時間系レリック（ロジック実装済み） |
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
+| `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |

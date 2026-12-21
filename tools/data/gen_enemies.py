@@ -7,6 +7,13 @@ import os
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 
+# 幕・区分ごとの倍率（%）。下の表の HP と行動の値（攻撃・連撃。毒はブロックで防げないので掛けない）に掛ける。tools/sim/run_sim.gd の結果を見て合わせる。
+SCALE = {  # (幕, 区分): (HP %, 攻撃 %)
+    (1, "normal"): (115, 115), (1, "elite"): (115, 105), (1, "boss"): (125, 115),
+    (2, "normal"): (200, 165), (2, "elite"): (150, 120), (2, "boss"): (160, 130),
+    (3, "normal"): (320, 200), (3, "elite"): (260, 165), (3, "boss"): (300, 165),
+}
+
 # id, 名前, 区分, 幕, HP, 最初の行動をランダムに, ゴールド(min,max), 色(r,g,b), 大きさ, 発光(r,g,b,a), 説明, 行動
 ENEMIES = [
     # 第 1 幕 雲海の回廊
@@ -72,7 +79,11 @@ def main():
         lines = ['[gd_resource type="Resource" script_class="EnemyData" load_steps=%d format=3]' % (len(actions) + 3), "",
                  '[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]',
                  '[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]', ""]
+        hp_pct, dmg_pct = SCALE[(acts[0], tier)]
+        hp = hp * hp_pct // 100
         for i, (kind, value, hits, label) in enumerate(actions):
+            if kind in ("attack", "multi_attack"):
+                value = max(1, value * dmg_pct // 100)
             lines += ['[sub_resource type="Resource" id="a%d"]' % i, 'script = ExtResource("2")',
                       'kind = &"%s"' % kind, "value = %d" % value, "hits = %d" % hits]
             if label:

@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 7
+value = 8
 hits = 1
 
 [sub_resource type="Resource" id="a1"]
@@ -19,7 +19,7 @@ label = "歯車噛み"
 [sub_resource type="Resource" id="a2"]
 script = ExtResource("2")
 kind = &"attack"
-value = 10
+value = 11
 hits = 1
 
 [sub_resource type="Resource" id="a3"]
@@ -34,7 +34,7 @@ id = &"rusty_counter"
 display_name = "錆びた計数機"
 tier = &"normal"
 acts = PackedInt32Array(1)
-max_hp = 72
+max_hp = 82
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 10

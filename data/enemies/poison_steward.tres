@@ -13,13 +13,13 @@ label = "毒杯"
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"attack"
-value = 10
+value = 16
 hits = 1
 
 [sub_resource type="Resource" id="a2"]
 script = ExtResource("2")
 kind = &"attack"
-value = 12
+value = 19
 hits = 1
 
 [sub_resource type="Resource" id="a3"]
@@ -35,7 +35,7 @@ id = &"poison_steward"
 display_name = "毒杯の給仕"
 tier = &"normal"
 acts = PackedInt32Array(2)
-max_hp = 96
+max_hp = 192
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 14

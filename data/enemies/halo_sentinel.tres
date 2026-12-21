@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 16
+value = 32
 hits = 1
 
 [sub_resource type="Resource" id="a1"]
@@ -18,14 +18,14 @@ hits = 1
 [sub_resource type="Resource" id="a2"]
 script = ExtResource("2")
 kind = &"attack"
-value = 20
+value = 40
 hits = 1
 label = "光輪斬"
 
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"multi_attack"
-value = 7
+value = 14
 hits = 2
 
 [resource]
@@ -34,7 +34,7 @@ id = &"halo_sentinel"
 display_name = "光輪の衛士"
 tier = &"normal"
 acts = PackedInt32Array(3)
-max_hp = 140
+max_hp = 448
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
 start_random = true
 gold_min = 18
