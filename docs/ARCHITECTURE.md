@@ -156,6 +156,6 @@ Phase 1A のロジックは乱数を使っていない（内部抽選は 1B）�
 - 差し込み: `SlotGame` が 1 ターンの 12 段階（EQUIPMENT_SYSTEM 8.3）で効果を引き、`GameRules` / `SlotConfig` を
   書き換えずに「このターンの実効値」を作って `ReelControl` / `LineJudge` / `Battle` へ渡す。
 - 表示: `EquipmentVisuals3D`（`src/view3d`）。筐体シーンの `Marker3D`（CabinetAnchor / LeverAnchor / …ButtonAnchor /
-  ReelAnchor / CoreBoardAnchor / OracleLampAnchor / CoinAnchor / AuraAnchor / OrnamentAnchor）へ部位モデルを付け替える。
+  ReelAnchor / CoreBoardAnchor / AuraAnchor / OrnamentAnchor）へ部位モデルを付け替える。
   `Loadout` の変更を聞くだけで、結果には関与しない。
 - いまの `Cabinet3D` は 1 つの GLB から名前で部品を探している。装備の実装時に部位ごとの GLB とアンカーへ分ける。
