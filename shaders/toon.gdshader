@@ -1,0 +1,73 @@
+shader_type spatial;
+// セルルック調の汎用マテリアル。木・真鍮・石・宝石をパラメータで描き分ける。
+// 光は段階的（明・暗の2〜3階調）に当たり、金属は視線に対する向きで帯状の濃淡が付く。
+
+uniform vec3 albedo : source_color = vec3(0.5);
+uniform float shade_strength = 0.55;      // 影の濃さ（0 で影なし）
+uniform float metal = 0.0;                // 1 で金属（帯状の濃淡とハイライト）
+uniform float grain = 0.0;                // 木目の強さ
+uniform float mottle = 0.0;               // 石のまだら
+uniform vec3 emission : source_color = vec3(0.0);
+uniform float emission_energy = 0.0;
+uniform vec3 rim_color : source_color = vec3(0.3, 0.9, 0.8);
+uniform float rim = 0.0;
+
+varying vec3 obj_pos;
+varying vec3 obj_normal;
+
+float hash(vec3 p) {
+	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+void vertex() {
+	obj_pos = VERTEX;
+	obj_normal = NORMAL;
+}
+
+void fragment() {
+	vec3 base = albedo;
+	if (grain > 0.0) {
+		// 手描き風の木目: ゆるく波打つ縞を2階調に量子化する
+		vec3 p = obj_pos;
+		float along = abs(obj_normal.y) > 0.7 ? p.z : p.y;
+		float across = abs(obj_normal.x) > 0.7 ? p.z : p.x;
+		float w = along * 34.0 + sin(across * 5.0 + along * 3.0) * 2.4 + sin(across * 13.0) * 0.6;
+		float line = smoothstep(0.72, 0.80, sin(w));
+		float wide = smoothstep(0.2, 0.3, sin(w * 0.23 + 1.7));
+		base *= 1.0 - grain * (0.22 * line + 0.08 * wide);
+	}
+	if (mottle > 0.0) {
+		float m = hash(obj_pos * 7.0) * 0.6 + hash(obj_pos * 19.0) * 0.4;
+		base *= 1.0 - mottle * 0.25 * step(0.55, m);
+		base = mix(base, base * vec3(0.7, 1.05, 0.8), mottle * 0.5 * step(0.8, hash(obj_pos * 3.0 + 4.0)));
+	}
+	if (metal > 0.0) {
+		// 視線空間の法線の上下で3階調（簡易マットキャップ）
+		float up = NORMAL.y * 0.5 + 0.5;
+		float tone = 0.50 + 0.38 * step(0.38, up) + 0.42 * step(0.72, up) - 0.20 * step(0.93, up);
+		float side = smoothstep(0.55, 0.60, abs(NORMAL.x));
+		base *= mix(1.0, tone * (1.0 - 0.18 * side), metal);
+	}
+	ALBEDO = base;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	vec3 em = emission * emission_energy;
+	if (rim > 0.0) {
+		float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		em += rim_color * smoothstep(0.62, 0.70, fres) * rim;
+	}
+	EMISSION = em;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float lit = smoothstep(0.0, 0.06, ndl);
+	float att = smoothstep(0.05, 0.35, ATTENUATION) * 0.6 + ATTENUATION * 0.4;
+	DIFFUSE_LIGHT += LIGHT_COLOR * att * mix(1.0 - shade_strength, 1.0, lit) * max(ndl * 0.25 + 0.75, 0.0) * step(-0.35, ndl) / PI;
+	if (metal > 0.0) {
+		vec3 h = normalize(VIEW + LIGHT);
+		float s = smoothstep(0.955, 0.965, dot(NORMAL, h));
+		SPECULAR_LIGHT += LIGHT_COLOR * att * s * metal * 0.35;
+	}
+}

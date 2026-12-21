@@ -4,6 +4,7 @@ extends RefCounted
 ## リールシェーダーはこのアトラスと配列テクスチャから帯を描く。
 
 const CELL := 256
+const ART_DIR := "res://assets/art/symbols/"
 
 var texture: ImageTexture
 var grid: Vector2i
@@ -19,6 +20,10 @@ static func build(symbol_set: SymbolSet) -> SymbolAtlas:
 	img.fill(Color(0, 0, 0, 0))
 	for i in symbol_set.symbols.size():
 		var tex := symbol_set.symbols[i].texture
+		# 本番の絵（assets/art/symbols/<id>.png）が置かれていれば仮素材より優先する。
+		var art_path := "%s%s.png" % [ART_DIR, symbol_set.symbols[i].id]
+		if ResourceLoader.exists(art_path):
+			tex = load(art_path)
 		if tex == null:
 			continue
 		var src := tex.get_image()
