@@ -28,6 +28,7 @@ var _relics: HBoxContainer
 var _body: VBoxContainer
 var _message: Label
 var _footer: HBoxContainer
+var _rule: ColorRect
 var _map: RunMapView
 ## 数字キーで押せるボタン（上から順）。
 var _hotkeys: Array[Button] = []
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_relics.add_theme_constant_override("separation", 8)
 	root.add_child(_relics)
 	var rule := ColorRect.new()
+	_rule = rule
 	rule.color = Color(GOLD, 0.55)
 	rule.custom_minimum_size.y = 2
 	root.add_child(rule)
@@ -114,6 +116,7 @@ func refresh() -> void:
 	_hotkeys.clear()
 	_enter_button = null
 	_map = null
+	_rule.visible = not _title_shown
 	if _title_shown:
 		_build_title()
 		return
@@ -247,9 +250,8 @@ func _build_reward() -> void:
 		var rw: Dictionary = list[_open_reward]
 		_body.add_child(_label("%s　　1 つ選んでください" % rw.label, 28, GOLD_LIGHT))
 		var choices: Array = rw.get("choices", [])
-		var cards := HBoxContainer.new()
-		cards.add_theme_constant_override("separation", 16)
-		cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var cards := VBoxContainer.new()
+		cards.add_theme_constant_override("separation", 12)
 		_body.add_child(cards)
 		for c in choices.size():
 			var ch: Dictionary = choices[c]
@@ -322,9 +324,8 @@ func _buy(index: int) -> void:
 
 func _build_rest() -> void:
 	var opts: Array = run.rest_options()
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 16)
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var cards := VBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
 	_body.add_child(cards)
 	for i in opts.size():
 		var o: Dictionary = opts[i]

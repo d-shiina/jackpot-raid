@@ -392,6 +392,7 @@ func _begin_run_battle() -> void:
 	time_director.reset()
 	rush_fx.reset()
 	run.begin_battle(game)
+	AudioManager.set_bgm(&"bgm_battle", 1.0)
 	var enemy: EnemyData = run.current_enemy()
 	if enemy != null:
 		stage.boss.set_look(enemy.tint, enemy.scale, enemy.glow)
@@ -412,8 +413,6 @@ func _begin_run_battle() -> void:
 func _finish_run_battle(won: bool) -> void:
 	if _run_seq and _run_seq.is_valid():
 		return
-	if won:
-		AudioManager.play(&"boss_defeat")
 	_run_seq = create_tween().set_ignore_time_scale(true)
 	_run_seq.tween_interval(1.0 if FxSettings.skip_long_fx else (2.2 if won else 1.8))
 	_run_seq.tween_callback(func() -> void:
