@@ -20,6 +20,7 @@ var _motes: GPUParticles3D
 var _mote_mat: StandardMaterial3D
 var _light: OmniLight3D
 var _boost := 0.0
+var _extra_pass: Material
 var _boost_color := Color(1.0, 0.82, 0.35)
 
 
@@ -80,6 +81,12 @@ func set_boost(amount: float, color: Color = Color(1.0, 0.82, 0.35)) -> void:
 	apply()
 
 
+## 装備の光の上にもう 1 枚重ねる膜（RUSH の覚醒など）。null で外す。装備の光とは別に描かれるので共存する。
+func set_extra_pass(mat: Material) -> void:
+	_extra_pass = mat
+	apply()
+
+
 ## 演出用の時間の倍率（粒の速さ）。
 func set_time_scale(scale: float) -> void:
 	if _motes:
@@ -106,7 +113,8 @@ func apply() -> void:
 		e = e.duplicate()
 		e.tint = (e.tint as Color).lerp(_boost_color, clampf(_boost, 0.0, 1.0))
 		e.tint2 = Color(1.0, 0.97, 0.80)
-	var on: bool = p.intensity > 0.0
+	var on: bool = p.intensity > 0.0 or _extra_pass != null
+	_mat.next_pass = _extra_pass
 	for mi in _targets:
 		mi.material_overlay = _mat if on else null
 	var tint: Color = e.tint

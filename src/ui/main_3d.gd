@@ -26,6 +26,11 @@ var attack_fx: AttackFx3D
 var reel_editor: ReelEditor
 var time_director: TimeDirector
 var fate: FateFx
+var rush_fx: RushFx
+var rush_world: RushWorldFx
+var _demo_stage := 0
+var _demo_pattern := 0
+var _demo_wind := false
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
@@ -51,6 +56,10 @@ func _ready() -> void:
 	game.enemy_turn_resolved.connect(_on_enemy_turn_resolved)
 	game.phase_changed.connect(_on_phase_changed)
 	game.reel_graded.connect(_on_reel_graded)
+	game.rush_event.connect(func(e: Dictionary) -> void: rush_fx.on_event(e))
+	game.rush_changed.connect(func(snap: Dictionary) -> void:
+		rush_fx.on_changed(snap)
+		_update_turn_ui())
 	win_fx = WinFx.new()
 	add_child(win_fx)
 	win_fx.setup(stage)
@@ -100,6 +109,13 @@ func _ready() -> void:
 	time_director.register(TimeDirector.WORLD, stage.boss)
 	time_director.register(TimeDirector.WORLD, stage.backdrop)
 	time_director.register(TimeDirector.VFX, equip_vfx)
+	rush_world = RushWorldFx.new()
+	stage.add_child(rush_world)
+	rush_world.setup(stage, equip_vfx, time_director)
+	time_director.register(TimeDirector.WORLD, rush_world)
+	rush_fx = RushFx.new()
+	add_child(rush_fx)
+	rush_fx.setup(stage, rush_world)
 	fate = FateFx.new()
 	add_child(fate)
 	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
@@ -119,6 +135,7 @@ func _process(_delta: float) -> void:
 		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで赤7成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
+		_flag_label.text += "\n%s" % rush_fx.describe()
 		_flag_label.text += "\n%s（Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
 
 
@@ -187,6 +204,31 @@ func _debug_key(code: Key) -> void:
 			time_director.reset()
 	elif code == KEY_M:
 		fate.play_divine()
+	elif code == KEY_F9:
+		# RUSH の見た目の段階: 通常 → STAGE 1 → … → STAGE 5
+		_demo_stage = (_demo_stage + 1) % 6
+		_demo_wind = false
+		rush_world.set_stage(_demo_stage, 0.8)
+	elif code == KEY_F10:
+		# 突入演出（いまの段階で。通常なら STAGE 1）
+		_demo_stage = maxi(_demo_stage, 1)
+		rush_world.play_entry(_demo_stage)
+	elif code == KEY_F11:
+		# 継続演出: 水晶 → 羽ばたき → 雷 → 無音からの再始動 → 節目
+		if _demo_pattern == 4:
+			rush_world.play_continue(10, true)
+		else:
+			rush_world.play_continue(3, false, _demo_pattern)
+		_demo_pattern = (_demo_pattern + 1) % 5
+	elif code == KEY_F12:
+		# SECOND WIND（魔力が消える）→ もう一度で復帰
+		_demo_wind = not _demo_wind
+		if _demo_wind:
+			rush_world.play_fade()
+		else:
+			rush_world.play_revive(maxi(_demo_stage, 1))
+	elif code == KEY_Q:
+		FxSettings.vfx_quality = (FxSettings.vfx_quality + 1) % 3
 	elif code == KEY_P:
 		# 攻撃の見た目だけを試す（剣 → 雷 → 盾 → ハートの順に切り替わる）
 		var symbols: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart"]
@@ -259,7 +301,7 @@ func _skip_intro() -> void:
 ## ターン数・残りスピンの表示と、操作できない間の減光を、いまの進行状態に合わせる。
 func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK, SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.TURN_END]
-	hud.set_spins(game.battle.turn, game.spins_left, game.rules.spins_per_turn, enemy_turn, game.free_spins)
+	hud.set_spins(game.battle.turn, game.spins_left, game.rules.spins_per_turn, enemy_turn, game.free_spins, game.rush_spin_available())
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
 	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
 
@@ -278,6 +320,7 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 		hud.sync(game.battle)
 	stage.battle_camera.on_lever()
 	win_fx.on_lever()
+	rush_fx.on_lever()
 
 
 func _restart() -> void:
@@ -287,6 +330,7 @@ func _restart() -> void:
 	_intro_playing = false
 	fate.reset()
 	time_director.reset()
+	rush_fx.reset()
 	game.start_run()   # やり直し = 新しいラン（設定・フラグ・RUSH を初期化）
 	if _seq:
 		_seq.kill()
@@ -348,6 +392,8 @@ func _on_turn_resolved(result: Dictionary) -> void:
 		fate.resolve_intervention(result.jackpot)
 	else:
 		fate.end_cue()
+	var rush_entry := rush_fx.has_entry()
+	win_fx.jackpot_brief = rush_entry
 	var tier := win_fx.on_result(result)
 	var cam := stage.battle_camera
 	var dealt := 0
@@ -360,12 +406,20 @@ func _on_turn_resolved(result: Dictionary) -> void:
 		attack_fx.play(wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 	# 攻撃の規模でカメラを変える。通常の当たりは固定のまま。
 	var lead := 0.0
-	if tier == WinFx.Tier.JACKPOT:
+	if tier == WinFx.Tier.JACKPOT and not rush_entry:
+		# （RUSH へ突入するときはカメラを動かさない。突入の拍を正面で見せる）
 		cam.go(BattleCameraController.State.JACKPOT)
 		lead = 2.2
 	elif tier == WinFx.Tier.BIG and dealt > 0:
 		cam.go(BattleCameraController.State.PLAYER_ATTACK)
 		lead = cam.config.transition_time + cam.config.attack_hold
+	# RUSH の出来事（突入・継続・復活・終了など）の文字。見せ終わるまで次のレバーを待たせる
+	# 大当たりから突入するときは、確定の拍（約 1 秒）を見せ切ってから突入の演出を始める
+	var rush_time := rush_fx.flush(1.0 if (rush_entry and tier == WinFx.Tier.JACKPOT) else 0.0)
+	if rush_entry:
+		lead = rush_time
+	else:
+		lead = maxf(lead, rush_time)
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
 	if game.battle.outcome == Battle.Outcome.WIN:
@@ -382,7 +436,7 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	var back_to_spin := cam.state != BattleCameraController.State.PLAYER_SPIN
 	_seq = create_tween().set_ignore_time_scale(true)
 	_seq.tween_interval(lead)
-	if back_to_spin and (game.spins_left > 0 or game.free_spins > 0):
+	if back_to_spin and (game.spins_left > 0 or game.free_spins > 0 or game.rush_spin_available()):
 		# カメラが操作の構図へ戻り切ってからレバーを引けるようにする（戻る途中は筐体の位置がずれて見えるため）
 		_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.PLAYER_SPIN))
 		_seq.tween_interval(cam.config.transition_time)

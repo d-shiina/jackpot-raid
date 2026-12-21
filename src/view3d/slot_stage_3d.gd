@@ -18,6 +18,8 @@ var backdrop: Backdrop3D
 var fx_layer: Node3D
 var hud_fx: CanvasLayer
 var key_light: DirectionalLight3D
+var sky_fill: DirectionalLight3D
+var environment: Environment
 var boss: Boss3D
 var battle_camera: BattleCameraController
 
@@ -28,6 +30,7 @@ const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
 
 func _ready() -> void:
 	var env := Environment.new()
+	environment = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.47, 0.67, 0.89)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -52,7 +55,7 @@ func _ready() -> void:
 	key_light.directional_shadow_max_distance = 14.0
 	add_child(key_light)
 	# 空からの照り返し（影の側を青く持ち上げる）
-	var sky_fill := DirectionalLight3D.new()
+	sky_fill = DirectionalLight3D.new()
 	sky_fill.rotation_degrees = Vector3(-30.0, -150.0, 0.0)
 	sky_fill.light_color = Color(0.62, 0.78, 1.0)
 	sky_fill.light_energy = 0.25

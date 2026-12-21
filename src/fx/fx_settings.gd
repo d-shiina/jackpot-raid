@@ -35,6 +35,12 @@ var skip_long_fx: bool = false:
 		skip_long_fx = v
 		changed.emit()
 
+## VFX の品質（0 低 / 1 中 / 2 高）。粒の数・浮遊物の数・模様の細かさを変える。結果には関与しない。
+var vfx_quality: int = 2:
+	set(v):
+		vfx_quality = clampi(v, 0, 2)
+		changed.emit()
+
 ## 演出専用の乱数。ゲーム進行用の乱数とは別系列。
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 

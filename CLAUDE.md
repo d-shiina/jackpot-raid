@@ -15,7 +15,9 @@
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
-  HUD と演出は表示側がシグナル（`SlotGame.rush_event` / `rush_changed` / `announce_cue` / `aim_prompt` / `reel_aimed`）につなぐ段階。
+  RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・突入と継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
+  確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
+  予告・「狙え」（`announce_cue` / `aim_prompt` / `reel_aimed`）は表示側がこれからつなぐ。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
@@ -45,6 +47,9 @@ $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  #
 pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
+python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
+$GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）
+$GODOT --headless --path . res://tests/sound_check.tscn   # 効果音の組み込み確認
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -99,6 +104,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
+| `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |
 | `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |
 | `docs/DECISIONS.md` | 決定事項と理由、未決事項 |

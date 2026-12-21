@@ -286,7 +286,7 @@ func log_enemy(events: Array) -> void:
 
 
 ## ターン数と残りスピン（宝石）の表示。enemy_turn が真なら「敵のターン」。free は追加スピンの残り。
-func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0) -> void:
+func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0, rush: bool = false) -> void:
 	_turn_label.text = "TURN %d" % turn
 	var changed := _spin_gems.left != left or _spin_gems.total != total
 	_spin_gems.total = total
@@ -296,6 +296,9 @@ func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0
 	if enemy_turn:
 		_spin_text.text = "敵のターン"
 		_spin_text.add_theme_color_override("font_color", ATTACK_COLOR.lightened(0.35))
+	elif rush:
+		_spin_text.text = "RUSH 中（消費なし）"
+		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))
 	elif free > 0:
 		_spin_text.text = "追加 %d 回" % free
 		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))
