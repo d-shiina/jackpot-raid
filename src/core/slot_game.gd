@@ -100,6 +100,15 @@ var build: ReelBuild
 var base_config: SlotConfig
 ## ラン中に増えた最大 HP（不死の心臓など）。戦闘をまたいで残る。
 var run_max_hp_bonus: int = 0
+## 戦闘・役の判定に効くレリックの効果（ランごと、BattleRelicData）。
+var battle_mods: BattleModifiers = BattleModifiers.new()
+## ランのマップ・ショップなど戦闘の外にいる（RunState が立てる）。真ならリール改造を始められる。
+var outside_battle: bool = false
+## 次のレバーオンを防御回転にする（Shift+Space）。レバーオンで消費して偽に戻る。RUSH の回転では無視する。
+var guard_spin: bool = false
+## この戦闘の記録（リザルト・ランの報酬用）。start_battle で空にする。
+## { spins, dealt, taken, blocked, healed, max_hit, bonuses, perfects, max_chain, gold_percent, guard_spins }
+var battle_log: Dictionary = {}
 ## 持っているボーナスのフラグ（&"" なら無し）。揃えるまで持ち越す。戦闘をまたいで残り、ラン開始で消える。
 var bonus_flag: StringName = &""
 ## 互換用: フラグを持っているか（旧「大当たりフラグ」）。
@@ -142,6 +151,7 @@ var _assist_next: Dictionary = {}
 var _reversal_left: int = 0
 ## この回転が RUSH の回転（通常の残りスピンを使っていない）か。
 var _rush_spin: bool = false
+var _guard_this_spin: bool = false
 
 
 func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
@@ -179,6 +189,8 @@ func start_run() -> void:
 	bonus_flag = &""
 	announcer.on_flag_cleared()
 	run_max_hp_bonus = 0
+	battle_mods = BattleModifiers.new()
+	guard_spin = false
 	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
 		machine.config = base_config
 		machine.rebuild_reels()
@@ -188,12 +200,27 @@ func start_run() -> void:
 
 
 ## 次の戦闘を始める。ボーナスのフラグは持ち越す（ラン開始でだけ消える）。
-func start_battle() -> void:
+## enemy: 敵（null なら GameRules の旧形式の敵）。run: ラン（null なら HP 満タン）。HP を持ち越し、敵の最初の行動を run が決める。
+func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	if rush != null and rush.is_active():
 		_emit_rush(rush.force_end(&"battle_reset"))
-	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent)
-	battle.player_max_hp += run_max_hp_bonus
+	var start_index := 0
+	if run != null and run.has_method("enemy_start_index"):
+		start_index = run.enemy_start_index(enemy)
+	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent, enemy, start_index)
+	battle.player_max_hp = player_max_hp()
 	battle.player_hp = battle.player_max_hp
+	outside_battle = false
+	if run != null and int(run.get("hp")) > 0:
+		battle.player_hp = clampi(int(run.get("hp")), 1, battle.player_max_hp)
+	battle.gem_bonus_add = battle_mods.gem_bonus_add
+	battle.skull_self_add = battle_mods.skull_self_damage_add
+	battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+	if battle_mods.start_block > 0:
+		battle.add_block(battle_mods.start_block, &"relic")
+	battle_log = {"spins": 0, "dealt": 0, "taken": 0, "blocked": 0, "healed": 0, "max_hit": 0, "bonuses": 0,
+		"perfects": 0, "max_chain": 0, "gold_percent": 0, "guard_spins": 0, "turns": 0}
+	guard_spin = false
 	_reversal_left = time_mods.reversal_charges
 	free_spins = 0
 	_prepare_next_spin()
@@ -267,7 +294,9 @@ func _set_phase(p: Phase) -> void:
 
 
 func _begin_turn() -> void:
-	spins_left = rules.spins_per_turn
+	spins_left = maxi(rules.spins_per_turn + battle_mods.spins_per_turn_add - battle.spin_penalty, 1)
+	battle.spin_penalty = 0
+	battle_log["turns"] = int(battle_log.get("turns", 0)) + 1
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
 	if rush.is_active():
 		rush_phase.begin([0])
@@ -279,6 +308,10 @@ func _begin_turn() -> void:
 func _start_enemy_turn() -> void:
 	_set_phase(Phase.ENEMY_PREPARING)
 	var events := battle.resolve_enemy()
+	for e in events:
+		if e.type == &"damage_player":
+			battle_log["taken"] = int(battle_log.get("taken", 0)) + int(e.amount)
+			battle_log["blocked"] = int(battle_log.get("blocked", 0)) + int(e.blocked)
 	enemy_turn_resolved.emit(events)
 	if auto_advance:
 		finish_enemy_turn()
@@ -294,8 +327,8 @@ func lottery_table() -> PackedInt32Array:
 func add_rush_relic(relic: RushRelicData) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	rush_mods.add_relic(relic)
-	battle.set_max_hp_percent(100 + rush_mods.max_hp_percent)
-	battle.player_max_hp += run_max_hp_bonus
+	battle.player_max_hp = player_max_hp()
+	battle.player_hp = mini(battle.player_hp, battle.player_max_hp)
 	if relic.setting_fixed != 0:
 		events.append_array(setting.set_fixed(relic.setting_fixed, &"relic"))
 	if relic.setting_delta != 0:
@@ -314,6 +347,28 @@ func change_setting(delta: int, source: StringName) -> Array[Dictionary]:
 
 
 ## 時間干渉のレリック・装備・セット効果を得る。
+## 戦闘・役の判定のレリックを得る。最大 HP の増加は戦闘中でもすぐ効く（増えたぶん回復）。
+func add_battle_relic(relic: BattleRelicData) -> void:
+	battle_mods.add_relic(relic)
+	if battle != null:
+		if relic.max_hp_add != 0:
+			battle.player_max_hp = player_max_hp()
+			battle.player_hp = clampi(battle.player_hp + maxi(relic.max_hp_add, 0), 1, battle.player_max_hp)
+		battle.gem_bonus_add = battle_mods.gem_bonus_add
+		battle.skull_self_add = battle_mods.skull_self_damage_add
+		battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+
+
+## いまの最大 HP（基本 × RUSH レリックの % ＋ラン中の増加＋戦闘レリック）。戦闘をまたいで同じ式。
+func player_max_hp() -> int:
+	return maxi(rules.player_max_hp * (100 + rush_mods.max_hp_percent) / 100, 1) + run_max_hp_bonus + battle_mods.max_hp_add
+
+
+## 次のレバーオンを防御回転にするか（Shift+Space）。
+func set_guard_spin(on: bool) -> void:
+	guard_spin = on
+
+
 func add_time_relic(relic: TimeRelicData) -> void:
 	time_mods.add(relic)
 	omen.fate_rate_percent = time_mods.fate_rate_percent
@@ -325,7 +380,7 @@ func add_time_relic(relic: TimeRelicData) -> void:
 ## 操作は戻り値の ReelBuildEditor で行い、commit_reel_edit で確定する。始められなければ null。
 func begin_reel_edit(source: StringName) -> ReelBuildEditor:
 	var ed := ReelBuildEditor.new(build_rules, rules, base_config)
-	var r := ed.begin(build, source, battle.outcome == Battle.Outcome.ONGOING)
+	var r := ed.begin(build, source, battle.outcome == Battle.Outcome.ONGOING and not outside_battle)
 	return ed if r.ok else null
 
 
@@ -355,6 +410,8 @@ func _on_lever(_t: int, _lock: int) -> void:
 			free_spins -= 1
 		else:
 			spins_left = maxi(spins_left - 1, 0)
+	_guard_this_spin = guard_spin and not _rush_spin
+	guard_spin = false
 	_set_phase(Phase.SPINNING)
 	_stopped.clear()
 	_aims.clear()
@@ -508,12 +565,13 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	_set_phase(Phase.RESULT_RESOLVING)
 	var config := machine.config
 	var indices := stop_indices
-	var wins := LineJudge.evaluate(config, rules, indices)
+	var judge_mods := battle_mods.judge_mods()
+	var wins := LineJudge.evaluate_with(config, rules, indices, judge_mods)
 	# 運命逆転: フラグを持っていてリーチだったのに外した → ゲーム効果で許されていれば最後のリールを揃う位置へ戻す
 	var reversal := _try_reversal(indices, wins)
 	if not reversal.is_empty():
 		indices = machine.result_indices()
-		wins = LineJudge.evaluate(config, rules, indices)
+		wins = LineJudge.evaluate_with(config, rules, indices, judge_mods)
 	# 代替処理: 内部成立していないボーナスが揃っていたら（蹴飛ばし不能な配列）、その役を無効にする
 	var voided: Array[Dictionary] = []
 	var kept: Array[Dictionary] = []
@@ -582,13 +640,26 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"turn": battle.turn,
 		"spins_left": spins_left,
 		"rush_spin": _rush_spin,
+		"guard_spin": _guard_this_spin,
 	}
 	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
 	var cell_info := _cell_effects(wins, indices)
 	result["line_cells"] = cell_info.line_cells
+	# 斜めのライン（段がそろっていないライン）の倍率（レリック）
+	if battle_mods.diagonal_line_percent != 100:
+		for wi in wins.size():
+			var pl: Payline = config.paylines[wins[wi].line]
+			if pl.rows.size() > 0 and pl.rows.count(pl.rows[0]) != pl.rows.size():
+				var lm: Dictionary = (cell_info.line_mods[wi] as Dictionary).duplicate()
+				lm["power_percent"] = int(lm.get("power_percent", 100)) * battle_mods.diagonal_line_percent / 100
+				cell_info.line_mods[wi] = lm
+	var attack := (_spin_attack + battle_mods.attack_bonus_percent) * (rules.guard_spin_attack_percent if _guard_this_spin else 100) / 100
+	result.attack_percent = attack
 	if battle.outcome == Battle.Outcome.ONGOING:
+		if _guard_this_spin:
+			result.player_events.append(battle.add_block(rules.guard_spin_block + battle_mods.guard_block_add, &"guard_spin"))
 		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
-		result.player_events = battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, _spin_attack, cell_info.line_mods)
+		result.player_events.append_array(battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, attack, cell_info.line_mods))
 		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
 		result.player_events.append_array(_slow_success_effects())
 		for e in result.player_events:
@@ -599,6 +670,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
 	result["rush"] = rush.hud_snapshot()
+	_log_spin(result)
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
 	_prepare_next_spin()
@@ -608,6 +680,30 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	turn_resolved.emit(result)
 	if auto_advance:
 		finish_player_presentation()
+
+
+func _log_spin(result: Dictionary) -> void:
+	var L := battle_log
+	L["spins"] = int(L.get("spins", 0)) + 1
+	if result.guard_spin:
+		L["guard_spins"] = int(L.get("guard_spins", 0)) + 1
+	if result.bonus != &"":
+		L["bonuses"] = int(L.get("bonuses", 0)) + 1
+	for g: int in result.reel_grades:
+		if g == 0:
+			L["perfects"] = int(L.get("perfects", 0)) + 1
+	for e: Dictionary in result.player_events:
+		match e.type:
+			&"damage_enemy":
+				L["dealt"] = int(L.get("dealt", 0)) + int(e.amount)
+				L["max_hit"] = maxi(int(L.get("max_hit", 0)), int(e.amount))
+			&"heal":
+				L["healed"] = int(L.get("healed", 0)) + int(e.amount)
+			&"gold_bonus":
+				L["gold_percent"] = int(L.get("gold_percent", 0)) + int(e.percent)
+			&"damage_player":
+				L["taken"] = int(L.get("taken", 0)) + int(e.amount)
+	L["max_chain"] = maxi(int(L.get("max_chain", 0)), rush.state.chain)
 
 
 ## 成立ラインごとのコマと効果。{ line_cells: [[instance_id ×3]], line_mods: [{power_percent, hits}], effects: {id: effect}, symbols: {id: 役} }

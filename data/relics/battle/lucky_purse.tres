@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lucky_purse"
+display_name = "招き財布"
+description = "戦闘で得るゴールド +30%。"
+gold_percent = 30

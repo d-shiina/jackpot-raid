@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 3
+hits = 3
+label = "賽つぶて"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 8
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"buff"
+value = 20
+hits = 1
+label = "出目操作"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 3
+hits = 3
+label = "賽つぶて"
+
+[resource]
+script = ExtResource("1")
+id = &"dice_imp"
+display_name = "賽振りの小鬼"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 52
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 10
+gold_max = 16
+tint = Color(0.95, 0.6, 0.5, 1)
+scale = 0.7
+glow = Color(1, 0.5, 0.3, 0.5)
+description = "賽を投げつけてくる。強化されると痛い。"

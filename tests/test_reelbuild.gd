@@ -273,7 +273,7 @@ func _test_effects_battle() -> void:
 	b4.apply_triggers([{"cell": 1, "effect": {&"reflect_percent": 100}, "symbol": &"shield", "line_damage": 0}])
 	var hp := b4.enemy_hp
 	var e4 := b4.resolve_enemy()
-	_check(e4.size() == 2 and e4[1].type == &"reflect" and hp - b4.enemy_hp == 6 and b4.reflect_percent == 0, "反射の盾: 防いだ 6 を反撃、ターンの終わりに消える")
+	_check(e4.size() == 3 and e4[1].type == &"reflect" and hp - b4.enemy_hp == 6 and b4.reflect_percent == 0, "反射の盾: 防いだ 6 を反撃、ターンの終わりに消える")
 	var b5 := Battle.new(r)
 	b5.apply_triggers([{"cell": 1, "effect": {&"charge_next_percent": 50}, "symbol": &"bolt", "line_damage": 0}])
 	ev = b5.resolve_player([{"line": 1, "symbol": &"bolt"}], 100, 1, ones, 3)

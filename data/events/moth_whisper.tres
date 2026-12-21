@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moth_whisper"
+title = "蛾の囁き"
+text = "白い蛾が耳元で囁く。「命を少し、分けておくれ。代わりに良いものを」"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "差し出す", "description": "最大 HP −6。レリックを 1 つ得る。", "effects": {"max_hp": -6, "relic": "random", "text": "蛾は満足そうに羽ばたき、何かを置いていった。"}}, {"label": "追い払う", "description": "何もしない。", "effects": {"text": "蛾は雲の向こうへ消えた。"}}])

@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 7
+hits = 1
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"jam"
+value = 1
+hits = 1
+label = "歯車噛み"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 10
+hits = 1
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"guard"
+value = 10
+hits = 1
+
+[resource]
+script = ExtResource("1")
+id = &"rusty_counter"
+display_name = "錆びた計数機"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 72
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 10
+gold_max = 16
+tint = Color(0.75, 0.62, 0.45, 1)
+scale = 0.85
+glow = Color(0, 0, 0, 0)
+description = "歯車の詰まった計数機。回転を狂わせてくる。"

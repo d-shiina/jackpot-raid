@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RunRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/run_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+relic_rarity = {
+&"compromise_demon": &"rare",
+&"forbidden_pact": &"rare",
+&"demon_duplicator": &"rare",
+&"traitor_mask": &"uncommon",
+&"greed_crown": &"uncommon",
+&"fourth_coin": &"rare",
+&"war_drum": &"uncommon",
+&"jeweler_loupe": &"uncommon",
+&"tower_shield": &"uncommon",
+&"merchant_seal": &"uncommon",
+&"golden_board": &"rare",
+&"heaven_door": &"rare",
+&"ura_mode": &"rare",
+&"setting_key": &"uncommon",
+&"miracle_wind": &"uncommon",
+&"endless_festival": &"uncommon",
+&"thunder_blessing": &"uncommon",
+&"causal_board": &"uncommon",
+&"chrono_lever": &"uncommon",
+&"future_eye": &"uncommon",
+&"mol_watch": &"rare",
+&"time_reading_reel": &"uncommon"
+}
+relic_excluded = Array[StringName]([&"chrono_set_2", &"chrono_set_3"])

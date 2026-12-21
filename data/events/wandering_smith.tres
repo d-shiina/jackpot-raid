@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wandering_smith"
+title = "迷い込んだ鍛冶師"
+text = "雲海を渡ってきた鍛冶師が、炉を広げている。「40 で一つ鍛えてやろう」"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "鍛えてもらう", "description": "40 ゴールドでコマを 1 つ強化する。", "cost_gold": 40, "effects": {"gold": -40, "reel_op": "upgrade", "text": "鍛冶師は黙って槌を振るった。"}}, {"label": "断る", "description": "何もしない。", "effects": {"text": "鍛冶師は肩をすくめた。"}}])

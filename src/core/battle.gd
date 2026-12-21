@@ -22,15 +22,35 @@ var charge_percent: Dictionary = {}
 ## このターン、ブロックで防いだダメージの何 % を反撃するか（反射の盾など）。ターンの終わりに 0。
 var reflect_percent: int = 0
 var outcome: Outcome = Outcome.ONGOING
+## 敵の定義（EnemyData）。null で作ると GameRules の旧形式から作る。
+var enemy: EnemyData
+var enemy_name: String
+var enemy_max_hp: int
+## 敵の攻撃力の増加（%）。buff の行動で増える。
+var enemy_strength_percent: int = 0
+## プレイヤーの毒。敵のターンの終わりに、この量のダメージ（ブロック無視）を受けて 1 減る。
+var player_poison: int = 0
+## 次のターンの回転権の減少（jam）。SlotGame がターン開始時に読んで 0 に戻す。
+var spin_penalty: int = 0
+## レリック（BattleModifiers）から: 宝石 1 段の増加に足す %、ドクロの自傷に足す量、絵柄ごとの効果 +%。
+var gem_bonus_add: int = 0
+var skull_self_add: int = 0
+var role_power_bonus: Dictionary = {}
 
 var _intent_index: int = 0
 
 
-func _init(p_rules: GameRules, max_hp_percent: int = 100) -> void:
+## start_index: 行動の並びのどこから始めるか（EnemyData.start_random のとき、ランの乱数で決めて渡す）。
+func _init(p_rules: GameRules, max_hp_percent: int = 100, p_enemy: EnemyData = null, start_index: int = 0) -> void:
 	rules = p_rules
 	player_max_hp = maxi(rules.player_max_hp * max_hp_percent / 100, 1)
 	player_hp = player_max_hp
-	enemy_hp = rules.enemy_max_hp
+	enemy = p_enemy if p_enemy != null else EnemyData.from_rules(rules)
+	enemy_name = enemy.display_name
+	enemy_max_hp = maxi(enemy.max_hp, 1)
+	enemy_hp = enemy_max_hp
+	enemy_block = enemy.start_block
+	_intent_index = maxi(start_index, 0)
 
 
 ## 最大 HP の割合を変える（戦闘中にレリックを得たとき）。今の HP は新しい最大値を超えないように切り詰める。
@@ -39,17 +59,61 @@ func set_max_hp_percent(max_hp_percent: int) -> void:
 	player_hp = mini(player_hp, player_max_hp)
 
 
-## 敵が次に取る行動。{ "kind": attack / guard, "value": 数値 }
+## 敵が次に取る行動。{ kind, value, hits, label, damage（強化込みの 1 発）, next_label（charge のとき次の大技の名前） }
 func enemy_intent() -> Dictionary:
-	var n := rules.enemy_intent_kinds.size()
+	var a := _action(_intent_index)
+	if a == null:
+		return {"kind": &"attack", "value": 0, "hits": 1, "label": "攻撃", "damage": 0, "next_label": ""}
+	var d := {"kind": a.kind, "value": a.value, "hits": maxi(a.hits, 1), "label": a.default_label(),
+		"damage": _attack_damage(a.value) if a.is_attack() else 0, "next_label": ""}
+	if a.kind == &"charge":
+		var nx := _action(_intent_index + 1)
+		if nx != null:
+			d.next_label = nx.default_label()
+	return d
+
+
+## 次の敵の行動で受ける見込み（状態を変えない）。{ damage: ブロック後に受けるダメージ（毒を含む）, blocked, hp_after, poison }
+func preview_incoming() -> Dictionary:
+	var a := _action(_intent_index)
+	var block := player_block
+	var dealt := 0
+	var blocked := 0
+	if a != null and a.is_attack():
+		var per := _attack_damage(a.value)
+		for h in maxi(a.hits, 1):
+			var b := mini(block, per)
+			block -= b
+			blocked += b
+			dealt += per - b
+	var poison := player_poison + (a.value if a != null and a.kind == &"poison" else 0)
+	dealt += poison
+	return {"damage": dealt, "blocked": blocked, "hp_after": maxi(player_hp - dealt, 0), "poison": poison}
+
+
+func _action(i: int) -> EnemyActionData:
+	var n := enemy.actions.size()
 	if n == 0:
-		return {"kind": &"attack", "value": 0}
-	return {"kind": rules.enemy_intent_kinds[_intent_index % n], "value": rules.enemy_intent_values[_intent_index % n]}
+		return null
+	return enemy.actions[posmod(i, n)]
+
+
+func _attack_damage(value: int) -> int:
+	return value * (100 + enemy_strength_percent) / 100
 
 
 ## 与ダメージの倍率（%）。宝石の段階で増える。
 func damage_percent() -> int:
-	return 100 + gem_stacks * rules.gem_bonus_percent
+	var add := gem_stacks * (rules.gem_bonus_percent + gem_bonus_add)
+	if rules.gem_bonus_cap_percent > 0:
+		add = mini(add, rules.gem_bonus_cap_percent)
+	return 100 + add
+
+
+## 効果によらないブロックの獲得（防御回転・戦闘開始時のレリック）。
+func add_block(amount: int, source: StringName) -> Dictionary:
+	player_block += maxi(amount, 0)
+	return {"type": &"block", "amount": maxi(amount, 0), "symbol": &"", "line": -1, "source": source}
 
 
 ## プレイヤーの 1 スピンを解決する（1 ターンに複数回。結果はすぐ反映し、ブロックは敵の行動まで積み上がる）。
@@ -72,6 +136,8 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		# 目押しの効果は通常役だけ。ボーナス役の恩恵は RUSH 側（ストック・昇格）で与える。
 		var aim := 100 if rules.is_bonus(sym) else grade_percent
 		var amount := base * mult * line_bonus * aim / 100
+		if role_power_bonus.has(sym):
+			amount = amount * (100 + int(role_power_bonus[sym])) / 100
 		# 特殊絵柄・強化・エンチャントによるラインの威力（mod %）と攻撃回数。蓄電は同じ役の次の成立に足す。
 		var mod := 100
 		var hits := 1
@@ -94,7 +160,7 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 			&"skull":
 				for h in hits:
 					events.append(_hit_enemy(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line))
-				events.append(_hit_player(rules.skull_self_damage, true))
+				events.append(_hit_player(maxi(rules.skull_self_damage + skull_self_add, 0), true))
 			&"shield":
 				player_block += amount
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
@@ -167,19 +233,45 @@ func resolve_enemy() -> Array[Dictionary]:
 	if outcome != Outcome.ONGOING:
 		return events
 	enemy_block = 0
-	var intent := enemy_intent()
+	var a := _action(_intent_index)
 	_intent_index += 1
-	match intent.kind:
-		&"attack":
-			var hit := _hit_player(intent.value, false)
-			events.append(hit)
-			if reflect_percent > 0 and int(hit.blocked) > 0:
-				var counter := _hit_enemy(int(hit.blocked) * reflect_percent / 100, &"reflect", -1)
-				counter["type"] = &"reflect"
-				events.append(counter)
-		&"guard":
-			enemy_block += intent.value
-			events.append({"type": &"enemy_block", "amount": intent.value})
+	if a != null:
+		match a.kind:
+			&"attack", &"multi_attack":
+				for h in maxi(a.hits, 1):
+					var hit := _hit_player(_attack_damage(a.value), false)
+					hit["hit"] = h
+					events.append(hit)
+					if reflect_percent > 0 and int(hit.blocked) > 0:
+						var counter := _hit_enemy(int(hit.blocked) * reflect_percent / 100, &"reflect", -1)
+						counter["type"] = &"reflect"
+						events.append(counter)
+					if _check_outcome(events):
+						events.append({"type": &"enemy_action", "kind": a.kind, "label": a.default_label(), "value": a.value, "hits": maxi(a.hits, 1)})
+						return events
+			&"guard":
+				enemy_block += a.value
+				events.append({"type": &"enemy_block", "amount": a.value})
+			&"buff":
+				enemy_strength_percent += a.value
+				events.append({"type": &"enemy_buff", "percent": enemy_strength_percent})
+			&"poison":
+				player_poison += a.value
+				events.append({"type": &"poisoned", "amount": player_poison})
+			&"jam":
+				spin_penalty += a.value
+				events.append({"type": &"jammed", "amount": spin_penalty})
+			&"charge":
+				events.append({"type": &"enemy_charge", "next_label": _action(_intent_index).default_label() if _action(_intent_index) != null else ""})
+	# どの行動だったか（表示用。並びの最後に置く）
+	if a != null:
+		events.append({"type": &"enemy_action", "kind": a.kind, "label": a.default_label(), "value": a.value, "hits": maxi(a.hits, 1)})
+	# 毒: ブロック無視で受けて 1 減る
+	if player_poison > 0 and not _check_outcome(events):
+		var p := _hit_player(player_poison, true)
+		p["source"] = &"poison"
+		events.append(p)
+		player_poison -= 1
 	# ブロックと反撃の準備はターンの終わりに消える
 	player_block = 0
 	reflect_percent = 0
