@@ -179,6 +179,16 @@ bpy スクリプトで基本形状を数値配置する方法では目標の密�
 - 敵は Tripo Studio で人間が生成した石の番人（胴体・腕・光輪を別オブジェクトに分割）。
 - 装備の強化 VFX・系統 VFX・観戦カメラは未実装（仕様は受領済み）。
 
+### D-029 戦闘は 1 ターン 3 スピン、レバーは PLAYER_READY のときだけ（2026-12-21、人間の指示）
+
+- 3 回スピンしたあとに敵が 1 回行動する。各スピンの結果はすぐ反映し、ブロックは敵の行動まで積み上がる。敵を倒したら残りのスピンと敵の行動はない。
+- 進行状態は `SlotGame.Phase`（TURN_START / PLAYER_READY / SPINNING / REEL_STOPPING / RESULT_RESOLVING / PLAYER_ATTACK / RUSH / ENEMY_PREPARING / ENEMY_ATTACK / ENEMY_RESOLVING / TURN_END / VICTORY / DEFEAT）。
+- レバーは PLAYER_READY で残りスピン（か追加スピン）があるときだけ。それ以外の入力は破棄し、ためておかない。長押しのキーリピートも無視。キーボードとマウスは同じ門（`Cabinet3D.lever_gate`）を通る。ゲームパッドは未対応（対応するときも同じ門を通す）。
+- 進行は秒数の決め打ちではなく、表示側の完了通知で進む（番人の `action_finished` → カメラの戻り → `finish_enemy_turn()`）。表示のないテストは `auto_advance = true`。
+- 追加スピン（RUSH など）は `SlotGame.free_spins`。残っている間は通常スピンを減らさず、敵のターンにも移らない。RUSH の中身は RUSH 担当のブランチ。
+- CLAUDE.md の「入力はアニメーションの完了を待たない」は停止ボタンに限定した（レバーは演出の完了を待つ、という今回の指示と両立させるため）。
+- 敵の数値は暫定で作り直した（HP 150→210、行動 7/10/12/16→10/14/16/22）。一律 3 倍にはしていない。試算は `tools/sim/sim_battle.gd`。
+
 ## 未決（人間の判断待ち）
 
 ### U-102〜U-134 装備システムの未確定事項

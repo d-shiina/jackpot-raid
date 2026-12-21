@@ -32,12 +32,15 @@ extends Resource
 @export var gem_bonus_percent: int = 25
 
 @export_group("戦闘")
+## 1 ターンに回せる回数。使い切ると敵が 1 回行動する。
+@export_range(1, 9) var spins_per_turn: int = 3
 @export var player_max_hp: int = 60
 @export var enemy_name: String = "宵の番人"
-@export var enemy_max_hp: int = 150
+## 1 ターン 3 スピン制に合わせた暫定値（2026-12-21、tools/sim/sim_battle.gd の試算で、狙わずに止める打ち手の撃破率が 4 割強）。
+@export var enemy_max_hp: int = 210
 ## 敵の行動の並び（順に繰り返す）。attack = 攻撃、guard = ブロック。
 @export var enemy_intent_kinds: Array[StringName] = [&"attack", &"attack", &"guard", &"attack"]
-@export var enemy_intent_values: PackedInt32Array = PackedInt32Array([7, 10, 12, 16])
+@export var enemy_intent_values: PackedInt32Array = PackedInt32Array([10, 14, 16, 22])
 
 
 func grade_percent(slip: int) -> int:

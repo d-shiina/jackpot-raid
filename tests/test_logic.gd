@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_reel_control()
 	_test_battle()
 	_test_slot_game()
+	_test_turns()
 	_test_audio()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -256,7 +257,7 @@ func _test_battle() -> void:
 	b.resolve_player([{"line": 1, "symbol": &"shield"}], 100, 1, ones, 0)
 	_check(b.player_block == 6, "盾でブロック 6")
 	var e := b.resolve_enemy()
-	_check(e[0].type == &"damage_player" and e[0].blocked == 6 and e[0].amount == 1 and b.player_hp == r.player_max_hp - 1, "敵の攻撃 7 をブロック 6 で軽減")
+	_check(e[0].type == &"damage_player" and e[0].blocked == 6 and e[0].amount == 4 and b.player_hp == r.player_max_hp - 4, "敵の攻撃 10 をブロック 6 で軽減")
 	_check(b.player_block == 0, "ブロックはターンの終わりに消える")
 	b.resolve_player([{"line": 1, "symbol": &"heart"}], 100, 1, ones, 0)
 	_check(b.player_hp == r.player_max_hp, "回復は最大 HP まで")
@@ -276,10 +277,10 @@ func _test_battle() -> void:
 	var b2 := Battle.new(r)
 	b2.resolve_enemy()
 	b2.resolve_enemy()
-	b2.resolve_enemy()   # 3手目は guard 12
-	_check(b2.enemy_block == 12, "敵が守りを固める")
+	b2.resolve_enemy()   # 3手目は guard 16
+	_check(b2.enemy_block == 16, "敵が守りを固める")
 	var e2 := b2.resolve_player([{"line": 1, "symbol": &"seven"}], 100, 1, ones, 0)
-	_check(e2[0].blocked == 12 and e2[0].amount == 28, "敵のブロックぶんダメージが減る")
+	_check(e2[0].blocked == 16 and e2[0].amount == 24, "敵のブロックぶんダメージが減る")
 	# 勝敗
 	var b3 := Battle.new(r)
 	for i in 10:
@@ -329,6 +330,140 @@ func _test_slot_game() -> void:
 	g.force_jackpot = true
 	m.lever_on(0)
 	_check(g.jackpot_flag, "フラグの強制成立")
+
+
+## 1 スピンぶん進める（レバー → 3 停止 → 停止完了）。レバーは SlotGame.can_play() を通す。引けたら真。
+func _spin(m: SlotMachine, g: SlotGame, t: Array) -> bool:
+	if not g.can_play() or m.state != SlotMachine.State.IDLE:
+		return false
+	m.lever_on(t[0])
+	t[0] += 800000
+	for reel in [0, 1, 2]:
+		m.stop_reel(reel, t[0])
+		t[0] += 200000
+	t[0] += 500000
+	m.advance(t[0])
+	return true
+
+
+func _test_turns() -> void:
+	var r := _rules()
+	_check(r.spins_per_turn == 3, "1 ターンのスピンは 3 回（データ）")
+	# 自動進行（表示なし）: 3 回スピンすると敵が 1 回行動する
+	var m := SlotMachine.new(_config())
+	var g := SlotGame.new(m, r, RngService.new(7))
+	m.slip_provider = g.provide_slip
+	var enemy_actions := [0]
+	var spins := [0]
+	g.enemy_turn_resolved.connect(func(_e: Array) -> void: enemy_actions[0] += 1)
+	g.turn_resolved.connect(func(_res: Dictionary) -> void: spins[0] += 1)
+	var t := [0]
+	_check(g.phase == SlotGame.Phase.PLAYER_READY and g.spins_left == 3 and g.battle.turn == 1, "開始時は PLAYER_READY・残り 3 回・ターン 1")
+	_spin(m, g, t)
+	_spin(m, g, t)
+	_check(enemy_actions[0] == 0 and g.spins_left == 1, "2 回スピンしても敵は動かない（残り 1 回）")
+	_spin(m, g, t)
+	_check(enemy_actions[0] == 1 and spins[0] == 3, "3 回スピン後に敵が 1 回行動する")
+	_check(g.battle.turn == 2 and g.spins_left == 3 and g.phase == SlotGame.Phase.PLAYER_READY, "敵の行動後に次のターンへ（残り 3 回に回復）")
+	# 表示あり（演出の完了待ち）: 見せ終わるまでレバーは引けない
+	var m2 := SlotMachine.new(_config())
+	var g2 := SlotGame.new(m2, r, RngService.new(7))
+	m2.slip_provider = g2.provide_slip
+	g2.auto_advance = false
+	var acts := [0]
+	g2.enemy_turn_resolved.connect(func(_e: Array) -> void: acts[0] += 1)
+	var t2 := [0]
+	_spin(m2, g2, t2)
+	_check(g2.phase == SlotGame.Phase.PLAYER_ATTACK and not g2.can_play(), "結果を見せている間はレバーを引けない")
+	_check(not _spin(m2, g2, t2), "見せ終わる前のレバーは破棄される")
+	g2.finish_player_presentation()
+	_check(g2.phase == SlotGame.Phase.PLAYER_READY and g2.spins_left == 2, "見せ終わったら PLAYER_READY（残り 2 回）")
+	_spin(m2, g2, t2)
+	g2.finish_player_presentation()
+	_spin(m2, g2, t2)
+	_check(g2.spins_left == 0 and acts[0] == 0, "3 回目の結果を見せ終わるまで敵は動かない")
+	g2.finish_player_presentation()
+	_check(g2.phase == SlotGame.Phase.ENEMY_PREPARING and acts[0] == 1, "3 回使い切ると敵の行動へ")
+	var refused := 0
+	for i in 20:
+		if not _spin(m2, g2, t2):
+			refused += 1
+	_check(refused == 20 and m2.state == SlotMachine.State.IDLE and g2.battle.spin_count == 3, "敵の行動中は何度レバーを試しても進まない（4 回目の通常スピンはできない）")
+	g2.begin_enemy_attack()
+	_check(g2.phase == SlotGame.Phase.ENEMY_ATTACK and not g2.can_play(), "敵の攻撃中もレバーを引けない")
+	g2.begin_enemy_resolving()
+	_check(g2.phase == SlotGame.Phase.ENEMY_RESOLVING and not g2.can_play(), "被弾・防御の演出中もレバーを引けない")
+	g2.finish_enemy_turn()
+	var turn_after := g2.battle.turn
+	g2.finish_enemy_turn()
+	g2.finish_player_presentation()
+	_check(g2.battle.turn == turn_after and turn_after == 2 and acts[0] == 1 and g2.spins_left == 3, "演出の完了を二重に知らせても 1 回しか進まない")
+	_check(g2.can_play(), "敵の行動が終わったらレバーを引ける")
+	# ブロックは 3 スピンぶん積み上がり、敵の行動で消える
+	var ones := PackedInt32Array([1, 1, 1, 1, 1])
+	var b := Battle.new(r)
+	for i in 3:
+		b.resolve_player([{"line": 1, "symbol": &"shield"}], 100, 1, ones, 0)
+	_check(b.player_block == 18, "防御値が 3 スピンぶん蓄積される")
+	var e := b.resolve_enemy()
+	_check(e[0].blocked == 10 and e[0].amount == 0 and b.player_block == 0 and b.turn == 2, "蓄積した防御値で敵の攻撃を受け、ターンが進む")
+	# 敵を途中で倒したら、残りスピンも敵の行動もない
+	var m3 := SlotMachine.new(_config())
+	var g3 := SlotGame.new(m3, r, RngService.new(3))
+	m3.slip_provider = g3.provide_slip
+	var acts3 := [0]
+	g3.enemy_turn_resolved.connect(func(_e: Array) -> void: acts3[0] += 1)
+	g3.battle.enemy_hp = 1
+	g3.force_jackpot = true
+	var t3 := [0]
+	var guard := 0
+	while g3.battle.outcome == Battle.Outcome.ONGOING and guard < 200:
+		_spin(m3, g3, t3)
+		guard += 1
+	var acts_at_win: int = acts3[0]
+	_check(g3.battle.outcome == Battle.Outcome.WIN and g3.phase == SlotGame.Phase.VICTORY, "敵を倒すと VICTORY")
+	_check(not _spin(m3, g3, t3) and acts3[0] == acts_at_win, "敵撃破後はスピンも敵の行動もない")
+	# 追加スピン（RUSH など）は通常スピンを消費しない
+	var m4 := SlotMachine.new(_config())
+	var g4 := SlotGame.new(m4, r, RngService.new(11))
+	m4.slip_provider = g4.provide_slip
+	g4.battle.enemy_hp = 100000
+	g4.battle.player_hp = 100000
+	var acts4 := [0]
+	g4.enemy_turn_resolved.connect(func(_e: Array) -> void: acts4[0] += 1)
+	var t4 := [0]
+	_spin(m4, g4, t4)
+	g4.free_spins = 5
+	for i in 5:
+		_spin(m4, g4, t4)
+	_check(g4.spins_left == 2 and g4.free_spins == 0 and acts4[0] == 0, "追加スピン 5 回のあと、通常の残りは 2 回のまま")
+	_spin(m4, g4, t4)
+	_spin(m4, g4, t4)
+	_check(acts4[0] == 1, "残りを使い切ったら敵の行動")
+	_spin(m4, g4, t4)
+	_spin(m4, g4, t4)
+	_spin(m4, g4, t4)
+	# 残り 0 回の状態で追加スピンが付いた場合は、追加スピンが終わってから敵の行動
+	var m5 := SlotMachine.new(_config())
+	var g5 := SlotGame.new(m5, r, RngService.new(11))
+	m5.slip_provider = g5.provide_slip
+	g5.auto_advance = false
+	g5.battle.enemy_hp = 100000
+	g5.battle.player_hp = 100000
+	var acts5 := [0]
+	g5.enemy_turn_resolved.connect(func(_e: Array) -> void: acts5[0] += 1)
+	var t5 := [0]
+	for i in 3:
+		_spin(m5, g5, t5)
+		if i < 2:
+			g5.finish_player_presentation()
+	g5.free_spins = 2
+	g5.finish_player_presentation()
+	_check(g5.phase == SlotGame.Phase.PLAYER_READY and acts5[0] == 0, "残り 0 回でも追加スピンがあれば敵はまだ動かない")
+	for i in 2:
+		_spin(m5, g5, t5)
+		g5.finish_player_presentation()
+	_check(acts5[0] == 1 and g5.phase == SlotGame.Phase.ENEMY_PREPARING, "追加スピンが終わると敵の行動へ")
 
 
 func _test_audio() -> void:

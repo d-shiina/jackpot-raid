@@ -77,6 +77,8 @@ var forced_slip: int = -1
 var game_slip: Callable
 ## レバーを引いてよいかを返す関数（勝敗が付いたあとは引けない、など）。未設定なら常に可。
 var lever_gate: Callable
+## 操作できない間（敵のターンなど）に、レバーと停止ボタンの光を弱める量（0〜1）。見た目だけ。
+var controls_dim: float = 0.0
 var last_stop_info: Array[Dictionary] = [{}, {}, {}]
 ## リール窓の内側を照らす灯り。レバーオンで強まる。
 var interior_light: OmniLight3D
@@ -278,6 +280,7 @@ func _process(delta: float) -> void:
 	# レバーの玉: 引ける時はゆっくり明滅
 	var ready: bool = machine.can_lever(_logic_time) and (not lever_gate.is_valid() or lever_gate.call())
 	var knob_energy := (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12
+	knob_energy *= 1.0 - 0.75 * controls_dim
 	if _knob_mat != null:
 		_knob_mat.set_shader_parameter("emission_energy", knob_energy)
 	else:
@@ -313,6 +316,7 @@ func _update_button(i: int, delta: float) -> void:
 		2:
 			col = GOLD
 			energy = 0.35
+	energy *= 1.0 - 0.75 * controls_dim
 	var f := _button_flash[i]
 	col = col.lerp(Color(1.0, 0.97, 0.85), f)
 	energy += 3.0 * f

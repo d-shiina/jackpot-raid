@@ -44,43 +44,89 @@ func _shot(name: String) -> void:
 	img.save_png("%s/%s.png" % [_out, name])
 
 
-func _turn() -> void:
+## レバーを引けるようになるまで待つ（演出の完了待ち）。勝敗が付いたら待たない。
+func _wait_ready(game: SlotGame, limit: float = 12.0) -> void:
+	var waited := 0.0
+	while not game.can_play() and game.battle.outcome == Battle.Outcome.ONGOING and waited < limit:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+
+
+## 1 スピン（レバー → 3 停止）。
+func _spin() -> void:
 	await _key(KEY_SPACE)
 	await get_tree().create_timer(0.9).timeout
 	await _key(KEY_J)
 	await _key(KEY_K)
 	await _key(KEY_L)
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 
 
 func _run(main: Node) -> void:
 	var game: SlotGame = main.game
 	var b := game.battle
+	var enemy_acts := [0]
+	game.enemy_turn_resolved.connect(func(_e: Array) -> void: enemy_acts[0] += 1)
 	await get_tree().create_timer(0.4).timeout
 	await _shot("01_start")
-	_check(b.turn == 0 and b.enemy_hp == b.rules.enemy_max_hp, "戦闘開始時の状態")
-	await _turn()
-	_check(b.turn == 1, "1ターン進む（レバー → 3停止 → 役判定 → 敵の行動）")
-	await _shot("02_turn1")
-	var shot_win := false
-	for i in 60:
-		if not game.can_play():
+	_check(b.turn == 1 and game.spins_left == 3 and b.enemy_hp == b.rules.enemy_max_hp, "戦闘開始時の状態（ターン 1・残り 3 回）")
+	await _spin()
+	await _wait_ready(game)
+	_check(b.spin_count == 1 and game.spins_left == 2 and enemy_acts[0] == 0, "1 スピン進む（残り 2 回、敵はまだ動かない）")
+	await _shot("02_spin1")
+	await _spin()
+	await _wait_ready(game)
+	await _shot("03_last_spin")
+	await _spin()
+	# 3 回目のあとは敵のターン。その間はレバーを連打しても、押しっぱなしにしても進まない
+	var spins_before := b.spin_count
+	var saw_enemy_turn := false
+	var hold := InputEventKey.new()
+	hold.physical_keycode = KEY_SPACE
+	hold.keycode = KEY_SPACE
+	hold.pressed = true
+	Input.parse_input_event(hold)
+	for i in 30:
+		if game.phase in [SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK, SlotGame.Phase.ENEMY_RESOLVING]:
+			if not saw_enemy_turn:
+				saw_enemy_turn = true
+				await _shot("04_enemy_turn")
+			await _key(KEY_SPACE)
+			var echo := hold.duplicate() as InputEventKey
+			echo.echo = true
+			Input.parse_input_event(echo)
+		await get_tree().create_timer(0.1).timeout
+		if game.can_play():
 			break
-		await _turn()
-		if not shot_win and b.enemy_hp < b.rules.enemy_max_hp:
-			shot_win = true
-			await _shot("03_after_hit")
-	print("     %d ターン後: 敵 HP %d / 自分 HP %d / 結果 %d" % [b.turn, b.enemy_hp, b.player_hp, b.outcome])
-	_check(b.outcome != Battle.Outcome.ONGOING, "60ターン以内に勝敗が付く")
-	await _shot("04_game_over")
-	var turns := b.turn
+	var release := hold.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _wait_ready(game)
+	await get_tree().create_timer(0.3).timeout
+	_check(saw_enemy_turn and enemy_acts[0] == 1, "3 回スピン後に敵が 1 回行動する")
+	_check(b.spin_count == spins_before and main.stage.cabinet.machine.state == SlotMachine.State.IDLE, "敵の行動中に SPACE を連打・長押ししても次のスピンは始まらない")
+	_check(b.turn == 2 and game.spins_left == 3 and game.can_play(), "敵の行動が終わると次のターン（残り 3 回）")
+	await _shot("05_turn2")
+	for i in 180:
+		if b.outcome != Battle.Outcome.ONGOING:
+			break
+		await _wait_ready(game)
+		if b.outcome != Battle.Outcome.ONGOING:
+			break
+		await _spin()
+	print("     %d ターン・%d スピン後: 敵 HP %d / 自分 HP %d / 結果 %d / 敵の行動 %d 回" % [b.turn, b.spin_count, b.enemy_hp, b.player_hp, b.outcome, enemy_acts[0]])
+	_check(b.outcome != Battle.Outcome.ONGOING, "180 スピン以内に勝敗が付く")
+	await get_tree().create_timer(1.5).timeout
+	await _shot("06_game_over")
+	var spins := b.spin_count
 	await _key(KEY_SPACE)
 	await get_tree().create_timer(0.3).timeout
-	_check(main.stage.cabinet.machine.state == SlotMachine.State.IDLE and b.turn == turns, "勝敗が付いたあとはレバーが効かない")
+	_check(main.stage.cabinet.machine.state == SlotMachine.State.IDLE and b.spin_count == spins, "勝敗が付いたあとはレバーが効かない")
 	await _key(KEY_R)
-	_check(main.game.battle.turn == 0 and main.game.battle.enemy_hp == b.rules.enemy_max_hp and main.game.can_play(), "R でやり直せる")
-	await _turn()
-	_check(main.game.battle.turn == 1, "やり直したあとも遊べる")
+	_check(main.game.battle.turn == 1 and main.game.battle.enemy_hp == b.rules.enemy_max_hp and main.game.can_play(), "R でやり直せる")
+	await _spin()
+	_check(main.game.battle.spin_count == 1, "やり直したあとも遊べる")
+	await _wait_ready(main.game)
 	# 大当たりの強制（デバッグ）
 	await _key(KEY_F3)
 	await _key(KEY_SPACE)

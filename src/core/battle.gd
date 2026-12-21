@@ -11,7 +11,10 @@ var player_block: int = 0
 var enemy_hp: int
 var enemy_block: int = 0
 var gem_stacks: int = 0
-var turn: int = 0
+## いまのターン（1 始まり）。敵が行動し終えるたびに進む。
+var turn: int = 1
+## これまでに解決したスピンの数（通算）。
+var spin_count: int = 0
 var outcome: Outcome = Outcome.ONGOING
 
 var _intent_index: int = 0
@@ -36,14 +39,14 @@ func damage_percent() -> int:
 	return 100 + gem_stacks * rules.gem_bonus_percent
 
 
-## プレイヤーの1ターンを解決する。
+## プレイヤーの 1 スピンを解決する（1 ターンに複数回。結果はすぐ反映し、ブロックは敵の行動まで積み上がる）。
 ## wins: LineJudge.evaluate の結果。grade_percent: 目押しの倍率（%）。line_bonus: 同時成立ボーナス（倍）。
 ## line_multipliers: ラインごとの倍率。bolt_count: 盤面に見えている雷の数（連鎖攻撃の威力）。
 func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
-	turn += 1
+	spin_count += 1
 	for w in wins:
 		var sym: StringName = w.symbol
 		var base: int = rules.role_power.get(sym, 0)
@@ -90,7 +93,8 @@ func resolve_enemy() -> Array[Dictionary]:
 			events.append({"type": &"enemy_block", "amount": intent.value})
 	# ブロックはターンの終わりに消える
 	player_block = 0
-	_check_outcome(events)
+	if not _check_outcome(events):
+		turn += 1
 	return events
 
 

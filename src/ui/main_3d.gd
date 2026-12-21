@@ -20,11 +20,15 @@ var win_fx: WinFx
 var barrier: BarrierOverlay
 var equip_vfx: EquipVfx
 var attack_fx: AttackFx3D
+var reel_editor: ReelEditor
 
 ## 敵ターンなどの「順番に見せる」演出。レバーを引いたら打ち切る（入力を待たせない）。
 var _seq: Tween
 var _pending_sync := false
 var _demo_attack := -1
+var _intro_playing := false
+## 敵ターンの演出の通し番号。やり直しや二重呼び出しで古い演出が進行を進めないようにする。
+var _enemy_token := 0
 
 var _debug: DebugPanel
 var _flag_label: Label
@@ -34,8 +38,12 @@ func _ready() -> void:
 	rng = RngService.new(seed_value)
 	game = SlotGame.new(stage.cabinet.machine, RULES, rng)
 	stage.cabinet.game_slip = game.provide_slip
-	stage.cabinet.lever_gate = game.can_play
+	# 表示があるので、演出を見せ終わってから次へ進める（レバーは PLAYER_READY のときだけ）
+	game.auto_advance = false
+	stage.cabinet.lever_gate = _can_pull_lever
 	game.turn_resolved.connect(_on_turn_resolved)
+	game.enemy_turn_resolved.connect(_on_enemy_turn_resolved)
+	game.phase_changed.connect(_on_phase_changed)
 	game.reel_graded.connect(_on_reel_graded)
 	win_fx = WinFx.new()
 	add_child(win_fx)
@@ -80,6 +88,10 @@ func _ready() -> void:
 	attack_fx = AttackFx3D.new()
 	stage.add_child(attack_fx)
 	attack_fx.target = stage.boss_position + Vector3(0.0, 2.6, 0.0)
+	reel_editor = ReelEditor.new()
+	layer.add_child(reel_editor)
+	reel_editor.confirmed.connect(_on_reels_edited)
+	reel_editor.cancelled.connect(func() -> void: stage.cabinet.input_enabled = true)
 	hud.sync(game.battle)
 	if play_intro:
 		_play_intro()
@@ -89,21 +101,13 @@ func _process(_delta: float) -> void:
 	if _flag_label.visible:
 		_flag_label.text = "内部状態　大当たりフラグ：%s　シード：%d　（F3：次ゲームで成立）　カメラ：%s（1〜0 で切替、F6 敵の攻撃、F7 完全防御、F8 一部防御）" % [
 				"成立中" if game.jackpot_flag else "なし", rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
-		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目）" % equip_vfx.describe()
+		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
 
 
-func _input(event: InputEvent) -> void:
-	# 操作の構図にいないときのクリックは、まず構図を戻すのに使う（画面上の位置が筐体と合わないため）。
-	if event is InputEventMouseButton and event.pressed and not stage.battle_camera.is_player_view():
-		if _seq:
-			_seq.kill()
-			_seq = null
-		if _pending_sync:
-			_pending_sync = false
-			hud.sync(game.battle)
-		if game.battle.outcome == Battle.Outcome.ONGOING:
-			stage.battle_camera.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
-			get_viewport().set_input_as_handled()
+## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
+## 引けないときの入力は捨てる（ためておかない）。長押しのキーリピートは筐体側で無視している。
+func _can_pull_lever() -> bool:
+	return game.can_play() and not _intro_playing
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,6 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_R:
 			_restart()
+		elif event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_ESCAPE:
+			_skip_intro()
 		elif event.physical_keycode == KEY_F3:
 			game.force_jackpot = true
 		elif _debug.visible:
@@ -143,6 +149,8 @@ func _debug_key(code: Key) -> void:
 	elif code == KEY_O:
 		# なし → エンチャント覚醒 → 真覚醒
 		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
+	elif code == KEY_E:
+		open_reel_editor()
 	elif code == KEY_P:
 		# 攻撃の見た目だけを試す（剣 → 雷 → 盾 → ハートの順に切り替わる）
 		var symbols: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart"]
@@ -153,6 +161,28 @@ func _debug_key(code: Key) -> void:
 		demo_reel_upgrade()
 
 
+## リール編集画面を開く（試作。いまはデバッグからだけ。戦闘中の回転中は開けない）。
+func open_reel_editor() -> bool:
+	if stage.cabinet.machine.state != SlotMachine.State.IDLE or reel_editor.visible:
+		return false
+	stage.cabinet.input_enabled = false
+	reel_editor.open(stage.cabinet.config.strips, stage.cabinet.symbol_set)
+	return true
+
+
+## 編集の確定。改造処理（制限の判定・費用）の入口がロジック側に出来るまでの仮のつなぎで、
+## 入れ替えた配列をそのまま書き込み、表示を作り直す。コマ数は変わらない。
+func _on_reels_edited(strips: Array) -> void:
+	var cab := stage.cabinet
+	for r in mini(strips.size(), cab.config.strips.size()):
+		var symbols: Array[StringName] = []
+		symbols.assign(strips[r])
+		cab.config.strips[r].symbols = symbols
+		cab.reel_views[r].rebuild_strip()
+		cab.reel_views[r].clear_highlights()
+	cab.input_enabled = true
+
+
 ## 確認用: いまの強化値と系統の色を、リールの石板へ 1 つおきに掛ける（絵柄ごとの強化データは未実装のため）。
 func demo_reel_upgrade() -> void:
 	var lv := 3 if equip_vfx.awaken != EquipVfx.Awaken.NONE else equip_vfx.level
@@ -161,14 +191,45 @@ func demo_reel_upgrade() -> void:
 			view.set_symbol_upgrade(i, lv if i % 2 == 0 else 0, equip_vfx.tint())
 
 
-## 戦闘開始の登場演出。フィールド全体と敵の全身を見せてから、操作の構図へ移る。レバーを引けば飛ばせる。
+## 戦闘開始の登場演出。フィールド全体と敵の全身を見せてから、操作の構図へ移る。
+## 演出中はレバーを引けない。Enter か Esc で飛ばせる（飛ばす操作とレバーは別）。
 func _play_intro() -> void:
 	var cam := stage.battle_camera
+	_intro_playing = true
 	cam.go(BattleCameraController.State.BATTLE_INTRO, 0.0)
 	stage.boss.play_intro(cam.config.intro_time * 0.75)
 	_seq = create_tween().set_ignore_time_scale(true)
 	_seq.tween_interval(cam.config.intro_time)
 	_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.PLAYER_SPIN, 0.9))
+	_seq.tween_interval(0.9)
+	_seq.tween_callback(func() -> void:
+		_intro_playing = false
+		_update_turn_ui())
+	_update_turn_ui()
+
+
+func _skip_intro() -> void:
+	if not _intro_playing:
+		return
+	if _seq:
+		_seq.kill()
+		_seq = null
+	_intro_playing = false
+	stage.boss.reset_pose()
+	stage.battle_camera.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
+	_update_turn_ui()
+
+
+## ターン数・残りスピンの表示と、操作できない間の減光を、いまの進行状態に合わせる。
+func _update_turn_ui() -> void:
+	var enemy_turn := game.phase in [SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK, SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.TURN_END]
+	hud.set_spins(game.battle.turn, game.spins_left, game.rules.spins_per_turn, enemy_turn, game.free_spins)
+	var over := game.battle.outcome != Battle.Outcome.ONGOING
+	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
+
+
+func _on_phase_changed(_phase: SlotGame.Phase) -> void:
+	_update_turn_ui()
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
@@ -186,6 +247,8 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 func _restart() -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
+	_enemy_token += 1
+	_intro_playing = false
 	game.start_battle()
 	if _seq:
 		_seq.kill()
@@ -197,6 +260,7 @@ func _restart() -> void:
 	for v in stage.cabinet.reel_views:
 		v.clear_highlights()
 	hud.sync(game.battle)
+	_update_turn_ui()
 
 
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
@@ -256,31 +320,43 @@ func _on_turn_resolved(result: Dictionary) -> void:
 	elif tier == WinFx.Tier.BIG and dealt > 0:
 		cam.go(BattleCameraController.State.PLAYER_ATTACK)
 		lead = cam.config.transition_time + cam.config.attack_hold
-	hud.show_result(result, game.battle.turn)
-	var outcome := game.battle.outcome
-	var enemy_events: Array = result.enemy_events
-	if outcome == Battle.Outcome.WIN:
-		hud.sync(game.battle)
+	hud.show_result(result, result.get("turn", game.battle.turn))
+	hud.sync(game.battle)
+	if game.battle.outcome == Battle.Outcome.WIN:
 		stage.boss.play_down()
 		cam.go(BattleCameraController.State.VICTORY, 0.8)
+		game.finish_player_presentation()
 		return
-	if enemy_events.is_empty():
-		hud.sync(game.battle)
-		if lead > 0.0:
-			_seq = create_tween().set_ignore_time_scale(true)
-			_seq.tween_interval(lead)
-			_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.PLAYER_SPIN))
+	# 見せ終わったら進行役へ知らせる。ハズレはすぐ、当たりは演出の長さぶん待つ（その間レバーは引けない）。
+	if lead <= 0.0:
+		lead = 0.0 if wins.is_empty() else 0.30
+	if lead <= 0.0:
+		game.finish_player_presentation()
 		return
-	# 敵のターン: プレイヤー側の HP 表示は、攻撃が届く瞬間まで待たせる
+	var back_to_spin := cam.state != BattleCameraController.State.PLAYER_SPIN
+	_seq = create_tween().set_ignore_time_scale(true)
+	_seq.tween_interval(lead)
+	_seq.tween_callback(func() -> void:
+		if back_to_spin and (game.spins_left > 0 or game.free_spins > 0):
+			cam.go(BattleCameraController.State.PLAYER_SPIN)
+		game.finish_player_presentation())
+
+
+## 残りスピンを使い切って敵が行動した（結果は確定済み）。見せ終わったら finish_enemy_turn() で次のターンへ。
+func _on_enemy_turn_resolved(events: Array) -> void:
+	hud.log_enemy(events)
+	# プレイヤー側の HP 表示は、攻撃が届く瞬間まで待たせる
 	hud.sync(game.battle, true)
 	_pending_sync = true
-	_seq = create_tween().set_ignore_time_scale(true)
-	_seq.tween_interval(maxf(lead, 0.35))
-	_seq.tween_callback(func() -> void: _play_enemy_turn(enemy_events, outcome == Battle.Outcome.LOSE))
+	_play_enemy_turn(events, game.battle.outcome == Battle.Outcome.LOSE, true)
 
 
-## 敵ターンの見せ方。敵を中心にした構図へ移り、攻撃（または防御）の動きを見せてから操作の構図へ戻る。
-func _play_enemy_turn(events: Array, lost: bool) -> void:
+## 敵ターンの見せ方。敵を中心にした構図へ移り（準備）、攻撃か防御の動き、被弾・防御、待機への復帰、
+## カメラの戻りまでを順に見せる。from_game が真なら、各段階を進行役へ知らせ、最後に次のターンへ進める。
+## 進み方は秒数の決め打ちではなく、番人の動きの完了（action_finished）で決まる。
+func _play_enemy_turn(events: Array, lost: bool, from_game: bool = false) -> void:
+	_enemy_token += 1
+	var token := _enemy_token
 	var cam := stage.battle_camera
 	cam.go(BattleCameraController.State.ENEMY_ATTACK)
 	var attack: Dictionary = {}
@@ -288,6 +364,10 @@ func _play_enemy_turn(events: Array, lost: bool) -> void:
 		if e.type == &"damage_player":
 			attack = e
 	var impact := func() -> void:
+		if token != _enemy_token:
+			return
+		if from_game:
+			game.begin_enemy_resolving()
 		if not attack.is_empty():
 			if attack.amount > 0:
 				stage.flash.flash(Color(0.9, 0.25, 0.2), 0.3, 0.35)
@@ -302,15 +382,29 @@ func _play_enemy_turn(events: Array, lost: bool) -> void:
 		if _pending_sync:
 			_pending_sync = false
 			hud.sync(game.battle)
-	if attack.is_empty():
-		stage.boss.play_guard()
-		AudioManager.play(&"glow", -4.0)
-		impact.call()
-	else:
-		stage.boss.play_attack(&"heavy" if int(attack.amount) + int(attack.blocked) >= 14 else &"attack", impact)
+	var finished := func() -> void:
+		if token != _enemy_token:
+			return
+		# 番人が待機へ戻った。カメラを戻し、戻り切ってから次のターンへ。
+		var back := 0.9 if lost else cam.config.transition_time
+		cam.go(BattleCameraController.State.DEFEAT if lost else BattleCameraController.State.PLAYER_SPIN, back)
+		_seq = create_tween().set_ignore_time_scale(true)
+		_seq.tween_interval(back)
+		_seq.tween_callback(func() -> void:
+			if token == _enemy_token and from_game:
+				game.finish_enemy_turn())
+	stage.boss.action_finished.connect(finished, CONNECT_ONE_SHOT)
+	# 準備: カメラが敵へ向くのを待ってから動き出す
 	_seq = create_tween().set_ignore_time_scale(true)
-	_seq.tween_interval(cam.config.transition_time + cam.config.enemy_hold)
-	if lost:
-		_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.DEFEAT, 0.9))
-	else:
-		_seq.tween_callback(func() -> void: cam.go(BattleCameraController.State.PLAYER_SPIN))
+	_seq.tween_interval(cam.config.transition_time)
+	_seq.tween_callback(func() -> void:
+		if token != _enemy_token:
+			return
+		if from_game:
+			game.begin_enemy_attack()
+		if attack.is_empty():
+			stage.boss.play_guard()
+			AudioManager.play(&"glow", -4.0)
+			impact.call()
+		else:
+			stage.boss.play_attack(&"heavy" if int(attack.amount) + int(attack.blocked) >= 14 else &"attack", impact))

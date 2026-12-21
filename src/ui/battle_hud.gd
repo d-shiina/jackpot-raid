@@ -31,6 +31,10 @@ var _intent_icon: TextureRect
 var _enemy_block: Label
 var _block_pill: PanelContainer
 var _block_text: Label
+var _turn_label: Label
+var _spin_text: Label
+var _spin_gems: SpinGems
+var _spin_panel: PanelContainer
 var _player_bar: HpBar
 var _player_text: Label
 var _status: Label
@@ -124,6 +128,24 @@ func _ready() -> void:
 	_status = _label("", 20)
 	_status.add_theme_color_override("font_color", GOLD.lightened(0.2))
 	srow.add_child(_status)
+	# ---- ターン数と残りスピン（自分のパネルの上。運命機関の宝石が 1 回ごとに消える） ----
+	_spin_panel = _panel()
+	_spin_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_spin_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_spin_panel.position = Vector2(24, -178)
+	add_child(_spin_panel)
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 16)
+	_spin_panel.add_child(sh)
+	_turn_label = _label("TURN 1", 26)
+	_turn_label.add_theme_color_override("font_color", GOLD.lightened(0.25))
+	sh.add_child(_turn_label)
+	_spin_gems = SpinGems.new()
+	_spin_gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sh.add_child(_spin_gems)
+	_spin_text = _label("残り 3 回", 24)
+	_spin_text.custom_minimum_size.x = 130
+	sh.add_child(_spin_text)
 	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
 	var log_panel := _panel()
 	# 右上に置く。右の中段はレバーの玉が来るので空けておく。
@@ -240,13 +262,52 @@ func show_result(result: Dictionary, turn: int) -> void:
 			lines.append("　".join(detail))
 	if result.jackpot:
 		lines.insert(0, "★ 大当たり ★")
-	for e: Dictionary in result.enemy_events:
+	for e: Dictionary in result.get("enemy_events", []):
 		match e.type:
 			&"damage_player":
 				lines.append("敵の攻撃：%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.blocked > 0 else ""])
 			&"enemy_block":
 				lines.append("敵は守りを固めた")
-	_add_log_entry("ターン %d" % turn, lines)
+	var spin: int = result.get("spins_left", -1)
+	_add_log_entry("ターン %d" % turn if spin < 0 else "ターン %d　残り %d 回" % [turn, spin], lines)
+
+
+## 敵の行動を戦闘ログへ足す。
+func log_enemy(events: Array) -> void:
+	var lines := PackedStringArray()
+	for e: Dictionary in events:
+		match e.type:
+			&"damage_player":
+				lines.append("敵の攻撃：%d ダメージ%s" % [e.amount, "（%d ブロック）" % e.blocked if e.blocked > 0 else ""])
+			&"enemy_block":
+				lines.append("敵は守りを固めた")
+	if not lines.is_empty():
+		_add_log_entry("敵のターン", lines)
+
+
+## ターン数と残りスピン（宝石）の表示。enemy_turn が真なら「敵のターン」。free は追加スピンの残り。
+func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0) -> void:
+	_turn_label.text = "TURN %d" % turn
+	var changed := _spin_gems.left != left or _spin_gems.total != total
+	_spin_gems.total = total
+	_spin_gems.left = left
+	_spin_gems.last_one = left == 1 and not enemy_turn
+	_spin_gems.queue_redraw()
+	if enemy_turn:
+		_spin_text.text = "敵のターン"
+		_spin_text.add_theme_color_override("font_color", ATTACK_COLOR.lightened(0.35))
+	elif free > 0:
+		_spin_text.text = "追加 %d 回" % free
+		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))
+	else:
+		_spin_text.text = "残り %d 回" % left
+		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3) if left == 1 else INK)
+	if changed and left == 1 and not enemy_turn:
+		# 最後の 1 回になったら弾ませて知らせる
+		_spin_panel.pivot_offset = _spin_panel.size * 0.5
+		_spin_panel.scale = Vector2(1.2, 1.2)
+		var tw := _spin_panel.create_tween().set_ignore_time_scale(true)
+		tw.tween_property(_spin_panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 戦闘ログを空にする（やり直したとき）。
@@ -451,3 +512,38 @@ class HpBar extends Control:
 		draw_rect(Rect2(0, 0, size.x * g, size.y), Color(1.0, 0.95, 0.80, 0.9))
 		draw_rect(Rect2(0, 0, size.x * f, size.y), color)
 		draw_rect(Rect2(0, 0, size.x * f, size.y * 0.35), color.lightened(0.30))
+
+
+## 残りスピンの宝石。残っているぶんは光るひし形、使ったぶんは枠だけ。最後の 1 個は金色で明滅する。
+class SpinGems extends Control:
+	var total := 3
+	var left := 3
+	var last_one := false
+	var _t := 0.0
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(38.0 * 3 + 8, 40)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if last_one:
+			queue_redraw()
+
+	func _draw() -> void:
+		for i in total:
+			var c := Vector2(22.0 + 38.0 * i, size.y * 0.5)
+			var r := 15.0
+			var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)])
+			var frame := pts.duplicate()
+			frame.append(pts[0])
+			if i < left:
+				var col := Color(0.35, 0.92, 0.86)
+				if last_one:
+					col = Color(1.0, 0.80, 0.30).lerp(Color(1.0, 0.95, 0.7), 0.5 + 0.5 * sin(_t * 7.0))
+				draw_colored_polygon(pts, col)
+				# 上半分のハイライト（宝石のカット）
+				draw_colored_polygon(PackedVector2Array([pts[0], pts[1], c, pts[3]]), col.lightened(0.45))
+				draw_polyline(frame, Color(0.08, 0.07, 0.06), 2.5, true)
+			else:
+				draw_colored_polygon(pts, Color(0.05, 0.06, 0.07, 0.6))
+				draw_polyline(frame, Color(0.86, 0.70, 0.36, 0.7), 2.0, true)
