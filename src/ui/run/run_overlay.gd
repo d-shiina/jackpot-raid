@@ -43,6 +43,8 @@ var input_blocked := false
 ## タイトルを出しているか（起動直後だけ）。
 var _title_shown := false
 var _can_continue := false
+## マップから「リールを見る」を開いているか。
+var _viewing_reels := false
 
 
 func _ready() -> void:
@@ -131,6 +133,11 @@ func refresh() -> void:
 		_title.text = "リール改造"
 		_build_reel_pick(edit)
 		return
+	if _viewing_reels and screen == RunState.Screen.MAP:
+		_title.text = "いまのリール"
+		_build_reel_pick({"op": &"view", "label": "リールの並び（上から降りてくる順）"})
+		return
+	_viewing_reels = false
 	_title.text = SCREEN_TITLES[screen]
 	match screen:
 		RunState.Screen.MAP: _build_map()
@@ -245,6 +252,11 @@ func _build_map() -> void:
 		b.add_theme_color_override("font_color", RunMapView.type_color(n.type).lightened(0.45))
 		row.add_child(b)
 		_hotkeys.append(b)
+	var look := _button("リールを見る", func() -> void:
+		_viewing_reels = true
+		AudioManager.play(&"ui_open")
+		refresh())
+	_footer.add_child(look)
 	var hint := _label("光っているマスか、下のボタン（数字キー）で次の行き先を選んでください。", 20, INK_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(hint)
@@ -405,8 +417,20 @@ func _build_end(won: bool) -> void:
 	var big := _label("すべての幕を踏破した" if won else "第 %d 幕で力尽きた" % run.act, 44, GOLD_LIGHT if won else BAD)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	big.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_body.add_child(big)
+	# このランの記録
+	var st: Dictionary = run.stats
+	var lines := PackedStringArray([
+		"戦闘 %d 回（強敵 %d、ボス %d）　　回した数 %d" % [int(st.get("battles", 0)), int(st.get("elites", 0)), int(st.get("bosses", 0)), int(st.get("spins", 0))],
+		"与えたダメージ %d　　受けたダメージ %d　　最大の一撃 %d" % [int(st.get("dealt", 0)), int(st.get("taken", 0)), int(st.get("max_hit", 0))],
+		"RUSH の最大連チャン %d　　稼いだゴールド %d　　レリック %d 個" % [int(st.get("max_chain", 0)), int(st.get("gold_earned", 0)), run.relics().size()],
+	])
+	var record := _label("\n".join(lines), 24, INK)
+	record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	record.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_body.add_child(record)
 	_footer_button("新しいランを始める", func() -> void:
 		_message.text = ""
 		new_run_requested.emit())
@@ -418,7 +442,11 @@ func _build_reel_pick(edit: Dictionary) -> void:
 	var op: StringName = edit.get("op", &"")
 	var verbs := {&"add": "入れる場所（このコマの上に入ります）", &"remove": "取り除くコマ", &"upgrade": "強化するコマ",
 		&"enchant": "エンチャントを付けるコマ", &"convert": "変えるコマ", &"duplicate": "複製するコマ"}
-	_body.add_child(_label("%s　　%sを選んでください" % [edit.get("label", ""), verbs.get(op, "対象のコマ")], 26, GOLD_LIGHT))
+	var viewing := op == &"view"
+	if viewing:
+		_body.add_child(_label(str(edit.get("label", "")), 26, GOLD_LIGHT))
+	else:
+		_body.add_child(_label("%s　　%sを選んでください" % [edit.get("label", ""), verbs.get(op, "対象のコマ")], 26, GOLD_LIGHT))
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -458,8 +486,17 @@ func _build_reel_pick(edit: Dictionary) -> void:
 			b.add_theme_font_size_override("font_size", 20)
 			b.add_theme_constant_override("icon_max_width", 34)
 			_style_button(b)
-			b.pressed.connect(_apply_edit.bind(op, r, i))
+			if viewing:
+				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				b.tooltip_text = def.description if def != null else ""
+			else:
+				b.pressed.connect(_apply_edit.bind(op, r, i))
 			list.add_child(b)
+	if viewing:
+		_footer_button("戻る", func() -> void:
+			_viewing_reels = false
+			refresh())
+		return
 	# 押し間違いで報酬を失わないよう、Enter には割り当てない
 	_footer.add_child(_button("改造をやめる", func() -> void:
 		_say("改造をやめました。", false)

@@ -80,8 +80,10 @@ func _process(delta: float) -> void:
 func set_look(tint: Color, size: float, glow: Color) -> void:
 	if _model == null:
 		return
-	_model.scale = Vector3.ONE * height * clampf(size, 0.4, 1.6)
-	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * clampf(size, 0.4, 1.6)
+	# データの大きさの差は半分に縮めて使う（1.6 倍をそのまま掛けると画面からはみ出して顔が HP バーに隠れる）
+	var k := clampf(1.0 + (size - 1.0) * 0.5, 0.7, 1.3)
+	_model.scale = Vector3.ONE * height * k
+	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * k
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
 	var plain := tint.is_equal_approx(Color.WHITE)
 	if _tint_mat == null:
