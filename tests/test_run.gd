@@ -1,0 +1,411 @@
+extends SceneTree
+## 敵の行動・防御回転・戦闘レリック・ラン構造（マップ・報酬・ショップ・休憩・イベント・セーブ）の自動テスト（描画なし）。
+## 使い方: godot --headless --path . -s tests/test_run.gd
+
+var _fail := 0
+var _count := 0
+
+
+func _initialize() -> void:
+	_test_enemy_actions()
+	_test_enemy_data()
+	_test_line_judge_relics()
+	_test_guard_and_relics_in_game()
+	_test_map()
+	_test_run_flow()
+	_test_shop_rest_event()
+	_test_save_load()
+	_test_determinism()
+	print("%d checks, %d failed" % [_count, _fail])
+	quit(1 if _fail > 0 else 0)
+
+
+func _check(cond: bool, what: String) -> void:
+	_count += 1
+	if not cond:
+		_fail += 1
+		printerr("FAIL: ", what)
+
+
+func _rules() -> GameRules:
+	return load("res://data/game_rules.tres")
+
+
+func _game(seed_value: int = 1) -> SlotGame:
+	var m := SlotMachine.new(load("res://data/slot_config.tres"))
+	var g := SlotGame.new(m, _rules(), RngService.new(seed_value), load("res://data/rush_rules.tres"),
+		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
+	m.slip_provider = g.provide_slip
+	return g
+
+
+func _enemy(actions: Array, hp: int = 100) -> EnemyData:
+	var e := EnemyData.new()
+	e.id = &"test"
+	e.display_name = "試験体"
+	e.max_hp = hp
+	for a: Array in actions:
+		e.actions.append(EnemyActionData.make(a[0], a[1], a[2] if a.size() > 2 else 1))
+	return e
+
+
+func _types(ev: Array) -> Array:
+	return ev.map(func(e: Dictionary) -> StringName: return e.type)
+
+
+func _test_enemy_actions() -> void:
+	var r := _rules()
+	# 連撃はブロックを 1 発ずつ削る
+	var b := Battle.new(r, 100, _enemy([[&"multi_attack", 4, 3]]))
+	b.player_block = 6
+	var pv := b.preview_incoming()
+	_check(pv.damage == 6 and pv.blocked == 6, "予想被ダメージ: 4×3 をブロック 6 で受けると 6（%s）" % str(pv))
+	var hp := b.player_hp
+	var ev := b.resolve_enemy()
+	_check(hp - b.player_hp == 6 and _types(ev).count(&"damage_player") == 3 and ev.back().type == &"enemy_action", "連撃は 3 回、最後に enemy_action")
+	_check(b.player_hp == pv.hp_after, "予想と実際が一致")
+	# 大技の準備 → 大技、強化で攻撃力が上がる
+	var b2 := Battle.new(r, 100, _enemy([[&"charge", 0], [&"attack", 20], [&"buff", 50], [&"attack", 10]]))
+	var it := b2.enemy_intent()
+	_check(it.kind == &"charge" and it.next_label == "攻撃", "準備の予告に次の大技の名前")
+	hp = b2.player_hp
+	b2.resolve_enemy()
+	_check(b2.player_hp == hp, "準備のターンは何もしない")
+	b2.resolve_enemy()
+	_check(hp - b2.player_hp == 20, "大技 20")
+	b2.resolve_enemy()
+	_check(b2.enemy_strength_percent == 50 and b2.enemy_intent().damage == 15, "強化 +50% で次の攻撃 10 → 15")
+	# 毒: ブロック無視、毎ターン 1 減る
+	var b3 := Battle.new(r, 100, _enemy([[&"poison", 3], [&"guard", 5]]))
+	b3.player_block = 99
+	hp = b3.player_hp
+	b3.resolve_enemy()
+	_check(hp - b3.player_hp == 3 and b3.player_poison == 2, "毒 3 はブロックを無視して 3、残り 2")
+	_check(b3.preview_incoming().damage == 2, "予想に毒を含む")
+	b3.resolve_enemy()
+	_check(hp - b3.player_hp == 5 and b3.player_poison == 1 and b3.enemy_block == 5, "毒は 1 ずつ減る")
+	# 回転妨害
+	var g := _game()
+	g.start_battle(_enemy([[&"jam", 1], [&"attack", 1]], 9999))
+	_check(g.spins_left == 3, "通常は 3 回")
+	g.battle.resolve_enemy()
+	g._begin_turn()
+	_check(g.spins_left == 2 and g.battle.spin_penalty == 0, "回転妨害で次のターンは 2 回")
+	# 最初の行動の位置
+	var b4 := Battle.new(r, 100, _enemy([[&"attack", 1], [&"attack", 2], [&"attack", 3]]), 2)
+	_check(b4.enemy_intent().value == 3, "最初の行動を途中から始められる")
+	# 旧形式の敵
+	var b5 := Battle.new(r)
+	_check(b5.enemy_name == r.enemy_name and b5.enemy_max_hp == r.enemy_max_hp and b5.enemy_intent().value == r.enemy_intent_values[0], "EnemyData なしは GameRules の敵")
+
+
+func _test_enemy_data() -> void:
+	var run := RunState.new()
+	var tiers := {}
+	var ok := true
+	for e: EnemyData in run._enemies:
+		tiers[e.tier] = int(tiers.get(e.tier, 0)) + 1
+		ok = ok and e.max_hp > 0 and not e.actions.is_empty() and e.display_name != ""
+		for a in e.actions:
+			ok = ok and a.kind in [&"attack", &"multi_attack", &"charge", &"guard", &"buff", &"poison", &"jam"]
+	_check(ok, "敵データがすべて読めて、行動の種類が正しい")
+	for a in range(1, 4):
+		var has := {}
+		for e: EnemyData in run._enemies:
+			if e.acts.has(a):
+				has[e.tier] = true
+		_check(has.has(&"normal") and has.has(&"elite") and has.has(&"boss"), "第 %d 幕に通常・強敵・ボスがいる" % a)
+	_check(run._events.size() >= 6, "イベントが 6 つ以上")
+	_check(run.relic_catalog.ids.size() >= 30 and not run.relic_catalog.has(&"chrono_set_2"), "レリックの一覧（セット効果は除く）: %d" % run.relic_catalog.ids.size())
+
+
+func _test_line_judge_relics() -> void:
+	var r := _rules()
+	var cfg: SlotConfig = load("res://data/slot_config.tres")
+	# 盤面を自由に作るため、3 本のリールを絵柄の並びで作る
+	var c := cfg.duplicate(true)
+	var mk := func(syms: Array) -> ReelStrip:
+		var s := ReelStrip.new()
+		var arr: Array[StringName] = []
+		for x in syms:
+			arr.append(x)
+		s.symbols = arr
+		return s
+	# 中段: 剣 / ドクロ / 盾。上段: 剣 / 剣 / ブランク。下段: 盾 / 盾 / 剣
+	c.strips.assign([mk.call([&"shield", &"sword", &"sword", &"blank", &"blank"]), mk.call([&"shield", &"skull", &"sword", &"blank", &"blank"]),
+		mk.call([&"sword", &"shield", &"blank", &"blank", &"blank"])])
+	var idx := PackedInt32Array([1, 1, 1])
+	_check(LineJudge.evaluate(c, r, idx).is_empty(), "レリックなしでは何も成立しない")
+	var two: Array = LineJudge.evaluate_with(c, r, idx, {"min_match": 2})
+	_check(two.size() >= 1 and two.all(func(w: Dictionary) -> bool: return w.get("relic", false)), "妥協の悪魔: 2 つで成立（%s）" % str(two))
+	var cw: Array = LineJudge.evaluate_with(c, r, idx, {"center_wild": true})
+	var has_center := cw.any(func(w: Dictionary) -> bool: return c.paylines[w.line].rows[1] == 0)
+	_check(cw.is_empty() or has_center, "禁断の契約: 中段の万能（成立するなら中段を通る）")
+	var c2 := cfg.duplicate(true)
+	c2.strips.assign([mk.call([&"blank", &"sword", &"blank"]), mk.call([&"blank", &"sword", &"blank"]), mk.call([&"blank", &"heart", &"blank"])])
+	var dup: Array = LineJudge.evaluate_with(c2, r, PackedInt32Array([1, 1, 1]), {"copy_left_to_right": true})
+	_check(dup.any(func(w: Dictionary) -> bool: return w.symbol == &"sword" and w.get("relic", false)), "悪魔の複製機: 右を左と同じに扱う")
+	var c3 := cfg.duplicate(true)
+	c3.strips.assign([mk.call([&"blank", &"sword", &"blank"]), mk.call([&"blank", &"skull", &"blank"]), mk.call([&"blank", &"sword", &"blank"])])
+	var tw: Array = LineJudge.evaluate_with(c3, r, PackedInt32Array([1, 1, 1]), {"extra_wild": [&"skull"]})
+	_check(tw.any(func(w: Dictionary) -> bool: return w.symbol == &"sword"), "裏切りの仮面: ドクロをワイルドに")
+	var c4 := cfg.duplicate(true)
+	c4.strips.assign([mk.call([&"blank", &"seven", &"blank"]), mk.call([&"blank", &"seven", &"blank"]), mk.call([&"blank", &"heart", &"blank"])])
+	_check(LineJudge.evaluate_with(c4, r, PackedInt32Array([1, 1, 1]), {"min_match": 2}).is_empty(), "ボーナス絵柄は 2 つでは成立しない")
+
+
+func _test_guard_and_relics_in_game() -> void:
+	var g := _game(5)
+	g.start_battle(_enemy([[&"attack", 1]], 99999))
+	g.set_guard_spin(true)
+	var res := _spin(g)
+	_check(res.get("guard_spin", false) and res.attack_percent == g.rules.guard_spin_attack_percent, "防御回転: 攻撃 %d%%" % int(res.get("attack_percent", 0)))
+	var gb: Array = (res.player_events as Array).filter(func(e: Dictionary) -> bool: return e.get("source", &"") == &"guard_spin")
+	_check(gb.size() == 1 and gb[0].amount == g.rules.guard_spin_block, "防御回転の基礎ブロック")
+	res = _spin(g)
+	_check(not res.get("guard_spin", true), "防御回転は 1 回ごと")
+	_check(g.battle_log.spins == 2 and g.battle_log.guard_spins == 1, "戦闘の記録")
+	# 戦闘レリック
+	var g2 := _game(6)
+	var hp0 := g2.player_max_hp()
+	g2.add_battle_relic(load("res://data/relics/battle/iron_heart.tres"))
+	_check(g2.player_max_hp() == hp0 + 12 and g2.battle.player_max_hp == hp0 + 12, "鉄の心臓で最大 HP +12")
+	g2.add_battle_relic(load("res://data/relics/battle/fourth_coin.tres"))
+	g2.add_battle_relic(load("res://data/relics/battle/morning_shield.tres"))
+	g2.start_battle(_enemy([[&"attack", 1]], 9999))
+	_check(g2.spins_left == 4 and g2.battle.player_block == 10, "四枚目の硬貨で 4 回、朝露の盾でブロック 10")
+	g2.add_battle_relic(load("res://data/relics/battle/whetstone.tres"))
+	var b := g2.battle
+	var before := b.enemy_hp
+	b.resolve_player([{"line": 1, "symbol": &"sword"}], 100, 1, PackedInt32Array([1, 1, 1, 1, 1]), 0)
+	_check(before - b.enemy_hp == 6 * 130 / 100, "砥石で剣 +30%")
+	g2.add_battle_relic(load("res://data/relics/battle/compromise_demon.tres"))
+	_check(g2.battle_mods.judge_mods().get("min_match", 3) == 2, "妥協の悪魔が判定に届く")
+
+
+## 1 回転ぶん操作して結果を返す。
+func _spin(g: SlotGame) -> Dictionary:
+	var out: Array = [{}]
+	var cb := func(res: Dictionary) -> void: out[0] = res
+	g.turn_resolved.connect(cb)
+	var t := g.machine.reels[0].pos_mk_at(0) + 10000000
+	g.machine.lever_on(t)
+	for i in 3:
+		t += 900000
+		g.machine.stop_reel(i, t)
+	g.machine.advance(t + 3000000)
+	g.turn_resolved.disconnect(cb)
+	return out[0]
+
+
+func _test_map() -> void:
+	var rules: RunRules = load("res://data/run_rules.tres")
+	var ok_reach := true
+	var ok_types := true
+	var ok_rows := true
+	for s in 30:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1000 + s
+		var m := RunMap.generate(rules, rng)
+		# どの開始ノードからもボスへ行ける
+		for start in m.start_ids():
+			ok_reach = ok_reach and _reaches(m, start, m.boss_id)
+		var types_by_row := {}
+		for n in m.nodes:
+			if n.type == &"boss":
+				continue
+			ok_types = ok_types and not (n.type == &"elite" and n.row < rules.elite_min_row)
+			ok_types = ok_types and not (n.row == 0 and n.type != &"battle")
+			ok_types = ok_types and not (n.row == rules.map_rows - 1 and n.type != &"rest")
+			ok_types = ok_types and not n.links.is_empty()
+			for l: int in n.links:
+				ok_rows = ok_rows and m.node(l).row == n.row + 1
+		ok_rows = ok_rows and m.start_ids().size() >= 2
+	_check(ok_reach, "どの開始ノードからもボスへ行ける（30 通り）")
+	_check(ok_types, "最初は戦闘・最後は休憩・序盤に強敵なし・行き止まりなし")
+	_check(ok_rows, "道は 1 段ずつ上へ、開始は 2 か所以上")
+
+
+func _reaches(m: RunMap, from: int, to: int) -> bool:
+	if from == to:
+		return true
+	for l: int in m.node(from).links:
+		if _reaches(m, l, to):
+			return true
+	return false
+
+
+func _win_battle(run: RunState, g: SlotGame) -> void:
+	run.begin_battle(g)
+	g.battle.strike(999999, &"test")
+	run.finish_battle(g)
+
+
+func _test_run_flow() -> void:
+	var g := _game(11)
+	var run := RunState.new()
+	var changes := [0]
+	run.changed.connect(func() -> void: changes[0] += 1)
+	run.start(42, g)
+	_check(run.screen == RunState.Screen.MAP and run.act == 1 and run.hp == g.player_max_hp() and run.gold == run.rules.start_gold, "ラン開始")
+	var nxt := run.next_nodes()
+	_check(nxt.size() >= 2 and nxt.all(func(n: Dictionary) -> bool: return n.type == &"battle"), "最初は戦闘を選ぶ")
+	_check(not run.choose_node(9999).ok, "行けないノードは選べない")
+	var r := run.choose_node(nxt[0].id)
+	_check(r.ok and run.screen == RunState.Screen.BATTLE and run.current_enemy() != null and run.current_enemy().tier == &"normal", "戦闘へ")
+	run.begin_battle(g)
+	_check(g.battle.enemy_name == run.enemy.display_name and g.battle.enemy_max_hp == run.enemy.max_hp, "SlotGame に敵が渡る")
+	g.battle.player_hp -= 13
+	g.battle.strike(999999, &"test")
+	var fin := run.finish_battle(g)
+	_check(fin.ok and run.screen == RunState.Screen.REWARD and run.hp == g.player_max_hp() - 13, "勝つと報酬、HP は持ち越し（%d）" % run.hp)
+	var rw := run.rewards()
+	_check(rw[0].kind == &"gold" and rw.back().kind == &"reel" and (rw.back().choices as Array).size() == 3, "報酬: ゴールドとリール改造 3 択")
+	var gold0 := run.gold
+	run.take_reward(0)
+	_check(run.gold == gold0 + int(rw[0].amount), "ゴールドを受け取る")
+	_check(not run.take_reward(1).ok, "改造は選択肢が要る")
+	# 削除か強化の選択肢を探して施す
+	var pick := -1
+	var choices: Array = rw.back().choices
+	for i in choices.size():
+		if choices[i].op in [&"upgrade", &"remove", &"add", &"enchant"]:
+			pick = i
+	var tr := run.take_reward(1, pick)
+	_check(tr.ok and tr.has("reel_edit") and run.screen == RunState.Screen.REWARD, "改造を選ぶと改造待ち")
+	var op: StringName = tr.reel_edit.op
+	var len0 := g.build.length(0)
+	var target := {"reel": 0, "index": _plain_index(g, 0), "at": 3}
+	var ap := run.apply_reel_edit(g, target)
+	_check(ap.ok, "改造を施す（%s %s）" % [op, str(ap)])
+	var want_len := len0 + (1 if op == &"add" else (-1 if op == &"remove" else 0))
+	_check(g.build.length(0) == want_len, "リールのコマ数 %d → %d" % [len0, g.build.length(0)])
+	_check(run.screen == RunState.Screen.MAP, "報酬を全部受け取るとマップへ")
+	# 負けるとラン終了
+	var run2 := RunState.new()
+	var g2 := _game(12)
+	run2.start(7, g2)
+	run2.choose_node(run2.next_nodes()[0].id)
+	run2.begin_battle(g2)
+	g2.battle.player_hp = 1
+	g2.battle.player_block = 0
+	while g2.battle.outcome == Battle.Outcome.ONGOING:
+		g2.battle.resolve_enemy()
+	run2.finish_battle(g2)
+	_check(run2.screen == RunState.Screen.RUN_LOST, "負けるとラン終了")
+	# ボスまで進めて次の幕へ
+	var run3 := RunState.new()
+	var g3 := _game(13)
+	run3.start(99, g3)
+	var guard := 0
+	while run3.act == 1 and guard < 40:
+		guard += 1
+		_advance_any(run3, g3)
+	_check(run3.act == 2 and run3.screen == RunState.Screen.MAP and run3.stats.bosses == 1, "ボスを倒すと第 2 幕")
+	while run3.screen != RunState.Screen.RUN_WON and run3.screen != RunState.Screen.RUN_LOST and guard < 200:
+		guard += 1
+		_advance_any(run3, g3)
+	_check(run3.screen == RunState.Screen.RUN_WON and run3.stats.bosses == 3, "3 幕のボスを倒すとクリア")
+
+
+## 通常の絵柄のコマ（ボーナス絵柄でない）を探す。
+func _plain_index(g: SlotGame, reel: int) -> int:
+	for i in g.build.length(reel):
+		var s := g.build.cell_at(reel, i).symbol_id
+		if not g.rules.is_bonus(s) and s != &"wild":
+			return i
+	return 0
+
+
+## どの画面でも先へ進める（戦闘は勝ち、報酬は全部飛ばす）。
+func _advance_any(run: RunState, g: SlotGame) -> void:
+	match run.screen:
+		RunState.Screen.MAP:
+			run.choose_node(run.next_nodes()[0].id)
+		RunState.Screen.BATTLE:
+			_win_battle(run, g)
+		RunState.Screen.REWARD:
+			run.skip_rewards()
+		RunState.Screen.SHOP, RunState.Screen.EVENT:
+			run.leave()
+		RunState.Screen.REST:
+			run.rest(&"heal")
+
+
+func _test_shop_rest_event() -> void:
+	var g := _game(21)
+	var run := RunState.new()
+	run.start(5, g)
+	# ショップを直接開く
+	run.screen = RunState.Screen.SHOP
+	run._make_shop()
+	var items := run.shop_items()
+	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_offers + 1, "ショップの品数 %d" % items.size())
+	run.gold = 0
+	_check(not run.buy(0).ok, "お金が足りなければ買えない")
+	run.gold = 9999
+	var relic_i := items.find(items.filter(func(x: Dictionary) -> bool: return x.kind == &"relic")[0])
+	var n_relics := run.relic_ids.size()
+	_check(run.buy(relic_i).ok and run.relic_ids.size() == n_relics + 1 and run.gold == 9999 - int(items[relic_i].price), "レリックを買う")
+	_check(not run.buy(relic_i).ok, "売り切れ")
+	run.hp = 1
+	var heal_i := items.size() - 1
+	run.buy(heal_i)
+	_check(run.hp == 1 + run.max_hp * run.rules.shop_heal_percent / 100, "回復の霊薬")
+	run.leave()
+	_check(run.screen == RunState.Screen.MAP, "ショップを出る")
+	# 休憩
+	run.screen = RunState.Screen.REST
+	run._rest_done = false
+	run.hp = 10
+	run.rest(&"heal")
+	_check(run.hp == 10 + run.max_hp * run.rules.rest_heal_percent / 100 and run.screen == RunState.Screen.MAP, "休憩で回復")
+	# イベント（全部の選択肢が例外なく動く）
+	var ok := true
+	for e: EventData in run._events:
+		for oi in e.options.size():
+			var rr := RunState.new()
+			var gg := _game(30 + oi)
+			rr.start(3, gg)
+			rr.gold = 500
+			rr.screen = RunState.Screen.EVENT
+			rr._event = e
+			rr._event_result = ""
+			var res := rr.choose_event(oi)
+			ok = ok and res.ok and String(res.result_text) != ""
+			if res.has("reel_edit"):
+				var ap := rr.apply_reel_edit(gg, {"reel": 1, "index": _plain_index(gg, 1), "at": 2})
+				ok = ok and ap.ok
+				if not ap.ok:
+					printerr("  ", e.id, " ", oi, " ", ap)
+	_check(ok, "イベントの全選択肢（リール改造を含む）")
+
+
+func _test_save_load() -> void:
+	var g := _game(41)
+	var run := RunState.new()
+	run.start(1234, g)
+	run.choose_node(run.next_nodes()[0].id)
+	_win_battle(run, g)
+	run.take_reward(0)
+	run._gain_relic(&"iron_heart")
+	run._gain_relic(&"setting_key")
+	var d := run.to_dict()
+	var json := JSON.stringify(d)
+	var g2 := _game(42)
+	var run2 := RunState.from_dict(JSON.parse_string(json), g2)
+	_check(run2.screen == run.screen and run2.hp == run.hp and run2.max_hp == run.max_hp and run2.gold == run.gold, "セーブとロードで画面・HP・ゴールドが戻る")
+	_check(run2.relic_ids == run.relic_ids and g2.player_max_hp() == g.player_max_hp() and g2.setting.value() == g.setting.value(), "レリックと設定が戻る")
+	_check(JSON.stringify(run2.map_nodes()) == JSON.stringify(run.map_nodes()), "マップが戻る")
+	_check(run2.rng.randi() == run.rng.randi(), "乱数の続きが一致")
+
+
+func _test_determinism() -> void:
+	var a := RunState.new()
+	var b := RunState.new()
+	a.start(777, _game(1))
+	b.start(777, _game(2))
+	_check(JSON.stringify(a.map_nodes()) == JSON.stringify(b.map_nodes()), "同じシードなら同じマップ")
+	a.choose_node(a.next_nodes()[0].id)
+	b.choose_node(b.next_nodes()[0].id)
+	_check(a.enemy.id == b.enemy.id, "同じシードなら同じ敵")
