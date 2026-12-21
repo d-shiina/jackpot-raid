@@ -503,6 +503,7 @@ func _finish_run_battle(won: bool) -> void:
 		_in_battle = false
 		fate.reset()
 		time_director.reset()
+		rush_fx.reset()   # RUSH 中に決着しても、報酬の画面に RUSH の表示を残さない
 		run.finish_battle(game)
 		_update_turn_ui())
 

@@ -26,7 +26,7 @@ var game: SlotGame
 
 var _title: Label
 var _stats: Label
-var _relics: HBoxContainer
+var _relics: HFlowContainer
 var _body: VBoxContainer
 var _message: Label
 var _footer: HBoxContainer
@@ -72,8 +72,9 @@ func _ready() -> void:
 	_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_stats)
-	_relics = HBoxContainer.new()
-	_relics.add_theme_constant_override("separation", 8)
+	_relics = HFlowContainer.new()
+	_relics.add_theme_constant_override("h_separation", 8)
+	_relics.add_theme_constant_override("v_separation", 6)
 	root.add_child(_relics)
 	var rule := ColorRect.new()
 	_rule = rule
