@@ -35,10 +35,16 @@ const LAYOUTS := {
 		"reel_r": 0.4237, "reel_w": 0.442, "reel_gap": 0.03, "reel_y": 0.924, "win_margin": 0.0, "drum_koma": 11,
 		"label_y": 0.040, "label_z": 0.045,
 	},
+	# Tripo の石の祠（D-027）。ボタンとレバーも Tripo のモデルで、色は GLB のテクスチャのまま。
+	&"shrine": {
+		"model": "res://assets/models/slot_cabinet_shrine.glb",
+		"reel_r": 0.4108, "reel_w": 0.398, "reel_gap": 0.03, "reel_y": 1.111, "win_margin": 0.0, "drum_koma": 11,
+		"label_y": 0.138, "label_z": 0.098, "label_rot": -0.85, "lever_rest": 0.0, "lever_pulled": 0.55,
+	},
 }
 
 ## 筐体の種類（LAYOUTS のキー）。add_child の前に決める。
-@export var style: StringName = &"tripo"
+@export var style: StringName = &"shrine"
 
 var REEL_R := 0.86
 var REEL_W := 0.34
@@ -84,6 +90,11 @@ var _last_real: int = 0
 var _model: Node3D
 var _button_caps: Array[Node3D] = []
 var _button_mats: Array[ShaderMaterial] = []
+## GLB のテクスチャをそのまま使うボタン・玉は、標準マテリアルの発光で光らせる（_button_mats 側は null）。
+var _button_std: Array[StandardMaterial3D] = []
+var _knob_std: StandardMaterial3D
+var _lever_rest: float = LEVER_REST
+var _lever_pulled: float = LEVER_PULLED
 var _button_rest_y: Array[float] = []
 var _button_press: Array[float] = [0.0, 0.0, 0.0]
 var _button_flash: Array[float] = [0.0, 0.0, 0.0]
@@ -259,8 +270,12 @@ func _process(delta: float) -> void:
 		_update_button(i, delta)
 	# レバーの玉: 引ける時はゆっくり明滅
 	var ready: bool = machine.can_lever(_logic_time) and (not lever_gate.is_valid() or lever_gate.call())
-	_knob_mat.set_shader_parameter("emission_energy", (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12)
-	_lever_arm.rotation.x = lerpf(LEVER_REST, LEVER_PULLED, _lever_travel)
+	var knob_energy := (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12
+	if _knob_mat != null:
+		_knob_mat.set_shader_parameter("emission_energy", knob_energy)
+	else:
+		_knob_std.emission_energy_multiplier = knob_energy
+	_lever_arm.rotation.x = lerpf(_lever_rest, _lever_pulled, _lever_travel)
 	# 内部の灯りと宝石
 	_light_boost = move_toward(_light_boost, 0.0, delta * 1.4)
 	_gem_flash = move_toward(_gem_flash, 0.0, delta * 1.8)
@@ -295,6 +310,10 @@ func _update_button(i: int, delta: float) -> void:
 	col = col.lerp(Color(1.0, 0.97, 0.85), f)
 	energy += 3.0 * f
 	var mat := _button_mats[i]
+	if mat == null:
+		_button_std[i].emission = col
+		_button_std[i].emission_energy_multiplier = energy * 0.6
+		return
 	mat.set_shader_parameter("emission", col)
 	mat.set_shader_parameter("emission_energy", energy)
 	mat.set_shader_parameter("albedo", Color(0.42, 0.66, 0.60).lerp(Color(0.62, 0.92, 0.84), clampf(energy, 0.0, 1.0)))
@@ -377,7 +396,8 @@ func _build_model() -> void:
 		var cap: MeshInstance3D = parts["Button_Cap_%d" % i]
 		_button_caps.append(cap)
 		_button_rest_y.append(cap.position.y)
-		_button_mats.append(cap.get_surface_override_material(0))
+		_button_mats.append(cap.get_surface_override_material(0) as ShaderMaterial)
+		_button_std.append(_glow_copy(cap) if _button_mats[i] == null else null)
 	# ボタンの文字（キャップの子なので一緒に沈む）
 	for i in _button_caps.size():
 		var label := Label3D.new()
@@ -389,15 +409,30 @@ func _build_model() -> void:
 		label.shaded = false
 		label.double_sided = false
 		label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-		label.rotation.x = -PI * 0.5
+		label.rotation.x = float(LAYOUTS[style].get("label_rot", -PI * 0.5))
 		label.position = Vector3(0.0, float(LAYOUTS[style].get("label_y", 0.0562)), float(LAYOUTS[style].get("label_z", 0.0)))
 		_button_caps[i].add_child(label)
 	if parts.has("Moss"):
 		(parts["Moss"] as Node3D).visible = false   # 不自然な苔は撤去（人間の指示）
 	_lever_arm = parts["Lever_Arm"]
 	_lever_knob = parts["Lever_Knob"]
-	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0)
-	_lever_arm.rotation.x = LEVER_REST
+	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+	if _knob_mat == null:
+		_knob_std = _glow_copy(_lever_knob as MeshInstance3D)
+	_lever_rest = float(LAYOUTS[style].get("lever_rest", LEVER_REST))
+	_lever_pulled = float(LAYOUTS[style].get("lever_pulled", LEVER_PULLED))
+	_lever_arm.rotation.x = _lever_rest
+
+
+## GLB のマテリアルを複製して発光できるようにし、その部品だけに割り当てる。
+func _glow_copy(mi: MeshInstance3D) -> StandardMaterial3D:
+	var src := mi.mesh.surface_get_material(0) as StandardMaterial3D
+	var mat: StandardMaterial3D = src.duplicate() if src else StandardMaterial3D.new()
+	mat.emission_enabled = true
+	mat.emission = TEAL
+	mat.emission_energy_multiplier = 0.0
+	mi.set_surface_override_material(0, mat)
+	return mat
 
 
 func _define_materials() -> void:

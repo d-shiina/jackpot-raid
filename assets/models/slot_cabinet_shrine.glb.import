@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cng7wk7bqmg3c"
-path="res://.godot/imported/stone_shrine_tripo.glb-bc14b0a3110242e7f584471357c484c4.scn"
+uid="uid://dd3d5j8xbauo"
+path="res://.godot/imported/slot_cabinet_shrine.glb-19460fff6e009119780e059abee13814.scn"
 
 [deps]
 
-source_file="res://assets/models/tripo/stone_shrine_tripo.glb"
-dest_files=["res://.godot/imported/stone_shrine_tripo.glb-bc14b0a3110242e7f584471357c484c4.scn"]
+source_file="res://assets/models/slot_cabinet_shrine.glb"
+dest_files=["res://.godot/imported/slot_cabinet_shrine.glb-19460fff6e009119780e059abee13814.scn"]
 
 [params]
 

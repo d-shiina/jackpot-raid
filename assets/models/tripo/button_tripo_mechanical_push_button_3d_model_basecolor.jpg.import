@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byxmooafhwbdg"
-path="res://.godot/imported/stone_shrine_tripo_stone_shrine_3d_model_normal.jpg-c3057e5d04a8a7a1910d6e55df3df767.ctex"
+uid="uid://b5diljt7xsin"
+path="res://.godot/imported/button_tripo_mechanical_push_button_3d_model_basecolor.jpg-0714290d05d49f53396c07a361490afc.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "33db6d6f4d8cf0910eab7bf61f3ad8dd"
+"md5": "a506c9397972281fac9a814e0527a5f2"
 }
 
 [deps]
 
-source_file="res://assets/models/tripo/stone_shrine_tripo_stone_shrine_3d_model_normal.jpg"
-dest_files=["res://.godot/imported/stone_shrine_tripo_stone_shrine_3d_model_normal.jpg-c3057e5d04a8a7a1910d6e55df3df767.ctex"]
+source_file="res://assets/models/tripo/button_tripo_mechanical_push_button_3d_model_basecolor.jpg"
+dest_files=["res://.godot/imported/button_tripo_mechanical_push_button_3d_model_basecolor.jpg-0714290d05d49f53396c07a361490afc.ctex"]
 
 [params]
 

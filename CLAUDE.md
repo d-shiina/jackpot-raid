@@ -9,8 +9,8 @@
 - **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
 - 見た目は「明るい屋外の遺跡」（D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
-  **筐体は人間が Tripo Studio で生成したモデル**（`assets/models/slot_cabinet_tripo.glb`、`Cabinet3D.style = &"tripo"`、D-021）。
-  本体は 1 メッシュのままで部品分けは未着手。以前の石の筐体（`stone`）と原画投影の試作（`sky`）も残してある。
+  **筐体・ボタン・レバーは人間が Tripo Studio で生成したモデル**（石の祠。`assets/models/slot_cabinet_shrine.glb`、`Cabinet3D.style = &"shrine"`、D-027）。
+  本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - 未着手: 大当たりの専用演出、複数の敵、報酬・レリック・リール改造（Phase 2）。
 - **装備システムは仕様だけ決定（D-022〜D-024、`docs/EQUIPMENT_SYSTEM.md`）。コードは未実装。** 未確定事項 U-102〜U-134 が人間の判断待ち。
@@ -26,9 +26,9 @@ $GODOT --headless --path . -s tests/test_logic.gd   # ロジックの自動テ�
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-pip install bpy && python3 tools/blender/build_cabinet_tripo.py   # 筐体モデル（Tripo の本体＋ボタン・レバー）の再生成。その後 --import
+pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
-$GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo]   # 筐体単体の撮影
+$GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -47,7 +47,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
 8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
-   ボタン・レバーの形や位置は `tools/blender/build_cabinet_tripo.py` を直して再生成する。GLB を手で編集しない。
+   ボタン・レバーの形や位置は `tools/blender/build_cabinet_shrine.py` を直して再生成する。GLB を手で編集しない。
    （Tripo の本体はまだ 1 メッシュ。光らせたい部品から切り分ける。）
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 入力はアニメーションの完了を待たない。
 10. 有効ライン・倍率はデータ（`Payline` / `SlotConfig`）。コードに直書きしない。
@@ -73,6 +73,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/GAME_DESIGN.md` | ゲーム全体の設計 |
 | `docs/ARCHITECTURE.md` | 構成・責務・データの流れ |
 | `docs/SLOT_SPEC.md` | スロットの仕様（リール・抽選・滑り・目押し） |
+| `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
+| `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/ROADMAP.md` | フェーズ計画 |
 | `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |

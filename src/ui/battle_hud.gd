@@ -84,10 +84,12 @@ func _ready() -> void:
 	bv.add_child(_status)
 	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
 	var log_panel := _panel()
-	log_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	# 右上に置く。右の中段はレバーの玉が来るので空けておく。
+	log_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	log_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	log_panel.grow_vertical = Control.GROW_DIRECTION_END
 	log_panel.position.x = -24
+	log_panel.position.y = 24
 	log_panel.custom_minimum_size = Vector2(LOG_WIDTH, 0)
 	add_child(log_panel)
 	var lv := VBoxContainer.new()
