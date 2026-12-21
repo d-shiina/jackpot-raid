@@ -4,7 +4,7 @@ extends RefCounted
 ## レバーオンでボーナスの内部抽選 → 停止のたびにリール制御・目押し判定 → 全停止で役判定 → 戦闘 → RUSH の進行。
 ## 表示側は各シグナルを聞いて見せるだけで、結果には関与しない。
 ##
-## 内部抽選と目押し: docs/SLOT_SPEC.md、RUSH: docs/RUSH_SYSTEM.md。
+## 内部抽選と目押し: docs/SLOT_SPEC.md、RUSH: docs/RUSH_SYSTEM.md、予告・時間干渉: docs/FATE_SYSTEM.md。
 
 ## 互換用: ボーナスのフラグを持っているか（旧「大当たりフラグ」）。
 signal lottery_drawn(jackpot_flag: bool)
@@ -14,13 +14,26 @@ signal bonus_drawn(flag: StringName, new_flag: bool)
 signal reel_graded(reel: int, slip: int, grade: String)
 ## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip }
 signal reel_aimed(info: Dictionary)
-## 告知演出の合図。{ timing, cue, kind（&"confirm" = 確定 / &"expect" = 期待） }。timing になった瞬間に届く。
+## 告知・予告の合図。timing になった瞬間に届く。
+## { timing, cue, kind }。kind: &"confirm" = 確定（成立時だけ）/ &"omen" = 予告（tier: oddity・weak・strong・hot、期待度つき）
+## / &"foresight" = 未来視の瞳（symbol、成立時だけ）/ &"expect" = 旧来の期待演出（既定では出ない）
 signal announce_cue(cue: Dictionary)
 ## 「狙え！」演出。{ symbol, reel_speed_percent }。告知済みのフラグを持ち越している回転のレバーオンで届く。
 signal aim_prompt(info: Dictionary)
+## 運命干渉（第 2 停止でボーナス絵柄のリーチ、最後のリールが回っている）。見せ方だけで結果には効かない（VISUAL_SLOW は表示側）。
+## { tier: &"time_stop" / &"super_slow", symbol, cue, reel（残りのリール）, assist_percent（同時に実速度が落ちていれば 100 未満） }
+signal fate_intervention(info: Dictionary)
+## ASSIST_SLOW（リールの実速度が変わる。ゲーム効果）。{ reels, percent, level, trigger（prompt / reach / debug）, source }
+## 表示はリールの位置を machine から読むだけで同期する。速度は全停止で元に戻る（次の回転は next_speed_percent 次第）。
+signal assist_slow(info: Dictionary)
+## 運命逆転（ゲーム効果で許された復活）。turn_resolved より先に届く。最後のリールの位置は to_index に変わっている。
+## { pattern, reel, from_index, to_index, symbol, source }
+signal fate_reversal(info: Dictionary)
+## 神域干渉（通常時のごくまれな抽選。HEAVEN'S GATE へ）。レバーオンで届く（結果は全停止で RUSH 突入）。{ rank }
+signal divine_intervention(info: Dictionary)
 ## result: { wins, grade_percent, grade_name, line_bonus, player_events, enemy_events, jackpot,
 ##           bonus, bonus_grade, bonus_grade_name, reel_grades, spin_mode, attack_percent, rush_events, rush, enemy_acted,
-##           voided }
+##           voided, omens, fate, assist, reversal, divine }
 signal turn_resolved(result: Dictionary)
 signal battle_started
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
@@ -49,6 +62,17 @@ var lottery: BonusLottery
 var lottery_mods: Array[Dictionary] = []
 ## 告知の抽選。
 var announcer: AnnouncePlanner
+## 予告・運命干渉の抽選（告知用の乱数だけを使う）。
+var omen: OmenPlanner
+## 時間干渉のゲーム効果の調整値。
+var time_rules: TimeRules
+## 時間干渉のレリック・装備の修正値（ランごと）。
+var time_mods: TimeModifiers
+## デバッグ指定を受け付けるか。本番ビルドでは false（表示側が OS.is_debug_build() で決める）。
+var debug_enabled: bool = false
+## デバッグ指定（debug_enabled のときだけ効く。使ったら消える。assist_percent だけは消えない）。
+## { omen: 段階, fate: 段階, premium: true, divine: true, reversal: 見せ方の名前 or true, assist_percent: 速度% }
+var debug: Dictionary = {}
 ## 絵柄・エンチャントの定義。
 var catalog: ReelCatalog
 ## リール構築の制限。
@@ -77,16 +101,31 @@ var _plan: Array[Dictionary] = []
 ## レバーオン時点の RUSH の状態（この回転がどの種類か）と攻撃倍率。
 var _spin_mode: RushState.Mode = RushState.Mode.NONE
 var _spin_attack: int = 100
+## この回転のレバーオン時点でフラグを持っていなかったか（予告を抽選する回転）。
+var _fresh: bool = true
+## この回転の内部抽選の確率 { 役: ppm }。
+var _spin_ppm: Dictionary = {}
+var _divine: bool = false
+var _omens: Array[StringName] = []
+var _fate: Dictionary = {}
+## この回転で減速したリール { リール: 速度% }。
+var _slowed: Dictionary = {}
+var _assist_spins_left: int = 0
+var _assist_next: Dictionary = {}
+var _reversal_left: int = 0
 
 
 func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
-		p_lottery: BonusLotteryRules = null, p_announce: AnnounceConfig = null) -> void:
+		p_lottery: BonusLotteryRules = null, p_announce: AnnounceConfig = null, p_omen: OmenConfig = null,
+		p_time: TimeRules = null) -> void:
 	machine = p_machine
 	rules = p_rules
 	rng = p_rng
 	rush_rules = p_rush_rules if p_rush_rules != null else RushRules.new()
 	lottery = BonusLottery.new(p_lottery if p_lottery != null else BonusLotteryRules.new())
 	announcer = AnnouncePlanner.new(p_announce if p_announce != null else AnnounceConfig.new())
+	omen = OmenPlanner.new(p_omen if p_omen != null else load("res://data/omen_config.tres"))
+	time_rules = p_time if p_time != null else load("res://data/time_rules.tres")
 	catalog = ReelCatalog.load_default()
 	build_rules = load("res://data/reel_build_rules.tres")
 	base_config = machine.config
@@ -105,6 +144,9 @@ func start_run() -> void:
 	rush = RushController.new(rush_rules, setting, rush_mods)
 	rush_phase = RushPhase.new(rush_rules.spins_per_phase_solo)
 	lottery_mods.clear()
+	time_mods = TimeModifiers.new()
+	omen.fate_rate_percent = 100
+	_assist_spins_left = 0
 	bonus_flag = &""
 	announcer.on_flag_cleared()
 	run_max_hp_bonus = 0
@@ -123,6 +165,8 @@ func start_battle() -> void:
 	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent)
 	battle.player_max_hp += run_max_hp_bonus
 	battle.player_hp = battle.player_max_hp
+	_reversal_left = time_mods.reversal_charges
+	_prepare_next_spin()
 	battle_started.emit()
 	rush_changed.emit(rush.hud_snapshot())
 
@@ -161,6 +205,14 @@ func change_setting(delta: int, source: StringName) -> Array[Dictionary]:
 	return events
 
 
+## 時間干渉のレリック・装備・セット効果を得る。
+func add_time_relic(relic: TimeRelicData) -> void:
+	time_mods.add(relic)
+	omen.fate_rate_percent = time_mods.fate_rate_percent
+	_reversal_left += relic.reversal_charges
+	_prepare_next_spin()
+
+
 ## リール改造を始める（戦闘の決着後だけ）。source: battle_reward / shop / smith / event / debug。
 ## 操作は戻り値の ReelEditor で行い、commit_reel_edit で確定する。始められなければ null。
 func begin_reel_edit(source: StringName) -> ReelEditor:
@@ -193,8 +245,22 @@ func _on_lever(_t: int, _lock: int) -> void:
 	_stop_count = 0
 	_spin_mode = rush.mode()
 	_spin_attack = rush.spin_attack_percent()
+	_fresh = bonus_flag == &""
+	_omens.clear()
+	_fate = {}
+	_slowed.clear()
 	# 内部抽選はレバーオンのたびに必ず 1 回引く（フラグ持ち越し中は結果を捨てる。乱数の消費数を一定にする）
-	var drawn := lottery.draw(rng.game, lottery_table())
+	var table := lottery_table()
+	_spin_ppm.clear()
+	for i in table.size():
+		_spin_ppm[lottery.rules.roles[i]] = table[i]
+	var roll := rng.game.randi_range(0, BonusLotteryRules.PPM - 1)
+	var drawn := lottery.pick(roll, table)
+	# 神域干渉: 同じ乱数の「外れ」の末尾（ボーナスの確率は変わらない）。通常時・フラグなしの回転だけ。
+	_divine = _fresh and drawn == &"" and force_bonus == &"" and not force_jackpot and _spin_mode == RushState.Mode.NONE \
+		and roll >= BonusLotteryRules.PPM - time_rules.divine_ppm
+	if _debug_take(&"divine") and _spin_mode == RushState.Mode.NONE and _fresh:
+		_divine = true
 	if force_jackpot and force_bonus == &"":
 		force_bonus = rules.jackpot_symbol
 	if force_bonus != &"":
@@ -211,8 +277,24 @@ func _on_lever(_t: int, _lock: int) -> void:
 	var lr := lottery.rules
 	if bonus_flag != &"" and not new_flag and announcer.announced and lr.aim_prompt_after_announce:
 		aim_prompt.emit({"symbol": bonus_flag, "reel_speed_percent": lr.aim_reel_speed_percent})
-	# 告知（告知専用の乱数だけを使う）
+	# 告知と予告（告知専用の乱数だけを使う）
 	_plan = announcer.plan(bonus_flag, new_flag, rng.announce)
+	if _divine:
+		_plan.clear()   # 神域干渉は予告なしで突然起こる
+		divine_intervention.emit({"rank": time_rules.divine_rank})
+	else:
+		_plan_omens()
+	# ASSIST_SLOW（前の回転の終わりに決めて、このレバーオンで反映済み）
+	var slowed_reels := PackedInt32Array()
+	for i in SlotMachine.REEL_COUNT:
+		if machine.reel_speed_percent(i) < time_mods.base_speed_percent:
+			_slowed[i] = machine.reel_speed_percent(i)
+			slowed_reels.append(i)
+	if not slowed_reels.is_empty() and not _assist_next.is_empty():
+		var info := _assist_next.duplicate()
+		info["reels"] = slowed_reels
+		assist_slow.emit(info)
+	_assist_next = {}
 	_fire_announce(&"lever")
 
 
@@ -230,23 +312,80 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 	d = mini(d, span - d)
 	var grade := rules.aim_grade(d)
 	var aim := {"reel": reel, "order": info.get("order", _aims.size()), "distance_mk": d, "grade": grade,
-		"grade_name": rules.aim_grade_name(grade), "slip": info.slip}
+		"grade_name": rules.aim_grade_name(grade), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
+		"slowed": _slowed.has(reel), "press_pos_mk": int(info.press_pos_mk)}
 	_aims[reel] = aim
 	reel_aimed.emit(aim)
 	reel_graded.emit(reel, info.slip, aim.grade_name)
 
 
-func _on_reel_stopped(_reel: int, _index: int) -> void:
+func _on_reel_stopped(reel: int, _index: int) -> void:
 	_stop_count += 1
 	if _stop_count == 1:
 		_fire_announce(&"first_stop")
 	elif _stop_count == 2:
+		_on_second_stop(reel)
 		_fire_announce(&"second_stop")
 
 
-func _on_all_stopped(indices: PackedInt32Array) -> void:
+## 第 2 停止: リーチなら ASSIST_SLOW（ゲーム効果）と運命干渉（見せ方）を決める。
+func _on_second_stop(reel: int) -> void:
+	var stopped := {}
+	var remaining := -1
+	for i in SlotMachine.REEL_COUNT:
+		if machine.reels[i].state == ReelModel.State.STOPPED:
+			stopped[i] = machine.reels[i].stopped_index()
+		elif machine.reels[i].state == ReelModel.State.RUNNING:
+			remaining = i
+	if remaining < 0 or stopped.size() != SlotMachine.REEL_COUNT - 1:
+		return   # 最後のリールもすでに止める操作を受け付けている
+	var syms := FateLogic.reach_symbols(machine.config, rules, stopped)
+	var t := machine.reels[reel].stop_time()
+	# ASSIST_SLOW: リーチの有無だけを見る（フラグは見ない。減速が成立のヒントにならないように）
+	var pct := 100
+	var level: StringName = &""
+	var source: StringName = &""
+	if not syms.is_empty():
+		var bp := time_rules.assist_on_reach_bp + time_mods.assist_bp
+		if bp > 0 and rng.effect.randi_range(0, 9999) < bp:
+			level = time_mods.assist_level if time_mods.assist_level != &"" else time_rules.assist_on_reach_level
+			pct = time_rules.level_percent(level)
+			source = &"assist"
+		for rs in time_mods.reach_slows:
+			if syms.has(rs.symbol) and rng.effect.randi_range(0, 9999) < int(rs.bp):
+				var p2 := time_rules.level_percent(rs.level)
+				if p2 < pct:
+					pct = p2
+					level = rs.level
+					source = rs.source
+	if pct < 100 and machine.set_reel_speed_percent(remaining, t, pct * time_mods.base_speed_percent / 100):
+		_slowed[remaining] = machine.reel_speed_percent(remaining)
+		assist_slow.emit({"reels": PackedInt32Array([remaining]), "percent": _slowed[remaining], "level": level,
+			"trigger": &"reach", "source": source})
+	# 運命干渉（告知用の乱数だけ）
+	if _divine:
+		return
+	var forced: StringName = _debug_take(&"fate")
+	if forced != &"":
+		_fate = {"tier": forced, "symbol": bonus_flag if bonus_flag != &"" else rules.jackpot_symbol,
+			"cue": (omen.config.tier_cues.get(forced, [forced]) as Array)[0], "kind": &"fate", "debug": true}
+	else:
+		_fate = omen.plan_fate(bonus_flag, _fresh and not announcer.announced, syms, _spin_ppm, announcer.config.mode, rng.announce)
+	if not _fate.is_empty():
+		_fate["reel"] = remaining
+		_fate["assist_percent"] = machine.reel_speed_percent(remaining) * 100 / maxi(time_mods.base_speed_percent, 1)
+		fate_intervention.emit(_fate)
+
+
+func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	var config := machine.config
+	var indices := stop_indices
 	var wins := LineJudge.evaluate(config, rules, indices)
+	# 運命逆転: フラグを持っていてリーチだったのに外した → ゲーム効果で許されていれば最後のリールを揃う位置へ戻す
+	var reversal := _try_reversal(indices, wins)
+	if not reversal.is_empty():
+		indices = machine.result_indices()
+		wins = LineJudge.evaluate(config, rules, indices)
 	# 代替処理: 内部成立していないボーナスが揃っていたら（蹴飛ばし不能な配列）、その役を無効にする
 	var voided: Array[Dictionary] = []
 	var kept: Array[Dictionary] = []
@@ -307,6 +446,11 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 		"attack_percent": _spin_attack,
 		"rush_events": [] as Array[Dictionary],
 		"enemy_acted": false,
+		"omens": _omens.duplicate(),
+		"fate": _fate.duplicate(),
+		"assist": _slowed.duplicate(),
+		"reversal": reversal,
+		"divine": _divine,
 	}
 	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
 	var cell_info := _cell_effects(wins, indices)
@@ -315,6 +459,7 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
 		result.player_events = battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, _spin_attack, cell_info.line_mods)
 		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
+		result.player_events.append_array(_slow_success_effects())
 		for e in result.player_events:
 			if e.type == &"max_hp_gain":
 				run_max_hp_bonus += int(e.amount)
@@ -331,6 +476,9 @@ func _on_all_stopped(indices: PackedInt32Array) -> void:
 	result["rush"] = rush.hud_snapshot()
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
+	_prepare_next_spin()
+	if not reversal.is_empty():
+		fate_reversal.emit(reversal)
 	turn_resolved.emit(result)
 
 
@@ -405,6 +553,9 @@ func _advance_rush(wins: Array[Dictionary], bonus: StringName, grade: int, playe
 	var extra := _aim_reward(bonus, grade)
 	if _spin_mode == RushState.Mode.NONE:
 		var entry := rush.entry_rank_for(symbols)
+		if entry < 0 and _divine and battle.outcome == Battle.Outcome.ONGOING:
+			rush_phase.begin([0])
+			return rush.enter(time_rules.divine_rank, &"divine")
 		if entry < 0 or battle.outcome != Battle.Outcome.ONGOING:
 			return []
 		rush_phase.begin([0])
@@ -436,3 +587,114 @@ func _emit_rush(events: Array[Dictionary]) -> void:
 		rush_event.emit(e)
 	if not events.is_empty():
 		rush_changed.emit(rush.hud_snapshot())
+
+
+## 予告（レバーで決める段階）と未来視の瞳。告知用の乱数だけを使う。
+func _plan_omens() -> void:
+	var mode := announcer.config.mode
+	var forced: StringName = _debug_take(&"omen")
+	var cues: Array[Dictionary] = []
+	if forced != &"":
+		var list: Array = omen.config.tier_cues.get(forced, [forced])
+		cues.append({"timing": &"lever", "tier": forced, "cue": list[0], "kind": &"omen", "debug": true})
+	else:
+		cues = omen.plan_lever(bonus_flag, _fresh and not announcer.announced, _spin_ppm, mode, rng.announce)
+	for c in cues:
+		_omens.append(c.tier)
+		_plan.append(c)
+	if _debug_take(&"premium"):
+		_plan.append({"timing": &"lever", "cue": announcer.config.premium_cues[0], "kind": &"confirm", "debug": true})
+	if bonus_flag != &"" and time_mods.foresight_bp > 0 and rng.announce.randi_range(0, 9999) < time_mods.foresight_bp:
+		_plan.append({"timing": &"reel_start", "cue": &"foresight_glow", "kind": &"foresight", "symbol": bonus_flag})
+
+
+## 次の回転のリール速度を決める（ASSIST_SLOW の「狙え！」と継続、時間系の代償、デバッグ）。全停止と戦闘開始で呼ぶ。
+func _prepare_next_spin() -> void:
+	var pct := 100
+	_assist_next = {}
+	if bonus_flag == &"":
+		_assist_spins_left = 0
+	var forced := int(debug.get("assist_percent", 0)) if debug_enabled else 0
+	if forced > 0:
+		pct = forced
+		_assist_next = {"percent": pct, "level": &"debug", "trigger": &"debug", "source": &"debug"}
+	elif _assist_spins_left > 0:
+		_assist_spins_left -= 1
+		var level := time_mods.assist_level if time_mods.assist_level != &"" else time_rules.assist_on_prompt_level
+		pct = time_rules.level_percent(level)
+		_assist_next = {"percent": pct, "level": level, "trigger": &"prompt", "source": &"assist"}
+	elif bonus_flag != &"":
+		var bp := time_rules.assist_on_prompt_bp + time_mods.assist_bp
+		if bp > 0 and rng.effect.randi_range(0, 9999) < bp:
+			var level := time_mods.assist_level if time_mods.assist_level != &"" else time_rules.assist_on_prompt_level
+			pct = time_rules.level_percent(level)
+			_assist_spins_left = maxi(time_rules.assist_duration_spins + time_mods.assist_extra_spins - 1, 0)
+			_assist_next = {"percent": pct, "level": level, "trigger": &"prompt", "source": &"assist"}
+	var total := pct * time_mods.base_speed_percent / 100
+	machine.next_speed_percent = PackedInt32Array([total, total, total])
+
+
+## 運命逆転を試す。起きたら最後のリールの停止位置を変えて情報を返す。起きなければ {}。
+func _try_reversal(indices: PackedInt32Array, wins: Array[Dictionary]) -> Dictionary:
+	if bonus_flag == &"" or battle.outcome != Battle.Outcome.ONGOING:
+		return {}
+	for w in wins:
+		if w.symbol == bonus_flag:
+			return {}
+	var order := machine.stop_order()
+	if order.is_empty():
+		return {}
+	var reel: int = order.back()
+	var to := FateLogic.reversal_index(machine.config, rules, indices, reel, bonus_flag, time_rules.reversal_max_koma)
+	if to < 0:
+		return {}
+	var forced: Variant = _debug_take(&"reversal")
+	var source: StringName = &""
+	if forced != null and not (forced is bool and forced == false) and str(forced) != "":
+		source = &"debug"
+	elif _reversal_left > 0 and time_mods.reversal_bp > 0:
+		if rng.effect.randi_range(0, 9999) < time_mods.reversal_bp:
+			source = &"relic"
+			_reversal_left -= 1
+	elif time_rules.reversal_base_bp > 0 and rng.effect.randi_range(0, 9999) < time_rules.reversal_base_bp:
+		source = &"base"
+	if source == &"":
+		return {}
+	var pats := time_rules.reversal_patterns
+	var pattern: StringName = forced if forced is StringName and forced != &"" else (pats[rng.fx.randi_range(0, pats.size() - 1)] if not pats.is_empty() else &"reverse_spin")
+	var from := indices[reel]
+	machine.reels[reel].set_rest_index(to)
+	# 目押しの判定は押した位置と逆転後の停止位置の距離で付け直す（逆転は目押しの成功にはならない）
+	if _aims.has(reel):
+		var span := machine.config.strips[reel].length() * ReelModel.MK
+		var d := posmod(to * ReelModel.MK - int(_aims[reel].press_pos_mk), span)
+		d = mini(d, span - d)
+		_aims[reel]["distance_mk"] = d
+		_aims[reel]["grade"] = rules.aim_grade(d)
+		_aims[reel]["grade_name"] = rules.aim_grade_name(_aims[reel].grade)
+	return {"pattern": pattern, "reel": reel, "from_index": from, "to_index": to, "symbol": bonus_flag, "source": source}
+
+
+## 減速中のリールを PERFECT・GREAT で止めたときの効果（因果の魔導基板・時空シリーズ 3 部位）。
+func _slow_success_effects() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	for r: int in _slowed:
+		var a: Dictionary = _aims.get(r, {})
+		if a.is_empty() or int(a.grade) > 1:
+			continue
+		if time_mods.slow_success_damage > 0:
+			for e in battle.strike(time_mods.slow_success_damage, &"causal"):
+				e["reel"] = r
+				events.append(e)
+		if time_mods.slow_success_mana > 0:
+			events.append({"type": &"mana_gain", "amount": time_mods.slow_success_mana, "reel": r, "source": &"chrono_set"})
+	return events
+
+
+## デバッグ指定を 1 回だけ取り出す（debug_enabled でなければ常に空）。
+func _debug_take(key: StringName) -> Variant:
+	if not debug_enabled or not debug.has(key):
+		return &"" if key != &"divine" and key != &"premium" else false
+	var v: Variant = debug[key]
+	debug.erase(key)
+	return v

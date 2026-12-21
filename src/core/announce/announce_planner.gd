@@ -6,6 +6,7 @@ extends RefCounted
 ## 決まりごと:
 ## - 確定演出（kind = confirm）は、内部成立しているときだけ出す。必ず内部成立と一致する。
 ## - 期待演出（kind = expect）は、成立・非成立どちらでも出る。
+## - 新しいフラグを告知するかはモードごとの確率（confirm_bp）。告知しないフラグもある（予告なしの大当たり）。
 ## - 1 つのフラグにつき確定告知は 1 回。告知済みのフラグを持ち越している回転では「狙え！」を出せる。
 ## - 「次回転開始時」の告知は次のレバーオンで出す。そのときまでに揃っていたら出さない（すでに発動済み）。
 
@@ -36,9 +37,11 @@ func plan(flag: StringName, new_flag: bool, rng: RandomNumberGenerator) -> Array
 		out.append({"timing": &"lever", "cue": _pending_next, "kind": &"confirm"})
 		announced = true
 	_pending_next = &""
-	if flag != &"" and new_flag and not announced:
+	if flag != &"" and new_flag and not announced and rng.randi_range(0, 9999) < int(config.confirm_bp.get(mode, 10000)):
 		var timing := _pick_timing(mode, rng)
 		var cue := _pick_confirm(mode, rng)
+		if config.premium_bp > 0 and not config.premium_cues.is_empty() and rng.randi_range(0, 9999) < config.premium_bp:
+			cue = config.premium_cues[rng.randi_range(0, config.premium_cues.size() - 1)]
 		if timing == &"next_spin":
 			_pending_next = cue
 		else:

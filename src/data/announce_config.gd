@@ -20,14 +20,23 @@ const MODES: Array[StringName] = [&"normal", &"pre", &"complete", &"post", &"odd
 	&"oddity": PackedInt32Array([10, 15, 20, 25, 20, 10]),
 	&"simple": PackedInt32Array([0, 0, 0, 0, 100, 0]),
 }
+## モードごとの、新しく成立したフラグを確定告知する確率（bp）。告知しないフラグは「予告なしの大当たり」になる
+## （docs/FATE_SYSTEM.md。完全告知とシンプルは必ず告知する）。
+@export var confirm_bp: Dictionary = {
+	&"normal": 6000, &"pre": 6000, &"complete": 10000, &"post": 6000, &"oddity": 4000, &"simple": 10000,
+}
+## 確定告知のうちプレミア演出にする確率（bp）。
+@export var premium_bp: int = 500
+## プレミア演出の部品（成立時だけ。確定告知の一種）。
+@export var premium_cues: Array[StringName] = [&"mol_time_stop", &"world_freeze", &"sky_color_shift", &"glyph_reverse", &"engine_awaken"]
 ## モードごとの、期待演出（確定ではない）が出る確率（bp）。[成立時, 非成立時]。
-## 非成立時にも出るので、期待演出だけでは成立を断定できない。
+## 期待度をそろえた予告（OmenPlanner / OmenConfig）に置き換えたので既定は 0。期待度の管理外の演出を足したいときだけ使う。
 @export var expect_bp: Dictionary = {
-	&"normal": PackedInt32Array([5000, 800]),
-	&"pre": PackedInt32Array([3000, 500]),
+	&"normal": PackedInt32Array([0, 0]),
+	&"pre": PackedInt32Array([0, 0]),
 	&"complete": PackedInt32Array([0, 0]),
-	&"post": PackedInt32Array([2000, 500]),
-	&"oddity": PackedInt32Array([8000, 1500]),
+	&"post": PackedInt32Array([0, 0]),
+	&"oddity": PackedInt32Array([0, 0]),
 	&"simple": PackedInt32Array([0, 0]),
 }
 ## 確定演出の部品（成立時だけ出る）。

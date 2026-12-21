@@ -25,6 +25,9 @@ var state: State = State.IDLE
 var slip_provider: Callable
 ## 定速（コマ/秒）への倍率。デバッグ用。次のレバーオンから反映。
 var speed_scale: float = 1.0
+## 次のレバーオンでのリールごとの速度（%）。ASSIST_SLOW などのゲーム効果が使う（100 = 通常）。
+## レバーオンで反映したあと 100 に戻る。演出の設定では変えない。
+var next_speed_percent: PackedInt32Array = PackedInt32Array([100, 100, 100])
 ## 操作ログ。[時刻, 操作名, 引数] の配列。リプレイ検証用。
 var input_log: Array = []
 
@@ -33,6 +36,8 @@ var _begin_times: PackedInt64Array = PackedInt64Array([0, 0, 0])
 var _stop_enable_time: int = 0
 var _last_lever_time: int = -1000000000000
 var _stop_order: Array[int] = []
+var _base_speed: int = 0
+var _speed_percent: PackedInt32Array = PackedInt32Array([100, 100, 100])
 
 
 func _init(p_config: SlotConfig) -> void:
@@ -63,16 +68,19 @@ func lever_on(t: int, lock_usec: int = 0) -> bool:
 	_last_lever_time = t
 	input_log.append([t, &"lever", lock_usec])
 	var speed := int(round(config.reel_speed * speed_scale * ReelModel.MK))
+	_base_speed = speed
 	var accel := config.accel_time_ms * 1000
 	var latest_cruise := 0
 	for i in REEL_COUNT:
 		var delay := config.start_delay_ms[i] if i < config.start_delay_ms.size() else 0
 		_begin_times[i] = t + lock_usec + delay * 1000
-		reels[i].start(_begin_times[i], speed, accel)
+		_speed_percent[i] = clampi(next_speed_percent[i], 1, 1000) if i < next_speed_percent.size() else 100
+		reels[i].start(_begin_times[i], speed * _speed_percent[i] / 100, accel)
 		_started[i] = false
 		latest_cruise = maxi(latest_cruise, reels[i].cruise_time())
 	_stop_enable_time = latest_cruise + config.stop_enable_delay_ms * 1000
 	_stop_order.clear()
+	next_speed_percent = PackedInt32Array([100, 100, 100])
 	state = State.STARTING
 	lever_pulled.emit(t, lock_usec)
 	advance(t)
@@ -102,6 +110,23 @@ func stop_reel(reel: int, t: int) -> bool:
 	reel_stop_accepted.emit(reel, info)
 	advance(t)
 	return true
+
+
+## 回転中（停止操作の前）のリールの速度を、時刻 t から通常の percent % に変える（ASSIST_SLOW）。
+## 変えられたら true。位置は t で連続し、目押し判定は押した時刻の位置で行うので表示と判定は一致したまま。
+func set_reel_speed_percent(reel: int, t: int, percent: int) -> bool:
+	if state == State.IDLE or reel < 0 or reel >= REEL_COUNT:
+		return false
+	var p := clampi(percent, 1, 1000)
+	if reels[reel].change_speed(t, _base_speed * p / 100):
+		_speed_percent[reel] = p
+		return true
+	return false
+
+
+## リールのいまの速度（%）。
+func reel_speed_percent(reel: int) -> int:
+	return _speed_percent[reel]
 
 
 ## ロジックを時刻 t まで進め、発生した出来事をシグナルで通知する。

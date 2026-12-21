@@ -146,6 +146,18 @@ func apply_triggers(triggers: Array) -> Array[Dictionary]:
 	return events
 
 
+## 効果による直接の攻撃（因果の魔導基板の追加攻撃など）。出来事を返す。
+func strike(amount: int, source: StringName) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if outcome != Outcome.ONGOING or amount <= 0:
+		return events
+	var e := _hit_enemy(amount, source, -1)
+	e["source"] = source
+	events.append(e)
+	_check_outcome(events)
+	return events
+
+
 ## 敵の行動を解決する。
 func resolve_enemy() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []

@@ -410,7 +410,7 @@ func _test_announce() -> void:
 				else:
 					expect_without += 1
 	_check(false_confirm == 0, "非成立では確定演出が出ない（12 万回）")
-	_check(expect_without > 0, "期待演出は非成立でも出る（%d 回）" % expect_without)
+	_check(expect_without == 0, "旧来の期待演出は既定で出ない（予告は OmenPlanner に置き換え。tests/test_fate.gd）")
 	# 1 つのフラグに確定告知は 1 回だけ、タイミングはどこかで必ず出る
 	var once := true
 	for mode: StringName in AnnounceConfig.MODES:
@@ -422,8 +422,10 @@ func _test_announce() -> void:
 			confirms += _confirms(p.plan(&"bar", true, rng))
 			for j in 3:
 				confirms += _confirms(p.plan(&"bar", false, rng))
-			once = once and confirms == 1
-	_check(once, "確定告知はフラグ 1 つに 1 回（次回転開始時の告知を含む）")
+			# 告知しないフラグもある（confirm_bp）。必ず告知するモードでは必ず 1 回
+			var always := int(ac.confirm_bp.get(mode, 10000)) >= 10000
+			once = once and (confirms == 1 if always else confirms <= 1)
+	_check(once, "確定告知はフラグ 1 つに 1 回まで（完全告知・シンプルは必ず 1 回。次回転開始時の告知を含む）")
 	# 告知の抽選は内部抽選の乱数を使わない
 	var g := _game(61)
 	var before := g.rng.game.state

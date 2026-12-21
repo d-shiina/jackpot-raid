@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TimeRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mol_watch"
+display_name = "モルの懐中時計"
+description = "リーチで目押しに失敗したとき、1戦闘に1回だけ運命を戻す"
+reversal_charges = 1
+reversal_bp = 10000
