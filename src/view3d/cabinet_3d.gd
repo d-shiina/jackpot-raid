@@ -64,6 +64,8 @@ const LEVER_PULLED := 1.15
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## _ready の組み立てが終わったら true。それまでは入力を受け付けない。
+var _built: bool = false
 var forced_slip: int = -1
 ## ゲーム進行側のリール制御。func(reel, press_pos_mk, base_index) -> int。未設定なら滑りなし。
 var game_slip: Callable
@@ -121,6 +123,7 @@ func _ready() -> void:
 	interior_light.shadow_enabled = false
 	add_child(interior_light)
 	_last_real = Time.get_ticks_usec()
+	_built = true
 
 
 func now_usec() -> int:
@@ -137,7 +140,8 @@ func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
 	if ok:
 		_light_boost = 1.0
 		_gem_flash = 1.0
-		line_overlay.clear()
+		if line_overlay != null:
+			line_overlay.clear()
 		for v in reel_views:
 			v.clear_highlights()
 		if start_fx != &"":
@@ -174,7 +178,8 @@ func flash_gems(amount: float = 1.0) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled or event.is_echo():
+	# 組み立てが終わる前に届いた入力は捨てる（起動中にキーを押すと部品がまだ無い）。
+	if not _built or not input_enabled or event.is_echo():
 		return
 	if event.is_action_pressed(&"lever_on"):
 		pull_lever()

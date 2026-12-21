@@ -129,3 +129,10 @@
 | レバーの玉がボスの右手に少し重なる | 未対応 |
 | 触角の先が敵 HP バーの裏に入る | 未対応 |
 | 16:9 以外の画面比・演出テスト（F2）での構図 | 未確認 |
+
+## 起動中の入力で止まる不具合の修正（2026-12-21 20:25）
+
+- 症状: Mac（Godot 4.7.2）でゲーム画面が黒いまま止まる。ログは `Cabinet3D.pull_lever: Nonexistent function 'clear' in base 'Nil'`（`line_overlay` がまだ無い時点でレバー入力が届いた）。
+- 対処: `Cabinet3D` は組み立て完了（`_built`）まで入力を捨てる。`pull_lever` も `line_overlay` が無ければ触らない。
+- 検証: ロジックテストと `tests/input_check.tscn`（7/7）は Linux・Godot 4.8 で通過。**Mac での再現と修正後の起動は未確認。**
+- 注意: Mac の Godot は 4.7.2。プロジェクトは 4.8 前提で、4.7.2 での動作は検証していない。
