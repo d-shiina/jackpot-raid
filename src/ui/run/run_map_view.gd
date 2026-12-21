@@ -17,6 +17,8 @@ const TYPES := {
 const INK := Color(0.97, 0.94, 0.84)
 
 var nodes: Array = []
+## 選べるマスの番号（数字キーの順）。
+var order_ids: Array[int] = []
 var _hover := -1
 var _time := 0.0
 
@@ -45,17 +47,20 @@ func _radius(n: Dictionary) -> float:
 
 ## マスの中心（この Control の中の座標）。
 func node_position(n: Dictionary) -> Vector2:
+	# col は全段で共通の「道の番号」として扱う（段ごとに詰めると道がねじれて見える）。ボスだけは中央。
 	var max_row := 1
-	var per_row := {}
+	var lanes := 1
 	for m: Dictionary in nodes:
 		max_row = maxi(max_row, int(m.row))
-		per_row[int(m.row)] = maxi(int(per_row.get(int(m.row), 0)), int(m.col) + 1)
+		if m.type != &"boss":
+			lanes = maxi(lanes, int(m.col) + 1)
 	var pad := Vector2(70, 50)
 	var w := size.x - pad.x * 2.0
 	var h := size.y - pad.y * 2.0
 	var x := pad.x + w * float(n.row) / float(max_row)
-	var count: int = per_row.get(int(n.row), 1)
-	var y := pad.y + h * (float(n.col) + 0.5) / float(count)
+	var y := pad.y + h * (float(n.col) + 0.5) / float(lanes)
+	if n.type == &"boss":
+		y = pad.y + h * 0.5
 	return Vector2(x, y)
 
 
@@ -107,7 +112,8 @@ func _draw() -> void:
 			var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 			draw_string(font, p + Vector2(-ls.x * 0.5, r + 30.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.50, 0.92, 0.72))
 		elif reach:
-			var label := type_name(n.type)
+			var order := order_ids.find(int(n.id)) + 1
+			var label := "%d　%s" % [order, type_name(n.type)]
 			var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 			draw_string(font, p + Vector2(-ls.x * 0.5, r + 28.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 

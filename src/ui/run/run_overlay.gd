@@ -7,6 +7,8 @@ extends Control
 
 ## ランが終わったあと、新しいランを始めたい。
 signal new_run_requested
+## タイトルで「つづきから」を選んだ。
+signal continue_requested
 
 const NAVY := Color(0.05, 0.08, 0.13, 0.985)
 const NAVY_LIGHT := Color(0.10, 0.15, 0.23, 1.0)
@@ -40,6 +42,7 @@ var _last_screen := -1
 var input_blocked := false
 ## タイトルを出しているか（起動直後だけ）。
 var _title_shown := false
+var _can_continue := false
 
 
 func _ready() -> void:
@@ -176,8 +179,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ---- タイトル ----
 
 ## 起動直後のタイトル。「はじめる」でマップへ。
-func show_title() -> void:
+func show_title(can_continue: bool = false) -> void:
 	_title_shown = true
+	_can_continue = can_continue
 	refresh()
 
 
@@ -203,11 +207,21 @@ func _build_title() -> void:
 	_body.add_child(help)
 	_message.text = ""
 	_footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	_footer_button("はじめる", func() -> void:
+	if _can_continue:
+		var fresh := _button("はじめから", func() -> void:
+			_title_shown = false
+			_footer.alignment = BoxContainer.ALIGNMENT_END
+			AudioManager.play(&"ui_select")
+			new_run_requested.emit())
+		_footer.add_child(fresh)
+	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
 		_title_shown = false
 		_footer.alignment = BoxContainer.ALIGNMENT_END
 		AudioManager.play(&"ui_select")
-		refresh())
+		if _can_continue:
+			continue_requested.emit()
+		else:
+			refresh())
 
 
 # ---- マップ ----
@@ -219,6 +233,8 @@ func _build_map() -> void:
 	_map.picked.connect(_choose_node)
 	_body.add_child(_map)
 	var next: Array = run.next_nodes()
+	for n: Dictionary in next:
+		_map.order_ids.append(int(n.id))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -286,7 +302,7 @@ func _take(index: int, choice: int) -> void:
 	if not r.get("ok", false):
 		_say(str(r.get("error", "受け取れません")), false)
 	else:
-		AudioManager.play({&"gold": &"gold_gain", &"relic": &"relic_gain"}.get(kind, &"ui_select"))
+		AudioManager.play({&"gold": &"gold_gain", &"relic": &"relic_gain", &"relic_choice": &"relic_gain"}.get(kind, &"ui_select"))
 	refresh()
 
 
@@ -353,6 +369,16 @@ func _build_event() -> void:
 	var text := _label(str(ev.get("text", "")), 24, INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_child(text)
+	var result := str(ev.get("result_text", ""))
+	if result != "":
+		# 選んだあと: 結果を読んでから先へ
+		var res := _label(result, 26, GOOD)
+		res.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(res)
+		_footer_button("先へ進む", func() -> void:
+			_message.text = ""
+			run.leave())
+		return
 	var opts: Array = ev.get("options", [])
 	for i in opts.size():
 		var o: Dictionary = opts[i]
@@ -367,7 +393,9 @@ func _event(index: int) -> void:
 		_say(str(r.get("error", "選べません")), false)
 	else:
 		AudioManager.play(&"ui_select")
-		_say(str(r.get("result_text", "")), true)
+		if str(r.get("result_text", "")) == "" and run.screen == RunState.Screen.EVENT and run.pending_reel_edit().is_empty():
+			run.leave()
+			return
 	refresh()
 
 
@@ -432,9 +460,10 @@ func _build_reel_pick(edit: Dictionary) -> void:
 			_style_button(b)
 			b.pressed.connect(_apply_edit.bind(op, r, i))
 			list.add_child(b)
-	_footer_button("改造をやめる", func() -> void:
+	# 押し間違いで報酬を失わないよう、Enter には割り当てない
+	_footer.add_child(_button("改造をやめる", func() -> void:
 		_say("改造をやめました。", false)
-		run.cancel_reel_edit())
+		run.cancel_reel_edit()))
 
 
 func _apply_edit(op: StringName, reel: int, index: int) -> void:

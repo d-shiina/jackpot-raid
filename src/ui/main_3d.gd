@@ -19,6 +19,8 @@ const ANNOUNCE := preload("res://data/announce_config.tres")
 @export var run_enabled: bool = true
 ## 起動直後にタイトルを出すか。
 @export var show_title: bool = true
+## ランの途中経過の保存先（戦闘の外で自動保存。空なら保存しない）。
+@export var save_path: String = "user://run_save.dat"
 
 var game: SlotGame
 var rng: RngService
@@ -38,6 +40,8 @@ var run_overlay: RunOverlay
 var pause_menu: PauseMenu
 ## ランの中で戦闘の最中か（マップや報酬の画面ではレバーを引けない）。
 var _in_battle := false
+## 真の間はセーブを書かない（タイトルで「つづきから」を選べる間、前のセーブを守る）。
+var _save_hold := false
 var _run_seq: Tween
 var _demo_stage := 0
 var _demo_pattern := 0
@@ -54,6 +58,7 @@ var _enemy_token := 0
 var _debug: DebugPanel
 var _flag_label: Label
 var _notice: Label
+var _relic_line: Label
 var _notice_tween: Tween
 
 
@@ -162,12 +167,17 @@ func _ready() -> void:
 		run_overlay = RunOverlay.new()
 		layer.add_child(run_overlay)
 		run_overlay.new_run_requested.connect(_new_run)
+		run_overlay.continue_requested.connect(_load_run)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
-		run.start(seed_value)
+		var saved := _read_save()
+		run.start(seed_value, game)
 		run_overlay.bind(run, game)
 		if show_title:
-			run_overlay.show_title()
+			run_overlay.show_title(not saved.is_empty())
+			if not saved.is_empty():
+				# 「はじめから」を選ぶまで、前のセーブを上書きしない
+				_save_hold = true
 		_update_turn_ui()
 	elif play_intro:
 		_play_intro()
@@ -374,7 +384,54 @@ func _on_phase_changed(phase: SlotGame.Phase) -> void:
 
 ## ---- ラン（マップ → 戦闘 → 報酬 → …）----
 
+## セーブを読む。無い・壊れている・版が違うなら {}。
+func _read_save() -> Dictionary:
+	if save_path == "" or not FileAccess.file_exists(save_path):
+		return {}
+	var f := FileAccess.open(save_path, FileAccess.READ)
+	if f == null:
+		return {}
+	var v: Variant = f.get_var()
+	if not (v is Dictionary) or int((v as Dictionary).get("version", 0)) != 1 or not (v as Dictionary).has("map"):
+		return {}
+	return v
+
+
+## ランの途中経過を保存する（戦闘の外だけ。戦闘中に閉じたら、その戦闘の前から）。ランが終わったら消す。
+func _save_run() -> void:
+	if save_path == "" or _save_hold or run == null or _in_battle:
+		return
+	if run.screen == RunState.Screen.RUN_WON or run.screen == RunState.Screen.RUN_LOST:
+		if FileAccess.file_exists(save_path):
+			DirAccess.remove_absolute(save_path)
+		return
+	if run.screen == RunState.Screen.BATTLE:
+		return
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f != null:
+		f.store_var(run.to_dict())
+
+
+## つづきから: セーブからランを戻す。戻せたら true。
+func _load_run() -> bool:
+	var d := _read_save()
+	_save_hold = false
+	if d.is_empty() or stage.cabinet.machine.state != SlotMachine.State.IDLE:
+		return false
+	var loaded := RunState.from_dict(d, game)
+	if loaded == null:
+		return false
+	run.changed.disconnect(_on_run_changed)
+	run = loaded
+	run.changed.connect(_on_run_changed)
+	_in_battle = false
+	run_overlay.bind(run, game)
+	_on_run_changed()
+	return true
+
+
 func _on_run_changed() -> void:
+	_save_run()
 	# ランの画面が出ている間は、戦闘の HUD を隠す（重なって読みにくくなるため）
 	hud.visible = run.screen == RunState.Screen.BATTLE
 	if run.screen == RunState.Screen.BATTLE and not _in_battle:
@@ -406,11 +463,30 @@ func _begin_run_battle() -> void:
 	for v in stage.cabinet.reel_views:
 		v.clear_highlights()
 	hud.sync(game.battle)
+	_refresh_relic_line()
 	if play_intro:
 		_play_intro()
 	else:
 		stage.battle_camera.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
 	_update_turn_ui()
+
+
+## 戦闘中に、持っているレリックの名前を左下に小さく出す（効果の説明はマップなどの画面で読める）。
+func _refresh_relic_line() -> void:
+	if _relic_line == null:
+		_relic_line = Label.new()
+		_relic_line.add_theme_font_size_override("font_size", 18)
+		_relic_line.add_theme_color_override("font_color", Color(0.99, 0.88, 0.56))
+		_relic_line.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.04, 0.9))
+		_relic_line.add_theme_constant_override("outline_size", 5)
+		_relic_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_relic_line.position = Vector2(30, -282)
+		_relic_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.add_child(_relic_line)
+	var names := PackedStringArray()
+	for rl: Dictionary in run.relics():
+		names.append(str(rl.get("label", "")))
+	_relic_line.text = "" if names.is_empty() else "レリック：" + "・".join(names)
 
 
 ## 戦闘の決着を見せ終わった。少し余韻を置いてから、結果を RunState へ渡す（報酬か、ランの終わりの画面になる）。
@@ -436,12 +512,13 @@ func _new_run() -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
 	_in_battle = false
+	_save_hold = false
 	if _run_seq:
 		_run_seq.kill()
 		_run_seq = null
 	_restart()
 	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
-	run.start(0)
+	run.start(0, game)
 
 
 ## リール構成が変わった（改造の確定・ラン開始）。リールの石板を作り直し、強化・エンチャントの光を付け直す。

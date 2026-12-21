@@ -16,6 +16,9 @@ func _ready() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.seed_value = 20261222
 	main.play_intro = false
+	main.save_path = "user://test_run_save.dat"
+	if FileAccess.file_exists(main.save_path):
+		DirAccess.remove_absolute(main.save_path)
 	add_child(main)
 	_run.call_deferred(main)
 
@@ -182,6 +185,13 @@ func _run(main: Node) -> void:
 	_check(run.screen == RunState.Screen.REWARD, "勝つと報酬の画面になる")
 	_check(ov.visible and not main.hud.visible, "報酬の画面が出て HUD が隠れる")
 	var hp_after: int = run.hp
+	# セーブと「つづきから」: 報酬の画面で保存されていて、読み直すと同じ状態に戻る
+	_check(FileAccess.file_exists(main.save_path), "戦闘の外でランが自動保存される")
+	var gold_before: int = run.gold
+	var screen_before: int = run.screen
+	_check(main._load_run(), "セーブを読み込める")
+	run = main.run
+	_check(run.gold == gold_before and run.screen == screen_before and run.hp == hp_after, "読み込むと同じ画面・HP・ゴールドに戻る")
 	await _advance(main, counts)
 	_check(run.screen == RunState.Screen.BATTLE, "報酬のあと、マップを通って次の戦闘に入る")
 	print("     1 戦目: %s → 2 戦目: %s　レリック %d　ゴールド %d　改造 %d 回" % [first_enemy, game.battle.enemy_name, run.relics().size(), run.gold, int(counts.get("edits", 0))])
@@ -207,9 +217,11 @@ func _run(main: Node) -> void:
 		if game.can_play():
 			await _spin(main)
 	_check(run.screen == RunState.Screen.RUN_LOST, "負けるとランの終わりの画面になる")
+	_check(not FileAccess.file_exists(main.save_path), "ランが終わるとセーブが消える")
 	await _shot("run_lost")
 	_check(ov.press_enter(), "新しいランを始められる")
 	await get_tree().create_timer(0.3).timeout
+	run = main.run
 	_check(run.screen == RunState.Screen.MAP and run.hp == run.max_hp, "新しいランはマップから、HP 満タンで始まる")
 	await _shot("new_run")
 	print("%d 件の失敗" % _fail)

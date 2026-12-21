@@ -13,6 +13,7 @@ func _ready() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.seed_value = 20261222
 	main.play_intro = false
+	main.save_path = ""
 	add_child(main)
 	_run.call_deferred(main)
 

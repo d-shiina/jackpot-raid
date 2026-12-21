@@ -214,7 +214,9 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 	_intent_pill.visible = battle.outcome == Battle.Outcome.ONGOING
 	# 次の行動の予告と、いまのブロックを引いたあとに受ける見込み
 	var incoming: Dictionary = battle.preview_incoming()
-	var take := "　受ける見込み %d" % int(incoming.damage) if int(incoming.damage) > 0 else "　防ぎ切れる"
+	var take := ""
+	if int(incoming.blocked) > 0 or int(incoming.get("poison", 0)) > 0:
+		take = "　受ける見込み %d" % int(incoming.damage) if int(incoming.damage) > 0 else "　防ぎ切れる"
 	match intent.kind:
 		&"attack": _set_intent(&"sword", "次は%s　%d%s" % [intent.label, intent.damage, take], ATTACK_COLOR)
 		&"multi_attack": _set_intent(&"sword", "次は%s　%d × %d 回%s" % [intent.label, intent.damage, intent.hits, take], ATTACK_COLOR)

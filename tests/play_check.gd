@@ -92,10 +92,13 @@ func _run(main: Node) -> void:
 			if not saw_enemy_turn:
 				saw_enemy_turn = true
 				await _shot("04_enemy_turn")
-			await _key(KEY_SPACE)
-			var echo := hold.duplicate() as InputEventKey
-			echo.echo = true
-			Input.parse_input_event(echo)
+			# 押すのは準備・攻撃の間だけ。決着の見せ終わり（RESOLVING）の最後のフレームで押すと、
+			# 入力が処理される前に次のターンが始まり、正しく受け付けられてしまう（テスト側の競合）
+			if game.phase != SlotGame.Phase.ENEMY_RESOLVING:
+				await _key(KEY_SPACE)
+				var echo := hold.duplicate() as InputEventKey
+				echo.echo = true
+				Input.parse_input_event(echo)
 		await get_tree().create_timer(0.1).timeout
 		if game.can_play():
 			break
