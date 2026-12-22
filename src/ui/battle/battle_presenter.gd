@@ -10,6 +10,9 @@ const SKIP_RATE := 8.0
 const PRESENTATIONS: AttackPresentationTable = preload("res://data/attack_presentations.tres")
 const ROLE_COLOR := {&"sword": Color(0.70, 1.0, 0.82), &"bolt": Color(1.0, 0.92, 0.40), &"skull": Color(0.84, 0.64, 1.0), &"wild": Color(1.0, 0.86, 0.52),
 	&"bar": Color(1.0, 0.80, 0.40), &"seven": Color(1.0, 0.50, 0.34), &"rainbow_seven": Color(1.0, 0.70, 0.95), &"reflect": Color(0.60, 0.84, 1.0), &"basic": Color(0.92, 0.92, 0.88)}
+## VFX の色。暗い遺跡で白く飛ばないよう、文字の色より濃くする。
+const FX_COLOR := {&"sword": Color(0.12, 0.92, 0.74), &"bolt": Color(1.0, 0.78, 0.18), &"skull": Color(0.62, 0.26, 1.0), &"wild": Color(1.0, 0.66, 0.20),
+	&"bar": Color(1.0, 0.62, 0.16), &"seven": Color(1.0, 0.30, 0.14), &"rainbow_seven": Color(1.0, 0.42, 0.80), &"reflect": Color(0.28, 0.62, 1.0), &"basic": Color(0.42, 0.78, 0.86)}
 
 var game: SlotGame
 var stage: SlotStage3D
@@ -18,6 +21,8 @@ var hud: BattleHud
 var barrier: Barrier3D
 var attack_fx: AttackFx3D
 var energy: StockEnergyFx
+## 技ごとの VFX。
+var fx: BattleHitFx
 ## 系統（装備）を返す関数。攻撃の見た目に使う。
 var element_source: Callable
 ## 戦闘を見せている最中か。
@@ -33,6 +38,8 @@ var _seals: Control            # 突入で浮かぶ 3 つの図柄
 var _layer: CanvasLayer
 var _title: Label
 var _title_tween: Tween
+var _frozen := 0               # 当たった瞬間に敵と味方の動きを止めている数
+var _swing := 0                # このターンで何振り目か（動きを変える）
 var _skip_hint: Label
 var _enemy_hp := 0
 var _player_hp := 0
@@ -51,6 +58,9 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	director.view_changed.connect(_on_view_changed)
 	energy = StockEnergyFx.new()
 	stage.add_child(energy)
+	fx = BattleHitFx.new()
+	add_child(fx)
+	fx.setup(stage.field, stage.camera)
 	_layer = CanvasLayer.new()
 	_layer.layer = 9
 	add_child(_layer)
@@ -94,6 +104,10 @@ func reset() -> void:
 	_set_fast(false)
 	_end_grand()
 	stage.field.set_dim(0.0, 0.0)
+	_frozen = 0
+	fx.trail.on = false
+	fx.screen.stop()
+	_apply_rate()
 	energy.clear()
 	barrier.clear()
 	stage.boss.reset_pose()
@@ -142,6 +156,7 @@ func _play_player(plan: Dictionary) -> void:
 	_token += 1
 	var token := _token
 	active = true
+	_frozen = 0
 	_set_fast(false)
 	var stock_n := stage.stock_panel.entries.size()
 	stage.cabinet.controls_dim = 1.0
@@ -343,25 +358,29 @@ func _play_support(events: Array, token: int) -> bool:
 	if s.block + s.heal + s.gem <= 0:
 		return true
 	director.shot(&"ALLY", 0.22)
-	stage.field.ally.play_action(&"rush")
+	stage.field.ally.play_battle(&"cast")
+	if not await _wait(0.26, token):
+		return false
 	var at := stage.field.ally_center()
 	if s.gem > 0:
 		_number(at + Vector3(0, 0.9, 0), "攻撃力アップ", 0.5, Color(0.45, 1.0, 0.90))
-		SparkBurst3D.spawn(stage.field.fx_layer, at, 1.6, 0.6, Color(0.45, 1.0, 0.90))
+		fx.bless(Color(0.35, 1.0, 0.88), 1.0)
+		AudioManager.play(&"battle_buff", -3.0)
 	if s.heal > 0:
 		_player_hp = mini(_player_hp + s.heal, game.battle.player_max_hp)
 		_number(at + Vector3(0, 0.45, 0), "回復 +%d" % s.heal, 0.5, Color(0.62, 1.0, 0.70))
-		SparkBurst3D.spawn(stage.field.fx_layer, at, 1.4, 0.7, Color(0.60, 1.0, 0.66))
+		fx.bless(Color(0.48, 1.0, 0.58), 0.7)
 		AudioManager.play(&"rest_heal", -4.0)
 	if s.block > 0:
 		_block += s.block
 		_number(at, "ブロック +%d" % s.block, 0.5, Color(0.64, 0.86, 1.0))
 		_barrier(&"guard")
-		AudioManager.play(&"glow", -2.0)
+		fx.bless(Color(0.45, 0.76, 1.0), 0.6)
+		AudioManager.play(&"battle_guard_up", -3.0)
 	hud.show_player(_player_hp, _block)
 	if not await _wait(0.42, token):
 		return false
-	stage.field.ally.play_idle()
+	stage.field.ally.play_stance()
 	return true
 
 
@@ -385,14 +404,17 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	var home := field.ally_markers[0].position
 	var near := _near_point()
 	var closed := false   # 敵の近くまで踏み込んでいるか
+	_swing = 0
 	for n in order.size():
 		var hits: Array = groups[order[n]]
 		var total := 0
+		var amounts: Array[int] = []
 		var self_damage := 0
 		var symbol: StringName = &"basic"
 		for e: Dictionary in hits:
 			if e.type == &"damage_enemy":
 				total += int(e.amount)
+				amounts.append(int(e.amount))
 				if symbol == &"basic":
 					symbol = e.symbol
 			else:
@@ -416,11 +438,13 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				closed = false
 			if not cast and not closed:
 				director.shot(&"ALLY", 0.22)
-				ally.play_move(9.0)
-				if not await _slide(ally, home, near, 0.30, token):
+				fx.dash(FX_COLOR.get(symbol, Color.WHITE))
+				AudioManager.play(&"battle_dash", -4.0)
+				ally.play_move(12.0)
+				if not await _slide(ally, home, near, 0.26, token):
 					return false
 				closed = true
-			if not await _play_hit(p, symbol, total, name_text, n, token):
+			if not await _play_hit(p, symbol, amounts, name_text, n, n == order.size() - 1, token):
 				return false
 		if self_damage > 0:
 			_player_hp = maxi(_player_hp - self_damage, 0)
@@ -430,8 +454,9 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				return false
 	if game.battle.outcome == Battle.Outcome.WIN or not closed:
 		return true
-	ally.play_move(9.0)
-	if not await _slide(ally, near, home, 0.18, token):
+	director.shot(&"WIDE", 0.24)
+	ally.play_move(12.0)
+	if not await _slide(ally, near, home, 0.20, token):
 		return false
 	field.reset_ally()
 	return true
@@ -439,41 +464,144 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 
 ## 敵の手前の、斬りかかる位置。
 func _near_point() -> Vector3:
-	var near := stage.field.ally_markers[0].position.lerp(stage.field.enemy_markers[0].position, 0.62)
+	var near := stage.field.ally_markers[0].position.lerp(stage.field.enemy_markers[0].position, 0.70)
 	near.y = 0.0
 	return near
 
 
-## 1 回の攻撃。構図と間は AttackPresentation、強さは与えたダメージと、このターンで何回つながったか（n）で決める。
-func _play_hit(p: AttackPresentation, symbol: StringName, total: int, name_text: String, n: int, token: int) -> bool:
+## 1 スピンぶんの攻撃。成立したラインの数だけ振る（多いときは最後にまとめる）。last: このターンの最後の攻撃か。
+func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], name_text: String, n: int, last: bool, token: int) -> bool:
 	var field := stage.field
-	var chain := 1.0 + PRESENTATIONS.combo_step * n
-	var power := clampf(total / 45.0, 0.15, 1.0)
-	var color: Color = ROLE_COLOR.get(symbol, Color.WHITE)
+	var ally := field.ally
+	var color: Color = FX_COLOR.get(symbol, Color.WHITE)
 	var brief := FxSettings.battle_tempo == FxSettings.BattleTempo.MINIMAL
+	var shot: StringName = &"IMPACT" if brief or p.strike_shots.is_empty() else p.strike_shots[n % p.strike_shots.size()]
+	var hits := _merge(amounts, 1 if brief else 4)
 	_show_title(name_text, 0.6)
-	if p.windup_shot != &"" and not brief:
-		director.shot(p.windup_shot, 0.0)
-	elif not p.strike_shots.is_empty():
-		director.shot(&"IMPACT" if brief else p.strike_shots[n % p.strike_shots.size()], 0.0)
-	if p.circle > 0.0:
-		BattleRing3D.circle(field.fx_layer, field.to_global(field.ally.position), p.circle * 0.6, color, 0.8)
-		BattleRing3D.circle(field.fx_layer, field.enemy_center(), p.circle, color, 1.1)
-		AudioManager.play(&"glow", -5.0)
-	field.ally.play_attack()
-	if not await _wait(p.windup, token):
-		return false
-	if p.windup_shot != &"" and not brief and not p.strike_shots.is_empty():
-		director.shot(p.strike_shots[n % p.strike_shots.size()], 0.0)
-	if p.slow > 0.0 and not brief:
-		_slow(0.25, p.slow)
-		if not await _wait(p.slow, token):
-			return false
-	_strike(symbol, total, minf(power * chain, 1.0), false, p.shake)
-	if p.shockwave > 0.0:
-		BattleRing3D.shockwave(field.fx_layer, field.enemy_center(), p.shockwave * minf(chain, 1.5), color, 0.55)
-	director.push(p.push, 0.12)
-	return await _wait(p.recover, token)
+	match p.style:
+		AttackPresentation.Style.CAST:
+			var hit := BattleMoves.hit_time(&"cast")
+			director.shot(shot if brief else p.windup_shot, 0.0)
+			ally.play_battle(&"cast")
+			if not await _wait(0.30, token):
+				return false
+			fx.call_thunder(color)
+			AudioManager.play(&"battle_charge", -4.0)
+			if not await _wait(hit - 0.30 - 0.06, token):
+				return false
+			director.shot(shot, 0.0)
+			if not await _wait(0.06, token):
+				return false
+			for i in hits.size():
+				var power := _power(hits[i], n)
+				fx.thunder(color, power, i == 0)
+				AudioManager.play(&"battle_thunder", -5.0 + 4.0 * power)
+				_land(symbol, hits[i], power, i == hits.size() - 1, p.shake, 1.0 if i % 2 == 0 else -1.0)
+				if not await _wait(0.20 if i < hits.size() - 1 else p.recover, token):
+					return false
+		AttackPresentation.Style.HEAVY:
+			var total := 0
+			for v in amounts:
+				total += v
+			var power := maxf(_power(total, n), 0.5)
+			director.shot(&"SLASH_L" if brief else &"IMPACT", 0.0)
+			field.arm("skull_hammer")
+			fx.trail.follow(field.weapon)
+			fx.summon_hammer(color)
+			AudioManager.play(&"battle_summon", -4.0)
+			ally.play_battle(&"smash")
+			if not await _wait(0.30, token):
+				return false
+			director.shot(shot, 0.0)
+			_trail(color)
+			AudioManager.play(&"battle_swing_heavy", -4.0)
+			if not await _wait(BattleMoves.hit_time(&"smash") - 0.30, token):
+				return false
+			fx.smash(color, power, _symbol_texture(symbol))
+			AudioManager.play(&"battle_smash", -3.0)
+			_land(symbol, total, power, true, p.shake, 0.0)
+			if not await _wait(p.recover + 0.12, token):
+				return false
+			fx.trail.on = false
+			field.arm("fate_sword")
+		_:
+			director.shot(shot, 0.0)
+			fx.trail.follow(field.weapon)
+			for i in hits.size():
+				var end := i == hits.size() - 1
+				var power := _power(hits[i], n)
+				# 続けて振るほど動きが変わり、ターンの最後は跳んで叩き割る
+				var move: StringName = &"thrust" if symbol == &"basic" and not (last and n > 0) else [&"slash_a", &"slash_b"][_swing % 2]
+				if last and end and (_swing > 0 or power > 0.6):
+					move = &"slash_c"
+				_swing += 1
+				ally.play_battle(move)
+				var wait := BattleMoves.hit_time(move)
+				if not await _wait(wait * 0.55, token):
+					return false
+				_trail(color)
+				AudioManager.play(&"battle_swing", -5.0)
+				if not await _wait(wait * 0.45, token):
+					return false
+				fx.slash(move, color, power, move == &"slash_c")
+				AudioManager.play(&"battle_slash_heavy" if move == &"slash_c" else &"battle_slash", -4.0 + 3.0 * power)
+				_land(symbol, hits[i], power, move == &"slash_c", p.shake, {&"slash_a": -1.0, &"slash_b": 1.0}.get(move, 0.0))
+				if not await _wait(0.14 if not end else p.recover * (1.2 if move == &"slash_c" else 0.62), token):
+					return false
+				fx.trail.on = false
+	return true
+
+
+## 多すぎるヒットは最後の 1 振りにまとめる。
+func _merge(amounts: Array[int], top: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in amounts.size():
+		if out.size() < top:
+			out.append(amounts[i])
+		else:
+			out[top - 1] += amounts[i]
+	return out
+
+
+## 見た目の強さ（0.15〜1）。ダメージの大きさと、このターンで何回つながったか。
+func _power(amount: int, n: int) -> float:
+	return minf(clampf(amount / 45.0, 0.15, 1.0) * (1.0 + PRESENTATIONS.combo_step * n), 1.0)
+
+
+func _trail(color: Color) -> void:
+	fx.trail.color = color
+	fx.trail.on = true
+
+
+## 着弾の手応え: 数字と HP、敵ののけぞりと光、動きの止め、揺れ、寄り。
+func _land(symbol: StringName, amount: int, power: float, heavy: bool, shake: float, twist: float, big: bool = false) -> void:
+	var color: Color = FX_COLOR.get(symbol, Color.WHITE)
+	var at := stage.field.enemy_center()
+	stage.boss.play_hit(power, twist)
+	stage.boss.flash(color, 0.7 + 0.5 * power, 0.16 + 0.08 * power)
+	stage.boss.jolt(0.05 + 0.10 * power, 0.16 + 0.12 * power)
+	if amount > 0:
+		_enemy_hp = maxi(_enemy_hp - amount, 0)
+		hud.show_enemy_hp(_enemy_hp)
+		var side := stage.camera.global_basis.x * (twist * 0.7 + FxSettings.rng.randf_range(-0.25, 0.25))
+		_number(at + Vector3(0, 0.9, 0) + side, str(amount), 2.4 if big else 0.6 + power + (0.3 if heavy else 0.0), (ROLE_COLOR.get(symbol, Color.WHITE) as Color).lerp(Color.WHITE, 0.35))
+	stage.camera.shake(minf((0.30 + 0.60 * power + (0.2 if heavy else 0.0)) * shake, 1.3), 0.26 + (0.14 if heavy else 0.0))
+	AudioManager.play(&"impact", -9.0 + 5.0 * power)
+	director.push(0.04 + 0.05 * power, 0.10)
+	_freeze(0.045 + 0.055 * power + (0.04 if heavy else 0.0))
+
+
+## 当たった瞬間、敵と味方の動きだけを止める（火花や煙は動き続ける）。
+func _freeze(seconds: float) -> void:
+	if fast:
+		return
+	_frozen += 1
+	_apply_rate()
+	var token := _token
+	await get_tree().create_timer(seconds / maxf(director.rate, 0.1), true, false, true).timeout
+	if token == _token:
+		_frozen = maxi(_frozen - 1, 0)
+		_apply_rate()
 
 
 ## 必殺技の専用演出を流すか（設定と、このゲームで見たことがあるか）。
@@ -491,58 +619,96 @@ func _special_allowed(symbol: StringName) -> bool:
 	return FxSettings.special_mode != FxSettings.SpecialMode.FIRST_ONLY or not _seen_special.has(symbol)
 
 
-## 大当たりの一撃: 無音 → 顔 → 横へ回って力をためる → 背後 → 駆け込み → スロー → 着弾 → 引き。
+## 大当たりの一撃: 無音 → 顔 → 沈んで力をためる → 背後 → 駆け抜け → 止まった時間に無数の斬撃 → 静寂 → 大爆発 → 引き。
+## BAR は、金の延べ板が 3 枚降ってから叩き割る。
 func _play_special(symbol: StringName, total: int, name_text: String, token: int) -> bool:
 	var field := stage.field
 	var ally := field.ally
-	var color: Color = ROLE_COLOR.get(symbol, Color.WHITE)
-	var here := field.to_global(ally.position)
+	var color: Color = FX_COLOR.get(symbol, Color.WHITE)
 	_set_special(true)
 	_hush = true
 	AudioManager.pause_bgm(0.04)
-	field.set_dim(0.42, 0.2)
-	ally.play_idle()
+	field.set_dim(0.55, 0.2)
+	ally.play_stance()
 	director.shot(&"FACE", 0.0)
 	_glint(symbol, color)
-	if not await _wait(0.62, token):
+	if not await _wait(0.58, token):
 		return false
-	AudioManager.play(&"fate_enter", -3.0)
-	ally.play_rush()
-	BattleRing3D.circle(field.fx_layer, here, 1.9, color, 1.5)
-	SparkBurst3D.spawn(field.fx_layer, field.ally_center(), 2.0, 0.9, color, true)
+	AudioManager.play(&"battle_charge", 0.0)
+	ally.play_battle(&"iai_ready")
+	fx.charge(color, 3, 0.8)
 	director.shot(&"SIDE", 0.34)
-	if not await _wait(0.40, token):
-		return false
-	director.shot(&"BEHIND", 0.34)
-	BattleRing3D.circle(field.fx_layer, field.enemy_center(), 3.0, color, 1.4)
-	if not await _wait(0.40, token):
-		return false
-	_show_title(name_text, 0.9, color.lerp(Color.WHITE, 0.4))
-	ally.play_move(9.0)
-	if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.22, token):
-		return false
-	director.shot(&"FINISH", 0.0)
-	ally.play_attack()
-	if not await _wait(0.10, token):
-		return false
-	_slow(0.15, 0.26)
-	if not await _wait(0.26, token):
-		return false
-	_end_hush(0.4)
-	field.set_dim(0.0, 0.12)
-	_strike(symbol, total, 1.0, true, 1.4)
-	var at := field.enemy_center()
-	for i in 3:
-		BattleRing3D.shockwave(field.fx_layer, at, 3.5 + 2.6 * i, color.lerp(Color.WHITE, 0.2 * i), 0.5 + 0.14 * i)
-	SparkBurst3D.spawn(field.fx_layer, at, 6.0, 1.1, color)
-	director.push(0.05, 0.10)
 	if not await _wait(0.42, token):
 		return false
+	BattleVfx.arcs(field.fx_layer, field.ally_center(), 0.9, 6, color, 0.4)
+	director.shot(&"BEHIND", 0.30)
+	BattleRing3D.circle(field.fx_layer, field.enemy_center(), 3.4, color, 1.6)
+	if not await _wait(0.38, token):
+		return false
+	_show_title(name_text, 0.9, color.lerp(Color.WHITE, 0.4))
+	if not await _strike_finale(symbol, total, color, 8 if symbol != &"bar" else 0, token):
+		return false
 	director.shot(&"WIDE", 0.42)
-	if not await _wait(0.55, token):
+	if not await _wait(0.60, token):
 		return false
 	_set_special(false)
 	return true
+
+
+## 駆け抜けて決める一撃（大当たりと RUSH の締めで共通）。cuts: 無数の斬撃の本数。total が 0 なら数字と HP を動かさない。
+func _strike_finale(symbol: StringName, total: int, color: Color, cuts: int, token: int) -> bool:
+	var field := stage.field
+	var ally := field.ally
+	fx.dash(color)
+	AudioManager.play(&"battle_dash", 0.0)
+	fx.trail.follow(field.weapon)
+	_trail(color)
+	ally.play_battle(&"iai_ready")
+	if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.13, token):
+		return false
+	director.shot(&"FINISH", 0.0)
+	ally.play_battle(&"iai_cut", 0.0)
+	fx.slash(&"iai_cut", color, 1.0, false)
+	AudioManager.play(&"battle_slash_heavy", -2.0)
+	stage.boss.jolt(0.10, 0.9)
+	stage.boss.flash(color, 0.9, 0.3)
+	if not await _wait(0.10, token):   # 振り抜いた姿まで動かしてから
+		return false
+	_frozen += 1   # 敵と主人公の時間が止まる
+	_apply_rate()
+	if not await _wait(0.10, token):
+		return false
+	fx.trail.on = false
+	for i in cuts:
+		fx.flurry(symbol, color, i)
+		stage.camera.shake(0.35, 0.12)
+		AudioManager.play(&"battle_slash", -7.0 + 0.5 * i)
+		if not await _wait(0.055, token):
+			return false
+	if symbol == &"bar":
+		for i in 3:
+			var fall := fx.drop_slab(i, _symbol_texture(symbol))
+			AudioManager.play(&"battle_swing_heavy", -6.0)
+			if not await _wait(fall * maxf(director.rate, 0.1), token):
+				return false
+			fx.slab_land(i, color)
+			stage.camera.shake(0.6 + 0.15 * i, 0.2)
+			AudioManager.play(&"battle_smash", -5.0 + i)
+			if not await _wait(0.08, token):
+				return false
+	# 斬り終えて、ひと呼吸の静寂
+	if not await _wait(0.20, token):
+		return false
+	_frozen = maxi(_frozen - 1, 0)
+	_apply_rate()
+	_end_hush(0.4)
+	field.set_dim(0.0, 0.12)
+	fx.finale(symbol, color)
+	_land(symbol, total, 1.0, true, 1.5, 0.0, true)
+	stage.flash.flash(color.lerp(Color.WHITE, 0.4), FxSettings.flash_amount(0.30), 0.35)
+	AudioManager.play(&"battle_finale")
+	AudioManager.play(&"win_big", -5.0)
+	return await _wait(0.62, token)
 
 
 ## 両方の瞳に、成立した図柄を映す。
@@ -572,40 +738,25 @@ func _glint(symbol: StringName, color: Color) -> void:
 		tw.tween_callback(t.queue_free)
 
 
-## 着弾。total が 0 のときは数字と HP を動かさない（すでに反映したダメージの見せ直し）。
-func _strike(symbol: StringName, total: int, power: float, jackpot: bool, shake: float = 1.0) -> void:
-	var at := stage.field.enemy_center()
-	var to_cam := stage.camera.global_position - at
-	var color: Color = ROLE_COLOR.get(symbol, Color.WHITE)
-	attack_fx.global_position = at
-	attack_fx.rotation.y = atan2(to_cam.x, to_cam.z)
-	attack_fx.plain_tint = color
-	attack_fx.gain = 1.15
-	attack_fx.play(&"sword" if symbol == &"basic" else symbol, element_source.call() if element_source.is_valid() else &"none", power)
-	SparkBurst3D.spawn(stage.field.fx_layer, at + to_cam.normalized() * 1.2, 1.6 + 2.4 * power, 0.7, color)
-	stage.boss.play_hit(power)
-	if total > 0:
-		_enemy_hp = maxi(_enemy_hp - total, 0)
-		hud.show_enemy_hp(_enemy_hp)
-		_number(at + Vector3(0, 0.8, 0), str(total), 2.4 if jackpot else 0.6 + power, color.lerp(Color.WHITE, 0.35))
-	stage.camera.shake(minf((0.35 + 0.65 * power) * shake, 1.2), 0.28 if not jackpot else 0.5)
-	_slow(0.05, 0.05 + 0.07 * power)
-	AudioManager.play(&"impact", -6.0 + 5.0 * power)
-	AudioManager.play(&"hit", -2.0)
-	if jackpot:
-		stage.flash.flash(color.lerp(Color.WHITE, 0.5), FxSettings.flash_amount(0.45), 0.4)
-		AudioManager.play(&"win_big", -3.0)
-
-
 ## 敵が崩れ落ちる。
 func _play_down(token: int) -> bool:
 	_set_special(true)
 	AudioManager.stop_bgm(0.4)
 	AudioManager.play(&"boss_defeat")
-	stage.boss.play_down()
 	director.shot(&"IMPACT", 0.5)
-	SparkBurst3D.spawn(stage.field.fx_layer, stage.field.enemy_center(), 5.0, 1.2, Color(0.5, 1.0, 0.9))
-	if not await _wait(0.9, token):
+	var glow := Color(0.45, 1.0, 0.88)
+	stage.boss.jolt(0.09, 0.7)
+	for i in 4:
+		fx.crumble(glow)
+		stage.boss.flash(glow, 0.6 + 0.15 * i, 0.12)
+		AudioManager.play(&"battle_slash", -9.0 + i)
+		if not await _wait(0.12, token):
+			return false
+	stage.boss.play_down()
+	fx.burst_down(glow)
+	stage.camera.shake(1.0, 0.6)
+	AudioManager.play(&"battle_smash", -2.0)
+	if not await _wait(1.0, token):
 		return false
 	stage.field.reset_ally()
 	director.shot(&"VICTORY", 0.0)
@@ -661,7 +812,7 @@ func _play_rush_strike(total: int, rank: int, token: int) -> bool:
 	var field := stage.field
 	var ally := field.ally
 	var symbol: StringName = [&"seven", &"wild", &"rainbow_seven"][clampi(rank, 0, 2)]
-	var color: Color = ROLE_COLOR[symbol]
+	var color: Color = FX_COLOR[symbol]
 	stage.lcd.pulse(1.0)
 	AudioManager.play(&"fate_enter", -4.0)
 	director.dive()
@@ -670,32 +821,23 @@ func _play_rush_strike(total: int, rank: int, token: int) -> bool:
 	if token != _token:
 		return false
 	var upper := rank > 0 and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL
-	ally.play_rush()
+	ally.play_stance()
+	AudioManager.play(&"battle_charge", -3.0)
+	fx.charge(color, 1 + rank, 0.7)
 	if upper:
-		field.set_dim(0.38, 0.15)
+		field.set_dim(0.45, 0.15)
 		director.shot(&"FACE", 0.0)
 		BattleRing3D.circle(field.fx_layer, field.to_global(ally.position), 2.2, color, 1.3)
 		SparkBurst3D.spawn(field.fx_layer, field.ally_center(), 2.4, 0.9, color, true)
 		if not await _wait(0.55, token):
 			return false
 	director.shot(&"BEHIND", 0.0)
+	ally.play_battle(&"iai_ready")
 	BattleRing3D.circle(field.fx_layer, field.enemy_center(), 2.4 + 0.7 * rank, color, 1.2)
 	if not await _wait(0.34, token):
 		return false
-	ally.play_move(9.0)
-	if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.22, token):
+	if not await _strike_finale(symbol, 0, color, 4 + 2 * rank, token):
 		return false
-	director.shot(&"FINISH", 0.0)
-	ally.play_attack()
-	if not await _wait(0.12, token):
-		return false
-	_slow(0.2, 0.16)
-	if not await _wait(0.16, token):
-		return false
-	field.set_dim(0.0, 0.1)
-	_strike(symbol, 0, 1.0, true, 1.2)
-	for i in 1 + rank:
-		BattleRing3D.shockwave(field.fx_layer, field.enemy_center(), 4.0 + 2.4 * i, color, 0.5 + 0.14 * i)
 	if total > 0:
 		_show_title("RUSH で与えたダメージ", 0.9, color.lerp(Color.WHITE, 0.4))
 		_number(field.enemy_center() + Vector3(0, 0.8, 0), str(total), 2.0 + 0.4 * rank, color.lerp(Color.WHITE, 0.35), 0.7)
@@ -752,23 +894,29 @@ func _play_enemy(events: Array) -> void:
 		if heavy:
 			# 大技: 足元に力がたまる
 			BattleRing3D.circle(stage.field.fx_layer, stage.field.enemy_center(), 2.8, Color(1.0, 0.42, 0.30), 0.9)
-			AudioManager.play(&"hum", -4.0)
+			AudioManager.play(&"battle_charge", -6.0)
+		fx.enemy_windup(Color(1.0, 0.40, 0.28), heavy)
 		stage.boss.play_attack(&"heavy" if heavy else &"attack")
 		# 腕を振り上げきったら味方側の構図へ切り替え、当たる瞬間を見せる（間は Boss3D.play_attack の動きに合わせる）
 		if not await _wait(0.52 if heavy else 0.26, token):
 			return
 		director.shot(&"HIT", 0.0)
+		AudioManager.play(&"battle_swing_heavy", -5.0)
 		if not await _wait(0.29 if heavy else 0.23, token):
 			return
 		game.begin_enemy_resolving()
 		for i in attacks.size():
-			_take_hit(attacks[i])
+			_take_hit(attacks[i], heavy)
 			if not await _wait(0.16 if i < attacks.size() - 1 else 0.42, token):
 				return
 	if reflect > 0:
 		director.shot(&"IMPACT", 0.0)
 		_show_title("反撃", 0.6)
-		_strike(&"reflect", reflect, clampf(reflect / 30.0, 0.2, 1.0), false)
+		var power := clampf(reflect / 30.0, 0.2, 1.0)
+		stage.field.ally.play_battle(&"slash_a")
+		fx.slash(&"slash_a", FX_COLOR[&"reflect"], power, false)
+		AudioManager.play(&"battle_slash", -3.0)
+		_land(&"reflect", reflect, power, false, 1.0, -1.0)
 		if not await _wait(0.5, token):
 			return
 	if poison > 0:
@@ -807,26 +955,28 @@ func _barrier(kind: StringName) -> void:
 	barrier.play(kind)
 
 
-func _take_hit(e: Dictionary) -> void:
+func _take_hit(e: Dictionary, heavy: bool = false) -> void:
 	var at := stage.field.ally_center()
 	var amount := int(e.amount)
 	var blocked := int(e.get("blocked", 0))
 	_block = maxi(_block - blocked, 0)
 	_player_hp = maxi(_player_hp - amount, 0)
 	hud.show_player(_player_hp, _block)
-	SparkBurst3D.spawn(stage.field.fx_layer, at + Vector3(0, 0, -0.4), 1.8, 0.5, Color(0.6, 0.85, 1.0) if amount == 0 else Color(1.0, 0.55, 0.40))
+	fx.take_hit(amount, blocked, heavy)
+	_freeze(0.09 if heavy else 0.055)
 	stage.camera.shake(clampf(0.35 + amount / 28.0, 0.35, 1.0), 0.3)
 	if amount > 0:
-		stage.field.ally.play_hit()
+		stage.field.ally.play_battle(&"blown" if heavy or amount >= 10 else &"guard")
 		stage.flash.flash(Color(0.9, 0.25, 0.2), FxSettings.flash_amount(0.28), 0.3)
-		AudioManager.play(&"impact")
+		AudioManager.play(&"battle_hurt", -2.0)
 		_number(at + Vector3(0, 0.5, 0), "-%d" % amount, 0.7, Color(1.0, 0.46, 0.38))
 		if blocked > 0:
 			_barrier(&"partial")
 			_number(at + Vector3(0.9, 0.1, 0), "%d 防いだ" % blocked, 0.2, Color(0.66, 0.86, 1.0))
 	elif blocked > 0:
 		_barrier(&"perfect")
-		AudioManager.play(&"glow")
+		stage.field.ally.play_battle(&"guard")
+		AudioManager.play(&"battle_block", -2.0)
 		AudioManager.play(&"perfect")
 		_number(at + Vector3(0, 0.5, 0), "ガード成功", 0.5, Color(0.70, 0.90, 1.0))
 
@@ -840,6 +990,7 @@ func play_intro(done: Callable) -> void:
 	active = true
 	_set_fast(false)
 	director.jump_to_field(&"ENEMY")
+	fx.warm_up()
 	stage.boss.play_intro(1.1)
 	_show_title(game.battle.enemy_name, 1.3)
 	director.shot(&"WIDE", 1.5)
@@ -859,6 +1010,8 @@ func play_intro(done: Callable) -> void:
 
 func _set_fast(on: bool) -> void:
 	fast = on
+	if on:
+		_frozen = 0
 	if not on:
 		_special = false
 	_apply_rate()
@@ -875,14 +1028,10 @@ func _apply_rate() -> void:
 	var rates := config.tempo_special_rates if _special else config.tempo_rates
 	director.rate = SKIP_RATE if fast else rates[FxSettings.battle_tempo] * (1.2 if FxSettings.skip_long_fx else 1.0)
 	var motion := director.rate * config.speed if active else 1.0
+	if _frozen > 0:
+		motion = 0.0
 	stage.boss.time_scale = motion
 	stage.field.ally.time_scale = motion
-
-
-## スローとヒットストップ。早送りの間は掛けない（戻りきる前に次のターンが来るため）。
-func _slow(scale: float, hold: float) -> void:
-	if not fast:
-		stage.camera.slow_motion(scale, hold / maxf(director.rate, 0.1), 0.0)
 
 
 func _end_hush(fade: float) -> void:

@@ -13,6 +13,9 @@ var ally: PlayerCharacter3D
 var environment: Environment
 ## 命中の粒などを置く場所。
 var fx_layer: Node3D
+## 主人公がいま手にしている武器（assets/models/weapons/ の名前と、そのノード）。
+var weapon: Node3D
+var _weapon_name := ""
 var ally_markers: Array[Marker3D] = []
 var enemy_markers: Array[Marker3D] = []
 
@@ -63,6 +66,7 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	ally.rotation.y = _ally_yaw()
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
+	reset_ally()
 
 
 ## 味方から敵を見る向き（PlayerCharacter3D は +Z が前）。
@@ -74,7 +78,17 @@ func _ally_yaw() -> float:
 func reset_ally() -> void:
 	ally.position = ally_markers[0].position
 	ally.rotation.y = _ally_yaw()
-	ally.play_idle()
+	arm("fate_sword")
+	ally.play_stance()
+
+
+## 武器を持ち替える。
+func arm(name: String) -> void:
+	if _weapon_name == name and is_instance_valid(weapon) and weapon.is_inside_tree():
+		return
+	_weapon_name = name
+	weapon = (load("res://assets/models/weapons/%s.glb" % name) as PackedScene).instantiate()
+	ally.hold(weapon)
 
 
 ## 敵の体の中心（ワールド座標）。

@@ -33,7 +33,7 @@ extends Resource
 	&"HEAVY_LOW": {"pos": Vector3(-2.6, 0.45, 1.2), "target": Vector3(0.6, 2.5, -3.8), "fov": 58.0},
 	# 必殺技（顔 → 横 → 背後 → 着弾）
 	&"FACE": {"pos": Vector3(-0.98, 1.30, 2.26), "target": Vector3(-1.7, 1.30, 3.6), "fov": 34.0},
-	&"SIDE": {"pos": Vector3(-4.0, 1.5, 3.2), "target": Vector3(-1.5, 1.3, 3.2), "fov": 42.0},
+	&"SIDE": {"pos": Vector3(-4.5, 0.55, 2.3), "target": Vector3(-1.35, 0.95, 3.2), "fov": 40.0},
 	&"BEHIND": {"pos": Vector3(-2.9, 1.25, 6.3), "target": Vector3(0.4, 2.1, -4.2), "fov": 46.0},
 	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
 	# 敵の大技は見上げる
