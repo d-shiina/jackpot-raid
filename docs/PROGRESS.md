@@ -27,7 +27,9 @@
 - 実装済み（Phase 2 の主要部分）: 攻撃ごとの構図と効果、必殺技、RUSH の締めの一撃、演出の速さ 4 段階と必殺技の設定、設定メニューの 2 列化。
 - Phase 2 の変更後に通過（クラウド）: `test_battle_turn` 180・`test_logic` 235・`test_rush` 69、`battle_flow_check`（RUSH の締めと演出の速さの項目を追加）・`release_check`・`sigil_check`・`celebration_check`・`menu_look`、実画面の `input_check` 16・`run_check` 25・`rush_check` 15。
 - `rush_check` は 1 回だけ「赤 7 をそろえると RUSH に入る」が失敗した（`run_check` と並列で実行中）。同じ条件の再実行 2 回と、突入だけの繰り返し 実画面 10 回・画面なし 24 回（変更前のコミットも 24 回）はすべて成功。原因は特定できていない。
-- Phase 2 で残っているもの: 777 専用の突入、上位 RUSH の筐体の変形、攻撃ごとのキャラクターの動き（いまは 1 種類）、戦闘用の新しい効果音（既存の音を使っている）。
+- 777 などが貯まったターン専用の突入と、上位 RUSH（天の門・神域）での祭壇の変形を追加（2026-12-23）。
+  確認: altar_check 33 件・battle_flow_check・celebration_check・release_check・input_check 16 件・rush_check 15 件・run_check 25 件が通過（クラウドの画面。抽選と戦闘の計算は変更なし）。静止画で見え方を確認。実機での速さ・音の重なり・人間の感想は未確認。
+- Phase 2 で残っているもの: 攻撃ごとのキャラクターの動き（いまは 1 種類）、戦闘用の新しい効果音（既存の音を使っている）。
 
 ## 3D の背景・小物・描画品質（2026-12-22、D-045）
 

@@ -25,10 +25,10 @@ func in_field() -> bool:
 	return view == View.FIELD
 
 
-## 祭壇を沈めて、全画面の戦場へ出る。出た瞬間に arrived を呼ぶ。かかる時間（秒）を返す。
-func dive(arrived: Callable = Callable()) -> float:
+## 祭壇を沈めて、全画面の戦場へ出る。出た瞬間に arrived を呼ぶ。stretch は長さの倍率（大当たりの突入）。かかる時間（秒）を返す。
+func dive(arrived: Callable = Callable(), stretch: float = 1.0) -> float:
 	_kill()
-	var time := config.dive_time / maxf(rate * config.speed, 0.01)
+	var time := config.dive_time * stretch / maxf(rate * config.speed, 0.01)
 	_set_view(View.DIVING)
 	stage.battle_camera.enter_battlefield()
 	stage.lcd.set_live(true)

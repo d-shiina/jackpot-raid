@@ -72,6 +72,11 @@ extends Resource
 @export var emerge_time: float = 0.22
 ## 飛び込む前の溜め（ストックのエネルギーが筐体へ集まる）。
 @export var gather_time: float = 0.42
+## 大当たりのターンだけの突入: 静寂 / 祭壇の目覚め / 図柄が中央で重なる / 飛び込みの長さの倍率。
+@export var jackpot_hush_time: float = 0.26
+@export var jackpot_awake_time: float = 0.62
+@export var jackpot_merge_time: float = 0.34
+@export var jackpot_dive_stretch: float = 1.7
 ## 筐体へ戻る長さ（戦場側 / 液晶から離れる側）。
 @export var return_in_time: float = 0.14
 @export var return_out_time: float = 0.30

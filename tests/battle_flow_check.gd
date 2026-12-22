@@ -126,6 +126,7 @@ func _run() -> void:
 		_check(false, "RUSH 中に撃破できなかった（テストの前提が崩れた）")
 	await _check_rush_end(presenter)
 	await _check_tempo()
+	await _check_jackpot_dive(presenter)
 	print("battle_flow_check: %s" % ("すべて通過" if _fail == 0 else "%d 件失敗" % _fail))
 	get_tree().quit(1 if _fail > 0 else 0)
 
@@ -165,6 +166,29 @@ func _check_tempo() -> void:
 	main.presenter.reset()
 	_check(seen[0] == seen[1], "演出の速さを変えても、表示の結果は同じ（%s）" % seen[0])
 	_check(times[1] * 2 < times[0], "最短では必殺技が短くなる（%d ms → %d ms）" % [times[0], times[1]])
+
+
+## 大当たりのターンだけの突入: 設定に従い、途中で打ち切っても祭壇・暗さ・図柄・曲が残らない。
+func _check_jackpot_dive(presenter: BattlePresenter) -> void:
+	main._restart()
+	var plan := {"events": [{"type": &"damage_enemy", "symbol": &"sword"}, {"type": &"damage_enemy", "symbol": &"rainbow_seven"}, {"type": &"damage_enemy", "symbol": &"bar"}]}
+	_check(presenter._jackpot_symbol(plan) == &"rainbow_seven", "大当たりが複数なら、いちばん強い図柄で突入する")
+	_check(presenter._jackpot_symbol({"events": [{"type": &"damage_enemy", "symbol": &"bolt"}]}) == &"", "大当たりが無いターンは、ふつうの突入")
+	FxSettings.special_mode = FxSettings.SpecialMode.FIRST_ONLY
+	presenter._seen_special.clear()
+	_check(presenter._special_allowed(&"seven") and presenter._want_special(&"seven") and not presenter._special_allowed(&"seven"), "「初回だけ」では、突入は数えず必殺技で 1 回と数える")
+	FxSettings.special_mode = FxSettings.SpecialMode.ALWAYS
+	var engine: FateEngine3D = main.stage.cabinet.engine
+	var clean := func() -> bool: return engine.surge == 0.0 and main.stage.lcd.hush == 0.0 and presenter._seals == null and not presenter._hush and not presenter._special
+	presenter._token += 1
+	var ended := [false]
+	var run := func() -> void:
+		await presenter._gather_jackpot(&"seven", presenter._token)
+		ended[0] = true
+	run.call()
+	_check(await _until(func() -> bool: return engine.surge > 0.3 and presenter._seals != null), "大当たりの突入で祭壇が目を覚ます")
+	presenter.reset()
+	_check(await _until(func() -> bool: return ended[0]) and clean.call(), "途中でやり直しても、祭壇・暗さ・図柄が元へ戻る")
 
 
 func _shot(name: String) -> void:

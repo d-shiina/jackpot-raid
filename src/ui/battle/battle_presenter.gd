@@ -28,6 +28,8 @@ var _token := 0
 var _special := false          # 必殺技・決着の速さで流しているか
 var _hush := false             # 必殺技のために BGM を止めているか
 var _seen_special := {}        # このゲームで見た必殺技（設定「初回だけ」用）
+var _grand: Tween              # 大当たりの突入で祭壇を目覚めさせる動き
+var _seals: Control            # 突入で浮かぶ 3 つの図柄
 var _layer: CanvasLayer
 var _title: Label
 var _title_tween: Tween
@@ -90,7 +92,7 @@ func reset() -> void:
 	_token += 1
 	active = false
 	_set_fast(false)
-	_end_hush(0.3)
+	_end_grand()
 	stage.field.set_dim(0.0, 0.0)
 	energy.clear()
 	barrier.clear()
@@ -143,16 +145,24 @@ func _play_player(plan: Dictionary) -> void:
 	_set_fast(false)
 	var stock_n := stage.stock_panel.entries.size()
 	stage.cabinet.controls_dim = 1.0
-	if stock_n > 0:
+	var jackpot := _jackpot_symbol(plan)
+	var grand := stock_n > 0 and jackpot != &"" and _special_allowed(jackpot)
+	if grand:
+		await _gather_jackpot(jackpot, token)
+	elif stock_n > 0:
 		await _gather(token)
 	if token != _token:
 		return
-	AudioManager.play(&"fate_enter", -6.0)
+	AudioManager.play(&"fate_enter", -2.0 if grand else -6.0)
 	director.dive(func() -> void:
 		if token == _token:
-			game.begin_player_battle())
+			game.begin_player_battle(), stage.BATTLE_CONFIG.jackpot_dive_stretch if grand else 1.0)
 	while token == _token and not director.in_field():
 		await get_tree().process_frame
+	if token != _token:
+		return
+	if grand:
+		_end_grand()
 	if not await _wait(0.12, token):
 		return
 	for c: Dictionary in plan.combos:
@@ -192,6 +202,140 @@ func _gather(token: int) -> bool:
 		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), to, color, time * 0.18 + i * time * 0.11, fly, func() -> void:
 			stage.lcd.pulse(0.7))
 	return await _wait(time, token)
+
+
+## このターンの攻撃に大当たりの役があれば、その図柄（複数ならいちばん強いもの）。
+func _jackpot_symbol(plan: Dictionary) -> StringName:
+	var best := -1
+	for e: Dictionary in plan.events:
+		if e.type == &"damage_enemy" and SpinAction.category(e.get("symbol", &"")) == &"bonus":
+			best = maxi(best, SpinAction.ROLES.find(e.symbol))
+	return SpinAction.ROLES[best] if best >= 0 else &""
+
+
+## 大当たりのターンだけの突入: 静寂 → 祭壇全体が目を覚ます → 3 つの図柄が浮かんで重なる → そのまま液晶へ飛び込む。
+func _gather_jackpot(symbol: StringName, token: int) -> bool:
+	var config := stage.BATTLE_CONFIG
+	var color: Color = ROLE_COLOR.get(symbol, Color.WHITE)
+	var engine := stage.cabinet.engine
+	_set_special(true)
+	_hush = true
+	AudioManager.pause_bgm(0.04)
+	var k := maxf(director.rate * config.speed, 0.01)
+	_grand = create_tween().set_ignore_time_scale(true)
+	_grand.tween_property(stage.lcd, "hush", 0.68, config.jackpot_hush_time * 0.8 / k)
+	if not await _wait(config.jackpot_hush_time, token):
+		return false
+	_grand.kill()
+	stage.lcd.hush = 0.68
+	engine.surge_color = color
+	_grand = create_tween().set_ignore_time_scale(true)
+	_grand.tween_property(engine, "surge", 1.0, config.jackpot_awake_time * 0.7 / k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	AudioManager.play(&"altar_awaken")
+	stage.stock_panel.flash(config.jackpot_awake_time / k)
+	stage.cabinet.flash_gems(1.6)
+	for g: StringName in MagicCircuits3D.GROUPS:
+		engine.circuits.pulse(g, 1.8)
+	stage.camera.shake(0.35, 0.4)
+	_raise_seals(symbol, color, k)
+	if not await _wait(config.jackpot_awake_time, token):
+		return false
+	var to := stage.lcd.screen_center() + Vector3(0, 0, 0.06)
+	for i in stage.stock_panel.entries.size():
+		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), to, color, i * 0.04, config.jackpot_merge_time * 0.8, func() -> void:
+			stage.lcd.pulse(1.0))
+	AudioManager.play(&"glow", 0.0)
+	if not await _wait(config.jackpot_merge_time, token):
+		return false
+	# 飛び込みながら、奥の戦場が明るく戻る
+	_grand.kill()
+	engine.surge = 1.0
+	_grand = create_tween().set_ignore_time_scale(true)
+	_grand.tween_property(stage.lcd, "hush", 0.0, config.dive_time * config.jackpot_dive_stretch / k)
+	return true
+
+
+## リールの窓から図柄が 1 つずつ浮かび、中央で重なって、画面の奥へ突き抜ける。
+func _raise_seals(symbol: StringName, color: Color, k: float) -> void:
+	_clear_seals()
+	_seals = Control.new()
+	_seals.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_seals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_seals)
+	var config := stage.BATTLE_CONFIG
+	var cab := stage.cabinet
+	var goal := get_viewport().get_visible_rect().size * Vector2(0.5, 0.40)
+	for i in 3:
+		var from := stage.camera.unproject_position(cab.to_global(Vector3((i - 1) * Cabinet3D.LCD_PITCH, Cabinet3D.LCD_Y, Cabinet3D.LCD_Z)))
+		var up := from + Vector2((i - 1) * 70.0, -300.0)
+		var seal := Control.new()
+		seal.position = from
+		seal.scale = Vector2.ONE * 0.7
+		seal.modulate.a = 0.0
+		_seals.add_child(seal)
+		seal.add_child(_seal_image(SparkBurst3D._dot_texture(), 520.0, Color(1.0, 0.70, 0.28, 0.34), true))
+		seal.add_child(_seal_image(_symbol_texture(symbol), 296.0, Color(1.0, 0.86, 0.50, 0.75), true))
+		seal.add_child(_seal_image(_symbol_texture(symbol), 270.0, Color.WHITE, false))
+		seal.add_child(_seal_image(_symbol_texture(symbol), 270.0, Color(color.lerp(Color.WHITE, 0.5), 0.45), true))
+		var tw := _seals.create_tween().set_ignore_time_scale(true)
+		tw.tween_interval(i * 0.07 / k)
+		tw.tween_property(seal, "modulate:a", 1.0, 0.10 / k)
+		tw.parallel().tween_property(seal, "position", up, 0.34 / k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(seal, "scale", Vector2.ONE, 0.34 / k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval((config.jackpot_awake_time - 0.34 - i * 0.07) / k)
+		tw.tween_property(seal, "position", goal, config.jackpot_merge_time / k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(seal, "scale", Vector2.ONE * 1.25, config.jackpot_merge_time / k)
+		var dive := config.dive_time * config.jackpot_dive_stretch / k
+		tw.tween_property(seal, "scale", Vector2.ONE * 5.0, dive).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(seal, "modulate:a", 0.0, dive * 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _seal_image(tex: Texture2D, size: float, color: Color, add: bool) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.size = Vector2(size, size)
+	t.position = -t.size * 0.5
+	t.modulate = color
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if add:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		t.material = m
+	return t
+
+
+func _symbol_texture(symbol: StringName) -> Texture2D:
+	var path := "res://assets/art/symbols/%s.png" % symbol
+	if ResourceLoader.exists(path):
+		return load(path)
+	# 1 枚絵の無い図柄（BAR・虹7）は、リールと同じ一覧から切り出す
+	var atlas := stage.cabinet.symbol_atlas
+	var index := maxi(stage.cabinet.symbol_set.index_of(symbol), 0)
+	var cell := Vector2(atlas.texture.get_size()) / Vector2(atlas.grid)
+	var t := AtlasTexture.new()
+	t.atlas = atlas.texture
+	t.region = Rect2(Vector2(index % atlas.grid.x, index / atlas.grid.x) * cell, cell)
+	return t
+
+
+func _clear_seals() -> void:
+	if _seals != null:
+		_seals.queue_free()
+		_seals = null
+
+
+## 大当たりの突入の後始末。戦場に着いたときと、途中で打ち切ったとき。
+func _end_grand() -> void:
+	if _grand != null:
+		_grand.kill()
+		_grand = null
+	stage.cabinet.engine.end_surge()
+	stage.lcd.hush = 0.0
+	_clear_seals()
+	_end_hush(0.3)
+	_set_special(false)
 
 
 func _play_support(events: Array, token: int) -> bool:
@@ -334,12 +478,17 @@ func _play_hit(p: AttackPresentation, symbol: StringName, total: int, name_text:
 
 ## 必殺技の専用演出を流すか（設定と、このゲームで見たことがあるか）。
 func _want_special(symbol: StringName) -> bool:
-	if FxSettings.battle_tempo == FxSettings.BattleTempo.MINIMAL or FxSettings.special_mode == FxSettings.SpecialMode.NEVER:
-		return false
-	if FxSettings.special_mode == FxSettings.SpecialMode.FIRST_ONLY and _seen_special.has(symbol):
+	if not _special_allowed(symbol):
 		return false
 	_seen_special[symbol] = true
 	return true
+
+
+## 設定が許しているか（見たことにはしない）。
+func _special_allowed(symbol: StringName) -> bool:
+	if FxSettings.battle_tempo == FxSettings.BattleTempo.MINIMAL or FxSettings.special_mode == FxSettings.SpecialMode.NEVER:
+		return false
+	return FxSettings.special_mode != FxSettings.SpecialMode.FIRST_ONLY or not _seen_special.has(symbol)
 
 
 ## 大当たりの一撃: 無音 → 顔 → 横へ回って力をためる → 背後 → 駆け込み → スロー → 着弾 → 引き。
@@ -398,9 +547,6 @@ func _play_special(symbol: StringName, total: int, name_text: String, token: int
 
 ## 両方の瞳に、成立した図柄を映す。
 func _glint(symbol: StringName, color: Color) -> void:
-	var path := "res://assets/art/symbols/%s.png" % symbol
-	if not ResourceLoader.exists(path):
-		path = "res://assets/art/symbols/seven.png"
 	var field := stage.field
 	var h := stage.BATTLE_CONFIG.ally_height
 	var facing := field.global_basis * field.ally.basis.orthonormalized()
@@ -408,7 +554,7 @@ func _glint(symbol: StringName, color: Color) -> void:
 	for side: float in [-1.0, 1.0]:
 		var eye := field.to_global(field.ally.position) + facing * (field.ally.data.eye * Vector3(side, 1.0, 1.0) * h)
 		var t := TextureRect.new()
-		t.texture = load(path)
+		t.texture = _symbol_texture(symbol)
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.size = Vector2(64, 64)
 		t.pivot_offset = t.size * 0.5

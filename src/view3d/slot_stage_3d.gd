@@ -162,7 +162,7 @@ func _build_cabinet_front() -> void:
 ## 突入: 祭壇が沈み、左右の表示が薄れる（0 操作の画面 〜 1 戦場だけ）。
 func _on_dive(v: float) -> void:
 	cabinet.position.y = -DIVE_DEPTH * v
-	cabinet.set_fold(smoothstep(0.02, 0.30, v))
+	cabinet.set_fold(smoothstep(0.02, 0.18, v))
 	for p: Control in [stock_panel, forecast_panel]:
 		if p != null:
 			p.modulate.a = 1.0 - v

@@ -31,6 +31,7 @@ RACK = (-.90, .842, .400)                 # 装填部の台の上面の中心
 SOCKET_DX = .128
 
 prop_kit.WEAR.update({"a_stone": .26, "a_armor": .5, "a_obsid": .7, "a_steel": .45, "a_dark": .1, "gold": .3, "gem": .3})
+prop_kit.WEAR.update({"ascend": .2})
 prop_kit.FLAT |= {"circuit", "rune", "shell", "gem", "emblem"}
 
 SERIES = {
@@ -507,6 +508,93 @@ def reel_awaken(p, s, S):
                 m, cc = (t, c) if s == "shrine" else (S["mat"], S["edge"])
                 p.lathe([(.006, 0), (.0135, L * .30), (.009, L * .62), (0, L)], 5, base, (0, 0, -lean), mat=m, color=cc, cap=False, scale=(1, .6))
         jewel_front(p, x, .012, .012, .017, S)
+
+
+# ---- 上位 RUSH の変形（シリーズ共通。AltarAscension3D が動かす）----
+
+PEARL, GOLD_C, LIGHT = (.93, .90, .84), (1.0, .80, .36), (1.0, .93, .66)
+
+
+def upright(pts, k=1.0):
+    """正面を向けて立てた板の点。(横, 上) を poly の面の座標へ直す。"""
+    return [(x * k, -y * k) for x, y in pts]
+
+
+@common("ascend_blade", 51, ao=.03)
+def ascend_blade(p):
+    """リールの肩から扇に開く、羽根の形の刃 1 枚。原点は付け根、+Y が先。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    out = [(-.013, 0), (.013, 0), (.022, .070), (.036, .170), (.031, .270), (.014, .350), (0, .420), (-.014, .350), (-.031, .270), (-.036, .170), (-.022, .070)]
+    poly(p, upright(out), .012, -.004, "gold", GOLD_C, .004)
+    mid = [(-.007, .030), (.007, .030), (.014, .080), (.025, .170), (.021, .260), (0, .372), (-.021, .260), (-.025, .170), (-.014, .080)]
+    poly(p, upright(mid), .009, .008, "ascend", PEARL, .004)
+    poly(p, upright([(-.0035, .050), (.0035, .050), (.0065, .170), (0, .330), (-.0065, .170)]), .005, .017, "gem", LIGHT, .002)
+    for d in (-1, 1):                       # 付け根の小さな羽
+        poly(p, upright([(d * .010, .020), (d * .040, .075), (d * .046, .130), (d * .020, .085)]), .009, .002, "gold", mul(GOLD_C, .86), .003)
+    p.pop()
+
+
+@common("ascend_joint", 52, ao=.05)
+def ascend_joint(p):
+    """刃の付け根の留め具。歯車と宝石。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    p.lathe([(.066, 0), (.066, .012), (.058, .020), (.050, .014), (.046, .014), (.044, .024), (.030, .030)], 28, mat="gold", color=GOLD_C)
+    for i in range(12):
+        a = 360 * i / 12
+        p.push((0, 0, 0), (0, a, 0))
+        p.block((.016, .014, .020), (0, .007, .070), mat="gold", color=mul(GOLD_C, .9), bevel=.003, jitter=0)
+        p.pop()
+    jewel(p, 0, .022, 0, .023, LIGHT, "gold", GOLD_C, sides=8, h=.75)
+    p.pop()
+
+
+@common("ascend_spire", 53, ao=.04)
+def ascend_spire(p):
+    """中央のリールの上に立つ冠。原点は下端の中央。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    for d in (-1, 1):
+        for k, (x, L, lean) in enumerate([(.040, .185, 12), (.086, .140, 27), (.128, .100, 44)]):
+            r = math.radians(lean)
+            ux, uy = math.sin(r), math.cos(r)
+            o = Vector((x, .012 * (2 - k)))
+            q = [(-.013, 0), (-.017, L * .45), (0, L), (.017, L * .45), (.013, 0)]
+            pts = [(d * (o.x + a * uy + b * ux), o.y - a * ux + b * uy) for a, b in q]
+            poly(p, upright(pts), .012, -.004 * k, "gold", GOLD_C, .004)
+            inner = [(d * (o.x + a * .5 * uy + (b * .72 + L * .10) * ux), o.y - a * .5 * ux + (b * .72 + L * .10) * uy) for a, b in q]
+            poly(p, upright(inner), .006, .012 - .004 * k, "ascend", PEARL, .002)
+        ribbon(p, spline(upright([(d * .02, .006), (d * .09, -.006), (d * .16, .018), (d * .186, .058)])), .016, "gold", GOLD_C, .012, 0, taper=True)
+    poly(p, upright([(-.022, 0), (.022, 0), (.034, .100), (.016, .205), (0, .285), (-.016, .205), (-.034, .100)]), .016, 0, "gold", GOLD_C, .005)
+    poly(p, upright([(-.012, .020), (.012, .020), (.021, .100), (0, .240), (-.021, .100)]), .010, .016, "ascend", PEARL, .004)
+    jewel(p, 0, .026, -.092, .021, LIGHT, "gold", GOLD_C, sides=8, h=.8)
+    p.pop()
+
+
+ARC_R, ARC_N = 1.02, 8
+
+
+@common("ascend_arc", 54, ao=.03)
+def ascend_arc(p):
+    """リールの後ろで組み上がる大きな歯車の輪の 1/8。原点は輪の中心、+Y の側にある。"""
+    half = math.pi / ARC_N * .94
+
+    def at(a, r):
+        return (math.sin(a) * r, math.cos(a) * r)
+    p.push((0, 0, 0), (90, 0, 0))
+    n = 12
+    A = [-half + 2 * half * i / n for i in range(n + 1)]
+    for r0, r1, h, b, m, c in ((ARC_R - .030, ARC_R + .020, .016, 0, "gold", GOLD_C), (ARC_R - .018, ARC_R + .008, .007, .016, "ascend", PEARL), (ARC_R - .076, ARC_R - .064, .010, 0, "gold", mul(GOLD_C, .85))):
+        for i in range(n):                  # 凹んだ形は扇に割って並べる
+            poly(p, upright([at(A[i], r0), at(A[i], r1), at(A[i + 1], r1), at(A[i + 1], r0)]), h, b, m, c, .0)
+    for i in range(4):
+        a = -half + 2 * half * (i + .5) / 4
+        w = half * .13
+        poly(p, upright([at(a - w, ARC_R + .018), at(a - w * .7, ARC_R + .062), at(a + w * .7, ARC_R + .062), at(a + w, ARC_R + .018)]), .016, 0, "gold", GOLD_C, .004)
+    for s in (-1, 1):                       # 内側の輪とのつなぎ
+        a = s * half * .62
+        poly(p, upright([at(a - .010, ARC_R - .070), at(a - .010, ARC_R - .026), at(a + .010, ARC_R - .026), at(a + .010, ARC_R - .070)]), .010, 0, "gold", GOLD_C, .002)
+    x, y = at(0, ARC_R - .005)
+    jewel(p, x, .018, -y, .020, LIGHT, "gold", GOLD_C, sides=4, h=.7)
+    p.pop()
 
 
 # ---- 起動核 ----

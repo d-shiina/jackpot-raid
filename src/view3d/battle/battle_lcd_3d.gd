@@ -32,6 +32,8 @@ var _inside_cam: Camera3D
 var _live := false
 var _frames := 0
 var _pulse := 0.0
+## 映像だけを暗く沈める量（0〜1）。大当たりの突入で、手前の祭壇と図柄を浮かび上がらせる。
+var hush := 0.0
 var _blend := 0.0
 var _tween: Tween
 
@@ -222,7 +224,7 @@ func _process(delta: float) -> void:
 	_put("glitch", FxSettings.flash_amount(_pulse) * _config.lcd_glitch)
 	if backdrop != null:
 		var k := backdrop.shade_level()
-		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k)
+		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k * (1.0 - hush))
 	if not _live:
 		_frames += 1
 		if _frames % maxi(_config.lcd_update_every, 1) == 0:

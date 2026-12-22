@@ -112,6 +112,7 @@ func set_panel_shown(on: bool) -> void:
 ## 祝福演出の間は、HUD の更新とほかの出来事を止めておく（解放の前に結果を見せないため）。
 func hold(on: bool) -> void:
 	_held = on
+	world.hold_form = on
 	if not on and _active:
 		_refresh_panel()
 
@@ -121,6 +122,7 @@ func enter_world() -> void:
 	if _active and not _in_second_wind():
 		_refresh_panel()
 		world.domain = int(_snap.get("rank", 0))
+		world.set_form(world.domain)
 		world.set_stage(_want_stage(), 0.15)
 
 

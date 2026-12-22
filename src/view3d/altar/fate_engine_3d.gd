@@ -9,7 +9,8 @@ extends Node3D
 ##   ├ FateShardRack              運命の欠片（Socket01〜03 / ExtraCounter）
 ##   ├ StopButtons/Left・Center・Right
 ##   ├ MagicCircuits              魔力の回路
-##   └ AwakeningParts             真覚醒で出る冠・古代文字・大魔法陣
+##   ├ AwakeningParts             真覚醒で出る冠・古代文字・大魔法陣
+##   └ Ascension                  上位 RUSH の変形（石の質感・羽根の刃・冠・歯車の輪）
 ## 装備の部位ごとに形が変わる（AltarSkinTable）。操作の可否も残り回転数も持たず、Cabinet3D から渡されたものを映す。
 
 signal parts_changed
@@ -29,6 +30,7 @@ var core: ActivationCore3D
 var rack: FateShardRack3D
 var buttons: Array[StopCrystal3D] = []
 var circuits: MagicCircuits3D
+var ascension: AltarAscension3D
 ## 部品名 → MeshInstance3D（装備の光・RUSH の膜を重ねる相手）
 var parts: Dictionary = {}
 ## 部位 → { series, tint }
@@ -36,6 +38,12 @@ var looks: Dictionary = {}
 var board_id: StringName = &""
 ## 光らせる強さ（flash_gems など）。
 var gem_flash := 0.0
+## 大当たりのターンの突入で、祭壇全体が一時的に目を覚ます量（0〜1。BattlePresenter が動かす）と、その色。
+var surge := 0.0
+var surge_color := Color(1.0, 0.80, 0.40):
+	set(v):
+		surge_color = v
+		_halo_mat.set_shader_parameter("color", AltarLib.vec(v))
 var dim := 0.0:
 	set(v):
 		dim = v
@@ -120,6 +128,10 @@ func build() -> void:
 	_halo = aw.get_node("Halo")
 	_halo.rotation.x = PI * 0.5
 	_halo_mat.set_shader_parameter("fine", 0.006)
+	ascension = AltarAscension3D.new()
+	ascension.name = "Ascension"
+	add_child(ascension)
+	ascension.build(CONFIG)
 	_split_layers()
 	apply_looks({}, &"")
 
@@ -155,6 +167,7 @@ func apply_looks(p_looks: Dictionary, p_board: StringName) -> void:
 		if m != null:
 			_reel_mats.append(m)
 	_apply_awake_look()
+	ascension.cover([_body, _board, core.base, buttons[0].base, buttons[1].base, buttons[2].base])
 	parts = {"AltarBody": _body, "Board": _board, "ReelAssembly": _reels, "Core_Base": core.base, "Core_Crystal": core.crystal}
 	for i in 3:
 		parts["Button_Base_%d" % i] = buttons[i].base
@@ -263,6 +276,12 @@ func _at(t: float, action: Callable) -> void:
 	_queue.append({"t": t, "call": action})
 
 
+## 一時的な目覚めを終え、光輪の色をもとへ戻す。
+func end_surge() -> void:
+	surge = 0.0
+	_apply_awake_look()
+
+
 ## 確認用: 覚醒の演出を見せる。
 func play_awakening(series: StringName = &"") -> void:
 	if series != &"":
@@ -325,6 +344,7 @@ func _process(delta: float) -> void:
 		_begin_awakening()
 	elif _pending_resonance:
 		_begin_resonance()
+	ascension.step(real)
 	_step_awakening(real)
 	_reel_glow = move_toward(_reel_glow, 0.0, real * 2.0)
 	gem_flash = move_toward(gem_flash, 0.0, real * 1.8)
@@ -343,12 +363,12 @@ func _process(delta: float) -> void:
 			if float(res.get(BUTTON_SLOTS[i], 0.0)) > 0.5:
 				buttons[i].press(false) if buttons[i]._t > 0.6 else null
 	var body_res: float = res.get(&"cabinet", 0.0)
-	var g := 0.45 + 0.14 * sin(_time * 1.7) - 0.30 * dim + 1.2 * gem_flash + 1.4 * body_res + 0.5 * _awake
+	var g := 0.45 + 0.14 * sin(_time * 1.7) - 0.30 * dim + 1.2 * gem_flash + 1.4 * body_res + 0.5 * maxf(_awake, ascension.progress) + 1.3 * surge
 	for m in _gem_mats:
 		m.set_shader_parameter("glow", maxf(g, 0.05))
 	for m in _reel_mats:
-		m.set_shader_parameter("glow", 0.10 + 0.85 * _reel_glow + 0.35 * minf(gem_flash, 1.5) + 0.6 * body_res + 0.12 * _awake)
-	circuits.boost = 0.9 * _awake + 0.8 * body_res + 0.5 * minf(gem_flash, 1.0)
+		m.set_shader_parameter("glow", 0.10 + 0.85 * _reel_glow + 0.35 * minf(gem_flash, 1.5) + 0.6 * body_res + 0.12 * _awake + 0.7 * surge)
+	circuits.boost = 0.9 * maxf(_awake, ascension.progress) + 0.8 * body_res + 0.5 * minf(gem_flash, 1.0) + 2.2 * surge
 
 
 ## 真覚醒: 溜め（回路に古代文字が走る）→ 装甲が開く → 冠と大魔法陣。
@@ -367,14 +387,17 @@ func _step_awakening(real: float) -> void:
 			_awake_t = -1.0
 	else:
 		_awake = move_toward(_awake, _awake_target, real * 1.5)
-	core.open = _awake
-	_crown.visible = _awake > 0.01
-	_crown.scale = Vector3(lerpf(0.7, 1.0, _awake), maxf(_awake, 0.01), 1.0)
+	core.open = maxf(maxf(_awake, ascension.progress), surge)
+	# 上位 RUSH の冠が立っている間は、真覚醒の冠を引っ込める（同じ場所に重なるため）
+	var crown := _awake * (1.0 - smoothstep(0.4, 0.6, ascension.progress))
+	_crown.visible = crown > 0.01
+	_crown.scale = Vector3(lerpf(0.7, 1.0, crown), maxf(crown, 0.01), 1.0)
 	_runes.visible = _awake > 0.01 or _awake_t >= 0.0
 	_runes_mat.set_shader_parameter("sweep", sweep)
 	_runes_mat.set_shader_parameter("amount", 0.55 * (1.0 - 0.5 * dim) + 0.9 * flare if _awake_t >= 0.0 else 0.50 * _awake * (1.0 - 0.5 * dim))
-	_halo.visible = _awake > 0.01
-	_halo_mat.set_shader_parameter("open", _awake)
-	_halo_mat.set_shader_parameter("spin", _time * 0.12)
-	_halo_mat.set_shader_parameter("amount", 0.42 * _awake + 0.9 * flare)
-	_halo.scale = Vector3.ONE * (lerpf(0.6, 1.0, _awake) + 0.12 * flare)
+	var halo_open := maxf(_awake, surge)
+	_halo.visible = halo_open > 0.01
+	_halo_mat.set_shader_parameter("open", halo_open)
+	_halo_mat.set_shader_parameter("spin", _time * 0.12 + 1.6 * surge)
+	_halo_mat.set_shader_parameter("amount", 0.42 * _awake + 0.9 * flare + 1.1 * surge)
+	_halo.scale = Vector3.ONE * (lerpf(0.6, 1.0, halo_open) + 0.12 * flare)

@@ -38,3 +38,11 @@ extends Resource
 @export var resonance_time: float = 1.0
 @export var awaken_time: float = 1.9
 @export var petal_open_deg: float = 62.0
+
+@export_group("上位 RUSH の変形")
+@export var ascend_time: float = 1.7        ## 開ききるまで
+@export var ascend_fold_time: float = 0.7   ## たたむまで
+## 刃の開く角度（真上から外へ、度）と大きさ。最後の 1 枚は神域だけ。
+@export var ascend_blade_deg: PackedFloat32Array = PackedFloat32Array([15.0, 38.0, 60.0, 81.0, 101.0])
+@export var ascend_blade_size: PackedFloat32Array = PackedFloat32Array([0.82, 1.0, 0.95, 0.80, 0.62])
+@export var ascend_ring_speed: float = 0.16 ## 神域の歯車の輪の回転（ラジアン/秒）

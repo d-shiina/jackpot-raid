@@ -50,6 +50,16 @@ SPACE・クリック・ゲームパッドの受付は以前のレバーと同じ
 `Loadout` の判定をそのまま使う。セットが増えたら共鳴（`play_resonance`）、真覚醒で起動核の装甲が開き、古代文字・リールの冠・光輪が出る（`play_awakening`）。
 `awakening_started` でカメラが祭壇へ寄る。起動核を押せばすぐ操作の構図へ戻る。
 
+### 上位 RUSH の変形（`AltarAscension3D`）
+
+真覚醒とは別の仕組みで、RUSH のランクに合わせて祭壇の形と材質が変わる。シリーズ共通の部品 `ascend_*` と、石の面に重ねる `altar_ascend.gdshader` を使う。
+
+- **天の門**: 石の面が中央から白い大理石へ入れ替わり、リールの肩の歯車から刃が 4 枚ずつ扇に開き、中央に冠が立つ。
+- **神域**: 石の面と刃が星の浮かぶ藍になり、刃が 5 枚に増え、リールの後ろで大きな歯車の輪が組み上がって回る。
+- `RushWorldFx` が黄金の魔力と一緒に開き、SECOND WIND・終了・やり直しでたたむ。昇格は祝福演出の解放の瞬間まで見せない（`hold_form`）。
+- 開く角度・大きさ・時間は `data/altar_fx.tres` の「上位 RUSH の変形」。リールの窓の前には何も出さない。
+- RUSH の間に残る空（`CelebrationFx.HELD_SKY`）は、敵が隠れて白く見えたので薄くした（0.5 → 天の門 0.20・神域 0.40）。
+
 ## 6. 音
 
 `python3 tools/audio/altar_sfx.py` が `audio/sfx/` へ書き出す 14 音。装填 3・消費・追加・起動核・リング・停止・共鳴・覚醒と、シリーズの重ね音 4。クラウドでは音を聴けないので、聴こえ方は未確認。
@@ -59,7 +69,7 @@ SPACE・クリック・ゲームパッドの受付は以前のレバーと同じ
 | テスト | 見ること |
 | --- | --- |
 | `tests/altar_check.tscn`（画面なし、約 30 秒） | 欠片の数が残り回転数と同じ、通らない入力で減らない、部位ごとの見た目、「押せ！」の分離 |
-| `tests/altar_stage_look.tscn` | 実際の画面の静止画（起動・回転・4 シリーズ・覚醒・突入・RUSH・大当たり） |
+| `tests/altar_stage_look.tscn` | 実際の画面の静止画（起動・回転・4 シリーズ・覚醒・突入・RUSH・上位 RUSH の変形 gate / god・大当たり） |
 | `tests/altar_look.tscn` | 祭壇だけの静止画 |
 
 操作だけの確認（`input_check`・`marking_check`・`rush_check`・`play_check`・`run_check`）は、引数に `fast` を付けると 3D を粗く描いて速くなる。
