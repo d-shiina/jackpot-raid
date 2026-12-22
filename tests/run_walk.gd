@@ -47,6 +47,7 @@ func _run(main: Node) -> void:
 	var game: SlotGame = main.game
 	var run: RunState = main.run
 	var ov: RunOverlay = main.run_overlay
+	ov.map_instant = true
 	await get_tree().process_frame
 	var visits := {}
 	var battles := 0

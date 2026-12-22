@@ -33,7 +33,16 @@ var _body: VBoxContainer
 var _message: Label
 var _footer: HBoxContainer
 var _rule: Control
-var _map: RunMapView
+var _map: RunMap3D
+var _panel: PanelContainer
+var _map_hud: Control
+var _hud_area: Label
+var _hud_stats: Label
+var _hud_hint: Label
+var _hud_relics: HFlowContainer
+## マップで歩く演出を省く（自動テスト用）。
+var map_instant := false
+const AREA_NAMES := ["天廊遺跡", "歯車の深層", "封印の間"]
 ## 数字キーで押せるボタン（上から順）。
 var _hotkeys: Array[Button] = []
 var _enter_button: Button
@@ -58,7 +67,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	_map = RunMap3D.new()
+	_map.visible = false
+	_map.picked.connect(_choose_node)
+	_map.selection_changed.connect(_on_map_selection)
+	add_child(_map)
+	_build_map_hud()
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.offset_left = 130
@@ -127,7 +143,9 @@ func refresh() -> void:
 	_clear(_footer)
 	_hotkeys.clear()
 	_enter_button = null
-	_map = null
+	_map.visible = false
+	_map_hud.visible = false
+	_panel.visible = true
 	_rule.visible = not _title_shown
 	if _title_shown:
 		_build_title()
@@ -174,10 +192,24 @@ func press_hotkey(n: int) -> bool:
 
 ## 「先へ進む・出る」を押す。
 func press_enter() -> bool:
+	if visible and _map != null and _map.visible:
+		return _map.confirm()
 	if not visible or _enter_button == null or _enter_button.disabled:
 		return false
 	_enter_button.pressed.emit()
 	return true
+
+
+## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
+func _unhandled_input(event: InputEvent) -> void:
+	if input_blocked or not visible or not (event is InputEventJoypadButton) or not event.pressed:
+		return
+	var button: JoyButton = (event as InputEventJoypadButton).button_index
+	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
+		_map.move_selection(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
+		get_viewport().set_input_as_handled()
+	elif button == JOY_BUTTON_A and press_enter():
+		get_viewport().set_input_as_handled()
 
 
 ## いま押せる数字キーの数。
@@ -194,6 +226,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		handled = press_hotkey(code - KEY_1)
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
 		handled = press_enter()
+	elif _map.visible and (code == KEY_LEFT or code == KEY_RIGHT or code == KEY_A or code == KEY_D):
+		_map.move_selection(-1 if (code == KEY_LEFT or code == KEY_A) else 1)
+		handled = true
 	if handled:
 		get_viewport().set_input_as_handled()
 
@@ -356,32 +391,102 @@ func _build_prep() -> void:
 # ---- マップ ----
 
 func _build_map() -> void:
-	_map = RunMapView.new()
-	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map.nodes = run.map_nodes()
-	_map.picked.connect(_choose_node)
-	_body.add_child(_map)
-	var next: Array = run.next_nodes()
-	for n: Dictionary in next:
-		_map.order_ids.append(int(n.id))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	_body.add_child(row)
-	for i in next.size():
-		var n: Dictionary = next[i]
-		var b := _button("%d　%s" % [i + 1, RunMapView.type_name(n.type)], _choose_node.bind(int(n.id)))
-		row.add_child(b)
+	# 立体マップを画面いっぱいに出し、石板は隠す
+	_panel.visible = false
+	_map.visible = true
+	_map_hud.visible = true
+	_map.instant = map_instant
+	var order: Array[int] = []
+	for n: Dictionary in run.next_nodes():
+		order.append(int(n.id))
+	_map.show_map(run.map_nodes(), order)
+	# 数字キー用（画面には出さない）
+	for i in order.size():
+		var b := Button.new()
+		b.visible = false
+		b.pressed.connect(_map.go_index.bind(i))
+		_body.add_child(b)
 		_hotkeys.append(b)
-	var look := _button("リールを見る", func() -> void:
-		_viewing_reels = true
-		AudioManager.play(&"ui_open")
-		refresh())
-	_footer.add_child(look)
-	_footer.add_child(_equipment_button())
-	var hint := _label("光っているマスか、下のボタン（数字キー）で次の行き先を選んでください。", 20, INK_DIM)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(hint)
+	_hud_area.text = "第 %d 幕　%s" % [run.act, AREA_NAMES[clampi(run.act - 1, 0, AREA_NAMES.size() - 1)]]
+	_hud_stats.text = "♥ %d / %d　　◎ %d" % [run.hp, run.max_hp, run.gold]
+	_clear(_hud_relics)
+	for rl: Dictionary in run.relics():
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", UiSkin.plate(8))
+		chip.tooltip_text = "%s\n%s" % [rl.get("label", ""), rl.get("description", "")]
+		chip.add_child(_label(str(rl.get("label", "")), 18, GOLD_LIGHT))
+		_hud_relics.add_child(chip)
+	_on_map_selection(_map.selected_id())
+
+
+func _on_map_selection(id: int) -> void:
+	if _hud_hint == null:
+		return
+	var idx := _map.order_ids.find(id)
+	_hud_hint.text = "" if idx < 0 else "%d　%s　　クリック / Enter で進む" % [idx + 1, _map.describe(id)]
+
+
+## マップの上に重ねる小さな HUD（左上: 幕とエリア、右上: HP とゴールド、小さなボタン）。
+func _build_map_hud() -> void:
+	_map_hud = Control.new()
+	_map_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_hud.visible = false
+	add_child(_map_hud)
+	var left := VBoxContainer.new()
+	left.position = Vector2(28, 22)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation", 8)
+	_map_hud.add_child(left)
+	var area := PanelContainer.new()
+	area.add_theme_stylebox_override("panel", UiSkin.plate(16))
+	area.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hud_area = _label("", 38, GOLD_LIGHT)
+	area.add_child(_hud_area)
+	left.add_child(area)
+	_hud_relics = HFlowContainer.new()
+	_hud_relics.custom_minimum_size.x = 520
+	_hud_relics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_hud_relics)
+	var right := VBoxContainer.new()
+	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.position = Vector2(-28, 22)
+	right.alignment = BoxContainer.ALIGNMENT_BEGIN
+	right.add_theme_constant_override("separation", 8)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_hud.add_child(right)
+	var stats := PanelContainer.new()
+	stats.add_theme_stylebox_override("panel", UiSkin.plate(16))
+	stats.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_hud_stats = _label("", 34, INK)
+	stats.add_child(_hud_stats)
+	right.add_child(stats)
+	var icons := HBoxContainer.new()
+	icons.alignment = BoxContainer.ALIGNMENT_END
+	icons.add_theme_constant_override("separation", 8)
+	right.add_child(icons)
+	for def: Array in [["▤", "リールを見る", func() -> void:
+			_viewing_reels = true
+			AudioManager.play(&"ui_open")
+			refresh()], ["⚙", "装備", func() -> void:
+			_viewing_equipment = true
+			AudioManager.play(&"ui_open")
+			refresh()]]:
+		var b := _button(def[0], def[2])
+		b.custom_minimum_size = Vector2(60, 60)
+		b.add_theme_font_size_override("font_size", 30)
+		b.tooltip_text = def[1]
+		icons.add_child(b)
+	var hint_box := PanelContainer.new()
+	hint_box.add_theme_stylebox_override("panel", UiSkin.plate(12))
+	hint_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	hint_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint_box.position.y = 26
+	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_hint = _label("", 24, INK)
+	hint_box.add_child(_hud_hint)
+	_map_hud.add_child(hint_box)
 
 
 func _choose_node(id: int) -> void:

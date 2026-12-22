@@ -92,6 +92,7 @@ func _spin(main: Node, aim: StringName = &"") -> void:
 func _advance(main: Node, counts: Dictionary) -> void:
 	var run: RunState = main.run
 	var ov: RunOverlay = main.run_overlay
+	ov.map_instant = true
 	for step in 60:
 		await get_tree().process_frame
 		if run.screen == RunState.Screen.BATTLE or run.screen == RunState.Screen.RUN_WON or run.screen == RunState.Screen.RUN_LOST:
