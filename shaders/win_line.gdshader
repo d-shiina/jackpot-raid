@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_premul_alpha;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, blend_premul_alpha;
 // 役が揃ったラインの光。左から右へ走る光の先端・白熱した芯・より合わさる 2 本の糸・流れる脈。
 // リールの明るい石の上でも沈まないよう、光の下に薄い影を敷く（加算だけだと白い紙の上で見えない）。
 // UV.x = 左端から右端（0..1）、UV.y = 帯の幅方向（-1..1）。

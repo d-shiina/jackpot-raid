@@ -77,6 +77,9 @@ var _intro_playing := false
 var _need_release := false
 var _hint: Label
 
+## 欠片に最後に伝えた数。-1 は新しい戦闘（装填から見せる）。
+var _shard_count := -1
+
 var _debug: DebugPanel
 var _flag_label: Label
 var _notice: Label
@@ -123,15 +126,15 @@ func _ready() -> void:
 	_setup_marking()
 	_setup_release(layer)
 	var hint := Label.new()
-	hint.text = "SPACE：レバー　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
-	hint.add_theme_font_size_override("font_size", 20)
+	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
+	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88, 0.9))
 	hint.add_theme_color_override("font_outline_color", Color(0.2, 0.14, 0.1, 0.9))
 	hint.add_theme_constant_override("outline_size", 6)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hint.position += Vector2(-20, -14)
+	hint.position += Vector2(-20, -8)
 	layer.add_child(hint)
 	_hint = hint
 	_debug = DebugPanel.new()
@@ -219,7 +222,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　T：ターンを終える　Enter：早送り　Esc：メニュー"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　T：ターンを終える　Enter：早送り　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -243,6 +246,8 @@ func _ready() -> void:
 		_update_turn_ui()
 	elif play_intro:
 		_play_intro()
+	else:
+		_update_turn_ui()
 
 
 func _process(_delta: float) -> void:
@@ -452,9 +457,25 @@ func _skip_intro() -> void:
 func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
 		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END]
-	hud.set_spins(game.battle.turn, game.spins_left, game.rules.spins_per_turn, enemy_turn, game.free_spins, game.rush_spin_available())
+	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
+	_sync_shards()
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
 	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
+
+
+## 運命の欠片を、残りの回転数に合わせる。数えるのは SlotGame だけで、ここは写すだけ。
+## 減ったら 1 個砕け、増えたら組み上がる。ターンの始まりは左から装填する。受け付けなかった入力では数が変わらないので、何も起きない。
+func _sync_shards() -> void:
+	var count := game.spins_left + game.free_spins
+	var why := FateShardRack3D.Why.SYNC
+	if _shard_count < 0 or game.phase == SlotGame.Phase.TURN_START:
+		why = FateShardRack3D.Why.TURN
+	elif count == _shard_count - 1:
+		why = FateShardRack3D.Why.SPEND
+	elif count > _shard_count:
+		why = FateShardRack3D.Why.GAIN
+	_shard_count = count
+	stage.cabinet.show_spins(count, why)
 
 
 func _on_phase_changed(phase: SlotGame.Phase) -> void:
@@ -570,6 +591,7 @@ func _begin_run_battle() -> void:
 	rush_fx.reset()
 	release_fx.reset()
 	run.begin_battle(game)
+	_shard_count = -1
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
 	var enemy: EnemyData = run.current_enemy()
 	if enemy != null:
@@ -586,25 +608,22 @@ func _begin_run_battle() -> void:
 	_update_turn_ui()
 
 
-## 戦闘中に、持っているレリックの名前を左下に出す。押すか Tab で、効果の一覧（RelicList）が開く。
+## 戦闘中に、持っているレリックの数を左上（このターンの役の下）に出す。押すか Tab で、効果の一覧（RelicList）が開く。
 func _refresh_relic_line() -> void:
 	if _relic_line == null:
 		_relic_line = Button.new()
 		UiSkin.style_button(_relic_line, 12)
 		_relic_line.add_theme_font_size_override("font_size", 18)
 		_relic_line.focus_mode = Control.FOCUS_NONE
-		_relic_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-		_relic_line.position = Vector2(30, -296)
+		_relic_line.position = Vector2(28, 306)
 		_relic_line.pressed.connect(toggle_relic_list)
 		hud.add_child(_relic_line)
 	var names := PackedStringArray()
 	for rl: Dictionary in run.relics():
 		names.append(str(rl.get("label", "")))
-	var shown := "・".join(names)
-	if shown.length() > 30:
-		shown = shown.left(29) + "…"
 	_relic_line.visible = not names.is_empty()
-	_relic_line.text = "レリック %d：%s　（Tab で効果）" % [names.size(), shown]
+	_relic_line.text = "レリック %d 個（Tab で効果）" % names.size()
+	_relic_line.tooltip_text = "・".join(names)
 
 
 ## レリックの一覧を開閉する（Tab、戦闘中の札、マップの札から）。設定メニューが開いている間は開かない。
@@ -696,6 +715,7 @@ func _setup_marking() -> void:
 	marking_bar.mode_source = _marking_mode
 	marking_bar.info_source = func(symbol: StringName) -> Dictionary:
 		return SymbolMarkInfo.describe(game, cab.symbol_set, symbol, SymbolMarkInfo.sources_of(run))
+	marking_bar.board_point = stage.marking_point
 	hud.add_child(marking_bar)
 	_sync_marking()
 
@@ -722,7 +742,7 @@ func _setup_release(layer: CanvasLayer) -> void:
 	gauge_hud = FateGaugeHud.new()
 	hud.add_child(gauge_hud)
 	gauge_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
-	gauge_hud.position += Vector2(-6, -44)
+	gauge_hud.position += Vector2(-26, -170)
 	gauge_hud.release_pressed.connect(release_fate)
 	release_fx = ReleaseFx.new()
 	add_child(release_fx)
@@ -803,6 +823,7 @@ func _restart() -> void:
 	for v in stage.cabinet.reel_views:
 		v.clear_highlights()
 	hud.sync(game.battle)
+	_shard_count = -1
 	_update_turn_ui()
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
 
@@ -810,6 +831,8 @@ func _restart() -> void:
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
 	win_fx.on_grade(reel, grade)
 	sigil.on_stop(grade == "PERFECT")
+	if grade == "PERFECT":
+		stage.cabinet.engine.perfect(reel)
 
 
 ## 2 本止まった時点で、大当たり絵柄が有効ライン上に 2 つ並んでいればテンパイ演出（見せ方だけ）。

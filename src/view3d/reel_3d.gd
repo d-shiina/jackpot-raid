@@ -25,6 +25,8 @@ var drum_koma: int = 0
 ## 演出による位置の上乗せ（コマ）。逆回転などが動かす。
 var visual_offset: float = 0.0
 var blur_scale: float = 1.0
+## 窓の上下の端（リールの中心からの高さ、m）。0 なら円筒を全部描く。
+var window_half: float = 0.0
 ## バックライト量（上段・中段・下段）。
 var backlight: Vector3 = Vector3.ONE:
 	set(v):
@@ -285,6 +287,12 @@ func _process(delta: float) -> void:
 			_drum.position.z = 0.0
 		else:
 			_drum.position.z = -fx.stop_sink * _bounce_scale * se
+
+	if window_half > 0.0:
+		for m: ShaderMaterial in [_mat, _brass_mat]:
+			m.set_shader_parameter("clip_origin", global_position)
+			m.set_shader_parameter("clip_up", global_basis.y.normalized())
+			m.set_shader_parameter("clip_half", window_half * global_basis.get_scale().y)
 
 	var offset_vel := (visual_offset - _prev_offset) / maxf(delta, 0.0001)
 	_prev_offset = visual_offset

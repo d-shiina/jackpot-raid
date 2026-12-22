@@ -6,8 +6,8 @@ extends Resource
 ## 通常の切り替え時間（秒）。仕様の暫定 0.25〜0.45。
 @export_range(0.0, 2.0, 0.01) var transition_time: float = 0.35
 @export var shots: Dictionary = {
-	# 操作中: 筐体が主役。背景だけ軽くぼかす（リールは焦点より手前なのでぼけない）
-	&"PLAYER_SPIN": {"pos": Vector3(0.0, 1.86, 4.4), "target": Vector3(0.0, 1.60, 0.0), "fov": 40.0, "dof": 0.06, "focus": 7.0},
+	# 操作中: 祭壇を画面の下に収め、上は戦場の映像に空ける。背景は映像なのでぼかさない
+	&"PLAYER_SPIN": {"pos": Vector3(0.0, 1.86, 4.4), "target": Vector3(0.0, 1.92, 0.0), "fov": 40.0, "dof": 0.0, "focus": 0.0},
 	# 観戦: 筐体を斜めからしっかり映す
 	&"SPECTATING": {"pos": Vector3(2.9, 2.5, 4.6), "target": Vector3(0.1, 1.5, 0.1), "fov": 42.0, "dof": 0.05, "focus": 8.0},
 	# 神域干渉: 筐体の全体と、その上の空

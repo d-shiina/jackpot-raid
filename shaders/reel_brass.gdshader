@@ -8,7 +8,20 @@ uniform vec3 brass = vec3(0.80, 0.62, 0.28);
 uniform vec3 seam = vec3(0.46, 0.43, 0.38);   // 溝の色（石の影）
 uniform float rim_uv = 0.04;                    // 左右の縁の幅（UV.x）
 
+// 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
+uniform vec3 clip_origin = vec3(0.0);
+uniform vec3 clip_up = vec3(0.0, 1.0, 0.0);
+uniform float clip_half = 0.0;      // 0 で切らない
+varying vec3 clip_pos;
+
+void vertex() {
+	clip_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
+	if (clip_half > 0.0 && abs(dot(clip_pos - clip_origin, clip_up)) > clip_half) {
+		discard;
+	}
 	vec3 nrm = normalize(NORMAL);
 	float facing = clamp(nrm.z, 0.0, 1.0);
 	// 上向きの面が明るく、正面の少し上に細いハイライトが乗る

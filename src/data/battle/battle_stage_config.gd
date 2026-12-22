@@ -16,8 +16,10 @@ extends Resource
 @export var enemy_height: float = 4.6
 
 @export_group("カメラ")
-## 構図。{ pos, target, fov }。WIDE は液晶に映る構図と同じ（突入のつなぎ目になるので、液晶もこれを使う）。
+## 構図。{ pos, target, fov }。SLOT は筐体の画面の背景、WIDE は突入して最初に見える全体（背景の映像も突入の間に SLOT から WIDE へ動く）。
 @export var shots: Dictionary = {
+	# 筐体の画面の背景。主人公を左の手前に、敵を中央の上に見せる（中央の下はリールと祭壇で隠れる）
+	&"SLOT": {"pos": Vector3(-0.35, 1.55, 6.9), "target": Vector3(-0.19, 1.42, -2.0), "fov": 40.0},
 	&"WIDE": {"pos": Vector3(4.6, 3.1, 9.4), "target": Vector3(-0.1, 1.9, -1.6), "fov": 42.0},
 	&"ALLY": {"pos": Vector3(-3.9, 1.9, 7.4), "target": Vector3(-0.2, 1.7, -1.8), "fov": 46.0},
 	&"IMPACT": {"pos": Vector3(4.9, 2.2, 3.6), "target": Vector3(-0.1, 2.0, -3.2), "fov": 46.0},
@@ -81,10 +83,19 @@ extends Resource
 @export var tempo_rates: PackedFloat32Array = [1.0, 1.35, 2.0, 3.2]
 @export var tempo_special_rates: PackedFloat32Array = [1.0, 1.0, 1.5, 3.2]
 
-@export_group("液晶")
-## 液晶に映す 3D の解像度（縦横比は 16:9 固定）と、筐体の画面での更新の間隔（コマ）。
-@export var lcd_size: Vector2i = Vector2i(1280, 720)
+@export_group("筐体の画面の背景")
+## リールと祭壇の後ろを落ち着かせる量（0〜1）。
+@export var slot_shade: float = 0.75
+## 背景の映像を描き直す間隔（コマ）。
 @export var lcd_update_every: int = 2
+## 映像らしさ。走査線・画素の並び・端の色ずれ・下りる光の帯・ざらつき・ガラスの映り込み・合図の瞬間の乱れ。0 で消える。
+@export_range(0.0, 0.5) var lcd_scanline: float = 0.22
+@export_range(0.0, 0.5) var lcd_grid: float = 0.10
+@export_range(0.0, 0.01) var lcd_fringe: float = 0.0030
+@export_range(0.0, 0.3) var lcd_sweep: float = 0.11
+@export_range(0.0, 0.2) var lcd_grain: float = 0.035
+@export_range(0.0, 0.3) var lcd_glass: float = 0.055
+@export_range(0.0, 2.0) var lcd_glitch: float = 0.8
 
 
 func enemy_points(count: int) -> Array:

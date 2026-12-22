@@ -26,6 +26,8 @@ var dealer_position := Vector3(0.0, 2.75, -1.6)
 var mid_size := Vector2(15.6, 8.8)
 var mid_position := Vector3(0.0, 2.1, -6.5)
 
+## 真なら背景の絵と床を作らない（背景に 3D の戦場の映像を広げる筐体の画面）。灯りの強さ・色・魔法陣・舞う葉だけを受け持つ。
+var screen_only := false
 ## 真なら遺跡の屋内（アーチの壁と灯火）。偽なら以前の屋外の中景の絵。
 var indoor := true
 
@@ -50,6 +52,10 @@ var _dealer_base_y := 0.0
 
 
 func _ready() -> void:
+	if screen_only:
+		_build_circle()
+		_build_motes()
+		return
 	# 遠景（雲海と遺跡）
 	_far_mat = _picture(FAR_TEX, Vector2(96.0, 54.0), Vector3(0.0, 9.0, -44.0), false)
 	if _far_mat:
@@ -75,13 +81,22 @@ func _ready() -> void:
 	if _dealer_mat:
 		dealer = get_child(get_child_count() - 1)
 		_dealer_base_y = dealer.position.y
-	# 魔法陣（ふだんは見えない。演出で空に浮かび上がる）
+	_build_circle()
+	_build_ground()
+	_build_motes()
+
+
+## 魔法陣（ふだんは見えない。演出で空に浮かび上がる）。
+func _build_circle() -> void:
 	_circle_mat = _picture(CIRCLE_TEX, Vector2(7.0, 7.0), Vector3(0.0, 4.0, -2.4), true)
 	if _circle_mat:
 		_circle_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_circle_mat.albedo_color = Color(0, 0, 0, 1)
-	_build_ground()
-	_build_motes()
+
+
+## 灯りの強さから決まる、背景の明るさ。
+func shade_level() -> float:
+	return clampf(0.12 + 0.88 * clampf(_light_level, 0.0, 2.5), 0.0, 1.25)
 
 
 ## 場の明るさ（0 で暗転）。フリーズ演出などで使う。
@@ -99,7 +114,7 @@ func _process(delta: float) -> void:
 	var lv := clampf(_light_level, 0.0, 2.5)
 	if sun:
 		sun.light_energy = sun_energy * lv
-	var shade := clampf(0.12 + 0.88 * lv, 0.0, 1.25)
+	var shade := shade_level()
 	if _far_mat:
 		_far_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b) * base_tint
 	if _mid_mat:

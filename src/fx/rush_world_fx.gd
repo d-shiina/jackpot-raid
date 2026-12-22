@@ -15,6 +15,8 @@ const FAR_TEX := "res://assets/art/backgrounds/ruins_hall_far.png"
 ## RUSH 専用の背景画像。置けばそのまま使う（無ければ通常の遠景を夕焼けの色へ置き換えて描く）。
 const RUSH_FAR_TEX := "res://assets/art/backgrounds/rush_far.png"
 
+## RUSH の空を戦場の映像へ重ねる濃さ。
+const SKY_OVER_BATTLE := 0.38
 const GOLD := Color(1.0, 0.74, 0.25)
 const PALE := Color(1.0, 0.96, 0.80)
 const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "STAGE 2 装甲解放", "STAGE 3 黄金の羽化", "STAGE 4 神域接近", "STAGE 5 因果超越"]
@@ -22,7 +24,7 @@ const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "ST
 ## 段階が上がる連チャン数（STAGE 1〜5 の下限）。見た目だけの区切りで、上位 RUSH への抽選とは無関係。
 @export var stage_chains: PackedInt32Array = PackedInt32Array([0, 4, 7, 10, 20])
 ## 蝶の紋章の位置（ワールド）。羽の付け根と、亀裂の光が広がる中心。
-@export var emblem_position: Vector3 = Vector3(0.0, 2.22, 1.02)
+@export var emblem_position: Vector3 = Vector3(0.0, 1.87, 0.40)   # リールの冠の宝石
 @export var wing_span: float = 3.2
 
 var stage: SlotStage3D
@@ -390,7 +392,8 @@ func _apply() -> void:
 	_wing_dust.emitting = _wing > 0.6 and _wing_dissolve < 0.3
 	# 空・光・環境
 	_sky_quad.visible = g > 0.005
-	_sky_mat.set_shader_parameter("amount", g)
+	# 後ろの戦場が見えるように、空は薄く重ねるだけにする
+	_sky_mat.set_shader_parameter("amount", g * SKY_OVER_BATTLE)
 	_sky_mat.set_shader_parameter("celestial", _god)
 	_sky_mat.set_shader_parameter("platinum", _god)
 	_sky_mat.set_shader_parameter("time_scale", _world_scale)
@@ -524,7 +527,7 @@ func _build_awaken() -> void:
 	equip.set_extra_pass(_awaken_mat)
 	# ボタンの水晶とレバーの玉は、黄金の膜を重ねる（部品ごとに別のマテリアル）
 	var cab := stage.cabinet
-	for key: String in ["Button_Cap_0", "Button_Cap_1", "Button_Cap_2", "Lever_Knob"]:
+	for key: String in ["Button_Cap_0", "Button_Cap_1", "Button_Cap_2", "Core_Crystal"]:
 		if not cab.parts.has(key):
 			continue
 		var m := ShaderMaterial.new()
@@ -573,7 +576,7 @@ func _build_wings() -> void:
 	var root := Node3D.new()
 	root.name = "RushWings"
 	add_child(root)
-	root.position = Vector3(0.0, emblem_position.y + 0.36, 0.75)
+	root.position = Vector3(0.0, emblem_position.y - 0.20, -0.45)   # リールの後ろから左右へ広がる
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var hind := i >= 2
@@ -616,7 +619,7 @@ func _ring(size: float, params: Dictionary) -> MeshInstance3D:
 
 func _build_rings() -> void:
 	# 敵を縛る輪（傾けた 2 本。STAGE 2 でもう 1 本）
-	var center := stage.to_local(stage.field.enemy_center())   # 3D 戦場の敵を縛る（上部液晶にも映る）
+	var center := stage.to_local(stage.field.enemy_center())   # 3D 戦場の敵を縛る（筐体の画面の背景にも映る）
 	var tilts := [Vector3(-1.25, 0.0, 0.30), Vector3(-1.25, 0.0, -0.30), Vector3(-1.52, 0.0, 0.0)]
 	var sizes := [6.4, 6.4, 7.6]
 	for i in 3:

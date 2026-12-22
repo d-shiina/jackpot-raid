@@ -27,9 +27,9 @@ func setup(p_rig: CameraRig3D, p_config: BattleCameraConfig) -> void:
 			go(State.PLAYER_SPIN, 0.0))
 
 
-## 16:9 より縦に長い画面（MacBook の 16:10 など）では、画角を広げて横に映る幅を保つ（左右の石板が切れないように）。
-func _fit_fov(fov: float) -> float:
-	var size := rig.get_viewport().get_visible_rect().size
+## 16:9 より縦に長い画面（MacBook の 16:10 など）では、画角を広げて横に映る幅を保つ（祭壇の左右が切れないように）。
+static func fit_fov(view: Viewport, fov: float) -> float:
+	var size := view.get_visible_rect().size
 	var aspect := size.x / maxf(size.y, 1.0)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * maxf(16.0 / 9.0 / aspect, 1.0)))
 
@@ -46,7 +46,7 @@ func go(p_state: State, duration: float = -1.0) -> void:
 	if shot.is_empty():
 		return
 	var time := config.transition_time if duration < 0.0 else duration
-	rig.set_home(shot.pos, shot.target, _fit_fov(shot.fov), time)
+	rig.set_home(shot.pos, shot.target, fit_fov(rig.get_viewport(), shot.fov), time)
 	rig.set_dof(shot.get("dof", 0.0), shot.get("focus", 7.0), maxf(time, 0.01))
 	state_changed.emit(state)
 

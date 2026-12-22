@@ -38,7 +38,7 @@ func _ready() -> void:
 		img.save_png("%s/%s.png" % [out, kind])
 		var cam := get_viewport().get_camera_3d()
 		var cab: Cabinet3D = main.stage.cabinet
-		for part: String in ["Lever_Knob", "Lever_Base", "Button_Cap_1"]:
+		for part: String in ["Core_Crystal", "Core_Base", "Button_Cap_1"]:
 			var c := cam.unproject_position((cab.parts[part] as Node3D).global_position)
 			var r := Rect2i(Vector2i(c) - Vector2i(150, 110), Vector2i(300, 220)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 			if r.has_area():

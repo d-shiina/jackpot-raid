@@ -1,24 +1,32 @@
 class_name BattleLcd3D
 extends Node3D
-## 筐体の上部液晶。3D の戦場（BattleField3D）を SubViewport で映し、敵の名前・HP・次の行動・自分の HP を重ねる。
-## 戦闘へ入るときはカメラがこの画面へ飛び込み、映っている構図と同じ位置の戦場のカメラへ引き継ぐ（BattleCameraDirector）。
+## 筐体の画面の背景いっぱいに広がる戦場の映像。3D の戦場（BattleField3D）を SubViewport で撮り、いちばん奥に画面の座標でそのまま貼る。
+## 祭壇とリールの隙間にも、同じ戦闘の続きが見える、リールはこの液晶に開いた窓の奥に埋まって見える（add_window）。
+## 戦闘へ入るときは、祭壇が沈みながらこの映像のカメラが全体の構図へ動き、同じ構図の戦場のカメラへ引き継ぐ（BattleCameraDirector）。
 ## 見せ方だけで、結果には関与しない。
 
 const SHADER := preload("res://shaders/battle_lcd.gdshader")
+const WINDOW_SHADER := preload("res://shaders/battle_lcd_window.gdshader")
+## 画質の設定ごとの、映像の高さの上限（画素）。
+const HEIGHTS := [720, 900, 1080]
 
-## 画面の高さ（メートル）。幅は 16:9。
-@export var screen_height: float = 0.80
+## 全体の構図へ寄っている量が変わった（0 操作の画面 〜 1 戦場の構図）。
+signal blend_changed(v: float)
 
-var overlay: BattleLcdOverlay
+## 演出が世界を暗くする・染めるときの色（Backdrop3D の tint と灯りをそのまま使う）。
+var backdrop: Backdrop3D
 var _config: BattleStageConfig
 var _field: BattleField3D
 var _view: SubViewport
-var _overlay_view: SubViewport
+var _cam: Camera3D
 var _mat: ShaderMaterial
-var _inlay: ShaderMaterial
+## 同じ映像を出す材質すべて（背景と、リールの窓のまわり）。
+var _mats: Array[ShaderMaterial] = []
+var _clock := 0.0
 var _live := false
 var _frames := 0
 var _pulse := 0.0
+var _blend := 0.0
 var _tween: Tween
 
 
@@ -27,77 +35,84 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_config = config
 	_view = SubViewport.new()
 	_view.name = "FieldView"
-	_view.size = config.lcd_size
 	_view.msaa_3d = Viewport.MSAA_2X
 	_view.positional_shadow_atlas_size = 0
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_view)
-	var cam := Camera3D.new()
-	var s := field.shot(&"WIDE")
-	cam.fov = s.fov
-	cam.environment = field.environment
-	_view.add_child(cam)
-	cam.look_at_from_position(s.pos, s.target, Vector3.UP)
-	cam.make_current()
-	_overlay_view = SubViewport.new()
-	_overlay_view.name = "OverlayView"
-	_overlay_view.size = Vector2i(1280, 720)
-	_overlay_view.transparent_bg = true
-	_overlay_view.disable_3d = true
-	_overlay_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(_overlay_view)
-	overlay = BattleLcdOverlay.new()
-	overlay.size = Vector2(1280, 720)
-	_overlay_view.add_child(overlay)
-	overlay.redraw_needed.connect(func() -> void: _overlay_view.render_target_update_mode = SubViewport.UPDATE_ONCE)
-	_mat = ShaderMaterial.new()
-	_mat.shader = SHADER
-	_mat.set_shader_parameter("screen", _view.get_texture())
-	_mat.set_shader_parameter("overlay_tex", _overlay_view.get_texture())
+	_cam = Camera3D.new()
+	_cam.environment = field.environment
+	_view.add_child(_cam)
+	_cam.make_current()
+	_mat = _material(SHADER)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(screen_height * 16.0 / 9.0, screen_height)
-	var screen := RuinProps.add(self, quad, _mat, Vector3.ZERO)
+	quad.size = Vector2.ONE
+	var screen := MeshInstance3D.new()
 	screen.name = "Screen"
+	screen.mesh = quad
+	screen.material_override = _mat
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_build_frame(quad.size)
+	screen.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))   # いつも描く
+	add_child(screen)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
+	FxSettings.changed.connect(_fit)
+	_set_blend(0.0)
 
 
-## 真鍮の内枠 → 光る溝 → 苔むした石の外枠。上に運命機関の歯車、四隅に留め具。
-func _build_frame(size: Vector2) -> void:
-	var stone := RuinProps.stone(Color(0.50, 0.44, 0.38), 0.42, false)
-	var brass := RuinProps.brass(Color(0.78, 0.72, 0.56))
-	_inlay = RuinProps.glow(Color(0.30, 0.95, 0.85), 0.55)
-	RuinProps.add(self, RuinProps.frame_mesh(size, [Vector2(0, -0.02), Vector2(0, 0.012), Vector2(0.012, 0.028), Vector2(0.034, 0.028), Vector2(0.040, 0.010)]), brass, Vector3.ZERO).name = "InnerFrame"
-	RuinProps.add(self, RuinProps.frame_mesh(size, [Vector2(0.036, 0.012), Vector2(0.050, 0.012)]), _inlay, Vector3.ZERO).name = "Inlay"
-	RuinProps.add(self, RuinProps.frame_mesh(size, [Vector2(0.048, 0.008), Vector2(0.056, 0.040), Vector2(0.105, 0.048), Vector2(0.128, 0.020), Vector2(0.135, -0.16)]), stone, Vector3.ZERO).name = "OuterFrame"
-	var back := RuinProps.add(self, RuinProps.bevel_box(Vector3(size.x + 0.2, size.y + 0.2, 0.12), 0.02), stone, Vector3(0, 0, -0.09))
-	back.name = "Back"
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var at := Vector3(sx * (size.x * 0.5 + 0.085), sy * (size.y * 0.5 + 0.085), 0.045)
-			RuinProps.add(self, RuinProps.gear_mesh(0.060, 0.030, 8, 0.012, 0.030), brass, at)
-			Prim3D.ball(self, 0.027, _inlay, at)
-	# 上の飾り: 半分だけ見える歯車と結晶
-	var crest := Node3D.new()
-	crest.name = "Crest"
-	crest.position = Vector3(0, size.y * 0.5 + 0.19, 0.0)
-	add_child(crest)
-	RuinProps.add(crest, RuinProps.gear_mesh(0.15, 0.095, 14, 0.025, 0.05), brass, Vector3.ZERO)
-	RuinProps.add(crest, RuinProps.gear_mesh(0.095, 0.055, 0, 0.0, 0.07), stone, Vector3.ZERO)
-	Prim3D.ball(crest, 0.05, _inlay, Vector3(0, 0, 0.01))
+func _material(shader: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("screen", _view.get_texture())
+	m.set_shader_parameter("scanline", _config.lcd_scanline)
+	m.set_shader_parameter("grid", _config.lcd_grid)
+	m.set_shader_parameter("fringe", _config.lcd_fringe)
+	m.set_shader_parameter("sweep", _config.lcd_sweep)
+	m.set_shader_parameter("grain", _config.lcd_grain)
+	m.set_shader_parameter("glass", _config.lcd_glass)
+	_mats.append(m)
+	return m
 
 
-## 画面の中心（ワールド座標）。
+## リールの手前に液晶の面を張り、3 つの窓を開ける。筐体と一緒に動く。
+func add_window(cabinet: Cabinet3D) -> void:
+	var m := _material(WINDOW_SHADER)
+	var half := Cabinet3D.LCD_WINDOW
+	m.set_shader_parameter("window", Vector4(0.0, Cabinet3D.LCD_Y, half.x, half.y))
+	m.set_shader_parameter("pitch", Cabinet3D.LCD_PITCH)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(Cabinet3D.LCD_PITCH * 2.0 + half.x * 2.0 + 0.1, half.y * 2.0 + 0.1)
+	quad.center_offset = Vector3(0.0, Cabinet3D.LCD_Y, 0.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "LcdWindow"
+	mi.mesh = quad
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position.z = Cabinet3D.LCD_Z
+	cabinet.add_child(mi)
+	_set_blend(_blend)
+
+
+func _put(key: String, value: Variant) -> void:
+	for m in _mats:
+		m.set_shader_parameter(key, value)
+
+
+## 映像の大きさを、窓の縦横比に合わせる。
+func _fit() -> void:
+	var win := Vector2(get_viewport().get_visible_rect().size)
+	var h := mini(HEIGHTS[clampi(FxSettings.vfx_quality, 0, 2)], maxi(int(win.y), 360))
+	_view.size = Vector2i(roundi(h * win.x / maxf(win.y, 1.0)), h)
+
+
+## 光が飛んでいく先（画面の中の敵のあたり、ワールド座標）。
 func screen_center() -> Vector3:
-	return global_position
+	return global_position + Vector3(0.62, 2.95, 0.4)
 
 
-## 画面の縦がちょうど視野いっぱいになるカメラの位置。画角は液晶に映る構図と同じ。
+## 突入の直前のカメラの位置。操作の構図のまま動かさない（動くのは祭壇と、映像の中のカメラ）。
 func dive_pose() -> Dictionary:
-	var fov: float = _field.shot(&"WIDE").fov
-	var h := screen_height * global_basis.get_scale().y
-	var dist := h * 0.5 / tan(deg_to_rad(fov) * 0.5)
-	return {"pos": global_position + global_basis.z.normalized() * dist, "target": global_position, "fov": fov}
+	var s: Dictionary = SlotStage3D.CAMERA_CONFIG.shots[&"PLAYER_SPIN"]
+	return {"pos": s.pos, "target": s.target, "fov": BattleCameraController.fit_fov(get_viewport(), s.fov)}
 
 
 ## 毎コマ更新するか（突入と復帰の間）。ふだんは lcd_update_every コマに 1 回。
@@ -113,31 +128,43 @@ func set_running(on: bool) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 
 
-## 重ねた情報と画面の質感を消して、戦場の絵だけにする（突入）/ 戻す（復帰）。
+## 祭壇を沈めて戦場の絵だけにする（突入）/ 戻す（復帰）。
 func set_clear(on: bool, duration: float) -> void:
 	if _tween:
 		_tween.kill()
-	var from: float = _mat.get_shader_parameter("crt") if _mat.get_shader_parameter("crt") != null else 1.0
-	var to := 0.0 if on else 1.0
-	var apply := func(v: float) -> void:
-		_mat.set_shader_parameter("crt", v)
-		_mat.set_shader_parameter("overlay", v)
+	var to := 1.0 if on else 0.0
 	if duration <= 0.0:
-		apply.call(to)
+		_set_blend(to)
 		return
 	_tween = create_tween().set_ignore_time_scale(true)
-	_tween.tween_method(apply, from, to, duration)
+	_tween.tween_method(_set_blend, _blend, to, duration).set_trans(Tween.TRANS_CUBIC if on else Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if on else Tween.EASE_OUT)
 
 
-## 縁を光らせる（エネルギーが届いた、敵の行動が変わった）。
+func _set_blend(v: float) -> void:
+	_blend = v
+	var a := _field.shot(&"SLOT")
+	var b := _field.shot(&"WIDE")
+	_cam.fov = lerpf(a.fov, b.fov, v)
+	_cam.look_at_from_position((a.pos as Vector3).lerp(b.pos, v), (a.target as Vector3).lerp(b.target, v), Vector3.UP)
+	_put("shade", _config.slot_shade * (1.0 - v))
+	_put("video", 1.0 - smoothstep(0.15, 0.85, v))   # 液晶の中へ入りきると、映像ではなく本物の戦場になる
+	blend_changed.emit(v)
+
+
+## 画面の縁を光らせる（エネルギーが届いた、敵の行動が変わった）。
 func pulse(amount: float) -> void:
 	_pulse = maxf(_pulse, amount)
 
 
 func _process(delta: float) -> void:
 	_pulse = move_toward(_pulse, 0.0, delta * 2.2)
-	_mat.set_shader_parameter("pulse", FxSettings.flash_amount(_pulse))
-	_inlay.set_shader_parameter("emission_energy", 0.55 + 1.6 * _pulse)
+	_clock = fmod(_clock + delta, 600.0)
+	_put("clock", _clock)
+	_put("pulse", FxSettings.flash_amount(_pulse))
+	_put("glitch", FxSettings.flash_amount(_pulse) * _config.lcd_glitch)
+	if backdrop != null:
+		var k := backdrop.shade_level()
+		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k)
 	if not _live:
 		_frames += 1
 		if _frames % maxi(_config.lcd_update_every, 1) == 0:

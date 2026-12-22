@@ -1,7 +1,7 @@
 class_name BattleCameraDirector
 extends Node
 ## 筐体の画面と 3D 戦場の行き来、戦場の中の構図を受け持つ。構図と時間は BattleStageConfig（data/battle_stage.tres）。
-## 突入: カメラが上部液晶へ飛び込み、画面の縦が視野いっぱいになった瞬間に、液晶と同じ構図の戦場のカメラへ入れ替える。
+## 突入: 祭壇が沈み、背景に広がる戦場の映像が全体の構図へ動く。沈み切った瞬間に、同じ構図の戦場のカメラへ入れ替える。
 ## 見せ方だけで、結果には関与しない。
 
 enum View { SLOT, DIVING, FIELD, RETURNING }
@@ -25,14 +25,14 @@ func in_field() -> bool:
 	return view == View.FIELD
 
 
-## 液晶へ飛び込み、全画面の戦場へ出る。出た瞬間に arrived を呼ぶ。かかる時間（秒）を返す。
+## 祭壇を沈めて、全画面の戦場へ出る。出た瞬間に arrived を呼ぶ。かかる時間（秒）を返す。
 func dive(arrived: Callable = Callable()) -> float:
 	_kill()
 	var time := config.dive_time / maxf(rate * config.speed, 0.01)
 	_set_view(View.DIVING)
 	stage.battle_camera.enter_battlefield()
 	stage.lcd.set_live(true)
-	stage.lcd.set_clear(true, time * 0.55)
+	stage.lcd.set_clear(true, time)
 	var rig := stage.camera
 	rig.stop_shake()
 	rig.set_dof(0.0, 7.0, time * 0.5)
@@ -51,7 +51,7 @@ func dive(arrived: Callable = Callable()) -> float:
 	return time
 
 
-## 戦場から液晶を抜けて、筐体の操作の構図へ戻る。戻り切ったら done を呼ぶ。
+## 祭壇がせり上がって、筐体の操作の構図へ戻る。戻り切ったら done を呼ぶ。
 func leave(done: Callable = Callable()) -> void:
 	_kill()
 	var k := maxf(rate * config.speed, 0.01)

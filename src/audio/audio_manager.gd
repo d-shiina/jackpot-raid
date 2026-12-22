@@ -38,13 +38,27 @@ const SOUND_BUS := {
 	&"synergy_tick_2": &"UI",
 	&"synergy_tick_3": &"UI",
 	&"synergy_on": &"UI",
+	&"core_press": &"Mechanical",   # 祭壇（tools/audio/altar_sfx.py → audio/sfx/）
+	&"core_ring": &"Mechanical",
+	&"core_thunder": &"Mechanical",
+	&"core_blood": &"Mechanical",
+	&"core_bastion": &"Mechanical",
+	&"stop_crystal": &"Mechanical",
+	&"stop_bastion": &"Mechanical",
+	&"shard_load_1": &"UI",
+	&"shard_load_2": &"UI",
+	&"shard_load_3": &"UI",
+	&"shard_spend": &"Mechanical",
+	&"shard_gain": &"Announcement",
+	&"set_resonance": &"Announcement",
+	&"altar_awaken": &"Announcement",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {
-	&"lever": &"lever_on",
+	&"lever": &"core_press",
 	&"reel_loop": &"reel_spin_3",
 	&"reel_stop": &"reel_stop_1",
-	&"button": &"stop_button",
+	&"button": &"stop_crystal",
 	&"perfect": &"aim_perfect",
 	&"jackpot": &"jackpot_confirm",
 	&"win": &"win_normal",
@@ -63,6 +77,7 @@ const DUCK := {
 	&"boss_defeat": -10.0,
 	&"aim_release": -6.0,
 	&"release_start": -8.0,
+	&"altar_awaken": -8.0,
 }
 ## 何度も聞く音は、鳴らすたびに音程と音量をごくわずかに揺らす（慣れて聞き流されるのを防ぐ）。
 ## グループ名 → [音程の揺れ（セント）, 音量の揺れ（dB）]。結果には関係しない演出用の乱数を使う。
@@ -74,6 +89,9 @@ const JITTER := {
 	&"aim_good": [10.0, 0.6],
 	&"aim_perfect": [8.0, 0.5],
 	&"lever_on": [15.0, 0.8],
+	&"core_press": [15.0, 0.8],
+	&"stop_crystal": [25.0, 1.0],
+	&"shard_spend": [20.0, 0.8],
 	&"ui_select": [15.0, 0.5],
 	&"map_move": [30.0, 1.0],
 	&"gold_gain": [25.0, 0.8],
@@ -132,8 +150,8 @@ func _ready() -> void:
 	_bgm_layer.bus = &"BGM"
 	add_child(_bgm_layer)
 	# よく使う音は先に用意して、最初の操作で引っかからないようにする。
-	for id: StringName in [&"lever_on", &"reel_start", &"reel_spin_3", &"reel_spin_2", &"reel_spin_1",
-			&"reel_stop_1", &"reel_stop_2", &"reel_stop_3", &"reel_stop_3_win", &"stop_button", &"button_empty"]:
+	for id: StringName in [&"core_press", &"core_ring", &"stop_crystal", &"shard_load_1", &"shard_load_2", &"shard_load_3", &"shard_spend", &"reel_start", &"reel_spin_3", &"reel_spin_2", &"reel_spin_1",
+			&"reel_stop_1", &"reel_stop_2", &"reel_stop_3", &"reel_stop_3_win", &"button_empty"]:
 		get_stream(id)
 
 

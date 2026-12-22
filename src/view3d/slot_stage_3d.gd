@@ -5,7 +5,7 @@ extends Node3D
 
 ## カメラの定位置。プレイヤーが筐体の前に座った視点。
 @export var camera_position: Vector3 = Vector3(0.0, 1.86, 4.4)
-@export var camera_target: Vector3 = Vector3(0.0, 1.60, 0.0)
+@export var camera_target: Vector3 = Vector3(0.0, 1.92, 0.0)
 @export var camera_fov: float = 40.0
 ## 筐体の大きさ（ディーラーや背景との釣り合いをここで決める）。
 @export var cabinet_scale: float = 1.30
@@ -24,18 +24,19 @@ var boss: Boss3D
 var battle_camera: BattleCameraController
 
 const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
+## 突入で祭壇が沈む深さ。
+const DIVE_DEPTH := 1.9
 const BATTLE_CONFIG: BattleStageConfig = preload("res://data/battle_stage.tres")
 ## 筐体の向こうの空で、RUSH の輪や魔法陣を置く基準の位置。
 @export var boss_position: Vector3 = Vector3(0.0, 1.5, -3.6)
 ## 3D の戦場。筐体のカメラからは見えない離れた場所に置く（同じ World3D なので光と敵は 1 つで済む）。
 @export var field_position: Vector3 = Vector3(0.0, 0.0, 600.0)
 var field: BattleField3D
-## 筐体の上部液晶と、左右の石板（左 = このターンの役、右 = まとめ）。
+## 背景いっぱいの戦場の映像と、左上（このターンの役）・右上（まとめ）の小さな表示。
 var lcd: BattleLcd3D
-var wing_left: CabinetWing3D
-var wing_right: CabinetWing3D
 var stock_panel: StockPanel
 var forecast_panel: ForecastPanel
+var _front_ui: CanvasLayer
 var _front: Array[Node3D] = []
 
 
@@ -80,6 +81,7 @@ func _ready() -> void:
 	add_child(sky_fill)
 
 	backdrop = Backdrop3D.new()
+	backdrop.screen_only = true
 	backdrop.sun = key_light
 	backdrop.sun_energy = key_light.light_energy
 	backdrop.base_tint = BATTLE_CONFIG.backdrop_tint
@@ -90,9 +92,7 @@ func _ready() -> void:
 	cabinet.position = Vector3(0.0, 0.0, 0.0)
 	add_child(cabinet)
 
-	if backdrop.dealer:
-		backdrop.dealer.visible = false
-	# 敵と味方は 3D の戦場にいる。筐体の画面では上部液晶に映る。
+	# 敵と味方は 3D の戦場にいる。筐体の画面では背景に映る。
 	field = BattleField3D.new()
 	field.position = field_position
 	add_child(field)
@@ -133,56 +133,55 @@ func _ready() -> void:
 	director.bind(cabinet, camera, flash, fx_layer)
 
 
-## 筐体を画面いっぱいに見せるための、上部液晶と左右の石板。リールの見える大きさと位置は変えない。
+## 背景の映像と、左右の上の小さな表示。
 func _build_cabinet_front() -> void:
 	lcd = BattleLcd3D.new()
 	lcd.name = "Lcd"
 	add_child(lcd)
-	lcd.position = Vector3(0.0, 2.43, 1.0)
-	lcd.rotation_degrees.x = 4.0
+	lcd.backdrop = backdrop
+	lcd.blend_changed.connect(_on_dive)
 	lcd.setup(field, BATTLE_CONFIG)
+	lcd.add_window(cabinet)
+	_front_ui = CanvasLayer.new()
+	_front_ui.name = "FrontUi"
+	_front_ui.layer = 3
+	add_child(_front_ui)
 	stock_panel = StockPanel.new()
 	stock_panel.atlas = cabinet.symbol_atlas
 	stock_panel.symbol_set = cabinet.symbol_set
-	wing_left = _wing(Vector3(-2.02, 1.71, 0.42), Vector2(0.80, 1.52), stock_panel, 14.0)
+	_front_ui.add_child(stock_panel)
+	stock_panel.position = Vector2(28.0, 28.0)
 	forecast_panel = ForecastPanel.new()
-	wing_right = _wing(Vector3(2.10, 1.71, 0.24), Vector2(0.62, 1.52), forecast_panel, -14.0)
-	# 石板と液晶をつなぐ真鍮の導管。役のエネルギーが通る道
-	var brass := RuinProps.brass(Color(0.78, 0.72, 0.56))
-	var core := RuinProps.glow(Color(0.30, 0.95, 0.85), 0.6)
-	for s: float in [-1.0, 1.0]:
-		for y: float in [2.36, 2.22]:
-			var from := Vector3((1.52 if s < 0.0 else 1.60) * s, y, 0.52)
-			var to := Vector3(0.80 * s, y + 0.02, 0.96)
-			_pipe(from, to, 0.026, brass)
-			_pipe(from.lerp(to, 0.42), from.lerp(to, 0.58), 0.031, core)
+	_front_ui.add_child(forecast_panel)
+	forecast_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	forecast_panel.position += Vector2(-28.0, 28.0)
 
 
-func _pipe(from: Vector3, to: Vector3, radius: float, mat: Material) -> void:
-	var c := CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = from.distance_to(to)
-	c.radial_segments = 14
-	var mi := RuinProps.add(self, c, mat, (from + to) * 0.5)
-	var y := (to - from).normalized()
-	var x := y.cross(Vector3.FORWARD).normalized()
-	mi.basis = Basis(x, y, x.cross(y))
-	_front.append(mi)
+## 突入: 祭壇が沈み、左右の表示が薄れる（0 操作の画面 〜 1 戦場だけ）。
+func _on_dive(v: float) -> void:
+	cabinet.position.y = -DIVE_DEPTH * v
+	cabinet.set_fold(smoothstep(0.02, 0.30, v))
+	for p: Control in [stock_panel, forecast_panel]:
+		if p != null:
+			p.modulate.a = 1.0 - v
 
 
-func _wing(at: Vector3, size: Vector2, panel: Control, yaw: float) -> CabinetWing3D:
-	var w := CabinetWing3D.new()
-	add_child(w)
-	w.position = at
-	w.rotation_degrees.y = yaw
-	w.setup(size, panel, Vector2i(roundi(size.x * 560.0), roundi(size.y * 560.0)))
-	return w
+## 画面の表示（Control）の中の点を、祭壇の前の空間の点にする。光を飛ばす始点と終点。
+func panel_point(panel: Control, uv: Vector2) -> Vector3:
+	var at := panel.get_global_transform_with_canvas() * (uv * panel.size)
+	return camera.project_position(at, 2.6)
+
+
+## 操作台の刻印盤の面の上の点（左上 0,0、右下 1,1）が、画面のどこに見えるか。
+func marking_point(uv: Vector2) -> Vector2:
+	var at := AltarLib.deck_transform(lerpf(0.700, 1.344, uv.x), lerpf(-0.088, 0.088, uv.y)).origin
+	return camera.unproject_position(cabinet.to_global(at))
 
 
 ## 筐体の画面の部品（戦闘を全画面で見せている間は隠す）。
 func set_cabinet_visible(on: bool) -> void:
-	for n: Node3D in [cabinet, backdrop, lcd, wing_left, wing_right]:
+	for n: Node3D in [cabinet, backdrop, lcd]:
 		n.visible = on
+	_front_ui.visible = on
 	for n in _front:
 		n.visible = on

@@ -1,8 +1,11 @@
 class_name StockPanel
 extends Control
-## 筐体の左の石板に出す「このターンの成立役」。3 スピンぶんの札を縦に並べる。描くだけで、中身は SlotGame.stock のもの。
+## 画面の左上に出す「このターンの役」。回転ごとの札を縦に並べる。描くだけで、中身は SlotGame.stock のもの。
 
-signal redraw_needed
+const WIDTH := 300.0
+const TOP := 52.0
+const ROW := 54.0
+const GAP := 6.0
 
 const CATEGORY_COLOR := {&"attack": Color(1.0, 0.52, 0.42), &"bonus": Color(1.0, 0.80, 0.34), &"guard": Color(0.52, 0.76, 1.0),
 	&"heal": Color(1.0, 0.62, 0.70), &"boost": Color(0.42, 0.95, 0.86)}
@@ -16,9 +19,21 @@ var entries: Array[Dictionary] = []
 ## いま回せる・回っている札の番号（0 始まり）。無ければ -1。
 var current := 0
 
+## 札の並びの下に出す短い文（ターン数・残り回転）。
+var footer := "":
+	set(v):
+		if footer != v:
+			footer = v
+			_refresh()
+
 var _pop := {}
 var _glow := 0.0
 var _flash := 0.0
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_refresh()
 
 
 func clear(p_total: int) -> void:
@@ -74,23 +89,23 @@ func slot_uv(i: int) -> Vector2:
 
 
 func _refresh() -> void:
+	size = Vector2(WIDTH, TOP + maxi(total, 3) * (ROW + GAP) + (34.0 if footer != "" else 6.0))
 	queue_redraw()
-	redraw_needed.emit()
 
 
 func _slot_rect(i: int) -> Rect2:
-	var top := 96.0
-	var gap := 18.0
-	var n := maxi(total, 3)
-	var h := (size.y - top - 20.0 - gap * (n - 1)) / n
-	return Rect2(22, top + i * (h + gap), size.x - 44, h)
+	return Rect2(12, TOP + i * (ROW + GAP), WIDTH - 24, ROW)
 
 
 func _draw() -> void:
 	var serif := GameTheme.serif()
 	var sans := GameTheme.sans(true)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.085, 0.095))
-	_center(serif, "このターンの役", 62, 42, GameTheme.GOLD)
+	var full := Rect2(Vector2.ZERO, size)
+	OrnateDraw.frame(self, full)
+	OrnateDraw.heading(self, full, "このターンの役")
+	if footer != "":
+		var w := sans.get_string_size(footer, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		OrnateDraw.text(self, sans, Vector2((size.x - w) * 0.5, size.y - 12), footer, 19, GameTheme.SUB)
 	for i in total:
 		var r := _slot_rect(i)
 		var filled := i < entries.size()
@@ -98,55 +113,66 @@ func _draw() -> void:
 		var pop: float = _pop.get(i, 0.0)
 		var color: Color = e.color if filled else GameTheme.MANA
 		var hit: bool = filled and not (e.action as SpinAction).is_miss()
-		draw_rect(r, Color(0.07, 0.17, 0.19) if filled else Color(0.045, 0.11, 0.12))
-		if hit:
-			draw_rect(r, Color(color, 0.13 + 0.45 * pop + 0.45 * _flash))
-		var edge := Color(0.42, 0.40, 0.30)
+		var edge := Color(0.52, 0.48, 0.34)
 		if i == current:
 			edge = GameTheme.MANA
 		elif hit:
 			edge = color
-		draw_rect(r, edge, false, 6.0 if (i == current or hit) else 3.0)
-		var num := "%d" % (i + 1)
-		_text(serif, r.position + Vector2(18, 50), num, 46, edge.lightened(0.25))
+		draw_rect(r, Color(0.05, 0.13, 0.15, 0.55 if filled or i == current else 0.30))
+		if hit:
+			draw_rect(r, Color(color, 0.10 + 0.45 * pop + 0.45 * _flash))
+		if i == current:
+			draw_rect(r, Color(GameTheme.MANA, 0.75), false, 1.5)
+		else:
+			draw_line(Vector2(r.position.x, r.end.y), r.end, Color(edge, 0.55), 1.2)
+		_number(r.position + Vector2(24, ROW * 0.5), i + 1, edge)
+		var y := r.get_center().y + 8.0
 		if not filled:
-			_center(sans, "この回転" if i == current else "―", r.get_center().y + 16, 38, Color(GameTheme.MANA, 0.9) if i == current else Color(GameTheme.SUB, 0.45))
+			OrnateDraw.text(self, sans, Vector2(r.position.x + 58, y), "この回転" if i == current else "―", 21, Color(GameTheme.MANA, 0.95) if i == current else Color(GameTheme.SUB, 0.5))
 			continue
 		var a: SpinAction = e.action
+		var x := r.position.x + 52.0
 		if not hit:
-			_center(sans, "防御の構え" if a.guard_spin else "ハズレ", r.get_center().y + (0.0 if e.text != "" else 16.0), 40, Color(0.52, 0.76, 1.0) if a.guard_spin else Color(GameTheme.SUB, 0.75))
-		else:
-			var roles := a.roles()
-			var n := mini(roles.size(), 3)
-			var s := minf(r.size.y - 78.0, 128.0) * (1.0 + 0.18 * pop)
-			var lines := {}
-			for w in a.wins:
-				lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
-			for k in n:
-				var c := Vector2(size.x * 0.5 + (k - (n - 1) * 0.5) * 128.0 + 14.0, r.position.y + 14.0 + (r.size.y - 78.0) * 0.5)
-				_symbol(roles[k], Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)))
-				if lines[roles[k]] > 1:
-					_text(sans, c + Vector2(26, 50), "×%d" % lines[roles[k]], 38, GameTheme.HILITE)
-			if a.grade_name == "PERFECT" or a.grade_name == "GREAT":
-				var gw := sans.get_string_size(a.grade_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-				_text(sans, Vector2(r.end.x - gw - 14, r.position.y + 32), a.grade_name, 24, GameTheme.HILITE if a.grade_name == "PERFECT" else GameTheme.MANA)
+			var s := "防御の構え" if a.guard_spin else "ハズレ"
+			if e.text != "":
+				s += "　" + str(e.text)
+			OrnateDraw.text(self, sans, Vector2(x + 6, y), s, OrnateDraw.fit(sans, s, 21, r.end.x - x - 12), Color(0.52, 0.76, 1.0) if a.guard_spin else Color(GameTheme.SUB, 0.8))
+			continue
+		var roles := a.roles()
+		var lines := {}
+		for w in a.wins:
+			lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
+		for k in mini(roles.size(), 3):
+			var s := 42.0 * (1.0 + 0.18 * pop)
+			var c := Vector2(x + 21.0, r.get_center().y)
+			_symbol(roles[k], Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)))
+			if lines[roles[k]] > 1:
+				OrnateDraw.text(self, sans, c + Vector2(6, 22), "×%d" % lines[roles[k]], 17, GameTheme.HILITE)
+			x += 46.0
+		x += 6.0
+		var graded: bool = a.grade_name == "PERFECT" or a.grade_name == "GREAT"
+		if graded:
+			OrnateDraw.text_right(self, sans, Vector2(r.end.x - 6, r.position.y + 17), a.grade_name, 15, GameTheme.HILITE if a.grade_name == "PERFECT" else GameTheme.MANA)
 		if e.text != "":
-			_center(sans, e.text, r.end.y - 20, 40 if str(e.text).length() < 13 else 32, Color.WHITE.lerp(color, 0.25))
+			OrnateDraw.text(self, sans, Vector2(x, y + (6.0 if graded else 0.0)), e.text, OrnateDraw.fit(sans, e.text, 24, r.end.x - x - 6), Color.WHITE.lerp(color, 0.25))
+
+
+## 六角の札に入った番号。
+func _number(c: Vector2, n: int, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 7:
+		pts.append(c + Vector2.from_angle(TAU * k / 6.0 - PI * 0.5) * 17.0)
+	draw_colored_polygon(pts.slice(0, 6), Color(0.03, 0.09, 0.10, 0.9))
+	draw_polyline(pts, Color(color, 0.9), 1.8, true)
+	var f := GameTheme.serif()
+	var s := str(n)
+	OrnateDraw.text(self, f, c + Vector2(-f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 0.5, 7), s, 20, color.lightened(0.35))
 
 
 func _symbol(role: StringName, r: Rect2) -> void:
 	var idx := maxi(symbol_set.index_of(role), 0)
 	var cell := Vector2(SymbolAtlas.CELL, SymbolAtlas.CELL)
 	# リールの紙の色を敷いて、濃い色の絵柄でも読めるようにする
-	draw_circle(r.get_center(), r.size.x * 0.54, Color(0.90, 0.84, 0.68))
-	draw_arc(r.get_center(), r.size.x * 0.54, 0, TAU, 40, GameTheme.GOLD, 4.0)
-	draw_texture_rect_region(atlas.texture, r.grow(-6), Rect2(Vector2(idx % atlas.grid.x, idx / atlas.grid.x) * cell, cell))
-
-
-func _center(font: Font, text: String, y: float, font_size: int, color: Color) -> void:
-	_text(font, Vector2((size.x - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) * 0.5, y), text, font_size, color)
-
-
-func _text(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 8, Color(0.02, 0.05, 0.06))
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	draw_circle(r.get_center(), r.size.x * 0.5, Color(0.90, 0.84, 0.68), true, -1.0, true)
+	draw_arc(r.get_center(), r.size.x * 0.5, 0, TAU, 40, GameTheme.GOLD, 2.0, true)
+	draw_texture_rect_region(atlas.texture, r.grow(-3), Rect2(Vector2(idx % atlas.grid.x, idx / atlas.grid.x) * cell, cell))

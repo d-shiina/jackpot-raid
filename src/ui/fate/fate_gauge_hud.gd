@@ -1,6 +1,6 @@
 class_name FateGaugeHud
 extends Control
-## 魔力ゲージ（FATE GAUGE）の表示と、運命解放の操作。右下、レバーの下に置く。
+## 魔力ゲージ（FATE GAUGE）の表示と、運命解放の操作。右下、祭壇の上に置く。数は円環の中心に出す。
 ## 魔法陣と同じ意匠の円環に、魔力 1 つごとの結晶が灯る。状態は SlotGame.mana_changed をそのまま写すだけ。
 
 signal release_pressed
@@ -40,11 +40,14 @@ func _ready() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = _make_label(&"note", GameTheme.SUB, 22.0)
+	_title = _make_label(&"note", GameTheme.SUB, 36.0)
 	_title.text = "魔力"
-	_value = _make_label(&"heading", GameTheme.TEXT, 44.0)
-	_note = _make_label(&"note", GameTheme.MANA, 86.0)
-	_action = _make_label(&"body", GameTheme.HILITE, 116.0)
+	_value = _make_label(&"heading", GameTheme.TEXT, 0.0)
+	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_value.position = RING - Vector2(60, 22)
+	_value.size = Vector2(120, 40)
+	_note = _make_label(&"note", GameTheme.MANA, 64.0)
+	_action = _make_label(&"body", GameTheme.HILITE, 96.0)
 	_refresh()
 
 
@@ -94,8 +97,8 @@ func _refresh() -> void:
 	var full: bool = snap.ready and not _hold
 	if snap.active:
 		_title.text = "運命解放"
-		_value.text = "残り %d 回転" % snap.release_left
-		_note.text = "通常役の効果アップ"
+		_value.text = "%d" % snap.release_left
+		_note.text = "残り %d 回転、通常役アップ" % snap.release_left
 		_action.text = ""
 	else:
 		_title.text = "魔力"
@@ -155,16 +158,15 @@ func _draw() -> void:
 		if active:
 			lit = 1.0 if i < ceili(float(n) * int(snap.release_left) / maxf(int(snap.release_spins), 1.0)) else 0.0
 		_crystal(c + Vector2.from_angle(a) * R_GEM * 0.98, a, lit, breathe if full or active else 0.0)
-	# 中央: 二つの三角（六芒星）。魔力が溜まるほど明るい
+	# 中央: 二つの三角（六芒星）。魔力が溜まるほど明るい。上に数を重ねるので薄めに描く
 	var fill := 1.0 if active else clampf(shown_mana / maxf(n, 1.0), 0.0, 1.0)
-	var star := Color(gold.lerp(GameTheme.HILITE, fill), 0.35 + 0.6 * fill)
+	var star := Color(gold.lerp(GameTheme.HILITE, fill), 0.22 + 0.3 * fill)
 	for k in 2:
 		var pts := PackedVector2Array()
 		for i in 4:
 			pts.append(c + Vector2.from_angle(-spin * 0.7 + PI * k / 3.0 + TAU * i / 3.0 - PI * 0.5) * 42.0)
 		draw_polyline(pts, star, 1.8, true)
-	draw_circle(c, 9.0 + 5.0 * fill + 3.0 * _pulse, Color(mana, 0.25 + 0.6 * fill), true, -1.0, true)
-	draw_circle(c, 4.0 + 3.0 * fill, Color(0.93, 1.0, 0.97, 0.3 + 0.7 * fill), true, -1.0, true)
+	draw_circle(c, 40.0, Color(mana, 0.05 + 0.22 * fill + 0.3 * _pulse), true, -1.0, true)
 
 
 func _crystal(at: Vector2, angle: float, lit: float, breathe: float) -> void:

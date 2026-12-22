@@ -298,7 +298,7 @@ func _refresh_panel() -> void:
 	else:
 		_chain.text = "%d" % chain
 		_chain_unit.text = "連"
-	_chain.add_theme_font_size_override("font_size", 64 if (wind or chain <= 0) else 104)
+	_chain.add_theme_font_size_override("font_size", 44 if (wind or chain <= 0) else 72)
 	if chain != _shown_chain and chain > 0 and not wind:
 		# 連が増えた瞬間に数字を弾ませる
 		_chain.pivot_offset = _chain.size * 0.5
@@ -335,18 +335,18 @@ func _build_panel() -> void:
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 26
 	sb.content_margin_right = 26
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
 	sb.shadow_color = Color(0, 0, 0, 0.45)
 	sb.shadow_size = 10
 	_panel.add_theme_stylebox_override("panel", sb)
-	# 右の石板（まとめ）の上。左の「このターンの役」は RUSH 中も隠さない
-	_panel.custom_minimum_size = Vector2(310, 0)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	# 右上の「まとめ」の下。左の「このターンの役」は RUSH 中も隠さない
+	_panel.custom_minimum_size = Vector2(300, 0)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_left = -338.0
+	_panel.offset_left = -328.0
 	_panel.offset_right = -28.0
-	_panel.offset_top = -300.0
+	_panel.offset_top = 412.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	_layer.add_child(_panel)
@@ -354,21 +354,21 @@ func _build_panel() -> void:
 	box.add_theme_constant_override("separation", 2)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_panel.add_child(box)
-	_title = _panel_label(34)
+	_title = _panel_label(28)
 	box.add_child(_title)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
-	_chain = _panel_label(104)
+	_chain = _panel_label(72)
 	row.add_child(_chain)
-	_chain_unit = _panel_label(56)
+	_chain_unit = _panel_label(38)
 	_chain_unit.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(_chain_unit)
 	box.add_child(Divider.new())
-	_total = _panel_label(44)
+	_total = _panel_label(30)
 	box.add_child(_total)
-	_attack = _panel_label(34)
+	_attack = _panel_label(24)
 	_attack.add_theme_color_override("font_color", GOLD.lightened(0.2))
 	box.add_child(_attack)
 	box.add_child(Divider.new())

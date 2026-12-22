@@ -81,7 +81,7 @@ func sync(hold_player: bool = false) -> void:
 	if not hold_player:
 		_player_hp = game.battle.player_hp
 		_block = game.battle.player_block
-	stage.lcd.overlay.sync(game.battle, hold_player)
+	hud.sync(game.battle, hold_player)
 	stage.forecast_panel.sync(game.stock_preview(), game.battle)
 
 
@@ -116,7 +116,7 @@ func on_spin_stocked(result: Dictionary) -> void:
 	if action.is_miss():
 		return
 	var i := stage.stock_panel.entries.size() - 1
-	var to := stage.wing_left.uv_position(stage.stock_panel.slot_uv(i))
+	var to := stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i))
 	var color: Color = ROLE_COLOR.get(action.wins[0].symbol, Color(0.6, 1.0, 0.9))
 	for r in 3:
 		var row: int = stage.cabinet.config.paylines[action.wins[0].line].rows[r]
@@ -189,7 +189,7 @@ func _gather(token: int) -> bool:
 	for i in stage.stock_panel.entries.size():
 		var e: Dictionary = stage.stock_panel.entries[i]
 		var color: Color = e.color if not (e.action as SpinAction).is_miss() else Color(0.35, 0.55, 0.55)
-		energy.launch(stage.wing_left.uv_position(stage.stock_panel.slot_uv(i)), to, color, time * 0.18 + i * time * 0.11, fly, func() -> void:
+		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), to, color, time * 0.18 + i * time * 0.11, fly, func() -> void:
 			stage.lcd.pulse(0.7))
 	return await _wait(time, token)
 
