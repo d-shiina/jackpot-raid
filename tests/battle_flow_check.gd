@@ -1,0 +1,140 @@
+extends Node
+## 戦闘の終わり方と戻り方を画面で通す確認: 早送りの復帰、勝利、敗北、RUSH の回転での撃破、戦闘中のやり直し。
+## 使い方: godot --path . --resolution 1920x1080 res://tests/battle_flow_check.tscn -- <出力先>
+## 描画しなくても進む（--headless でもよい。その場合は静止画を撮らない）。
+
+var main: Node
+var game: SlotGame
+var out := ""
+var _fail := 0
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and args[0] != "trace":
+		out = args[0]
+		DirAccess.make_dir_recursive_absolute(out)
+	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.run_enabled = false
+	main.play_intro = false
+	main.seed_value = 5
+	add_child(main)
+	get_tree().create_timer(170.0, true, false, true).timeout.connect(func() -> void:
+		print("FAIL 時間切れ（段階 %s）" % SlotGame.Phase.keys()[game.phase])
+		get_tree().quit(1))
+	_run.call_deferred()
+
+
+func _check(cond: bool, what: String) -> void:
+	print(("ok   " if cond else "FAIL ") + what)
+	if not cond:
+		_fail += 1
+
+
+func _spin() -> void:
+	await _until(func() -> bool: return game.can_play() and not main.presenter.active and not main._need_release)
+	main.stage.cabinet.pull_lever()
+	var cab: Cabinet3D = main.stage.cabinet
+	for r in 3:
+		await _until(func() -> bool: return cab.machine.can_stop(r, cab.now_usec()))
+		cab.press_stop(r)
+	await _until(func() -> bool: return main.stage.cabinet.machine.state == SlotMachine.State.IDLE)
+
+
+func _until(cond: Callable, limit: float = 25.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t > limit * 1000.0:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+func _phase(p: SlotGame.Phase) -> bool:
+	return await _until(func() -> bool: return game.phase == p)
+
+
+func _three() -> void:
+	for i in 3:
+		await _spin()
+
+
+func _slot_view() -> bool:
+	return main.presenter.director.view == BattleCameraDirector.View.SLOT and main.stage.cabinet.visible and main.stage.battle_camera.is_player_view() and is_equal_approx(Engine.time_scale, 1.0) and main.stage.camera.environment == null
+
+
+func _run() -> void:
+	game = main.game
+	game.phase_changed.connect(func(p: SlotGame.Phase) -> void:
+		if OS.get_cmdline_user_args().has("trace"):
+			print("     %6d %s" % [Time.get_ticks_msec(), SlotGame.Phase.keys()[p]]))
+	var presenter: BattlePresenter = main.presenter
+	# 早送りで 1 ターン。筐体へ戻り、表示と中身が一致する
+	game.battle.enemy_hp = 1000
+	await _three()
+	await _phase(SlotGame.Phase.PLAYER_BATTLE)
+	presenter.skip()
+	_check(not main.stage.cabinet.visible, "戦闘中は筐体が映らない")
+	await _phase(SlotGame.Phase.PLAYER_READY)
+	_check(_slot_view() and not presenter.active, "早送りしても筐体の画面へ戻る")
+	_check(presenter._enemy_hp == game.battle.enemy_hp and presenter._player_hp == game.battle.player_hp, "表示の HP と中身が一致する")
+	# 戦闘中のやり直し
+	await _three()
+	await _phase(SlotGame.Phase.PLAYER_BATTLE)
+	main._restart()
+	await get_tree().process_frame
+	_check(_slot_view() and game.battle.turn == 1 and game.phase == SlotGame.Phase.PLAYER_READY, "戦闘中にやり直すと、筐体の画面・ターン 1 へ戻る")
+	await get_tree().create_timer(1.0).timeout
+	_check(_slot_view() and game.phase == SlotGame.Phase.PLAYER_READY and game.battle.turn == 1, "前の戦闘の演出が後から割り込まない")
+	# 勝利
+	game.battle.enemy_hp = 1
+	var enemy := [0]
+	game.enemy_turn_resolved.connect(func(_e: Array) -> void: enemy[0] += 1)
+	await _three()
+	_check(await _phase(SlotGame.Phase.VICTORY) and enemy[0] == 0, "敵を倒すと勝利になり、敵は行動しない")
+	await _shot("win")
+	_check(not main.stage.cabinet.pull_lever(), "勝利のあとはレバーが通らない")
+	# 敗北
+	main._restart()
+	game.battle.enemy_hp = 100000
+	game.battle.player_hp = 1
+	game.battle.player_max_hp = 1
+	game.battle.enemy_strength_percent = 5000
+	await _three()
+	_check(await _phase(SlotGame.Phase.DEFEAT), "倒れると敗北になる")
+	await _shot("lose")
+	main._restart()
+	await get_tree().process_frame
+	_check(_slot_view(), "敗北のあとのやり直しで筐体の画面へ戻る")
+	# RUSH の回転で撃破: 液晶へ飛び込んで見せ、ダメージは二重に入らない
+	game.battle.enemy_hp = 1
+	game.rush_phase.begin([0])
+	game.rush.enter(0, &"debug")
+	var hits := [0]
+	game.turn_resolved.connect(func(r: Dictionary) -> void:
+		for e: Dictionary in r.player_events:
+			hits[0] += 1 if e.type == &"damage_enemy" else 0)
+	for i in 20:
+		if game.battle.outcome != Battle.Outcome.ONGOING or not game.rush.is_active():
+			break
+		await _spin()
+	if game.battle.outcome == Battle.Outcome.WIN:
+		_check(await _until(func() -> bool: return presenter.director.in_field()), "RUSH の撃破は全画面の戦場で見せる")
+		_check(await _phase(SlotGame.Phase.VICTORY) and game.battle.enemy_hp == 0, "RUSH の撃破で勝利になる（攻撃の出来事 %d 件）" % hits[0])
+		await _shot("rush_win")
+	else:
+		_check(false, "RUSH 中に撃破できなかった（テストの前提が崩れた）")
+	print("battle_flow_check: %s" % ("すべて通過" if _fail == 0 else "%d 件失敗" % _fail))
+	get_tree().quit(1 if _fail > 0 else 0)
+
+
+func _shot(name: String) -> void:
+	if out == "" or DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if RenderInfo.linear_canvas(get_viewport()):
+		img.convert(Image.FORMAT_RGBAH)
+		img.linear_to_srgb()
+	img.convert(Image.FORMAT_RGB8)
+	img.save_jpg(out.path_join(name + ".jpg"), 0.92)

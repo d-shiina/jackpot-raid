@@ -211,6 +211,10 @@ func _build_ruins() -> void:
 		n.rotation_degrees.y = e[2]
 		n.scale = Vector3.ONE * float(e[3])
 		add_child(n)
+		if e[0] == &"crystals":
+			# 結晶は自分で光る。灯火と照り返しを重ねると白く飛ぶので、点光源の対象から外す
+			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+				mi.layers = 2
 	# 遠くに浮かぶ島（空気遠近で薄くなる）
 	for e: Array in [[Vector3(-26, 3, -38), 5.0], [Vector3(24, 6, -44), 6.0], [Vector3(9, 11, -52), 3.6]]:
 		var island := Node3D.new()
@@ -249,6 +253,7 @@ func _build_lights() -> void:
 		l.light_color = config.lamp_color
 		l.light_energy = config.lamp_energy
 		l.omni_range = config.lamp_range
+		l.light_cull_mask = ~2
 		l.position = Vector3(0, 2.1, 0)
 		lamp.add_child(l)
 		_lamps.append(l)
@@ -257,6 +262,7 @@ func _build_lights() -> void:
 		c.light_color = config.crystal_color
 		c.light_energy = config.crystal_energy
 		c.omni_range = 6.0
+		c.light_cull_mask = ~2
 		c.position = at
 		add_child(c)
 
