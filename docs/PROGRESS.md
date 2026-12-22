@@ -5,8 +5,8 @@
 ## 3 スピン制と 3D 戦闘（2026-12-22、D-047、`docs/BATTLE_PHASE.md`）
 
 - 実装済み（Phase 1）: 役のストックと組み合わせ、上部液晶と左右の石板、暗い遺跡の広間の戦場、液晶への突入から復帰まで、勝利・敗北・RUSH の撃破、早送り、レバーの入力制御。
-- 通過したテスト（クラウド）: `test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 1694、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25・`play_check` 12、`camera_check` 3。
-- 屋内への作り直し後に実画面で通し直したのは `input_check`・`rush_check` と、画面なしの `battle_flow_check`。`run_check`・`play_check` はその前の状態での結果。
+- develop（目押しの評価 D-046）を取り込んだ状態で通過（クラウド）: ロジック 10 種（`test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 4058、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`test_lottery` 56、`test_reelbuild` 51、`test_fate` 52）、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25。
+- `play_check` は取り込み前に、決着・やり直しまでの 9 項目が通過したあと時間切れ（描画の遅い環境で 9 分 40 秒）。最後の「F3 の大当たりフラグ」はこの状態では未確認。`camera_check` は運命干渉の 3 項目を通過（`fate` のみ）。取り込み後はどちらも未実行。
 - 未検証: 人間の試遊、Mac の実 GPU での速さ、音の聴こえ方、Compatibility。
 - 次（Phase 2）: 攻撃ごとのカメラと動き、777、RUSH の決着、演出速度の設定。
 
