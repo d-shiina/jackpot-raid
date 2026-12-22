@@ -217,6 +217,17 @@ func apply_marking_config(cfg: SymbolMarkingConfig, atlas: SymbolAtlas) -> void:
 	_mat.set_shader_parameter("mark_blur", cfg.spin_blur)
 
 
+## 役が揃ったコマの見た目の設定（見た目だけ。data/win_line.tres）。
+func apply_win_config(cfg: WinLineConfig) -> void:
+	var colors := PackedVector3Array()
+	for s in _symbol_set.symbols:
+		var c := cfg.color_of(s.id)
+		colors.append(Vector3(c.r, c.g, c.b))
+	colors.resize(32)
+	_mat.set_shader_parameter("win_colors", colors)
+	_mat.set_shader_parameter("win_level", Vector3(cfg.cell_darken, cfg.ray_strength, cfg.ignite_flash))
+
+
 ## 強調する絵柄。空なら通常の表示に戻る。同じ絵柄は、この帯のすべての位置が対象になる。
 func set_marks(symbols: Array[StringName]) -> void:
 	_mark_target = 0.0 if symbols.is_empty() else 1.0
@@ -285,6 +296,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("velocity", _logic_vel + offset_vel)
 	_mat.set_shader_parameter("blur_strength", FxSettings.blur_amount(fx.blur_strength) * blur_scale)
 	_mat.set_shader_parameter("time_sec", _time)
+	_mat.set_shader_parameter("win_flash_on", 0.0 if FxSettings.reduce_flashing else 1.0)
 
 
 func _update_marking(delta: float) -> void:

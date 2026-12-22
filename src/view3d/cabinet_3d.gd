@@ -385,6 +385,7 @@ func _build_reels() -> void:
 		reel.drum_koma = _drum_koma
 		reel.setup(config.strips[i], symbol_set, symbol_atlas, fx_config, REEL_R, REEL_W)
 		reel.apply_marking_config(marking_config, symbol_atlas)
+		reel.apply_win_config(WIN_LINE)
 		reel_views.append(reel)
 
 
@@ -394,22 +395,68 @@ func _build_lines() -> void:
 	line_overlay.name = "LineGlow"
 	add_child(line_overlay)
 	var all: Array = []
-	var lift := Vector3(0.0, 0.0, 0.012)
+	var node_x := PackedFloat32Array()
+	for v in reel_views:
+		node_x.append(v.position.x)
 	for line: Payline in config.paylines:
 		var pts := PackedVector3Array()
-		var first := reel_views[0].position + reel_views[0].row_position(line.rows[0]) + lift
-		pts.append(Vector3(-WIN_W * 0.5, first.y, first.z))
+		var corners := PackedVector2Array()
 		for r in reel_views.size():
 			var row := line.rows[r] if r < line.rows.size() else 0
-			pts.append(reel_views[r].position + reel_views[r].row_position(row) + lift)
-		var last := pts[pts.size() - 1]
-		pts.append(Vector3(WIN_W * 0.5, last.y, last.z))
+			corners.append(Vector2(node_x[r], reel_views[r].row_position(row).y))
+		corners.insert(0, Vector2(-WIN_W * 0.5, corners[0].y))
+		corners.append(Vector2(WIN_W * 0.5, corners[corners.size() - 1].y))
+		# 円筒の面に沿わせる（まっすぐ結ぶと、斜めのラインがリールの中へ潜る）
+		for i in corners.size() - 1:
+			for k in LINE_STEPS:
+				pts.append(_on_drum(corners[i].lerp(corners[i + 1], float(k) / LINE_STEPS)))
+		pts.append(_on_drum(corners[corners.size() - 1]))
 		all.append(pts)
-	line_overlay.build(all)
+	line_overlay.build(all, node_x, REEL_R * reel_views[0].koma_angle() * fx_config.symbol_scale * 0.5)
+
+
+## リールの面の少し手前の点。p.y はリールの軸からの高さ。
+func _on_drum(p: Vector2) -> Vector3:
+	return Vector3(p.x, REEL_Y + p.y, sqrt(maxf(REEL_R * REEL_R - p.y * p.y, 0.0)) + 0.012)
+
+
+## 役が揃ったライン（SlotGame の結果の wins）を見せる。光がラインを走り、通った絵柄から順に点火する。
+## 見た目だけで、何も待たせない。レバーを引くと line_overlay.clear() と clear_highlights() で片付く。
+func play_win(wins: Array, intensity: float = 1.0, speed: float = 1.0, hold_scale: float = 1.0) -> void:
+	var cfg := line_overlay.config
+	var lines := []
+	var colors: Array[Color] = []
+	var hit := {}
+	for w: Dictionary in wins:
+		lines.append(w.line)
+		colors.append(cfg.color_of(w.symbol))
+		for r in reel_views.size():
+			hit[Vector2i(r, strip_index_at(r, config.paylines[w.line].rows[r]))] = true
+	var lit := {}
+	line_overlay.play_sequence(lines, intensity, 1.0 / speed, hold_scale, colors, func(order: int, r: int) -> void:
+		var idx := strip_index_at(r, config.paylines[lines[order]].rows[r])
+		var key := Vector2i(r, idx)
+		if lit.has(key):
+			return   # 2 本目のラインが同じ絵柄を通っても、点火は 1 回
+		lit[key] = true
+		line_overlay.track_tween().tween_method(func(v: float) -> void: reel_views[r].set_symbol_glow(idx, v),
+				0.0, 1.0, cfg.ignite_time / speed))
+	# 揃わなかったコマは少し暗くして、揃ったコマを引き立てる
+	for r in reel_views.size():
+		var rest: Array[int] = []
+		for row in range(-2, 3):
+			var idx := strip_index_at(r, row)
+			if not hit.has(Vector2i(r, idx)):
+				rest.append(idx)
+		line_overlay.track_tween().tween_method(func(v: float) -> void:
+			for idx in rest:
+				reel_views[r].set_symbol_dim(idx, v), 0.0, cfg.other_dim, cfg.sweep_time / speed)
 
 
 ## 石の祠と雷神はリールと取り付け位置を共有する。装備ごとにルート部品を選ぶ。
 signal model_changed
+const LINE_STEPS := 12
+const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 const THUNDER_MODEL := "res://assets/models/slot_cabinet_thunder.glb"
 const BUTTON_SLOTS := [&"button_left", &"button_center", &"button_right"]
 var _thunder_slots: Array[StringName] = []

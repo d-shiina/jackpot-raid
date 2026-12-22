@@ -929,13 +929,7 @@ func _present_result(result: Dictionary, tier: WinFx.Tier, cel: Array[StringName
 	var cab := stage.cabinet
 	var wins: Array = result.wins
 	if not wins.is_empty():
-		var lines := []
-		for w: Dictionary in wins:
-			lines.append(w.line)
-			var payline: Payline = cab.config.paylines[w.line]
-			for r in cab.reel_views.size():
-				cab.reel_views[r].set_symbol_glow(cab.strip_index_at(r, payline.rows[r]), 1.0)
-		stage.director.play_lines(lines)
+		stage.director.play_win(wins)
 		cab.flash_gems(1.0)
 	if cel.is_empty() or cel[0] == &"normal":
 		if fate.active:
