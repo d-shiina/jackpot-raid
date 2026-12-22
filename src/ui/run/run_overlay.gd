@@ -45,6 +45,8 @@ var _title_shown := false
 var _can_continue := false
 ## マップから「リールを見る」を開いているか。
 var _viewing_reels := false
+## 「装備」を開いているか（マップ・ショップから）。
+var _viewing_equipment := false
 
 
 func _ready() -> void:
@@ -134,6 +136,11 @@ func refresh() -> void:
 		_title.text = "リール改造"
 		_build_reel_pick(edit)
 		return
+	if _viewing_equipment and (screen == RunState.Screen.MAP or screen == RunState.Screen.SHOP):
+		_title.text = "装備"
+		_build_equipment()
+		return
+	_viewing_equipment = false
 	if _viewing_reels and screen == RunState.Screen.MAP:
 		_title.text = "いまのリール"
 		_build_reel_pick({"op": &"view", "label": "リールの並び（上から降りてくる順）"})
@@ -258,6 +265,7 @@ func _build_map() -> void:
 		AudioManager.play(&"ui_open")
 		refresh())
 	_footer.add_child(look)
+	_footer.add_child(_equipment_button())
 	var hint := _label("光っているマスか、下のボタン（数字キー）で次の行き先を選んでください。", 20, INK_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(hint)
@@ -337,6 +345,7 @@ func _build_shop() -> void:
 		var card := _card("%d　%s" % [i + 1, it.label], str(it.get("description", "")), text, can, _buy.bind(i), i < 9)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(card)
+	_footer.add_child(_equipment_button("装備と部位強化"))
 	_footer_button("店を出る", func() -> void:
 		_message.text = ""
 		run.leave())
@@ -518,6 +527,125 @@ func _apply_edit(op: StringName, reel: int, index: int) -> void:
 		if not problems.is_empty():
 			text += "　" + "、".join(problems)
 		_say(text, false)
+	refresh()
+
+
+# ---- 装備 ----
+
+func _equipment_button(text: String = "装備") -> Button:
+	return _button(text, func() -> void:
+		_viewing_equipment = true
+		AudioManager.play(&"ui_open")
+		refresh())
+
+
+## 装備の画面: 部位ごとの装備と強化値、セット効果、手持ち。付け替え・外す・分解と、ショップでは部位強化。
+func _build_equipment() -> void:
+	var view: Dictionary = run.equipment_view()
+	var slot_names := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "レバー",
+		&"button_left": "左ボタン", &"button_center": "中ボタン", &"button_right": "右ボタン"}
+	var can_change: bool = view.get("can_change", false)
+	var can_upgrade: bool = view.get("can_buy_upgrade", false)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	var items: Array = view.get("items", [])
+	list.add_child(_label("付けている装備", 22, INK_DIM))
+	var empty_buttons: Array[StringName] = []
+	for sl: Dictionary in view.get("slots", []):
+		var slot: StringName = sl.slot
+		var has: bool = int(sl.item) >= 0
+		if not has and String(slot).begins_with("button"):
+			empty_buttons.append(slot)
+		var title := "%s：%s" % [slot_names.get(slot, String(slot)), sl.label if has else "（なし）"]
+		if int(sl.upgrade) > 0:
+			title += "　+%d" % int(sl.upgrade)
+		var desc := ""
+		if has and int(sl.item) < items.size():
+			desc = _item_text(items[int(sl.item)])
+		var cost: int = int(sl.get("upgrade_cost", -1))
+		if can_upgrade and cost >= 0:
+			list.add_child(_card(title, desc, "強化 %d ゴールド" % cost, run.gold >= cost, _upgrade_slot.bind(slot), false))
+		elif has and can_change and slot != &"cabinet":
+			list.add_child(_card(title, desc, "外す", true, _unequip.bind(slot), false))
+		else:
+			list.add_child(_card(title, desc, "強化はショップか休憩所で" if cost >= 0 else "―", false, func() -> void: pass, false))
+	for st: Dictionary in view.get("sets", []):
+		var lines := PackedStringArray()
+		var counts: Array = st.get("counts", [])
+		var texts: Array = st.get("texts", [])
+		for i in mini(counts.size(), texts.size()):
+			lines.append("%s %d 部位：%s" % ["◆" if int(st.count) >= int(counts[i]) else "◇", int(counts[i]), texts[i]])
+		var set_label := _label("%s（%d 部位）　%s" % [st.label, int(st.count), "　".join(lines)], 20, GOLD_LIGHT)
+		set_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(set_label)
+	var spare := 0
+	for it: Dictionary in items:
+		if it.get("equipped", false):
+			continue
+		if spare == 0:
+			list.add_child(_label("手持ち", 22, INK_DIM))
+		spare += 1
+		var kind: StringName = it.get("slot_kind", &"")
+		var target: StringName = kind
+		if kind == &"button":
+			target = empty_buttons[0] if not empty_buttons.is_empty() else &"button_left"
+		var card := _card(str(it.label), _item_text(it), "付ける（%s）" % slot_names.get(target, String(target)), can_change, _equip.bind(int(it.index), target), false)
+		list.add_child(card)
+		if kind == &"button" and can_change:
+			# ボタンは 3 か所から選べる
+			var row: HBoxContainer = card.get_child(0)
+			for b: StringName in [&"button_center", &"button_right"]:
+				if b != target:
+					var alt := _button(slot_names[b], _equip.bind(int(it.index), b))
+					alt.custom_minimum_size.x = 120
+					alt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					row.add_child(alt)
+		if can_change and it.get("origin", &"") == &"run":
+			var del := _button("分解", _discard.bind(int(it.index)))
+			del.custom_minimum_size.x = 100
+			del.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			(card.get_child(0) as HBoxContainer).add_child(del)
+	_footer_button("戻る", func() -> void:
+		_viewing_equipment = false
+		refresh())
+
+
+func _item_text(it: Dictionary) -> String:
+	var rar := {&"common": "コモン", &"rare": "レア", &"epic": "エピック", &"legendary": "レジェンダリー"}
+	var text := "[%s]" % rar.get(it.get("rarity", &"common"), String(it.get("rarity", "")))
+	if str(it.get("set_label", "")) != "":
+		text += "［%s］" % it.set_label
+	return text + "　" + str(it.get("description", ""))
+
+
+func _equip(index: int, slot: StringName) -> void:
+	_result(run.equip(index, slot), "装備しました。", &"equip_upgrade")
+
+
+func _unequip(slot: StringName) -> void:
+	_result(run.unequip(slot), "外しました。", &"ui_select")
+
+
+func _discard(index: int) -> void:
+	_result(run.discard_equipment(index), "分解しました。", &"ui_select")
+
+
+func _upgrade_slot(slot: StringName) -> void:
+	_result(run.buy_upgrade(slot), "部位を強化しました。", &"equip_upgrade")
+
+
+func _result(r: Dictionary, ok_text: String, sound: StringName) -> void:
+	if r.get("ok", false):
+		AudioManager.play(sound)
+		_say(ok_text, true)
+	else:
+		_say(str(r.get("error", "できません")), false)
 	refresh()
 
 

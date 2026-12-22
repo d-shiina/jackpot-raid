@@ -162,7 +162,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　Esc：メニュー"
+		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　T：ターンを終える　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		layer.add_child(run_overlay)
@@ -171,7 +171,9 @@ func _ready() -> void:
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
+		run.collection = _load_collection()
 		run.start(seed_value, game)
+		run.offer_starting_equipment()
 		run_overlay.bind(run, game)
 		if show_title:
 			run_overlay.show_title(not saved.is_empty())
@@ -227,6 +229,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				if run_overlay:
 					run_overlay.input_blocked = true
 				pause_menu.open()
+		elif event.physical_keycode == KEY_T:
+			# 回転権を残してターンを終える（RUSH 中・演出中・メニュー中はできない）
+			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
+				game.set_guard_spin(false)
+				game.pass_turn()
 		elif event.physical_keycode == KEY_F3:
 			game.force_jackpot = true
 		elif _debug.visible:
@@ -384,6 +391,32 @@ func _on_phase_changed(phase: SlotGame.Phase) -> void:
 
 ## ---- ラン（マップ → 戦闘 → 報酬 → …）----
 
+## ランをまたいで残る所持品（素材・図鑑・クリア回数）。セーブと同じ場所に collection.dat として置く。
+func _collection_path() -> String:
+	return "" if save_path == "" else save_path + ".collection"
+
+
+func _load_collection() -> Collection:
+	var path := _collection_path()
+	if path != "" and FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		var v: Variant = f.get_var() if f != null else null
+		if v is Dictionary:
+			var c := Collection.from_dict(v)
+			if c != null:
+				return c
+	return Collection.new()
+
+
+func _save_collection() -> void:
+	var path := _collection_path()
+	if path == "" or run == null or run.collection == null:
+		return
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_var(run.collection.to_dict())
+
+
 ## セーブを読む。無い・壊れている・版が違うなら {}。
 func _read_save() -> Dictionary:
 	if save_path == "" or not FileAccess.file_exists(save_path):
@@ -421,6 +454,7 @@ func _load_run() -> bool:
 	var loaded := RunState.from_dict(d, game)
 	if loaded == null:
 		return false
+	loaded.collection = run.collection
 	run.changed.disconnect(_on_run_changed)
 	run = loaded
 	run.changed.connect(_on_run_changed)
@@ -432,6 +466,8 @@ func _load_run() -> bool:
 
 func _on_run_changed() -> void:
 	_save_run()
+	if not _in_battle:
+		_save_collection()
 	# ランの画面が出ている間は、戦闘の HUD を隠す（重なって読みにくくなるため）
 	hud.visible = run.screen == RunState.Screen.BATTLE
 	if run.screen == RunState.Screen.BATTLE and not _in_battle:
@@ -520,6 +556,8 @@ func _new_run() -> void:
 	_restart()
 	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
 	run.start(0, game)
+	# 持ち込みの画面はまだ無いので、毎回「持ち込みなし」の見返り（装備の 3 択）から始める
+	run.offer_starting_equipment()
 
 
 ## リール構成が変わった（改造の確定・ラン開始）。リールの石板を作り直し、強化・エンチャントの光を付け直す。
