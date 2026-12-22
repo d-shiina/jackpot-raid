@@ -10,9 +10,10 @@
   結果は `TurnActionBuffer`（`src/core/battle_turn/`）、見せ方は `BattlePresenter`（`src/ui/battle/`）と `BattleCameraDirector`（`src/view3d/battle/`）、構図・時間・光は `data/battle_stage.tres`、組み合わせは `data/turn_rules.tres`、攻撃ごとの見せ方は `data/attack_presentations.tres`。
 - **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
+- **筐体は「運命機関の祭壇」（D-048、`docs/FATE_ENGINE.md`）。** 画面全体が戦闘を映す液晶（`BattleLcd3D`）で、リールはその窓の奥にある。レバーは「起動核」、残り回転数は「運命の欠片」（`FateEngine3D`、`src/view3d/altar/`）。
+  数えるのは `SlotGame` だけで、欠片は写すだけ。モデルは `tools/blender/build_altar.py`、見た目の割り当ては `data/altar_skins.tres`、時間は `data/altar_fx.tres`。内部の部位名 `lever` は変えない。
 - 戦闘と筐体の背景は「暗い遺跡の屋内」（D-047。以前は明るい屋外、D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
-  **筐体・ボタン・レバーは人間が Tripo Studio で生成したモデル**（石の祠。`assets/models/slot_cabinet_shrine.glb`、`Cabinet3D.style = &"shrine"`、D-027）。
-  本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
+  以前の筐体（Tripo の石の祠・雷神など）のモデルは `assets/models/` に残してあるが、使っていない。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - **ランとして遊べる（2026-12-22）。** タイトル → マップ → 戦闘 → 報酬（レリック・リール改造）→ ショップ・休憩・出来事 → ボス、を 3 幕。
   ロジックは `RunState`（`src/core/run/`、`docs/RUN_SYSTEM.md`）、画面は `RunOverlay`（`src/ui/run/`）、連戦の遷移は `main_3d.gd`。
@@ -95,9 +96,13 @@ python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "い�
 python3 tools/audio/synergy_sfx.py            # リール編集とシナジー成立の音を合成して audio/sfx/ へ
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-# 注意: build_cabinet_shrine.py は旧版。現行の石の祠と雷神は assets/models/slot_cabinet_{shrine,thunder}.glb が正本。
+python3 tools/blender/build_altar.py          # 祭壇の部品 72 個を作り直す（要 bpy numpy、数秒）。その後 --import
+python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
+$GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）
+$GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> idle,press,spin   # 祭壇の画面の静止画（種類はスクリプトの冒頭）
+# 操作の確認（input / marking / rush / play / run の _check）は、最後の引数に fast を付けると 3D を粗く描いて速くなる
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
-$GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
+$GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [shrine|thunder|blood|bastion]   # 筐体単体の撮影
 python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化（要 bpy numpy pillow）。その後 --import
 python3 tools/blender/render_portrait.py assets/models/player_explorer.glb $PWD/assets/art/portraits/player_explorer.png 0.845 0.34   # HUD の顔を 3D モデルから撮る（魔法使いは 0.815 0.40）
 $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
@@ -135,13 +140,12 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
 8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
-   祠と雷神の共通取り付け位置と部品名を維持する。装備ごとの切り替えは `Cabinet3D.apply_equipment()`。旧版の生成スクリプトで上書きしない。
-   （Tripo の本体はまだ 1 メッシュ。光らせたい部品から切り分ける。）
+   4 シリーズの部品は寸法と部品名を共通にする。装備ごとの切り替えは `Cabinet3D.apply_equipment()`。
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 停止ボタンの入力はアニメーションの完了を待たない。
    レバーは別で、`SlotGame.phase` が PLAYER_READY のときだけ引ける（結果の演出中・敵のターン中は破棄。先行入力なし、D-031）。
 10. 有効ライン・倍率はデータ（`Payline` / `SlotConfig`）。コードに直書きしない。
@@ -174,6 +178,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
+| `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |

@@ -87,7 +87,7 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 
 | 用途 | 音 ID（候補） | 呼び方 |
 | --- | --- | --- |
-| レバー ON | `lever_on` | `play(&"lever_on")`（`&"lever"` でも鳴る） |
+| 起動核（以前のレバー ON。いまの音は `core_press`、`tools/audio/altar_sfx.py`） | `lever_on` | `play(&"lever_on")`（`&"lever"` でも鳴る） |
 | リール回転 | `reel_spin_3` / `_2` / `_1`（ループ） | `start_reel_spin(speed)` → 停止ごとに `on_reel_stopped(残り本数)`、速度は `set_reel_speed()` |
 | 停止 | `reel_stop_1` / `_2` / `_3`、役成立の追加 `reel_stop_3_win` | `play_reel_stop(order 0..2, win)` |
 | 停止ボタン | `stop_button`、`button_empty` | `&"button"` でも鳴る |

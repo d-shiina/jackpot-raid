@@ -45,8 +45,8 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 
 ## 3. 画面
 
-- **筐体（`SlotStage3D`）**: リールの見える大きさと位置は変えていない。上部液晶 `BattleLcd3D`、左の石板 `StockPanel`（このターンの役）、右の石板 `ForecastPanel`（まとめ・組み合わせ）。
-- 液晶は戦場を SubViewport で映す。解像度 `lcd_size`、更新間隔 `lcd_update_every`（`data/battle_stage.tres`）。
+- **筐体（`SlotStage3D`）**: 画面全体が液晶（`BattleLcd3D`）で、リールはその窓の奥にある（D-048、`docs/FATE_ENGINE.md`）。左上 `StockPanel`（このターンの役）、右上 `ForecastPanel`（まとめ・組み合わせ）。
+- 液晶は戦場を SubViewport で映す。更新間隔 `lcd_update_every`（`data/battle_stage.tres`）。
 - **戦場（`BattleField3D`）**: 暗い遺跡の円い広間。同じ World3D の離れた場所（z = 600）にある。壁は `RuinHall`、小物は `PropLib`。筐体の背景も同じ部品。
 - 光は `BattleStageConfig` の「光」の組。月明かり 0.24、環境光 0.30、主役は篝火と結晶。
 - 16:9 より縦に長い画面では、画角を広げて石板まで入れる（`BattleCameraController._fit_fov`）。
@@ -67,7 +67,7 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 | FACE → SIDE → BEHIND → FINISH | 必殺技（顔 → 横へ回る → 背後 → 着弾） |
 | ENEMY_LOW | 敵の大技（合計 14 以上）の予備動作 |
 
-突入は、液晶の縦が視野いっぱいになった瞬間に、同じ構図の戦場カメラへ入れ替える。
+突入は、祭壇が沈みながら映像の中のカメラが WIDE の構図へ動き、同じ構図の戦場カメラへ入れ替える。
 
 ### 攻撃の見せ方（`AttackPresentation`、`data/attack_presentations.tres`）
 
@@ -118,7 +118,7 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 
 ## 7. 既存の指示との食い違い・仮のもの・未実装
 
-- **レバーの位置**: 今回の指示は左、以前の指示は右。いまは右のまま。人間の判断待ち。
+- **筐体の画面**は D-048 で作り直した。この文書の液晶・石板・レバーの説明は `docs/FATE_ENGINE.md` が優先。
 - **仮のもの**: 敵は石の番人 1 種（モデルは別作業で制作中）、攻撃の動きはキャラクターの既存の 1 種類、組み合わせの数値。
 - **未実装**: ブレイクゲージ（液晶にも出していない）、複数の敵、4 人の並び（立ち位置のデータだけある）、777 専用の突入（筐体側の覚醒からの続き）、部位破壊・ボス登場・形態変化の構図、カメラの当たり判定（構図は壁に当たらない位置に手で置いている）、上位 RUSH での筐体の変形、デバッグルーム、通信。
-- **既知の点**: RUSH の札は右の石板（まとめ）とレバーの玉の一部に重なる。16:9 以外の画面では、突入のつなぎ目で液晶の縁が少し残る。Mac の実機での速さは未確認。
+- **既知の点**: Mac の実機での速さは未確認。

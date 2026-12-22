@@ -13,6 +13,8 @@ func _ready() -> void:
 	# 結果が毎回同じになるようシードを固定する（当たりの大きさで演出の長さが変わり、待ち時間がずれるため）
 	main.seed_value = 20261221
 	add_child(main)
+	if "fast" in OS.get_cmdline_user_args():
+		FastRender.apply(main)   # 3D を粗く描いて速くする（進行だけの確認）
 	_run.call_deferred(main.get_node("SlotStage"))
 
 

@@ -16,6 +16,8 @@ func _ready() -> void:
 	main.seed_value = 20261221
 	main.play_intro = false
 	add_child(main)
+	if "fast" in OS.get_cmdline_user_args():
+		FastRender.apply(main)   # 3D を粗く描いて速くする（進行だけの確認）
 	_run.call_deferred(main)
 
 

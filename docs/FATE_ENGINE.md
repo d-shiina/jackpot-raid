@@ -1,0 +1,65 @@
+# 運命機関の祭壇（筐体の画面）
+
+2026-12-23（日本時間）の人間の指示で、筐体・レバー・上部液晶の画面を作り直したもの。決定は D-048。目標画像は `docs/reference/altar_target_2026-12-23.png`。
+**見た目と操作の手応えだけの仕組みで、抽選・停止・役・目押しの判定・回転数・装備の効果・セーブには触らない。**
+
+## 1. 画面
+
+- 画面全体が戦闘の映像を映す 1 枚の液晶。3 本のリールは、その液晶に開いた窓の奥にある。下に祭壇（操作台）。
+- 左上: このターンの役（`StockPanel`）。右上: まとめと予想被ダメージ（`ForecastPanel`）。上の中央: 敵の名前・HP・次の行動。左下: 顔と HP。右下: 魔力ゲージ。
+- 祭壇の右の盤: 刻印（`MarkingBar`）。1 枚ずつ、盤の傾きと遠近に合わせて貼る（`SlotStage3D.marking_point`）。
+
+### 液晶（`BattleLcd3D`）
+
+- `battle_lcd.gdshader` … 画面のいちばん奥に、戦場の映像を画面の座標で貼る。
+- `battle_lcd_window.gdshader` … リールの手前の面。同じ映像を出し、窓だけを抜く。黒い縁取りと、ガラスの切り口の屈折と光が付く。
+- 窓の寸法は `Cabinet3D.LCD_*` と `tools/blender/build_altar.py` の `LCD_Z`・`WIN_*` を合わせる。
+- 映像らしさ: 走査線、画素の並び、端の色ずれ、下りる光の帯、ざらつき、ガラスの映り込み、合図の瞬間の乱れ。`data/battle_stage.tres` の `lcd_*`（0 で消える）。**リールには掛けない。**
+  縞（モアレ）を避けるため、走査線の幅は画面の高さから決めた整数の画素。`RenderBudget` が 3D を縮める大きい画面では、縮めた画素で描いて引き伸ばす（実機で未確認）。
+- 空・蝶の羽・覚醒の光輪は `show_inside()` で液晶の映像の中に映す。窓のふちで途切れず、走査線も一緒に掛かる。
+- 突入: リールが窓ごと液晶へたたまれ（`Cabinet3D.set_fold`）、祭壇が沈み、映像の効果が消えて、そのまま戦場になる。
+
+## 2. 部品（`FateEngine3D`、`src/view3d/altar/`）
+
+| 部品 | クラス | 装備の部位 |
+| --- | --- | --- |
+| 祭壇の本体、リールの窓、装填部 | `FateEngine3D`・`FateShardRack3D` | `cabinet` |
+| 魔導基板と回路 | `MagicCircuits3D` | `core_board` |
+| 起動核（以前のレバー） | `ActivationCore3D` | `lever`（内部の名前はセーブのため変えない） |
+| 停止結晶 3 つ | `StopCrystal3D` | `button_left` / `button_center` / `button_right` |
+
+- モデルは自作（`python3 tools/blender/build_altar.py` → `assets/models/altar/altar.glb`、72 部品）。部品名は `<部品>_<shrine|thunder|blood|bastion>`。
+- 装備 → 見た目は `data/altar_skins.tres`。部位ごとに独立していて、混ぜても寸法は同じ。血の祭壇と城塞の見た目は、効果のあるセットがまだ無いので、その名前の装備だけで使う。
+- 時間と光の強さは `data/altar_fx.tres`。
+
+## 3. 起動核
+
+SPACE・クリック・ゲームパッドの受付は以前のレバーと同じ（`Cabinet3D.pull_lever`、`PLAYER_READY` のときだけ）。演出は受付のあとに流れ、リールの始動を待たせない。
+0 秒 沈む → 0.04 光が集まる → 0.08 リング → 0.12 欠片の魔力 → 0.16 回路 → 0.22 リールのまわり → 0.35 戻る。
+
+**「押せ！」**: `set_push_prompt(true)` でせり上がり、`try_push()` で一度だけ `pushed` を出す。通常の回転とは別の状態。抽選にも進行にもまだつないでいない。
+
+## 4. 運命の欠片
+
+- **数えるのは `SlotGame` だけ**（`spins_left + free_spins`）。`main_3d.gd` の `_sync_shards()` が写す。
+- 減ったら 1 個砕けて起動核へ流れる。増えたら組み上がり「+1 SPIN」。ターンの始めは左から装填。4 個目からは石碑の小さな欠片と数字。
+- 通らなかった入力では数が変わらないので、演出も出ない。
+
+## 5. セットと覚醒
+
+`Loadout` の判定をそのまま使う。セットが増えたら共鳴（`play_resonance`）、真覚醒で起動核の装甲が開き、古代文字・リールの冠・光輪が出る（`play_awakening`）。
+`awakening_started` でカメラが祭壇へ寄る。起動核を押せばすぐ操作の構図へ戻る。
+
+## 6. 音
+
+`python3 tools/audio/altar_sfx.py` が `audio/sfx/` へ書き出す 14 音。装填 3・消費・追加・起動核・リング・停止・共鳴・覚醒と、シリーズの重ね音 4。クラウドでは音を聴けないので、聴こえ方は未確認。
+
+## 7. 確認
+
+| テスト | 見ること |
+| --- | --- |
+| `tests/altar_check.tscn`（画面なし、約 30 秒） | 欠片の数が残り回転数と同じ、通らない入力で減らない、部位ごとの見た目、「押せ！」の分離 |
+| `tests/altar_stage_look.tscn` | 実際の画面の静止画（起動・回転・4 シリーズ・覚醒・突入・RUSH・大当たり） |
+| `tests/altar_look.tscn` | 祭壇だけの静止画 |
+
+操作だけの確認（`input_check`・`marking_check`・`rush_check`・`play_check`・`run_check`）は、引数に `fast` を付けると 3D を粗く描いて速くなる。
