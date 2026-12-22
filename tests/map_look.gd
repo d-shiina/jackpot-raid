@@ -56,4 +56,20 @@ func _run(main: Node) -> void:
 	for i in 20:
 		await get_tree().process_frame
 	await _shot("map_boss")
+	# ショップ（商品を並べ直して撮る）
+	run.gold = 120
+	run.screen = RunState.Screen.SHOP
+	run._make_shop()
+	run.changed.emit()
+	for i in 10:
+		await get_tree().process_frame
+	await _shot("shop")
+	main.run_overlay.press_hotkey(0)
+	for i in 2:
+		await get_tree().process_frame
+	await _shot("shop_bought")
+	main.run_overlay._shop.select(4)
+	for i in 6:
+		await get_tree().process_frame
+	await _shot("shop_select")
 	get_tree().quit()

@@ -34,6 +34,7 @@ var _message: Label
 var _footer: HBoxContainer
 var _rule: Control
 var _map: RunMap3D
+var _shop: ShopView3D
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
@@ -73,6 +74,15 @@ func _ready() -> void:
 	_map.selection_changed.connect(_on_map_selection)
 	add_child(_map)
 	_build_map_hud()
+	_shop = ShopView3D.new()
+	_shop.visible = false
+	_shop.buy_requested.connect(_buy)
+	_shop.leave_requested.connect(_leave_shop)
+	_shop.equipment_requested.connect(func() -> void:
+		_viewing_equipment = true
+		AudioManager.play(&"ui_open")
+		refresh())
+	add_child(_shop)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
@@ -145,6 +155,7 @@ func refresh() -> void:
 	_enter_button = null
 	_map.visible = false
 	_map_hud.visible = false
+	_shop.visible = false
 	_panel.visible = true
 	_rule.visible = not _title_shown
 	if _title_shown:
@@ -208,6 +219,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
 		_map.move_selection(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 		get_viewport().set_input_as_handled()
+	elif _shop.visible and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		_shop.move_selection({JOY_BUTTON_DPAD_LEFT: -1, JOY_BUTTON_DPAD_RIGHT: 1}.get(button, 0), {JOY_BUTTON_DPAD_UP: -1, JOY_BUTTON_DPAD_DOWN: 1}.get(button, 0))
+		get_viewport().set_input_as_handled()
+	elif _shop.visible and button == JOY_BUTTON_A:
+		_shop.buy_selected()
+		get_viewport().set_input_as_handled()
+	elif _shop.visible and button == JOY_BUTTON_B:
+		_leave_shop()
+		get_viewport().set_input_as_handled()
 	elif button == JOY_BUTTON_A and press_enter():
 		get_viewport().set_input_as_handled()
 
@@ -226,6 +246,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		handled = press_hotkey(code - KEY_1)
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
 		handled = press_enter()
+	elif _shop.visible and code in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+		_shop.move_selection({KEY_LEFT: -1, KEY_RIGHT: 1}.get(code, 0), {KEY_UP: -1, KEY_DOWN: 1}.get(code, 0))
+		handled = true
+	elif _shop.visible and code == KEY_B:
+		_shop.buy_selected()
+		handled = true
 	elif _map.visible and (code == KEY_LEFT or code == KEY_RIGHT or code == KEY_A or code == KEY_D):
 		_map.move_selection(-1 if (code == KEY_LEFT or code == KEY_A) else 1)
 		handled = true
@@ -548,34 +574,46 @@ func _take(index: int, choice: int) -> void:
 # ---- ショップ ----
 
 func _build_shop() -> void:
-	var items: Array = run.shop_items()
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(grid)
-	for i in items.size():
-		var it: Dictionary = items[i]
-		var sold: bool = it.get("sold", false)
-		var can: bool = it.get("affordable", true) and not sold
-		var text := "売り切れ" if sold else "%d ゴールド" % int(it.price)
-		var card := _card("%d　%s" % [i + 1, it.label], str(it.get("description", "")), text, can, _buy.bind(i), i < 9)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(card)
-	_footer.add_child(_equipment_button("装備と部位強化"))
-	_footer_button("店を出る", func() -> void:
-		_message.text = ""
-		run.leave())
+	# 行商人の画面を画面いっぱいに出し、石板は隠す
+	_panel.visible = false
+	_shop.visible = true
+	_shop.show_shop(run)
+	# 数字キー用（画面には出さない）: n 番目の商品を買う
+	for i in mini(run.shop_items().size(), 9):
+		var b := Button.new()
+		b.visible = false
+		b.pressed.connect(_buy.bind(i))
+		_body.add_child(b)
+		_hotkeys.append(b)
+	var out := Button.new()
+	out.visible = false
+	out.pressed.connect(_leave_shop)
+	_body.add_child(out)
+	_enter_button = out
+
+
+func _leave_shop() -> void:
+	_message.text = ""
+	if map_instant:
+		run.leave()
+		return
+	_shop.react_leave()
+	input_blocked = true
+	await get_tree().create_timer(0.45).timeout
+	input_blocked = false
+	if run.screen == RunState.Screen.SHOP:
+		run.leave()
 
 
 func _buy(index: int) -> void:
 	var r: Dictionary = run.buy(index)
+	_shop.select(index)
 	if not r.get("ok", false):
-		_say(str(r.get("error", "買えません")), false)
+		AudioManager.play(&"ui_cancel")
+		_shop.react_buy(index, false, str(r.get("error", "")))
 	else:
 		AudioManager.play(&"shop_buy")
-		_say("購入しました。", true)
+		_shop.react_buy(index, true)
 	refresh()
 
 
