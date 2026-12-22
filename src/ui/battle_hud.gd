@@ -4,6 +4,8 @@ extends Control
 ## SlotGame の結果を受け取って見せるだけで、ゲームの状態は変えない。
 
 signal restart_requested
+## 筐体の画面のときだけ見せるもの（刻印・魔力ゲージ・操作の説明）を出すか。
+signal slot_only_changed(on: bool)
 
 ## ランの中の戦闘か。真なら、決着の表示（勝利・敗北とやり直し）は出さない（ランの画面が引き継ぐ）。
 var run_mode := false
@@ -48,6 +50,9 @@ var _over: PanelContainer
 var _over_title: Label
 var _over_sub: Label
 var _grade_layer: Control
+var _top: Control
+var _bottom: Control
+var _log_panel: Control
 
 
 func _ready() -> void:
@@ -60,6 +65,8 @@ func _ready() -> void:
 	top.position.y = 14
 	top.add_theme_constant_override("separation", 4)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.visible = false   # 筐体の画面では上部液晶に出る。全画面の戦闘のときだけ見せる
+	_top = top
 	add_child(top)
 	_enemy_name = _label("", 30)
 	_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -96,6 +103,7 @@ func _ready() -> void:
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bottom.position = Vector2(24, -24)
+	_bottom = bottom
 	add_child(bottom)
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 14)
@@ -160,6 +168,8 @@ func _ready() -> void:
 	log_panel.position.x = -24
 	log_panel.position.y = 24
 	log_panel.custom_minimum_size = Vector2(LOG_WIDTH, 0)
+	_log_panel = log_panel
+	log_panel.visible = false
 	add_child(log_panel)
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 8)
@@ -246,6 +256,33 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 		_: _over.visible = false
 
 
+## 表示の切り替え。field: 3D 戦場を全画面で見せている。moving: 筐体と戦場の間を移動中か戦場にいる。
+func set_battle_view(field: bool, moving: bool) -> void:
+	_top.visible = field
+	_bottom.visible = field or not moving
+	_spin_panel.visible = not moving
+	slot_only_changed.emit(not moving)
+
+
+## 戦闘ログを出すか（ふだんは隠す。デバッグ表示で見る）。
+func set_log_visible(on: bool) -> void:
+	_log_panel.visible = on
+
+
+## 敵の HP だけを、見せている攻撃の進み具合に合わせる。
+func show_enemy_hp(value: int) -> void:
+	_tween_bar(_enemy_bar, value)
+	_enemy_text.text = "%d / %d" % [value, int(_enemy_bar.max_value)]
+
+
+## 自分の HP とブロックだけを、見せている演出の進み具合に合わせる。
+func show_player(value: int, block: int) -> void:
+	_tween_bar(_player_bar, value)
+	_player_text.text = "HP %d / %d" % [value, int(_player_bar.max_value)]
+	_block_pill.visible = block > 0
+	_block_text.text = "%d" % block
+
+
 ## ターンの結果を数行の文にして、右側の戦闘ログへ足す。
 func show_result(result: Dictionary, turn: int) -> void:
 	var lines := PackedStringArray()
@@ -324,8 +361,8 @@ func set_spins(turn: int, left: int, total: int, enemy_turn: bool, free: int = 0
 	_spin_gems.last_one = left == 1 and not enemy_turn
 	_spin_gems.queue_redraw()
 	if enemy_turn:
-		_spin_text.text = "敵のターン"
-		_spin_text.add_theme_color_override("font_color", ATTACK_COLOR.lightened(0.35))
+		_spin_text.text = "行動中"
+		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))
 	elif rush:
 		_spin_text.text = "RUSH 中（消費なし）"
 		_spin_text.add_theme_color_override("font_color", GOLD.lightened(0.3))

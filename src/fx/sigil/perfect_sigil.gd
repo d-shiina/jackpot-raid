@@ -144,7 +144,7 @@ func setup(stage: SlotStage3D, director: TimeDirector = null) -> void:
 		(_particles[n] as Node3D).position = _front_pos
 	var stream: ShaderMaterial = (_particles.Stream as GPUParticles3D).process_material
 	stream.set_shader_parameter("from", _front_pos)
-	stream.set_shader_parameter("to", stage.boss_position + Vector3(0.0, 2.6, 0.0))
+	stream.set_shader_parameter("to", stage.lcd.screen_center())   # 上部液晶（中に戦場が映っている）へ流れ込む
 	cab.machine.all_reels_stopped.connect(func(_i: PackedInt32Array) -> void: _reels_still = true)
 	cab.machine.lever_pulled.connect(func(_t: int, _l: int) -> void: _reels_still = false)
 	_warm_up()

@@ -24,8 +24,19 @@ var boss: Boss3D
 var battle_camera: BattleCameraController
 
 const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
-## 敵（3D の番人）の位置。筐体の向こうに浮かぶ。
+const BATTLE_CONFIG: BattleStageConfig = preload("res://data/battle_stage.tres")
+## 筐体の向こうの空で、RUSH の輪や魔法陣を置く基準の位置。
 @export var boss_position: Vector3 = Vector3(0.0, 1.5, -3.6)
+## 3D の戦場。筐体のカメラからは見えない離れた場所に置く（同じ World3D なので光と敵は 1 つで済む）。
+@export var field_position: Vector3 = Vector3(0.0, 0.0, 600.0)
+var field: BattleField3D
+## 筐体の上部液晶と、左右の石板（左 = このターンの役、右 = まとめ）。
+var lcd: BattleLcd3D
+var wing_left: CabinetWing3D
+var wing_right: CabinetWing3D
+var stock_panel: StockPanel
+var forecast_panel: ForecastPanel
+var _front: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -52,7 +63,7 @@ func _ready() -> void:
 	key_light.light_color = Color(1.0, 0.93, 0.78)
 	key_light.light_energy = 0.66
 	key_light.shadow_enabled = true
-	key_light.directional_shadow_max_distance = 14.0
+	key_light.directional_shadow_max_distance = 40.0
 	add_child(key_light)
 	# 空からの照り返し（影の側を青く持ち上げる）
 	sky_fill = DirectionalLight3D.new()
@@ -71,12 +82,15 @@ func _ready() -> void:
 	cabinet.position = Vector3(0.0, 0.0, 0.0)
 	add_child(cabinet)
 
-	# 敵は 3D の番人。以前の 1 枚絵のディーラーは隠す（素材は残してある）。
-	boss = Boss3D.new()
-	boss.position = boss_position
-	add_child(boss)
 	if backdrop.dealer:
 		backdrop.dealer.visible = false
+	# 敵と味方は 3D の戦場にいる。筐体の画面では上部液晶に映る。
+	field = BattleField3D.new()
+	field.position = field_position
+	add_child(field)
+	field.setup(BATTLE_CONFIG, env)
+	boss = field.enemy
+	_build_cabinet_front()
 
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
@@ -100,3 +114,58 @@ func _ready() -> void:
 	director.hud_fx = hud_fx
 	add_child(director)
 	director.bind(cabinet, camera, flash, fx_layer)
+
+
+## 筐体を画面いっぱいに見せるための、上部液晶と左右の石板。リールの見える大きさと位置は変えない。
+func _build_cabinet_front() -> void:
+	lcd = BattleLcd3D.new()
+	lcd.name = "Lcd"
+	add_child(lcd)
+	lcd.position = Vector3(0.0, 2.43, 1.0)
+	lcd.rotation_degrees.x = 4.0
+	lcd.setup(field, BATTLE_CONFIG)
+	stock_panel = StockPanel.new()
+	stock_panel.atlas = cabinet.symbol_atlas
+	stock_panel.symbol_set = cabinet.symbol_set
+	wing_left = _wing(Vector3(-2.02, 1.71, 0.42), Vector2(0.80, 1.52), stock_panel, 14.0)
+	forecast_panel = ForecastPanel.new()
+	wing_right = _wing(Vector3(2.10, 1.71, 0.24), Vector2(0.62, 1.52), forecast_panel, -14.0)
+	# 石板と液晶をつなぐ真鍮の導管。役のエネルギーが通る道
+	var brass := RuinProps.brass(Color(0.78, 0.72, 0.56))
+	var core := RuinProps.glow(Color(0.30, 0.95, 0.85), 0.6)
+	for s: float in [-1.0, 1.0]:
+		for y: float in [2.36, 2.22]:
+			var from := Vector3((1.58 if s < 0.0 else 1.72) * s, y, 0.52)
+			var to := Vector3(0.80 * s, y + 0.02, 0.96)
+			_pipe(from, to, 0.026, brass)
+			_pipe(from.lerp(to, 0.42), from.lerp(to, 0.58), 0.031, core)
+
+
+func _pipe(from: Vector3, to: Vector3, radius: float, mat: Material) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = radius
+	c.bottom_radius = radius
+	c.height = from.distance_to(to)
+	c.radial_segments = 14
+	var mi := RuinProps.add(self, c, mat, (from + to) * 0.5)
+	var y := (to - from).normalized()
+	var x := y.cross(Vector3.FORWARD).normalized()
+	mi.basis = Basis(x, y, x.cross(y))
+	_front.append(mi)
+
+
+func _wing(at: Vector3, size: Vector2, panel: Control, yaw: float) -> CabinetWing3D:
+	var w := CabinetWing3D.new()
+	add_child(w)
+	w.position = at
+	w.rotation_degrees.y = yaw
+	w.setup(size, panel, Vector2i(roundi(size.x * 560.0), roundi(size.y * 560.0)))
+	return w
+
+
+## 筐体の画面の部品（戦闘を全画面で見せている間は隠す）。
+func set_cabinet_visible(on: bool) -> void:
+	for n: Node3D in [cabinet, backdrop, lcd, wing_left, wing_right]:
+		n.visible = on
+	for n in _front:
+		n.visible = on

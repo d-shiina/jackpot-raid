@@ -6,7 +6,8 @@ extends Node
 ## 決まり: 操作中（PLAYER_SPIN）はカメラを固定する。レバーを引いた瞬間にほかの構図にいたら、
 ## 待たせずにすぐ操作の構図へ切り替える（入力はカメラの移動を待たない）。
 
-enum State { BATTLE_INTRO, ENEMY_INTENT, PLAYER_SPIN, PLAYER_ATTACK, ENEMY_ATTACK, SPECTATING, JACKPOT, AWAKENING, VICTORY, DEFEAT }
+## BATTLEFIELD は 3D 戦場を全画面で見せている間（構図は BattleCameraDirector が決める）。
+enum State { PLAYER_SPIN, SPECTATING, JACKPOT, AWAKENING, BATTLEFIELD }
 
 signal state_changed(state: State)
 
@@ -53,6 +54,18 @@ func on_lever() -> void:
 	if state != State.PLAYER_SPIN:
 		go(State.PLAYER_SPIN, 0.0)
 	rig.stop_shake()
+
+
+## 3D 戦場へ移る。以後、戻るまでこの係は構図を動かさない。
+func enter_battlefield() -> void:
+	_cancel_return()
+	state = State.BATTLEFIELD
+	state_changed.emit(state)
+
+
+## 3D 戦場から操作の構図へ戻る。
+func leave_battlefield(duration: float) -> void:
+	go(State.PLAYER_SPIN, duration)
 
 
 func is_player_view() -> bool:

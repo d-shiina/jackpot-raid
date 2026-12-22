@@ -615,7 +615,7 @@ func _ring(size: float, params: Dictionary) -> MeshInstance3D:
 
 func _build_rings() -> void:
 	# 敵を縛る輪（傾けた 2 本。STAGE 2 でもう 1 本）
-	var center := stage.boss_position + Vector3(0.0, 2.1, 0.2)
+	var center := stage.to_local(stage.field.enemy_center())   # 3D 戦場の敵を縛る（上部液晶にも映る）
 	var tilts := [Vector3(-1.25, 0.0, 0.30), Vector3(-1.25, 0.0, -0.30), Vector3(-1.52, 0.0, 0.0)]
 	var sizes := [6.4, 6.4, 7.6]
 	for i in 3:

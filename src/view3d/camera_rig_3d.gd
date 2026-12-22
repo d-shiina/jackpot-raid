@@ -46,7 +46,8 @@ func setup(p_position: Vector3, p_target: Vector3, p_fov: float) -> void:
 
 
 ## 定位置そのものを変えて、そこへ移る（戦闘カメラの構図の切り替え）。duration 0 で即座に。
-func set_home(p_position: Vector3, p_target: Vector3, p_fov: float, duration: float = 0.35) -> void:
+func set_home(p_position: Vector3, p_target: Vector3, p_fov: float, duration: float = 0.35,
+		trans: Tween.TransitionType = Tween.TRANS_SINE, p_ease: Tween.EaseType = Tween.EASE_IN_OUT) -> void:
 	home_position = p_position
 	home_target = p_target
 	home_fov = p_fov
@@ -59,9 +60,9 @@ func set_home(p_position: Vector3, p_target: Vector3, p_fov: float, duration: fl
 		_apply_look()
 		return
 	var tw := _move().set_parallel(true).set_ignore_time_scale(true)
-	tw.tween_property(self, "position", p_position, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(self, "_target", p_target, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(self, "fov", p_fov, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "position", p_position, duration).set_trans(trans).set_ease(p_ease)
+	tw.tween_property(self, "_target", p_target, duration).set_trans(trans).set_ease(p_ease)
+	tw.tween_property(self, "fov", p_fov, duration).set_trans(trans).set_ease(p_ease)
 
 
 ## 揺れをすぐ止める（目押しが始まるとき）。

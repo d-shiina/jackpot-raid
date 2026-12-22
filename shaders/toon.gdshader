@@ -22,6 +22,8 @@ uniform float tex_mix = 0.0;              // 0 で使わない
 uniform float tex_scale = 1.0;            // 1m あたりの繰り返し数
 uniform vec3 tex_tint : source_color = vec3(1.0);           // 光の当たる側の縁の明るさ
 
+uniform float use_world = 0.0;            // 1 で、模様を物体ではなく世界の座標から作る（同じ形を並べても模様が揃わない）
+
 varying vec3 obj_pos;
 varying vec3 obj_normal;
 
@@ -53,6 +55,10 @@ vec3 tri_sample(vec3 p, vec3 n) {
 void vertex() {
 	obj_pos = VERTEX;
 	obj_normal = NORMAL;
+	if (use_world > 0.5) {
+		obj_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		obj_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	}
 }
 
 void fragment() {
