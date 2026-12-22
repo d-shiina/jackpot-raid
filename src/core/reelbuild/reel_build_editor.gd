@@ -254,13 +254,27 @@ func _after(reel: int, h: Dictionary) -> Dictionary:
 	return _ok()
 
 
+## その絵柄を足せるリールが 1 本でもあるか（どこにも置けない品を報酬や店に出さないため）。
+static func can_add(build: ReelBuild, p_rules: ReelBuildRules, p_game_rules: GameRules, symbol: StringName) -> bool:
+	var role := build.catalog.role_of(symbol)
+	var cap := mini(p_rules.max_same_symbol, p_rules.max_wild) if role == p_game_rules.wild_symbol else p_rules.max_same_symbol
+	for r in build.reel_count():
+		if build.length(r) < p_rules.max_cells and int(build.role_counts(r).get(role, 0)) < cap:
+			return true
+	return false
+
+
+## 絵柄の上限は「増やして超える」ことだけを止める。もともと超えているリール（上限を下げる前のセーブ）でも、減らす・強化するはできる。
 func _limits(reel: int) -> Dictionary:
 	var n := draft.length(reel)
 	if n < rules.min_cells or n > rules.max_cells:
 		return _err("%sのコマ数 %d が範囲外（%d〜%d）" % [REEL_NAMES[reel], n, rules.min_cells, rules.max_cells])
 	var counts := draft.role_counts(reel)
+	var was := target.role_counts(reel)
 	for role: StringName in counts:
 		if role == game_rules.blank_symbol or game_rules.is_bonus(role):
+			continue
+		if int(counts[role]) <= int(was.get(role, 0)):
 			continue
 		if role == game_rules.wild_symbol and int(counts[role]) > rules.max_wild:
 			return _err("%sのワイルドが上限の %d 枚を超える" % [REEL_NAMES[reel], rules.max_wild])

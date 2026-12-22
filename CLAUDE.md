@@ -30,7 +30,7 @@
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・判定からは参照しない。
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
-  画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。雷だけを足す配列が強すぎる件は人間の判断待ち（U-805）。
+  画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。**
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。

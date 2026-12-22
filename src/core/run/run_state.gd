@@ -442,6 +442,11 @@ func _reel_reward() -> Dictionary:
 	return {"kind": &"reel", "label": "リールを改造する", "description": "1 つ選んで、リールのどこに施すかを決める", "choices": choices, "taken": false}
 
 
+## その絵柄を置けるリールがあるか（上限で置けない品は出さない・売らない）。
+func _can_add(symbol: StringName) -> bool:
+	return game == null or ReelBuildEditor.can_add(game.build, game.build_rules, game.rules, symbol)
+
+
 ## リール改造の品 1 つ。{ op, arg, kind, label, description }
 func _reel_offer(kind: StringName = &"") -> Dictionary:
 	if kind == &"":
@@ -452,7 +457,7 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var specials: Array = []
 			for id: StringName in cat.symbols:
 				var s: SymbolData = cat.symbols[id]
-				if s.base_symbol != &"" and s.base_symbol != id:
+				if s.base_symbol != &"" and s.base_symbol != id and _can_add(id):
 					specials.append(id)
 			specials.sort()
 			if specials.is_empty():
@@ -461,7 +466,10 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var sd: SymbolData = cat.symbols[sid]
 			return {"op": &"add", "arg": sid, "kind": kind, "label": "%s を足す" % sd.display_name, "description": sd.description}
 		&"add_symbol":
-			var sym: StringName = rules.add_symbols[rng.randi_range(0, rules.add_symbols.size() - 1)]
+			var syms := rules.add_symbols.filter(_can_add)
+			if syms.is_empty():
+				return _reel_offer(&"upgrade")
+			var sym: StringName = syms[rng.randi_range(0, syms.size() - 1)]
 			var nd: SymbolData = cat.get_symbol(sym)
 			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "リールにコマを 1 つ足す"}
 		&"remove":
@@ -545,6 +553,8 @@ func buy(index: int) -> Dictionary:
 		return {"ok": false, "error": "売り切れ"}
 	if gold < int(it.price):
 		return {"ok": false, "error": "ゴールドが足りない"}
+	if it.kind == &"reel" and it.op == &"add" and not _can_add(it.arg):
+		return {"ok": false, "error": "どのリールも上限で、もう置けない"}
 	var res := {"ok": true}
 	match it.kind:
 		&"relic":

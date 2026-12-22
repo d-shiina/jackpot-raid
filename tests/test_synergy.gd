@@ -408,9 +408,8 @@ func _test_session() -> void:
 	ed.add(0, 0, &"wild")
 	_check(not run.commit_reel_editor(g, ed).ok, "選んだ品と違う絵柄は確定できない")
 	ed = g.begin_reel_edit(&"event")
-	ed.add(0, 0, &"bolt")
-	ed.add(0, 0, &"bolt")
-	_check(not run.commit_reel_editor(g, ed).ok, "2 回は確定できない")
+	var twice: bool = ed.add(0, 0, &"bolt").ok and ed.add(1, 0, &"bolt").ok
+	_check(twice and not run.commit_reel_editor(g, ed).ok, "2 回は確定できない")
 	# 不正な配列（ボーナスが揃えられない）は検査で止まる
 	var g2 := _game(2, true)
 	g2.build_rules.bonus_editable = true

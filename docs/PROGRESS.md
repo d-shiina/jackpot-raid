@@ -42,7 +42,7 @@
 | 起動・描画（Forward+、ゲーム画面） | ✅ 確認済み | スクリーンショットを目視。スクリプトエラーなし |
 | RUSH・設定・SECOND WIND・専用レリック | ✅ 確認済み | `tests/test_rush.gd` 65 項目。10 万回のシミュレーション（`docs/reports/RUSH_SIM_REPORT.md`） |
 | ボーナスの内部抽選・滑り制御・目押し判定・告知 | ✅ 確認済み | `tests/test_lottery.gd` 56 項目、設定別 100 万回（`docs/reports/LOTTERY_REPORT.md`、最大 \|z\| 2.41） |
-| リール構築 | ✅ 確認済み | `tests/test_reelbuild.gd` 45 項目。画面は下のリールカスタマイズ |
+| リール構築 | ✅ 確認済み | `tests/test_reelbuild.gd` 46 項目。画面は下のリールカスタマイズ |
 | リールカスタマイズ（隣接シナジー・おすすめ配置・比較・試し打ち・画面） | ✅ 確認済み（クラウド） | `tests/test_synergy.gd` 171 項目、`tests/reel_edit_check.tscn`（3 解像度）。音・実機の手触り・Compatibility は未確認 |
 | 予告の期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉 | ✅ 確認済み（ロジックのみ） | `tests/test_fate.gd` 52 項目、`docs/reports/OMEN_REPORT.md`。画面での見せ方は未接続 |
 | 1 ターン 3 スピン制と RUSH の結合 | ✅ 確認済み（ロジック） | `tests/test_rush.gd`・`tests/play_check.tscn`（Compatibility）。**RUSH を画面で遊んだ確認はまだ**（HUD・演出が未接続） |
@@ -486,7 +486,7 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
 - ロジック: 隣接シナジー 9 種、おすすめ・集中・均等の候補と理由、変更前後の比較、成立率の試算（本番と同じ規則で全押し位置を数える）、本番から切り離した試し打ち。
 - 画面: `ReelEditScreen`。3 本のリールへの直接配置（クリック・ドラッグ・キー・ゲームパッド）、5 色の印、ゴーストと魔力の線、図鑑、試し打ち、成立演出。横長ボタンの一覧と旧試作の `ReelEditor` は廃止。
 - 音 5 つを合成（`tools/audio/synergy_sfx.py`）。
-- 実測: `docs/reports/REEL_LAYOUT_REPORT.md`。雷だけを足す配列が常に最適（主因は同時成立ボーナスと雷の枚数倍率）。調整案は出したが未適用（U-805）。
+- 実測: `docs/reports/REEL_LAYOUT_REPORT.md`。雷だけを足す配列が常に最適（主因は同時成立ボーナスと雷の枚数倍率）。人間の決定で「同じ絵柄は 1 リール 4 枚まで」にし（D-043）、雷だけは 317 → 42 に下がっておすすめ配置（69）を下回った。
 
 ### 検証状況
 

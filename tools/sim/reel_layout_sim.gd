@@ -2,12 +2,12 @@ extends SceneTree
 ## リール配列の比較（docs/REEL_CUSTOMIZATION.md 9 章）。配列の方針ごとに、本番の SlotGame を回して効果を測る。
 ## 使い方: godot --headless --path . -s tools/sim/reel_layout_sim.gd -- [回転数] [出力先.json] [担当番号/分割数] [上書き…]
 ##   上書きの例: off（シナジーなし） cap=80（役の効果の上限） max=1（全シナジーの重複上限）
-##   line=1-2-3-4-6（同時成立ボーナス） same=4（1 リールの同じ絵柄の上限） only=initial,best（配列を絞る）
+##   line=1-2-3-4-6（同時成立ボーナス） same=6（1 リールの同じ絵柄の上限） only=initial,best（配列を絞る）
 ## まとめは python3 tools/sim/reel_layout_report.py（docs/reports/REEL_LAYOUT_REPORT.md）。
 ##
 ## 配列はどれも、初期配列に 9 枚足したもの（1 ランで足せる枚数の目安）。
 ##   random / even / cluster / best は、足す絵柄の並びが同じ（雷 3・剣 2・盾 2・ハート 1・宝石 1）で、置く場所だけが違う。
-##   synergy は足す絵柄も自由に選んで、シナジーをできるだけ多く成立させる。mono_* は 1 種類だけを足す（1 リール 6 枚の上限まで）。
+##   synergy は足す絵柄も自由に選んで、シナジーをできるだけ多く成立させる。mono_* は 1 種類だけを足す（1 リールの上限まで）。
 ## 打ち手: random = 無作為に押す。casual / skilled = その配列でいちばん効果の大きい役を狙う（早めを狙う。誤差 ±1000 / ±500mk）。
 ## 告知が出たら、ボーナス絵柄を順に狙う（run_sim と同じ）。告知のないままフラグを持ち越すと通常の役が揃いにくくなるので、
 ## NOTICE_SPINS 回転続いたら「何かおかしい」と気づいて狙い始めるものとする。
