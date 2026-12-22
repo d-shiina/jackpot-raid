@@ -9,6 +9,8 @@ extends Control
 signal new_run_requested(bring: StringName)
 ## 出発の準備で装備を制作した（永続の所持品が変わった。保存してほしい）。
 signal collection_changed
+## 装備の組み合わせで新しく覚醒した（演出の合図。info = { type, label, texts }）。
+signal awakened(info: Dictionary)
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
 
@@ -332,16 +334,22 @@ func _build_prep() -> void:
 		list.add_child(_card("%s　×%d" % [d.label, n], _item_text(d), "持ち込む", true, _depart.bind(id), true))
 	if not any:
 		list.add_child(_label("　まだありません。ボスの素材で制作できます。", 20, INK_DIM))
-	list.add_child(_label("制作", 22, GOLD_LIGHT))
+	list.add_child(_label("制作（設計図と素材が要る。どちらもボスが落とす）", 22, GOLD_LIGHT))
+	var unknown := 0
 	for id: StringName in cat.ids:
 		var e: EquipmentData = cat.get_item(id)
 		if e.recipe.is_empty():
+			continue
+		if not col.blueprints.has(id):
+			unknown += 1
 			continue
 		var need := ""
 		for m in e.recipe:
 			need += "%s %d / %d　" % [names.get(m, String(m)), int(col.materials.get(m, 0)), int(e.recipe[m])]
 		var d: Dictionary = cat.describe(id)
 		list.add_child(_card(String(d.label), "%s\n必要な素材：%s" % [_item_text(d), need], "制作", col.can_craft(e), _craft.bind(id), false))
+	if unknown > 0:
+		list.add_child(_label("　まだ設計図のない装備：%d 種" % unknown, 20, INK_DIM))
 	_footer_button("持ち込まずに出発", _depart.bind(&""))
 
 
@@ -660,6 +668,11 @@ func _build_equipment() -> void:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 	var items: Array = view.get("items", [])
+	var aw: Dictionary = view.get("awakening", {})
+	if aw.get("type", &"none") != &"none":
+		var aw_label := _label("覚醒「%s」　%s" % [aw.get("label", ""), "　".join(PackedStringArray(aw.get("texts", [])))], 22, UiSkin.TURQUOISE)
+		aw_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(aw_label)
 	list.add_child(_label("付けている装備", 22, INK_DIM))
 	var empty_buttons: Array[StringName] = []
 	for sl: Dictionary in view.get("slots", []):
@@ -716,13 +729,29 @@ func _build_equipment() -> void:
 			del.custom_minimum_size.x = 100
 			del.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			(card.get_child(0) as HBoxContainer).add_child(del)
+	if can_upgrade and not items.is_empty():
+		# 鍛冶屋: 装備のシリーズを変える（ラン内だけ）
+		var cost: int = int(view.get("series_change_cost", 0))
+		list.add_child(_label("鍛冶屋：シリーズを変える（%d ゴールド）" % cost, 22, INK_DIM))
+		for it: Dictionary in items:
+			var card := _card(str(it.label), "いまのシリーズ：%s" % (it.set_label if str(it.get("set_label", "")) != "" else "なし"), "", false, func() -> void: pass, false)
+			var row: HBoxContainer = card.get_child(0)
+			row.get_child(row.get_child_count() - 1).queue_free()
+			for sr: Dictionary in view.get("series", []):
+				if sr.id == it.get("set_id", &""):
+					continue
+				var sb := _button(str(sr.label), _change_series.bind(int(it.index), sr.id))
+				sb.disabled = run.gold < cost
+				sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				row.add_child(sb)
+			list.add_child(card)
 	_footer_button("戻る", func() -> void:
 		_viewing_equipment = false
 		refresh())
 
 
 func _item_text(it: Dictionary) -> String:
-	var rar := {&"common": "コモン", &"rare": "レア", &"epic": "エピック", &"legendary": "レジェンダリー"}
+	var rar := {&"common": "コモン", &"uncommon": "アンコモン", &"cursed": "呪い", &"rare": "レア", &"epic": "エピック", &"legendary": "レジェンダリー"}
 	var text := "[%s]" % rar.get(it.get("rarity", &"common"), String(it.get("rarity", "")))
 	if str(it.get("set_label", "")) != "":
 		text += "［%s］" % it.set_label
@@ -745,9 +774,19 @@ func _upgrade_slot(slot: StringName) -> void:
 	_result(run.buy_upgrade(slot), "部位を強化しました。", &"equip_upgrade")
 
 
+func _change_series(index: int, set_id: StringName) -> void:
+	_result(run.change_series(index, set_id), "シリーズを変えました。", &"equip_upgrade")
+
+
 func _result(r: Dictionary, ok_text: String, sound: StringName) -> void:
 	if r.get("ok", false):
 		AudioManager.play(sound)
+		var aw: Dictionary = r.get("awakening", {})
+		if not aw.is_empty():
+			# 新しく覚醒した
+			AudioManager.play(&"announce_strong")
+			ok_text += "　筐体が覚醒した：「%s」" % aw.get("label", "")
+			awakened.emit(aw)
 		_say(ok_text, true)
 	else:
 		_say(str(r.get("error", "できません")), false)

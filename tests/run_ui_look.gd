@@ -71,6 +71,8 @@ func _run(main: Node) -> void:
 	# 出発の準備（制作と持ち込み）
 	run.collection.add_material(&"thunder_core", 3)
 	run.collection.add_material(&"blood_crystal", 1)
+	run.collection.blueprints.append(&"thunder_button")
+	run.collection.blueprints.append(&"blood_lever")
 	ov._viewing_equipment = false
 	ov._start_new()
 	await _shot("prep")
