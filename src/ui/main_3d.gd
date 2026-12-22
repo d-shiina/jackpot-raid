@@ -168,6 +168,7 @@ func _ready() -> void:
 		layer.add_child(run_overlay)
 		run_overlay.new_run_requested.connect(_new_run)
 		run_overlay.continue_requested.connect(_load_run)
+		run_overlay.collection_changed.connect(_save_collection)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
@@ -545,7 +546,7 @@ func _finish_run_battle(won: bool) -> void:
 
 
 ## 新しいランを最初から。
-func _new_run() -> void:
+func _new_run(bring: StringName = &"") -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
 	_in_battle = false
@@ -555,9 +556,10 @@ func _new_run() -> void:
 		_run_seq = null
 	_restart()
 	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
-	run.start(0, game)
-	# 持ち込みの画面はまだ無いので、毎回「持ち込みなし」の見返り（装備の 3 択）から始める
-	run.offer_starting_equipment()
+	run.start(0, game, bring)
+	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
+	if bring == &"":
+		run.offer_starting_equipment()
 
 
 ## リール構成が変わった（改造の確定・ラン開始）。リールの石板を作り直し、強化・エンチャントの光を付け直す。

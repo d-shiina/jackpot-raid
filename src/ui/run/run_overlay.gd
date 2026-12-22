@@ -6,7 +6,9 @@ extends Control
 ## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」。
 
 ## ランが終わったあと、新しいランを始めたい。
-signal new_run_requested
+signal new_run_requested(bring: StringName)
+## 出発の準備で装備を制作した（永続の所持品が変わった。保存してほしい）。
+signal collection_changed
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
 
@@ -45,6 +47,9 @@ var _can_continue := false
 var _viewing_reels := false
 ## 「装備」を開いているか（マップ・ショップから）。
 var _viewing_equipment := false
+## 出発の準備（制作と持ち込み）を開いている。
+var _prep := false
+var _catalog: EquipmentCatalog
 
 
 func _ready() -> void:
@@ -124,6 +129,10 @@ func refresh() -> void:
 	_rule.visible = not _title_shown
 	if _title_shown:
 		_build_title()
+		return
+	if _prep:
+		_title.text = "出発の準備"
+		_build_prep()
 		return
 	_stats.text = "第 %d 幕　　HP %d / %d　　ゴールド %d" % [run.act, run.hp, run.max_hp, run.gold]
 	_refresh_relics()
@@ -223,7 +232,7 @@ func _build_title() -> void:
 			_title_shown = false
 			_footer.alignment = BoxContainer.ALIGNMENT_END
 			AudioManager.play(&"ui_select")
-			new_run_requested.emit())
+			_start_new())
 		_footer.add_child(fresh)
 	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
 		_title_shown = false
@@ -231,8 +240,109 @@ func _build_title() -> void:
 		AudioManager.play(&"ui_select")
 		if _can_continue:
 			continue_requested.emit()
+		elif _has_prep():
+			_start_new()
 		else:
 			refresh())
+
+
+# ---- 出発の準備（制作と持ち込み） ----
+
+func _catalog_or_load() -> EquipmentCatalog:
+	if _catalog == null:
+		_catalog = EquipmentCatalog.load_default()
+	return _catalog
+
+
+## 制作した装備か素材を持っているときだけ、準備の画面を出す。
+func _has_prep() -> bool:
+	if run == null or run.collection == null:
+		return false
+	for k in run.collection.owned:
+		if int(run.collection.owned[k]) > 0:
+			return true
+	for k in run.collection.materials:
+		if int(run.collection.materials[k]) > 0:
+			return true
+	return false
+
+
+func _start_new() -> void:
+	_title_shown = false
+	_footer.alignment = BoxContainer.ALIGNMENT_END
+	if _has_prep():
+		_prep = true
+		_message.text = ""
+		refresh()
+	else:
+		new_run_requested.emit(&"")
+
+
+func _depart(bring: StringName) -> void:
+	_prep = false
+	_message.text = ""
+	AudioManager.play(&"ui_select")
+	new_run_requested.emit(bring)
+
+
+func _craft(id: StringName) -> void:
+	var r: Dictionary = run.collection.craft(_catalog_or_load().get_item(id))
+	if r.get("ok", false):
+		AudioManager.play(&"equip_upgrade")
+		_say("制作しました。持ち込めます。", true)
+		collection_changed.emit()
+	else:
+		_say(String(r.get("error", "制作できません")), false)
+	refresh()
+
+
+func _build_prep() -> void:
+	var col: Collection = run.collection
+	var cat := _catalog_or_load()
+	var names: Dictionary = run.equipment_rules.material_names
+	_stats.text = "踏破 %d / 挑戦 %d" % [col.clears, col.runs]
+	_clear(_relics)
+	_relics.visible = true
+	for m in col.materials:
+		if int(col.materials[m]) <= 0:
+			continue
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", UiSkin.card(true, 9))
+		chip.add_child(_label("%s ×%d" % [names.get(m, String(m)), int(col.materials[m])], 20, GOLD_LIGHT))
+		_relics.add_child(chip)
+	var intro := _label("制作した装備を 1 つだけ持ち込めます。持ち込まないなら、レア以上の装備を 3 つから 1 つ選んで始められます。", 22, INK_DIM)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(intro)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	list.add_child(_label("持っている装備", 22, GOLD_LIGHT))
+	var any := false
+	for id: StringName in cat.ids:
+		var n: int = int(col.owned.get(id, 0))
+		if n <= 0:
+			continue
+		any = true
+		var d: Dictionary = cat.describe(id)
+		list.add_child(_card("%s　×%d" % [d.label, n], _item_text(d), "持ち込む", true, _depart.bind(id), true))
+	if not any:
+		list.add_child(_label("　まだありません。ボスの素材で制作できます。", 20, INK_DIM))
+	list.add_child(_label("制作", 22, GOLD_LIGHT))
+	for id: StringName in cat.ids:
+		var e: EquipmentData = cat.get_item(id)
+		if e.recipe.is_empty():
+			continue
+		var need := ""
+		for m in e.recipe:
+			need += "%s %d / %d　" % [names.get(m, String(m)), int(col.materials.get(m, 0)), int(e.recipe[m])]
+		var d: Dictionary = cat.describe(id)
+		list.add_child(_card(String(d.label), "%s\n必要な素材：%s" % [_item_text(d), need], "制作", col.can_craft(e), _craft.bind(id), false))
+	_footer_button("持ち込まずに出発", _depart.bind(&""))
 
 
 # ---- マップ ----
@@ -438,7 +548,7 @@ func _build_end(won: bool) -> void:
 	_body.add_child(record)
 	_footer_button("新しいランを始める", func() -> void:
 		_message.text = ""
-		new_run_requested.emit())
+		_start_new())
 
 
 # ---- リール改造の対象選び ----
