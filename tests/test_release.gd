@@ -16,9 +16,15 @@ func _initialize() -> void:
 	_test_no_regain()
 	_test_battle_reset()
 	_test_results_unchanged()
-	_test_bases()
+	_test_symmetric()
+	_test_slip_independent()
+	_test_all_perfect_matches()
+	_test_free_window()
+	_test_window_data()
+	_test_frame_rate()
+	_test_retarget()
+	_test_mark_keeps_results()
 	_test_feedback()
-	_test_circle()
 	_test_independent()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -32,7 +38,9 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _rules() -> FateReleaseRules:
-	return (load("res://data/fate_release.tres") as FateReleaseRules).duplicate()
+	var rr: FateReleaseRules = (load("res://data/fate_release.tres") as FateReleaseRules).duplicate()
+	rr.gauge_max = 10   # 計算の確認用に固定する（データを調整してもテストが変わらないように）
+	return rr
 
 
 func _game(seed_value: int = 1) -> SlotGame:
@@ -41,8 +49,8 @@ func _game(seed_value: int = 1) -> SlotGame:
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
 	g.gauge.rules = _rules()
-	g.gauge.rules.perfect_basis = &"grade"
 	g.gauge.rules.profile = &"three_spins"
+	g.aim_target = &"sword"
 	_heal(g)
 	return g
 
@@ -53,8 +61,8 @@ func _heal(g: SlotGame) -> void:
 	g.battle.enemy_hp = 1000000
 
 
-## 1 回転。early_mk: コマの中心の何 mk 手前で押すか。滑りは slip に固定する（-1 なら本番のリール制御）。
-func _spin(g: SlotGame, t: Array, early_mk: int, slip: int = 0, manual: Array = [true, true, true]) -> Dictionary:
+## 1 回転。early_mk: symbol（&"" ならどのコマでも）の中心の何 mk 手前で押すか（負なら通過後）。滑りは slip に固定する（-1 なら本番のリール制御）。
+func _spin(g: SlotGame, t: Array, early_mk: int, slip: int = 0, manual: Array = [true, true, true], symbol: StringName = &"sword") -> Dictionary:
 	var got := [{}]
 	var cb := func(res: Dictionary) -> void: got[0] = res
 	g.turn_resolved.connect(cb)
@@ -65,8 +73,7 @@ func _spin(g: SlotGame, t: Array, early_mk: int, slip: int = 0, manual: Array = 
 	t[0] += 1500000
 	for r in 3:
 		var model := g.machine.reels[r]
-		var wait := posmod(-early_mk - model.pos_mk_at(t[0]), 1000)
-		t[0] += wait * 1000000 / model.cruise_speed() + 100
+		t[0] += _wait_mk(g, r, t[0], early_mk, symbol) * 1000000 / model.cruise_speed() + 100
 		g.machine.stop_reel(r, t[0], manual[r])
 		t[0] += 100000
 	t[0] += 2000000
@@ -75,6 +82,19 @@ func _spin(g: SlotGame, t: Array, early_mk: int, slip: int = 0, manual: Array = 
 	g.machine.slip_provider = keep
 	g.turn_resolved.disconnect(cb)
 	return got[0]
+
+
+## symbol の中心の early_mk 手前まで、あと何 mk 回るか。
+func _wait_mk(g: SlotGame, reel: int, t: int, early_mk: int, symbol: StringName) -> int:
+	var pos := g.machine.reels[reel].pos_mk_at(t)
+	if symbol == &"":
+		return posmod(-early_mk - pos, 1000)
+	var strip: ReelStrip = g.machine.config.strips[reel]
+	var wait := strip.length() * 1000
+	for i in strip.length():
+		if strip.symbols[i] == symbol:
+			wait = mini(wait, posmod(i * 1000 - early_mk - pos, strip.length() * 1000))
+	return wait
 
 
 func _test_gauge_math() -> void:
@@ -102,7 +122,7 @@ func _test_manual_only() -> void:
 	_check(res.all_perfect and res.reel_grades == [0, 0, 0] and g.gauge.mana == 1, "3 本とも PERFECT で +1（役の成立は問わない）")
 	_heal(g)
 	res = _spin(g, t, 200, 0, [true, false, true])
-	_check(res.reel_grades == [0, 0, 0] and not res.all_perfect and g.gauge.mana == 1, "自動停止が混ざると魔力は増えない（判定は PERFECT のまま）")
+	_check(res.reel_grades == [0, 0, 0] and res.all_perfect and g.gauge.mana == 1, "自動停止が混ざると魔力は増えない（評価は ALL PERFECT のまま）")
 	_check(g.gauge.streak == 0, "自動停止は連続も切る")
 	_heal(g)
 	res = _spin(g, t, 700)
@@ -251,8 +271,6 @@ func _test_results_unchanged() -> void:
 	for on in [false, true]:
 		var g := _game(77)
 		g.gauge.rules.gauge_max = 10 if on else 1000000
-		g.gauge.rules.perfect_basis = &"target" if on else &"grade"
-		g.aim_target = &"sword" if on else &""
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		var t := [0]
@@ -285,77 +303,217 @@ func _test_results_unchanged() -> void:
 	_check(draws[0] == draws[1] and draws[0].size() == 200, "解放中も内部抽選の結果の列は同じ")
 
 
-func _test_bases() -> void:
-	# press: 滑りを除いて見る
-	var g := _game()
+## 中心の前後で対称。通過した直後でも幅の中なら PERFECT。
+func _test_symmetric() -> void:
+	for c: Array in [[0, 0], [100, 0], [480, 0], [520, 1], [980, 1], [1020, 2], [1480, 2], [1520, 3]]:
+		for side: int in [1, -1]:
+			var g := _game()
+			var seen := []
+			g.reel_aimed.connect(func(a: Dictionary) -> void: seen.append([a.grade, signi(a.error_mk) == side or c[0] == 0]))
+			# 剣が 1 枚だけの配列で測る（隣の剣のほうが近くならないように）
+			g.machine.config = _single_sword(g.machine.config)
+			g.machine.rebuild_reels()
+			_spin(g, [0], c[0] * side)
+			_check(seen == [[c[1], true], [c[1], true], [c[1], true]], "中心から %+d mk → %d（%s）" % [c[0] * side, c[1], seen])
+
+
+func _single_sword(cfg: SlotConfig) -> SlotConfig:
+	var out: SlotConfig = cfg.duplicate()
+	var strips: Array[ReelStrip] = []
+	for i in 3:
+		var st := ReelStrip.new()
+		st.symbols = [&"sword", &"blank", &"blank", &"heart", &"blank", &"shield", &"blank", &"gem", &"blank", &"blank"] as Array[StringName]
+		strips.append(st)
+	out.strips = strips
+	return out
+
+
+## 同じ時刻に押せば、何コマ滑っても評価は同じ。内部成立の引き込みでも変わらない。
+func _test_slip_independent() -> void:
+	for early: int in [400, -400, 700, -700]:
+		var logs := []
+		for slip in 5:
+			var g := _game()
+			var res := _spin(g, [0], early, slip)
+			logs.append(res.reel_grades)
+		_check(logs.count(logs[0]) == 5, "中心から %+d mk: 滑り 0〜4 コマで評価が同じ %s" % [early, logs[0]])
+	var pulled := []
+	var stops := []
+	for bonus: StringName in [&"", &"seven", &"bar"]:
+		var grades := []
+		var at := []
+		for i in 30:
+			var g := _game(4)
+			g.force_bonus = bonus
+			var res := _spin(g, [i * 77777], i * 33, -1, [true, true, true], &"")
+			grades.append(res.reel_grades)
+			at.append(g.machine.result_indices())
+		pulled.append(grades)
+		stops.append(at)
+	_check(pulled[0] == pulled[1] and pulled[0] == pulled[2], "ボーナスが成立していても評価は同じ（成立の手がかりにもならない）")
+	_check(stops[0] != stops[1] and stops[0] != stops[2], "引き込みで停止位置は変わっている（比較が成り立っている）")
+
+
+## 各リールの評価・ALL PERFECT・魔力が食い違わない。
+func _test_all_perfect_matches() -> void:
+	var g := _game(9)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var shown := []
+	g.reel_graded.connect(func(_r: int, _s: int, name: String) -> void: shown.append(name))
 	var t := [0]
-	g.gauge.rules.perfect_basis = &"press"
-	var res := _spin(g, t, 200, 2)
-	_check(res.reel_grades == [3, 3, 3] and res.all_perfect and g.gauge.mana == 1, "press: 2 コマ滑って MISS でも、押した位置が合っていれば貯まる")
-	# target: 狙った絵柄との差だけ。早い側・遅い側の両方
-	for c: Array in [[400, true], [-400, true], [600, false], [-600, false]]:
-		var h := _game()
-		h.gauge.rules.perfect_basis = &"target"
-		h.aim_target = &"sword"
-		_check(_aim_all(h, &"sword", c[0]) == c[1], "target: 剣の中心から %d mk → %s" % c)
-	var n := _game()
-	n.gauge.rules.perfect_basis = &"target"
-	_check(not _aim_all(n, &"sword", 0), "target: 狙いを決めていなければ貯まらない")
+	var same := true
+	var hits := 0
+	for i in 400:
+		_heal(g)
+		g.gauge.reset()
+		g.aim_target = [&"sword", &"seven", &""][i % 3]
+		shown.clear()
+		var res := _spin(g, t, rng.randi_range(-600, 600), -1, [true, true, true], g.aim_target)
+		var three: bool = shown.count("PERFECT") == 3
+		hits += 1 if three else 0
+		same = same and res.all_perfect == three and (res.reel_grades.count(0) == 3) == three
+		same = same and g.gauge.mana == (1 if three and g.aim_target != &"" else 0)
+	_check(same and hits > 50 and hits < 350, "表示が 3 つとも PERFECT のときだけ ALL PERFECT。刻印があれば必ず魔力 +1（%d / 400）" % hits)
 
 
-## 3 リールとも symbol の中心の early_mk 手前（負なら通過後）で押す。ALL PERFECT 扱いになったか。
-func _aim_all(g: SlotGame, symbol: StringName, early_mk: int) -> bool:
+## 狙いなし: いちばん近いコマの中心との距離。幅は別の値。適当に押したときの割合は修正前（27%）と同じくらい。
+func _test_free_window() -> void:
+	var rules: GameRules = load("res://data/game_rules.tres")
+	for c: Array in [[130, 0], [-130, 0], [200, 1], [-200, 1], [350, 2], [-350, 2], [450, 3], [-450, 3]]:
+		var g := _game()
+		g.aim_target = &""
+		var res := _spin(g, [0], c[0], 0, [true, true, true], &"")
+		_check(res.reel_grades == [c[1], c[1], c[1]], "狙いなし: 中心から %+d mk → %d" % c)
+	var g := _game()
+	g.aim_target = &""
+	var count := [0, 0, 0, 0]
+	var effect := 0
+	for i in 1000:
+		var a := g.judge_press(0, i * 21, &"")
+		count[a.grade] += 1
+		effect += rules.aim_effect(a.grade)
+	_check(count[0] > 250 and count[0] < 290, "無作為の PERFECT は約 27%%（%s）" % [count])
+	_check(effect / 1000 >= 118 and effect / 1000 <= 122, "無作為の平均の効果は約 120%%（%d%%）" % (effect / 1000))
+	# 刻印した絵柄がそのリールに無ければ、狙いなしの幅で見る
+	var none := g.judge_press(0, 300, &"no_such_symbol")
+	_check(none.aim_symbol == &"" and none.grade == 2, "リールに無い絵柄は基準にしない")
+
+
+## 幅はデータで変えられる。
+func _test_window_data() -> void:
+	var g := _game()
+	g.rules = g.rules.duplicate()
+	g.rules.aim_window_mk = PackedInt32Array([200, 400, 600])
+	_check(_spin(g, [0], 300).reel_grades == [1, 1, 1], "PERFECT の幅を 200mk にすると、300mk は GREAT")
+	var h := _game()
+	h.aim_target = &""
+	h.rules = h.rules.duplicate()
+	h.rules.aim_window_free_mk = PackedInt32Array([300, 400, 450])
+	_check(_spin(h, [0], 290, 0, [true, true, true], &"").reel_grades == [0, 0, 0], "狙いなしの幅も変えられる")
+
+
+## 同じ操作時刻なら、描画の間隔（30 / 60 / 144fps・不規則）を変えても、評価・停止位置が同じ。
+func _test_frame_rate() -> void:
+	var logs := []
+	for steps: Array in [[33333], [16667], [6944], [1000], [50000, 3000, 21000]]:
+		var g := _game(21)
+		var log := []
+		g.reel_aimed.connect(func(a: Dictionary) -> void: log.append([a.reel, a.error_mk, a.grade, a.slip]))
+		var now := 0
+		var k := 0
+		var t0 := 0
+		for i in 12:
+			_heal(g)
+			g.aim_target = [&"sword", &"seven", &""][i % 3]
+			var ops := [[t0, -1], [t0 + 1312345 + i * 3331, 0], [t0 + 1600001 + i * 7717, 1], [t0 + 1900777 + i * 1291, 2]]
+			while now < t0 + 3500000:
+				now += int(steps[k % steps.size()])
+				k += 1
+				# 入力は、描画のコマの始めにまとめて届く。時刻は押した瞬間のもの
+				while not ops.is_empty() and int(ops[0][0]) <= now:
+					var op: Array = ops.pop_front()
+					if op[1] < 0:
+						g.machine.lever_on(op[0])
+					else:
+						g.machine.stop_reel(op[1], op[0])
+				g.machine.advance(now)
+			t0 += 3600000
+		logs.append(log)
+	_check(logs[0].size() == 36 and logs.count(logs[0]) == logs.size(), "更新の間隔が違っても評価が同じ（%d 回の停止）" % logs[0].size())
+
+
+## 回っているあいだは狙いを変えられる（「狙え！」を見てから刻印を替えられる）。最初の停止で固定。
+func _test_retarget() -> void:
+	var g := _game()
+	var seen := []
+	g.reel_aimed.connect(func(a: Dictionary) -> void: seen.append([a.aim_symbol, a.grade]))
 	g.machine.lever_on(0)
+	g.aim_target = &"seven"
 	var t := 1500000
 	for r in 3:
-		var model := g.machine.reels[r]
-		var strip: ReelStrip = g.machine.config.strips[r]
-		var span := strip.length() * 1000
-		var wait := span
-		for i in strip.length():
-			if strip.symbols[i] == symbol:
-				wait = mini(wait, posmod(i * 1000 - early_mk - model.pos_mk_at(t), span))
-		t += wait * 1000000 / model.cruise_speed() + 100
+		t += _wait_mk(g, r, t, 200, &"seven") * 1000000 / g.machine.reels[r].cruise_speed() + 100
 		g.machine.stop_reel(r, t)
-		t += 50000
-	g.machine.advance(t + 2000000)
-	return g.gauge.mana == 1
+		g.aim_target = &"sword"
+		t += 100000
+	_check(seen == [[&"seven", 0], [&"seven", 0], [&"seven", 0]], "最初の停止までに替えた刻印で、3 リールとも評価する %s" % [seen])
+
+
+## 刻印の有無で変わるのは、評価と通常役の倍率だけ。停止位置・成立・ボーナスの報酬・昇格・ストックは同じ。
+func _test_mark_keeps_results() -> void:
+	var runs := []
+	for mark: StringName in [&"", &"sword", &"seven"]:
+		var g := _game(77)
+		g.gauge.rules.gauge_max = 1000000
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var t := [0]
+		var rows := []
+		for i in 600:
+			_heal(g)
+			g.aim_target = mark
+			if i % 40 == 0:
+				g.force_jackpot = true
+			var res := _spin(g, t, rng.randi_range(0, 999), -1, [true, true, true], &"")
+			rows.append([g.machine.result_indices(), res.wins, res.bonus, res.bonus_grade, _no_damage(res.rush_events), _no_damage([res.rush])])
+		runs.append(rows)
+	var bonuses: int = runs[0].filter(func(r: Array) -> bool: return r[2] != &"").size()
+	_check(runs[0] == runs[1] and runs[0] == runs[2] and bonuses > 0, "刻印の有無で停止位置・役・ボーナス・昇格・ストックが同じ（ボーナス %d 回）" % bonuses)
+
+
+## ダメージの数字を除いた写し（倍率が変われば、RUSH の累計ダメージの表示だけは変わる）。
+func _no_damage(list: Array) -> Array:
+	return list.map(func(e: Dictionary) -> Dictionary:
+		var c := e.duplicate()
+		c.erase("damage")
+		c.erase("total_damage")
+		return c)
 
 
 func _test_feedback() -> void:
-	var rules: GameRules = load("res://data/game_rules.tres")
-	var strip := ReelStrip.new()
-	strip.symbols = [&"sword", &"blank", &"heart", &"blank", &"blank", &"bolt", &"blank", &"blank", &"blank", &"gem"] as Array[StringName]
-	var aim := func(press: int, slip: int, grade: int) -> Dictionary:
-		return {"grade": grade, "grade_name": rules.aim_grade_name(grade), "slip": slip, "press_pos_mk": posmod(press, 10000), "cruise_speed": 28000}
-	var f: Dictionary = AimFeedback.describe(aim.call(1300, 0, 1), strip, &"heart", rules)
-	_check(f.direction == &"early" and f.error_mk == 700 and f.error_usec == 25000, "700mk 手前 = EARLY 25ms")
-	f = AimFeedback.describe(aim.call(2100, 0, 1), strip, &"heart", rules)
-	_check(f.direction == &"late" and f.error_mk == -100, "通り過ぎてから 100mk = LATE（止まるのは次のコマ）")
-	f = AimFeedback.describe(aim.call(1800, 1, 2), strip, &"heart", rules)
-	_check(f.direction == &"" and f.slipped and f.known, "入力は合っていて滑っただけなら、早い・遅いを出さない")
-	f = AimFeedback.describe(aim.call(1800, 0, 0), strip, &"heart", rules)
-	_check(f.direction == &"" and not f.slipped, "PERFECT には向きを出さない")
-	f = AimFeedback.describe(aim.call(1300, 0, 1), strip, &"", rules)
-	_check(not f.known and f.direction == &"", "狙いが分からなければ出さない")
-	f = AimFeedback.describe(aim.call(5000, 0, 1), strip, &"heart", rules)
-	_check(not f.known, "狙った絵柄から遠すぎれば出さない")
-	f = AimFeedback.describe(aim.call(9400, 0, 1), strip, &"sword", rules)
-	_check(f.direction == &"early" and f.error_mk == 600, "配列の継ぎ目をまたいでも正しい")
-	var slow: Dictionary = aim.call(1300, 0, 1)
-	slow.cruise_speed = 14000
-	_check(AimFeedback.describe(slow, strip, &"heart", rules).error_usec == 50000, "減速中は同じ距離でも時間は 2 倍")
-
-
-func _test_circle() -> void:
 	var g := _game()
-	g.gauge.rules.perfect_basis = &"target"
-	var seen := []
-	g.reel_aimed.connect(func(a: Dictionary) -> void: seen.append([a.grade, a.mana_perfect, a.circle_perfect]))
-	var t := [0]
-	_spin(g, t, 200)
-	_check(seen == [[0, false, true], [0, false, true], [0, false, true]] and g.gauge.mana == 0, "刻印なしの PERFECT は魔法陣だけ進み、魔力は増えない")
-	_check((load("res://data/fate_release.tres") as FateReleaseRules).perfect_basis == &"target", "既定は人間が選んだ「刻印した絵柄」")
+	g.machine.config = _single_sword(g.machine.config)
+	g.machine.rebuild_reels()
+	var target := [&"heart"]   # 3 番のコマ
+	var f := func(press: int, speed: int = 28000) -> Dictionary:
+		var a := g.judge_press(0, posmod(press, 10000), target[0])
+		a["cruise_speed"] = speed
+		return AimFeedback.describe(a)
+	var r: Dictionary = f.call(2300)
+	_check(r.direction == &"early" and r.error_mk == 700 and r.error_usec == 25000, "700mk 手前 = EARLY 25ms")
+	r = f.call(3700)
+	_check(r.direction == &"late" and r.error_mk == -700, "通り過ぎてから 700mk = LATE")
+	r = f.call(3100)
+	_check(r.direction == &"" and r.known and r.grade == 0, "通過直後の PERFECT には向きを出さない")
+	r = f.call(6000)
+	_check(not r.known and r.direction == &"", "狙った絵柄から遠すぎれば出さない")
+	target[0] = &"sword"
+	r = f.call(9400)
+	_check(r.direction == &"early" and r.error_mk == 600, "配列の継ぎ目をまたいでも正しい")
+	_check(absi(f.call(9400, 14000).error_usec - r.error_usec * 2) <= 1, "減速中は同じ距離でも時間は 2 倍")
+	target[0] = &""
+	r = f.call(2300)
+	_check(not r.known, "狙いが決まっていなければ出さない")
 
 
 func _test_independent() -> void:

@@ -403,12 +403,8 @@ func _show_aim_note(at: Vector2, fb: Dictionary, detail: bool) -> void:
 	if fb.is_empty() or not fb.known:
 		return
 	var parts := PackedStringArray()
-	if fb.get("mana_hit", false):
-		parts.append("◆")   # 刻印した絵柄に合った（魔力の条件を満たした）
 	if fb.direction != &"":
 		parts.append("EARLY" if fb.direction == &"early" else "LATE")
-	elif fb.slipped:
-		parts.append("すべり %dコマ" % fb.slip)   # 入力は合っていた。リール制御で滑って評価が下がった
 	if detail:
 		parts.append("%dms" % roundi(absi(int(fb.error_usec)) / 1000.0))
 	if parts.is_empty():

@@ -13,7 +13,7 @@ const CONDITIONS := "順押し・内部成立なしの通常回転"
 const HALF := 500
 
 
-## 押し方の想定。aim: 狙う役（&"" なら無作為押し）、error_mk: 誤差（早めを狙う。押す位置は中心の 0〜2×error_mk 手前で一様）。
+## 押し方の想定。aim: 狙う役（刻印もその役に付けている想定。&"" なら刻印なしの無作為押し）、error_mk: 誤差（早めを狙う。押す位置は中心の 0〜2×error_mk 手前で一様）。
 static func profile(aim: StringName = &"", error_mk: int = 0) -> Dictionary:
 	return {"aim": aim, "error_mk": error_mk}
 
@@ -71,18 +71,14 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	var line_bonus := PackedInt32Array([0])
 	for i in cfg.paylines.size():
 		line_bonus.append(cfg.line_bonus(i + 1))
-	# 目押しの効果（%）。[滑り * 2 + 半コマ] → uniq の番号
+	# 目押しの効果（%）。判定の段階 → uniq の番号
 	var effect := PackedInt32Array()
 	var uniq: Array[int] = []
-	var perfect := PackedFloat32Array()
-	for slip in cfg.max_slip + 1:
-		for h in 2:
-			var g := rules.aim_grade(slip * 1000 + h * HALF + HALF / 2)
-			var v := rules.aim_effect(g) + (bm.perfect_effect_add if g == 0 else 0)
-			if not uniq.has(v):
-				uniq.append(v)
-			effect.append(uniq.find(v))
-			perfect.append(1.0 if g == 0 else 0.0)
+	for g in rules.aim_grade_names.size():
+		var v := rules.aim_effect(g) + (bm.perfect_effect_add if g == 0 else 0)
+		if not uniq.has(v):
+			uniq.append(v)
+		effect.append(uniq.find(v))
 	# 3 リールの効果の組 → 平均の種類（grades の番号）
 	var grades: Array[int] = []
 	var grade_of := PackedInt32Array()
@@ -98,7 +94,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 		follows.append([ids.find(f.role), float(f.chance_bp) / 10000.0, int(f.power_percent)])
 	return {"ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
 		"center_wild": judge.has("center_wild"), "copy_left": judge.has("copy_left_to_right"), "role_power": role_power, "role_add": role_add, "line_diag": line_diag, "uniq": uniq, "grades": grades, "grade_of": grade_of, "bonus": bonus, "kind": kind,
-		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "perfect": perfect, "max_slip": cfg.max_slip,
+		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "windows": rules.aim_window_mk, "free_windows": rules.aim_window_free_mk, "max_slip": cfg.max_slip,
 		"assist_slip": rules.assist_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol),
 		"bolt": ids.find(&"bolt"), "heal_to_block": syn.heal_to_block_percent / 100.0}
 
@@ -106,7 +102,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 ## 入力が同じなら結果も同じ。キャッシュの鍵。
 static func key_of(input: Dictionary, profiles: Array) -> int:
 	return hash([input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
-		input.follows, input.heal_to_block, input.line_mult, input.effect, profiles])
+		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, profiles])
 
 
 ## 試算。戻り値:
@@ -138,7 +134,9 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 	var lines := line_mult.size()
 	var aim: int = (input.ids as Array).find(prof.aim) if prof.aim != &"" else -1
 	var w: Array[PackedFloat32Array] = []
+	var mix: Array[PackedFloat32Array] = []
 	for r in 3:
+		mix.append(_grade_mix(reels[r], aim, input))
 		w.append(_weights(reels[r], aim, int(prof.error_mk)))
 	var n0: int = reels[0].size()
 	var n1: int = reels[1].size()
@@ -170,7 +168,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 			var m := t1[reels[0][posmod(i - rows[l * 3], n0)]]
 			if m >= 0 and bonus[m] == 0:
 				live[i] += 1
-	var s0 := _stops(live, PackedInt32Array(), w[0], input)
+	var s0 := _stops(live, PackedInt32Array(), w[0], mix[0], input)
 	perfect += s0.perfect
 	var seen := PackedByteArray()
 	seen.resize(k)
@@ -188,7 +186,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 				var m := t2[l0[l] * k + reels[1][posmod(i - rows[l * 3 + 1], n1)]]
 				if m >= 0 and bonus[m] == 0:
 					live[i] += 1
-		var s1 := _stops(live, PackedInt32Array(), w[1], input)
+		var s1 := _stops(live, PackedInt32Array(), w[1], mix[1], input)
 		perfect += pa * s1.perfect
 		for b in n1:
 			var pb: float = s1.p[b]
@@ -209,7 +207,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 							live[i] += 1
 						else:
 							bad[i] += 1
-			var s2 := _stops(live, bad, w[2], input)
+			var s2 := _stops(live, bad, w[2], mix[2], input)
 			perfect += pa * pb * s2.perfect
 			for c in n2:
 				var pc: float = s2.p[c]
@@ -293,7 +291,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 
 ## 1 リールぶんの滑り制御（ReelControl.choose_slip と同じ。フラグなし）。停止位置ごとの確率 p と、
 ## 目押しの効果の種類ごとに分けた確率 e [停止位置 * 種類の数 + 種類]。
-static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat32Array, input: Dictionary) -> Dictionary:
+static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat32Array, mix: PackedFloat32Array, input: Dictionary) -> Dictionary:
 	var n := live.size()
 	var p := PackedFloat32Array()
 	p.resize(n)
@@ -303,8 +301,6 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 	var perfect := 0.0
 	var max_slip: int = input.max_slip
 	var assist: int = input.assist_slip
-	var effect: PackedInt32Array = input.effect
-	var perf: PackedFloat32Array = input.perfect
 	var has_bad := not bad.is_empty()
 	for base in n:
 		var w0 := w[base * 2]
@@ -330,10 +326,45 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 			best = fall
 		var stop := (base + best) % n
 		p[stop] += w0 + w1
-		e[stop * u + effect[best * 2]] += w0
-		e[stop * u + effect[best * 2 + 1]] += w1
-		perfect += w0 * perf[best * 2] + w1 * perf[best * 2 + 1]
+		var m0 := base * 2 * (u + 1)
+		var m1 := m0 + u + 1
+		for x in u:
+			e[stop * u + x] += w0 * mix[m0 + x] + w1 * mix[m1 + x]
+		perfect += w0 * mix[m0 + u] + w1 * mix[m1 + u]
 	return {"p": p, "e": e, "perfect": perfect}
+
+
+## 押す位置の区間ごとの目押しの評価 [(滑りなしで止まるコマ * 2 + 半コマ) * (u + 1) + 効果の種類]。最後の 1 つは PERFECT の割合。
+## 評価は押した位置だけで決まる（SlotGame.judge_press）。半コマの区間の中では、いちばん近い中心との距離は 500mk 幅で一様になる。
+static func _grade_mix(arr: PackedInt32Array, aim: int, input: Dictionary) -> PackedFloat32Array:
+	var n := arr.size()
+	var u: int = (input.uniq as Array).size()
+	var effect: PackedInt32Array = input.effect
+	var free := aim < 0 or arr.find(aim) < 0
+	var windows: PackedInt32Array = input.free_windows if free else input.windows
+	var out := PackedFloat32Array()
+	out.resize(n * 2 * (u + 1))
+	for base in n:
+		for h in 2:
+			var d := h * HALF + HALF / 2
+			var near := mini(d, 1000 - d)
+			if not free:
+				near = n * 1000
+				for i in n:
+					if arr[i] == aim:
+						var x := posmod((i - base) * 1000 + d, n * 1000)
+						near = mini(near, mini(x, n * 1000 - x))
+			var lo := near - HALF / 2
+			var at := (base * 2 + h) * (u + 1)
+			var from := 0
+			for g in windows.size() + 1:
+				var to: int = windows[g] if g < windows.size() else n * 1000
+				var part := float(maxi(mini(to, lo + HALF) - maxi(from, lo), 0)) / HALF
+				out[at + effect[mini(g, effect.size() - 1)]] += part
+				if g == 0:
+					out[at + u] = part
+				from = maxi(from, to)
+	return out
 
 
 ## 押す位置の重み [滑りなしで止まるコマ * 2 + 半コマ]（合計 1）。半コマ 0 = 中心まで 0〜500mk、1 = 500〜1000mk。

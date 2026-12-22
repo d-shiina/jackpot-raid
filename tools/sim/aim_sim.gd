@@ -77,7 +77,7 @@ func _run(recog: StringName, error: int, pull: bool, aim: StringName, spins: int
 	g.fate_intervention.connect(func(f: Dictionary) -> void: spin.fate = f)
 	g.aim_prompt.connect(func(_i: Dictionary) -> void: spin.prompt = true)
 	var dists := {}
-	g.reel_aimed.connect(func(a: Dictionary) -> void: dists[a.reel] = int(a.distance_mk))
+	g.reel_aimed.connect(func(a: Dictionary) -> void: dists[a.reel] = int(a.stop_distance_mk))
 	var result := [{}]
 	g.turn_resolved.connect(func(res: Dictionary) -> void: result[0] = res)
 	var guess := 0

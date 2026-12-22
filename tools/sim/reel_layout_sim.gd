@@ -251,8 +251,8 @@ func _measure(build: ReelBuild, player: String, spins: int, seed_value: int) -> 
 			g.battle.gem_stacks = 0
 		g.battle.player_hp = g.battle.player_max_hp / 2
 		g.battle.enemy_hp = 1 << 40
+		g.aim_target = target
 		if _release:
-			g.aim_target = target
 			g.release_fate()
 		if not g.machine.lever_on(t):
 			break
