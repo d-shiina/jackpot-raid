@@ -57,7 +57,7 @@
     "burst": {
      "impact": "normal_burst_impact",
      "metal": "normal_burst_metal",
-     "crystal": "normal_burst_crystal",
+     "synth": "normal_burst_synth",
      "reverb": "normal_burst_reverb"
     }
    }
@@ -82,10 +82,10 @@
    "files": {
     "build": {
      "sub": "bar_build_sub",
+     "impact": "bar_build_impact",
      "metal": "bar_build_metal",
      "beam": "bar_build_beam",
      "rise": "bar_build_rise",
-     "crystal": "bar_build_crystal",
      "synth": "bar_build_synth",
      "reverb": "bar_build_reverb"
     },
@@ -96,7 +96,7 @@
      "sub": "bar_burst_sub",
      "impact": "bar_burst_impact",
      "metal": "bar_burst_metal",
-     "rise": "bar_burst_rise",
+     "beam": "bar_burst_beam",
      "synth": "bar_burst_synth",
      "choir": "bar_burst_choir",
      "reverb": "bar_burst_reverb"
@@ -132,10 +132,10 @@
    "files": {
     "build": {
      "sub": "seven_build_sub",
+     "impact": "seven_build_impact",
      "metal": "seven_build_metal",
      "beam": "seven_build_beam",
      "rise": "seven_build_rise",
-     "crystal": "seven_build_crystal",
      "synth": "seven_build_synth",
      "reverb": "seven_build_reverb"
     },
@@ -148,8 +148,8 @@
      "metal": "seven_burst_metal",
      "beam": "seven_burst_beam",
      "rise": "seven_burst_rise",
-     "crystal": "seven_burst_crystal",
      "synth": "seven_burst_synth",
+     "choir": "seven_burst_choir",
      "reverb": "seven_burst_reverb"
     },
     "fest": {
@@ -187,12 +187,11 @@
    "files": {
     "build": {
      "sub": "rainbow_build_sub",
+     "impact": "rainbow_build_impact",
      "metal": "rainbow_build_metal",
      "beam": "rainbow_build_beam",
      "rise": "rainbow_build_rise",
-     "crystal": "rainbow_build_crystal",
      "synth": "rainbow_build_synth",
-     "choir": "rainbow_build_choir",
      "reverb": "rainbow_build_reverb"
     },
     "lock": {
@@ -247,7 +246,6 @@
      "metal": "rush_build_metal",
      "beam": "rush_build_beam",
      "rise": "rush_build_rise",
-     "crystal": "rush_build_crystal",
      "synth": "rush_build_synth",
      "reverb": "rush_build_reverb"
     },
@@ -260,7 +258,6 @@
      "metal": "rush_burst_metal",
      "beam": "rush_burst_beam",
      "rise": "rush_burst_rise",
-     "crystal": "rush_burst_crystal",
      "synth": "rush_burst_synth",
      "choir": "rush_burst_choir",
      "reverb": "rush_burst_reverb"
@@ -298,10 +295,10 @@
    "files": {
     "build": {
      "sub": "upper_build_sub",
+     "impact": "upper_build_impact",
      "metal": "upper_build_metal",
      "beam": "upper_build_beam",
      "rise": "upper_build_rise",
-     "crystal": "upper_build_crystal",
      "synth": "upper_build_synth",
      "reverb": "upper_build_reverb"
     },
@@ -358,7 +355,6 @@
      "metal": "top_build_metal",
      "beam": "top_build_beam",
      "rise": "top_build_rise",
-     "crystal": "top_build_crystal",
      "synth": "top_build_synth",
      "choir": "top_build_choir",
      "reverb": "top_build_reverb"

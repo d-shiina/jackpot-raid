@@ -441,6 +441,13 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
   `test_logic`・`test_rush`・`test_run`・`test_lottery`・`test_reelbuild`・`test_fate`、`sound_check`、`rush_check`（赤 7 → 突入 → 終了）、`play_check` を再実行。
 - 未確認: **音を耳で聴いた良し悪し**（開発環境に音声出力がない）、実機 GPU での速さと滑らかさ、実際のスピーカーでの映像と音のずれ、Compatibility での見た目。
 
+### 祝福演出の音の作り直し（2026-12-22 夕方、人間の感想「まだ上品すぎる」）
+
+- 7 段階すべての音を攻撃的な方向へ作り直した（`docs/CELEBRATION.md`「音の方向」）。映像・時刻表・ゲーム側のコードは変えていない。
+- 確認済み（クラウド）: `celebration_check` すべて通過、`sound_check`、録画で無音 200ms・閃光と衝撃のずれ 1 フレーム以内（30fps）・最大 0.89（音割れなし）。
+  解放後 3 秒の聴感補正つき音量は、以前より上がった（段階ごとの値は `docs/reports/CELEBRATION_AUDIO_REPORT.md` の音圧を参照）。
+- 未確認: 耳で聴いた良し悪し（人間の試聴待ち）、スピーカーやイヤホンでの耳への刺さり具合。
+
 ## UI の全面リファクタリング（2026-12-22 午後、人間の指示。第 1 段 = 野営地）
 
 - 指示の全文と部品の一覧は `docs/UI_DESIGN.md`。「まず野営地の 1 画面を完成させ、デザイン確認後にほかの画面へ展開」。
