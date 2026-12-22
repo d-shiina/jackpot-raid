@@ -3,6 +3,7 @@ extends SceneTree
 ## 使い方: godot --headless --path . -s tools/sim/reel_layout_sim.gd -- [回転数] [出力先.json] [担当番号/分割数] [上書き…]
 ##   上書きの例: off（シナジーなし） cap=80（役の効果の上限） max=1（全シナジーの重複上限）
 ##   line=1-2-3-4-6（同時成立ボーナス） same=6（1 リールの同じ絵柄の上限） only=initial,best（配列を絞る）
+##   release（狙う役をマーキングし、魔力がたまりしだい運命解放する。無ければ解放は使わない）
 ## まとめは python3 tools/sim/reel_layout_report.py（docs/reports/REEL_LAYOUT_REPORT.md）。
 ##
 ## 配列はどれも、初期配列に 9 枚足したもの（1 ランで足せる枚数の目安）。
@@ -21,6 +22,7 @@ const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 var _rng := RandomNumberGenerator.new()
 var _same_cap := 0
+var _release := false
 ## 上書きした設定を、読み直しで失わないように持っておく。
 var _cfg: SlotConfig = load("res://data/slot_config.tres")
 var _svc := HitRateService.new()
@@ -43,6 +45,7 @@ func _initialize() -> void:
 					s.max_stacks = int(kv[1])
 			"line":
 				_cfg.multi_line_bonus = PackedInt32Array(Array(kv[1].split("-")).map(func(x: String) -> int: return int(x)))
+			"release": _release = true
 			"same": _same_cap = int(kv[1])
 			"only": only = kv[1].split(",")
 	var jobs := []
@@ -188,7 +191,7 @@ func _measure(build: ReelBuild, player: String, spins: int, seed_value: int) -> 
 	var target := _best_target(g, error) if error > 0 else &""
 	_rng.seed = seed_value
 	var st := {"spins": 0, "normal_spins": 0, "damage": 0, "normal_damage": 0, "max": 0, "max_normal": 0, "block": 0, "heal": 0, "hit": 0, "perfect": 0, "bonus": 0,
-		"flags": 0, "rush_enter": 0, "rush_spins": 0, "chain": 0, "counter": 0, "taken": 0, "synergy_damage": 0}
+		"flags": 0, "rush_enter": 0, "rush_spins": 0, "chain": 0, "counter": 0, "taken": 0, "synergy_damage": 0, "released_spins": 0, "released_damage": 0, "max_released": 0}
 	g.bonus_drawn.connect(func(_f: StringName, is_new: bool) -> void:
 		if is_new:
 			st.flags += 1)
@@ -220,6 +223,10 @@ func _measure(build: ReelBuild, player: String, spins: int, seed_value: int) -> 
 			st.max_normal = maxi(st.max_normal, d)
 		else:
 			st.rush_spins += 1
+		if r.released:
+			st.released_spins += 1
+			st.released_damage += d
+			st.max_released = maxi(st.max_released, d)
 		if not (r.wins as Array).is_empty():
 			st.hit += 1
 		if r.bonus != &"":
@@ -244,6 +251,9 @@ func _measure(build: ReelBuild, player: String, spins: int, seed_value: int) -> 
 			g.battle.gem_stacks = 0
 		g.battle.player_hp = g.battle.player_max_hp / 2
 		g.battle.enemy_hp = 1 << 40
+		if _release:
+			g.aim_target = target
+			g.release_fate()
 		if not g.machine.lever_on(t):
 			break
 		t += 800000

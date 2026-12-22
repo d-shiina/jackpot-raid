@@ -363,6 +363,7 @@ func _test_same_symbol_cap() -> void:
 	_check(r.max_same_symbol == 4, "同じ絵柄は 1 リール 4 枚まで（人間の決定、U-805）")
 	var g := _game()
 	g.build_rules = r
+	g.battle.outcome = Battle.Outcome.WIN   # 戦闘中は改造を始められない
 	# 上限を下げる前のセーブ: 左リールに剣が 6 枚
 	for i in 2:
 		(g.build.reels[0] as Array).insert(0, g.build.new_cell(&"sword"))
