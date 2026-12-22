@@ -162,7 +162,9 @@ func _ready() -> void:
 	presenter.element_source = func() -> StringName: return equip_vfx.element
 	hud.slot_only_changed.connect(func(on: bool) -> void:
 		gauge_hud.visible = on
-		_hint.visible = on)
+		_hint.visible = on
+		if rush_fx:
+			rush_fx.set_panel_shown(on))
 	# 演出用の時間制御（敵・背景・粒を個別に遅くする。リールと入力には触れない）
 	time_director = TimeDirector.new()
 	add_child(time_director)

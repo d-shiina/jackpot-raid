@@ -6,10 +6,11 @@
 
 ## 現在地
 
-- **戦闘は 1 ターン 3 スピン制（D-031）。** `SlotGame.Phase` で進行を管理し、表示側が `finish_player_presentation()` / `finish_enemy_turn()` で「見せ終わった」を知らせて進む。
+- **戦闘は 1 ターン 3 スピンを貯め、全画面の 3D 戦闘でまとめて反映する（D-047、`docs/BATTLE_PHASE.md`）。** `SlotGame.Phase` で進行を管理し、表示側が `finish_player_presentation()` / `finish_player_battle()` / `finish_enemy_turn()` で「見せ終わった」を知らせて進む。
+  結果は `TurnActionBuffer`（`src/core/battle_turn/`）、見せ方は `BattlePresenter`（`src/ui/battle/`）と `BattleCameraDirector`（`src/view3d/battle/`）、構図・時間・光は `data/battle_stage.tres`、組み合わせは `data/turn_rules.tres`。
 - **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
-- 見た目は「明るい屋外の遺跡」（D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
+- 戦闘と筐体の背景は「暗い遺跡の屋内」（D-047。以前は明るい屋外、D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
   **筐体・ボタン・レバーは人間が Tripo Studio で生成したモデル**（石の祠。`assets/models/slot_cabinet_shrine.glb`、`Cabinet3D.style = &"shrine"`、D-027）。
   本体は 1 メッシュのままで部品分けは未着手。以前の筐体（`tripo`・`stone`・`sky`）も残してある。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
@@ -56,6 +57,10 @@ $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・A
 $GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングのテスト（必須・約 10 秒。有無で結果が変わらないことの比較を含む）
+$GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 ターンの決まりごとのテスト（必須・数秒）
+$GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・やり直し・勝敗・RUSH の撃破の確認（約 40 秒）
+$GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
+$GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
 python3 tools/sim/run_report.py docs/reports/RUN_SIM_REPORT.md /tmp/run_*.json         # → クリア率・敵ごとの勝率
@@ -164,6 +169,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
+| `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |

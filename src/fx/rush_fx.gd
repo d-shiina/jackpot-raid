@@ -104,6 +104,11 @@ func take_entry() -> int:
 	return rank
 
 
+## 全画面の 3D 戦闘の間は、RUSH の札を隠す。
+func set_panel_shown(on: bool) -> void:
+	_panel.modulate.a = 1.0 if on else 0.0
+
+
 ## 祝福演出の間は、HUD の更新とほかの出来事を止めておく（解放の前に結果を見せないため）。
 func hold(on: bool) -> void:
 	_held = on
@@ -335,9 +340,13 @@ func _build_panel() -> void:
 	sb.shadow_color = Color(0, 0, 0, 0.45)
 	sb.shadow_size = 10
 	_panel.add_theme_stylebox_override("panel", sb)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	_panel.position = Vector2(28, -230)
-	_panel.custom_minimum_size = Vector2(330, 0)
+	# 右の石板（まとめ）の上。左の「このターンの役」は RUSH 中も隠さない
+	_panel.custom_minimum_size = Vector2(310, 0)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_panel.offset_left = -338.0
+	_panel.offset_right = -28.0
+	_panel.offset_top = -300.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	_layer.add_child(_panel)

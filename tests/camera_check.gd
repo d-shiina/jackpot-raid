@@ -121,8 +121,14 @@ func _run_fate(main: Node, cam: BattleCameraController) -> void:
 	await _shot("fate_intervention")
 	var slowed: bool = main.time_director.get_scale(TimeDirector.WORLD) < 0.1 and main.stage.boss.time_scale < 0.1
 	fate.resolve_intervention(true)
-	await _wait(1.5)
-	var restored: bool = is_equal_approx(main.time_director.get_scale(TimeDirector.WORLD), 1.0) and is_equal_approx(main.stage.boss.time_scale, 1.0) and main.stage.backdrop.tint == Color.WHITE and is_equal_approx(Engine.time_scale, 1.0)
+	# 描画の遅い環境では Tween が実時間より遅れるので、秒ではなくコマ数で待つ（60 fps なら 0.5 秒ぶん）
+	var restored := false
+	var frames := 0
+	while not restored and frames < 30:
+		await get_tree().process_frame
+		frames += 1
+		restored = is_equal_approx(main.time_director.get_scale(TimeDirector.WORLD), 1.0) and is_equal_approx(main.stage.boss.time_scale, 1.0) and main.stage.backdrop.tint == Color.WHITE and is_equal_approx(Engine.time_scale, 1.0)
+	print("     決着から %d コマで復帰を確認" % frames)
 	print("%s 運命干渉中は世界の時間が遅くなる" % ("ok  " if slowed else "FAIL"))
 	print("%s 決着のあと、時間・色が元へ戻る" % ("ok  " if restored else "FAIL"))
 	fate.play_divine()
