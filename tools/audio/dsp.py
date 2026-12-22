@@ -1,4 +1,4 @@
-"""JACKPOT RAID 効果音合成の部品（NumPy / SciPy）。
+"""Slot the Spire 効果音合成の部品（NumPy / SciPy）。
 
 すべて 48kHz・float64 で計算する。モノラルは shape (n,)、ステレオは shape (n, 2)。
 既存作品の音源は一切使わない。ここにある関数だけで音を組み立てる。
