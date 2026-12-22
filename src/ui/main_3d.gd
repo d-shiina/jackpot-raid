@@ -30,7 +30,8 @@ var win_fx: WinFx
 var barrier: BarrierOverlay
 var equip_vfx: EquipVfx
 var attack_fx: AttackFx3D
-var reel_editor: ReelEditor
+## 1 戦だけのモードとデバッグ（F1 → E）のリール編集。ラン中の改造は RunOverlay が持つ。
+var reel_editor: ReelEditScreen
 var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
@@ -157,10 +158,9 @@ func _ready() -> void:
 	fate = FateFx.new()
 	add_child(fate)
 	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
-	reel_editor = ReelEditor.new()
+	reel_editor = ReelEditScreen.new()
 	layer.add_child(reel_editor)
-	reel_editor.confirmed.connect(_on_reels_edited)
-	reel_editor.cancelled.connect(func() -> void: stage.cabinet.input_enabled = true)
+	reel_editor.closed.connect(func(_r: StringName) -> void: stage.cabinet.input_enabled = true)
 	game.reel_build_changed.connect(_on_reel_build_changed)
 	PauseMenu.load_settings()
 	var top := CanvasLayer.new()
@@ -179,6 +179,7 @@ func _ready() -> void:
 		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　T：ターンを終える　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
+		run_overlay.marking = marking
 		layer.add_child(run_overlay)
 		run_overlay.new_run_requested.connect(_new_run)
 		run_overlay.continue_requested.connect(_load_run)
@@ -336,27 +337,15 @@ func _debug_key(code: Key) -> void:
 		demo_reel_upgrade()
 
 
-## リール編集画面を開く（試作。いまはデバッグからだけ。戦闘中の回転中は開けない）。
+## リール編集画面を自由編集で開く（デバッグ用。回転中は開けない）。
 func open_reel_editor() -> bool:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE or reel_editor.visible:
 		return false
 	stage.cabinet.input_enabled = false
-	reel_editor.open(stage.cabinet.config.strips, stage.cabinet.symbol_set)
+	if not reel_editor.open(game, {"op": &"free", "source": &"debug"}, null, marking):
+		stage.cabinet.input_enabled = true
+		return false
 	return true
-
-
-## 編集の確定。改造処理（制限の判定・費用）の入口がロジック側に出来るまでの仮のつなぎで、
-## 入れ替えた配列をそのまま書き込み、表示を作り直す。コマ数は変わらない。
-func _on_reels_edited(strips: Array) -> void:
-	var cab := stage.cabinet
-	for r in mini(strips.size(), cab.config.strips.size()):
-		var symbols: Array[StringName] = []
-		symbols.assign(strips[r])
-		cab.config.strips[r].symbols = symbols
-		cab.reel_views[r].rebuild_strip()
-		cab.reel_views[r].clear_highlights()
-	_sync_marking()
-	cab.input_enabled = true
 
 
 ## 確認用: いまの強化値と系統の色を、リールの石板へ 1 つおきに掛ける（絵柄ごとの強化データは未実装のため）。

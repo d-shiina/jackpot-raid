@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## 使い方: scan() で全候補（すぐ終わる）→ simulate() を結果がそろうまで毎フレーム呼ぶ → suggest(mode)。
 
-const REEL_NAMES: Array[String] = ["左リール", "中央リール", "右リール"]
+const REEL_NAMES := ReelBuildEditor.REEL_NAMES
 
 var session: ReelEditSession
 var service: HitRateService
@@ -20,6 +20,7 @@ var base_sim: Array = []
 var ready: bool = false
 var _base_state: Dictionary
 var _base_input: Dictionary
+var _todo: Array[Dictionary] = []
 
 
 func _init(p_session: ReelEditSession, p_service: HitRateService, p_rules: PlacementRules = null) -> void:
@@ -44,15 +45,44 @@ func profiles(role: StringName) -> Array:
 
 
 func scan() -> void:
+	begin_scan()
+	step_scan(1 << 30)
+
+
+## 分けて調べる（画面用。全部で 50ms ほどかかるので、毎フレーム step_scan() を true が返るまで呼ぶ）。
+func begin_scan() -> void:
 	candidates.clear()
 	ready = false
 	base_sim = []
 	var draft := session.draft()
 	_base_state = SynergyDetector.detect(draft.role_strips(), ctx.synergies, ctx.rules.wild_symbol)
 	_base_input = HitRateSim.make_input(draft, ctx)
+	_todo.clear()
 	for r in draft.reel_count():
 		for i in draft.length(r):
-			candidates.append(evaluate({"reel": r, "at": i} if op == &"add" else {"reel": r, "index": i}))
+			_todo.append({"reel": r, "at": i} if op == &"add" else {"reel": r, "index": i})
+
+
+func step_scan(count: int) -> bool:
+	for i in mini(count, _todo.size()):
+		candidates.append(evaluate(_todo.pop_front()))
+	return _todo.is_empty()
+
+
+func scanning() -> bool:
+	return not _todo.is_empty()
+
+
+## いまの下書きのシナジー（SynergyDetector.detect の結果）。
+func base_state() -> Dictionary:
+	return _base_state
+
+
+## 効果の倍率の「前 → 後」（ReelCompare.effect_changes）。
+func changes_of(c: Dictionary) -> Array[Dictionary]:
+	var cat: SynergyCatalog = ctx.synergies
+	return ReelCompare.effect_changes(SynergyModifiers.from_state(_base_state, cat), SynergyModifiers.from_state(c.state, cat), cat,
+		ctx.gear_power, session.game.battle_mods.gold_percent)
 
 
 ## 候補 1 つの、すぐ分かる評価（成立率の試算を除く）。
@@ -97,9 +127,12 @@ func evaluate(target: Dictionary) -> Dictionary:
 
 
 ## 成立率の試算を頼み、そろったら点と理由を付ける。そろっていれば true。
-func simulate(wait: bool = false) -> bool:
+## budget: 1 回の呼び出しで新しく頼む候補の数（頼む準備に 1 件 1ms 近くかかるため）。
+func simulate(wait: bool = false, budget: int = 1 << 30) -> bool:
 	if ready:
 		return true
+	if scanning():
+		return false
 	var roles := {}
 	var done := true
 	for c in candidates:
@@ -110,6 +143,10 @@ func simulate(wait: bool = false) -> bool:
 			roles[c.role] = service.compute(_base_input, prof) if wait else service.request(_base_input, prof)
 		if (c.sim as Array).is_empty():
 			if not c.has("input"):
+				if budget <= 0:
+					done = false
+					continue
+				budget -= 1
 				c["input"] = HitRateSim.make_input(c.build, ctx)
 			c.sim = service.compute(c.input, prof) if wait else service.request(c.input, prof)
 		if (c.sim as Array).is_empty() or (roles[c.role] as Array).is_empty():
@@ -122,6 +159,14 @@ func simulate(wait: bool = false) -> bool:
 			_score(c)
 	ready = true
 	return true
+
+
+## 候補 1 つだけ、その場で試算する。
+func simulate_one(c: Dictionary) -> void:
+	var prof := profiles(c.role)
+	c["base_sim"] = service.compute(_base_input, prof)
+	c.sim = service.compute(HitRateSim.make_input(c.build, ctx), prof)
+	_score(c)
 
 
 func find(reel: int, slot: int) -> Dictionary:

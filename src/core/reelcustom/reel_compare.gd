@@ -23,7 +23,7 @@ static func reel_metrics(roles: Array[StringName], role: StringName, koma_per_se
 				len += 1
 			best = maxi(best, len)
 		run = best
-	return {"total": n, "count": at.size(), "percent_x10": at.size() * 1000 / maxi(n, 1), "max_run": run, "max_gap": gap,
+	return {"total": n, "count": at.size(), "percent_x10": roundi(at.size() * 1000.0 / maxi(n, 1)), "max_run": run, "max_gap": gap,
 		"lap_ms": roundi(n * 1000.0 / koma_per_sec)}
 
 
