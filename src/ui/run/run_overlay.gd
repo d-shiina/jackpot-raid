@@ -36,6 +36,7 @@ var _rule: Control
 var _map: RunMap3D
 var _shop: ShopView3D
 var _diorama: Diorama3D
+var _camp: CampScreen
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
@@ -87,6 +88,13 @@ func _ready() -> void:
 	_diorama = Diorama3D.new()
 	_diorama.visible = false
 	add_child(_diorama)
+	_camp = CampScreen.new()
+	_camp.visible = false
+	_camp.action_chosen.connect(_rest)
+	_camp.leave_requested.connect(func() -> void:
+		_message.text = ""
+		run.leave())
+	add_child(_camp)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
@@ -160,6 +168,10 @@ func refresh() -> void:
 	_map.visible = false
 	_map_hud.visible = false
 	_shop.visible = false
+	var camp_on: bool = screen == RunState.Screen.REST and not _title_shown and not _prep and run.pending_reel_edit().is_empty()
+	if _camp.visible and not camp_on:
+		_camp.hide_camp()
+	_camp.visible = camp_on
 	_panel.visible = true
 	_scene(&"")
 	_rule.visible = not _title_shown
@@ -252,7 +264,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _shop.visible and button == JOY_BUTTON_B:
 		_leave_shop()
 		get_viewport().set_input_as_handled()
-	elif button == JOY_BUTTON_A and press_enter():
+	elif _camp.visible and button == JOY_BUTTON_B:
+		run.leave()
+		get_viewport().set_input_as_handled()
+	elif button == JOY_BUTTON_A and not _camp.visible and press_enter():
 		get_viewport().set_input_as_handled()
 
 
@@ -268,7 +283,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var handled := false
 	if code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)
-	elif code == KEY_ENTER or code == KEY_KP_ENTER:
+	elif (code == KEY_ENTER or code == KEY_KP_ENTER) and not _camp.visible:
 		handled = press_enter()
 	elif _shop.visible and code in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 		_shop.move_selection({KEY_LEFT: -1, KEY_RIGHT: 1}.get(code, 0), {KEY_UP: -1, KEY_DOWN: 1}.get(code, 0))
@@ -644,23 +659,43 @@ func _buy(index: int) -> void:
 # ---- 休憩 ----
 
 func _build_rest() -> void:
-	var opts: Array = run.rest_options()
-	var cards := VBoxContainer.new()
-	cards.add_theme_constant_override("separation", 12)
-	_body.add_child(cards)
-	for i in opts.size():
-		var o: Dictionary = opts[i]
-		cards.add_child(_card("%d　%s" % [i + 1, o.label], str(o.get("description", "")), "これにする", o.get("enabled", true), _rest.bind(o.kind), true))
-	_footer_button("何もせず出る", func() -> void: run.leave())
+	# 野営地の画面を画面いっぱいに出す（石板は使わない）
+	_panel.visible = false
+	_scene(&"")
+	_camp.show_camp(run)
+	# 数字キー用（画面には出さない）
+	for opt: Dictionary in run.rest_options():
+		var b := Button.new()
+		b.visible = false
+		b.disabled = not opt.get("enabled", true)
+		b.pressed.connect(_rest.bind(opt.kind))
+		_body.add_child(b)
+		_hotkeys.append(b)
+	var out := Button.new()
+	out.visible = false
+	out.pressed.connect(func() -> void:
+		_message.text = ""
+		run.leave())
+	_body.add_child(out)
+	_enter_button = out
 
 
 func _rest(kind: StringName) -> void:
+	if input_blocked:
+		return
+	if not map_instant:
+		# 確定の合図（光が枠線を走る）を見せてから進む
+		_camp.flash(kind)
+		AudioManager.play(&"rest_heal" if kind == &"heal" else &"equip_upgrade")
+		input_blocked = true
+		await get_tree().create_timer(0.45).timeout
+		input_blocked = false
+		if run.screen != RunState.Screen.REST:
+			return
 	var r: Dictionary = run.rest(kind)
 	if not r.get("ok", false):
-		_say(str(r.get("error", "選べません")), false)
+		AudioManager.play(&"ui_cancel")
 		refresh()
-	else:
-		AudioManager.play(&"rest_heal" if kind == &"heal" else &"ui_select")
 
 
 # ---- イベント ----

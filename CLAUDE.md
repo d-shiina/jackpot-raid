@@ -16,6 +16,7 @@
 - **ランとして遊べる（2026-12-22）。** タイトル → マップ → 戦闘 → 報酬（レリック・リール改造）→ ショップ・休憩・出来事 → ボス、を 3 幕。
   ロジックは `RunState`（`src/core/run/`、`docs/RUN_SYSTEM.md`）、画面は `RunOverlay`（`src/ui/run/`）、連戦の遷移は `main_3d.gd`。
   マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。枠やボタンは `UiSkin`。
+  **UI は全面リファクタリング中（2026-12-22 午後の指示、`docs/UI_DESIGN.md`）。** 新しい部品は `src/ui/kit/`、最初の 1 画面は野営地（`CampScreen`）。人間のデザイン確認後にほかの画面へ広げる。
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
   敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
@@ -57,6 +58,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先
 $GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>   # ランの通し確認（タイトル〜連戦〜敗北〜新しいラン。要ディスプレイ、約 2 分）
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
+$GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
 python3 tools/art/build_ui_skin.py            # UI の枠・ボタン・刻印の帯を質感から作り直す（assets/art/ui/）。その後 --import
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
@@ -121,6 +123,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
+| `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |
 | `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |

@@ -5,6 +5,7 @@ extends SubViewportContainer
 ## bench = スロット筐体の整備台、gate = 巨大な封印の間。見た目だけで、結果には関わらない。
 
 var theme_name: StringName = &""
+var _centered := false
 
 var _vp: SubViewport
 var _world: Node3D
@@ -64,10 +65,11 @@ func _ready() -> void:
 
 
 ## 情景を切り替える（同じなら何もしない）。
-func show_theme(name: StringName) -> void:
-	if name == theme_name and _set != null:
+func show_theme(name: StringName, centered: bool = false) -> void:
+	if name == theme_name and _set != null and centered == _centered:
 		return
 	theme_name = name
+	_centered = centered
 	if _set != null:
 		_world.remove_child(_set)
 		_set.queue_free()
@@ -78,8 +80,13 @@ func show_theme(name: StringName) -> void:
 	_set = Node3D.new()
 	_world.add_child(_set)
 	# 情景は画面の左寄りに見せる（右側には選択肢の石板が来る）
-	_cam.position = Vector3(2.6, 2.6, 9.0)
-	_cam.look_at(Vector3(2.6, 1.5, 0.0), Vector3.UP)
+	if centered:
+		# 主役を画面中央のやや上に（下には操作が来る）
+		_cam.position = Vector3(-0.6, 2.7, 8.6)
+		_cam.look_at(Vector3(-0.6, -0.55, 1.2), Vector3.UP)
+	else:
+		_cam.position = Vector3(2.6, 2.6, 9.0)
+		_cam.look_at(Vector3(2.6, 1.5, 0.0), Vector3.UP)
 	var dusk: bool = name == &"camp"
 	_sun.light_energy = 0.35 if dusk else 1.0
 	_sun.light_color = Color(0.70, 0.74, 1.0) if dusk else Color(1.0, 0.90, 0.72)
