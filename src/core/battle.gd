@@ -21,6 +21,8 @@ var spin_count: int = 0
 var charge_percent: Dictionary = {}
 ## このターン、ブロックで防いだダメージの何 % を反撃するか（反射の盾など）。ターンの終わりに 0。
 var reflect_percent: int = 0
+## 常に効く反撃（%。シナジー「反撃の構え」など）。reflect_percent に足して使い、ターンの終わりにも消えない。
+var counter_percent: int = 0
 var outcome: Outcome = Outcome.ONGOING
 ## 敵の定義（EnemyData）。null で作ると GameRules の旧形式から作る。
 var enemy: EnemyData
@@ -36,6 +38,8 @@ var spin_penalty: int = 0
 var gem_bonus_add: int = 0
 var skull_self_add: int = 0
 var role_power_bonus: Dictionary = {}
+## 運命解放中の通常役の効果。{} なら無し。{ attack, guard, heal（%）, add（真なら目押し倍率へ増加分を足す。偽なら掛ける） }
+var release_effect: Dictionary = {}
 
 var _intent_index: int = 0
 
@@ -135,7 +139,13 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		# 整数のまま: 基本値 × ライン倍率 × 同時成立ボーナス × 目押し% ÷ 100
 		# 目押しの効果は通常役だけ。ボーナス役の恩恵は RUSH 側（ストック・昇格）で与える。
 		var aim := 100 if rules.is_bonus(sym) else grade_percent
+		var rel := _release_percent(sym)
+		if rel != 100 and release_effect.get("add", false):
+			aim += rel - 100
+			rel = 100
 		var amount := base * mult * line_bonus * aim / 100
+		if rel != 100:
+			amount = amount * rel / 100
 		if role_power_bonus.has(sym):
 			amount = amount * (100 + int(role_power_bonus[sym])) / 100
 		# 特殊絵柄・強化・エンチャントによるラインの威力（mod %）と攻撃回数。蓄電は同じ役の次の成立に足す。
@@ -177,6 +187,20 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 	for sym in used_charge:
 		charge_percent.erase(sym)
 	return events
+
+
+## 運命解放による通常役の効果（%）。ボーナス役と宝石（倍率の段階）には掛けない。
+func _release_percent(sym: StringName) -> int:
+	if release_effect.is_empty() or rules.is_bonus(sym):
+		return 100
+	match sym:
+		&"shield":
+			return int(release_effect.get("guard", 100))
+		&"heart":
+			return int(release_effect.get("heal", 100))
+		&"gem":
+			return 100
+	return int(release_effect.get("attack", 100))
 
 
 ## 特殊絵柄の発動系の効果（コマごと 1 回）を解決する。triggers: [{ "cell": instance_id, "effect": {...}, "symbol": 役, "line_damage": そのコマを含むラインの与ダメージ }]
@@ -242,8 +266,9 @@ func resolve_enemy() -> Array[Dictionary]:
 					var hit := _hit_player(_attack_damage(a.value), false)
 					hit["hit"] = h
 					events.append(hit)
-					if reflect_percent > 0 and int(hit.blocked) > 0:
-						var counter := _hit_enemy(int(hit.blocked) * reflect_percent / 100, &"reflect", -1)
+					var back := reflect_percent + counter_percent
+					if back > 0 and int(hit.blocked) > 0:
+						var counter := _hit_enemy(int(hit.blocked) * back / 100, &"reflect", -1)
 						counter["type"] = &"reflect"
 						events.append(counter)
 					if _check_outcome(events):

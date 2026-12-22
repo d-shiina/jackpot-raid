@@ -6,7 +6,7 @@ extends Resource
 @export var min_cells: int = 15
 @export var max_cells: int = 30
 ## 1 本のリールに置ける同じ役の絵柄（元の絵柄で数える。特殊絵柄も含む）の上限。
-@export var max_same_symbol: int = 6
+@export var max_same_symbol: int = 4
 @export var max_wild: int = 2
 ## ボーナス絵柄（BAR・赤 7・虹 7）を通常の改造で触れるか。
 @export var bonus_editable: bool = false

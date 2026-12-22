@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"counter_stance"
+display_name = "反撃の構え"
+effect_template = "防いだダメージの {counter}% を反撃"
+order = 60
+color = Color(1.0, 0.6, 0.35, 1)
+pattern = Array[StringName]([&"shield", &"sword", &"shield"])
+allow_reverse = true
+max_stacks = 2
+counter_percent = 50

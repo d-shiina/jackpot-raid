@@ -5,6 +5,7 @@ extends RefCounted
 ## 操作の戻り値: { "ok": bool, "error": String }。失敗した操作は下書きを変えない。
 
 const OPS: Array[StringName] = [&"add", &"remove", &"convert", &"duplicate", &"upgrade", &"swap", &"enchant"]
+const REEL_NAMES: Array[String] = ["左リール", "中央リール", "右リール"]
 
 var rules: ReelBuildRules
 var game_rules: GameRules
@@ -14,6 +15,8 @@ var target: ReelBuild
 var draft: ReelBuild
 var source: StringName = &""
 var ops_left: int = -1
+## 蹴飛ばし検査（重い）を、いまの下書きについて済ませてあるか。ReelEditSession が別スレッドで検査したときだけ立てる。
+var kick_checked: bool = false
 ## 行った操作の記録。[{ "op", ... }]
 var history: Array[Dictionary] = []
 
@@ -173,7 +176,7 @@ func problems() -> PackedStringArray:
 			out.append(lim.error)
 	# 絵柄の並び（役の配列）が変わっていなければ（強化・エンチャントだけ）、配列の検査は要らない
 	if out.is_empty() and _roles_changed():
-		out.append_array(ReelValidator.problems(config_of(draft), game_rules, rules.check_kick_on_commit))
+		out.append_array(ReelValidator.problems(config_of(draft), game_rules, rules.check_kick_on_commit and not kick_checked))
 	return out
 
 
@@ -240,6 +243,7 @@ func _check_cell(reel: int, index: int) -> Dictionary:
 
 ## 操作のあと: 上限の検査（違反なら取り消す）、回数を減らし、記録する。
 func _after(reel: int, h: Dictionary) -> Dictionary:
+	kick_checked = false
 	var lim := _limits(reel)
 	history.append(h)
 	if not lim.ok:
@@ -250,18 +254,33 @@ func _after(reel: int, h: Dictionary) -> Dictionary:
 	return _ok()
 
 
+## その絵柄を足せるリールが 1 本でもあるか（どこにも置けない品を報酬や店に出さないため）。
+static func can_add(build: ReelBuild, p_rules: ReelBuildRules, p_game_rules: GameRules, symbol: StringName) -> bool:
+	var role := build.catalog.role_of(symbol)
+	var cap := mini(p_rules.max_same_symbol, p_rules.max_wild) if role == p_game_rules.wild_symbol else p_rules.max_same_symbol
+	for r in build.reel_count():
+		if build.length(r) < p_rules.max_cells and int(build.role_counts(r).get(role, 0)) < cap:
+			return true
+	return false
+
+
+## 絵柄の上限は「増やして超える」ことだけを止める。もともと超えているリール（上限を下げる前のセーブ）でも、減らす・強化するはできる。
 func _limits(reel: int) -> Dictionary:
 	var n := draft.length(reel)
 	if n < rules.min_cells or n > rules.max_cells:
-		return _err("リール %d のコマ数 %d が範囲外（%d〜%d）" % [reel, n, rules.min_cells, rules.max_cells])
+		return _err("%sのコマ数 %d が範囲外（%d〜%d）" % [REEL_NAMES[reel], n, rules.min_cells, rules.max_cells])
 	var counts := draft.role_counts(reel)
+	var was := target.role_counts(reel)
 	for role: StringName in counts:
 		if role == game_rules.blank_symbol or game_rules.is_bonus(role):
 			continue
+		if int(counts[role]) <= int(was.get(role, 0)):
+			continue
 		if role == game_rules.wild_symbol and int(counts[role]) > rules.max_wild:
-			return _err("リール %d のワイルドが上限 %d を超える" % [reel, rules.max_wild])
+			return _err("%sのワイルドが上限の %d 枚を超える" % [REEL_NAMES[reel], rules.max_wild])
 		if int(counts[role]) > rules.max_same_symbol:
-			return _err("リール %d の %s が上限 %d を超える" % [reel, role, rules.max_same_symbol])
+			var def := draft.catalog.get_symbol(role) if draft.catalog != null else null
+			return _err("%sの%sが上限の %d 枚を超える" % [REEL_NAMES[reel], def.display_name if def != null else String(role), rules.max_same_symbol])
 	return _ok()
 
 

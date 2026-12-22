@@ -88,7 +88,8 @@ func lever_on(t: int, lock_usec: int = 0) -> bool:
 
 
 ## 停止操作。受け付けたら true。
-func stop_reel(reel: int, t: int) -> bool:
+## manual: プレイヤー自身の操作か。自動停止・演出による強制停止は false で呼ぶ（魔力ゲージの対象外になる）。
+func stop_reel(reel: int, t: int, manual: bool = true) -> bool:
 	advance(t)
 	if state != State.READY or reel < 0 or reel >= REEL_COUNT:
 		return false
@@ -105,6 +106,7 @@ func stop_reel(reel: int, t: int) -> bool:
 	if info.is_empty():
 		return false
 	info["order"] = _stop_order.size()
+	info["manual"] = manual
 	_stop_order.append(reel)
 	input_log.append([t, &"stop", reel])
 	reel_stop_accepted.emit(reel, info)

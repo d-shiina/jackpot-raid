@@ -110,6 +110,7 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 - `World`（ゲームの音全体。祝福演出のときに音量とローパスで遠ざける）: `BGM`、`Ambient`、`Mechanical`、`Reel`、`Battle`、`Announcement`、`Jackpot`、`Rush`
 - `UI`: World を通らない
 - `Celebration`（祝福演出の音量。リミッターつき）: `CelImpact`、`CelLow`、`CelHigh`、`CelTone`、`CelReverb`（`docs/CELEBRATION.md`）
+- `Sigil`（PERFECT 魔法陣の音。`Celebration` の下。`docs/PERFECT_SIGIL.md`）。素材は `tools/audio/sigil.py` → `assets/audio/sigil/`
 
 `BGM` と `Ambient` には運命干渉用のローパス（ふだんは無効）。
 
@@ -164,3 +165,13 @@ $GODOT --path . res://scenes/sound_test.tscn
 
 まだの音: `reach_double`（ダブルリーチの判定が表示側にない）、`equip_upgrade`・`set_bonus`・`enchant_awaken`・`true_awaken`（装備システム未実装）、
 `reel_stop_3_win`（第三停止の時点で役の成立を表示側が知らない。成立音は結果の演出で鳴る）。
+
+## リールカスタマイズの音（2026-12-22）
+
+`python3 tools/audio/synergy_sfx.py` で合成して `audio/sfx/` へ出す（その後 `--import`）。聴いての確認はまだ。
+
+| 音 ID | 場面 |
+| --- | --- |
+| `reel_set` | 絵柄をリールへ置いた |
+| `synergy_tick_1`〜`synergy_tick_3` | 3 つの絵柄が順に光る |
+| `synergy_on` | シナジー成立（金属音） |

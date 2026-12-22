@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="FateReleaseRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/fate_release_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+gauge_max = 10
+gain_by_streak = PackedInt32Array(1, 2, 3)
+perfect_basis = &"target"
+profile = &"three_spins"
+profiles = {
+&"three_spins": {
+"spins": 3,
+"speed_percent": 70
+},
+&"one_spin": {
+"spins": 1,
+"speed_percent": 50
+}
+}
+attack_percent = 150
+guard_percent = 150
+heal_percent = 150
+combine = &"multiply"

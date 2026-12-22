@@ -11,7 +11,7 @@ extends Node
 ## ・Engine.time_scale の影響を受けない（スローモーション中も入力音は即座に鳴る）。
 
 const BUSES: Array[StringName] = [&"Master", &"World", &"BGM", &"Ambient", &"Mechanical", &"Reel", &"Battle",
-	&"Announcement", &"Jackpot", &"Rush", &"UI", &"Celebration", &"CelImpact", &"CelLow", &"CelHigh", &"CelTone", &"CelReverb"]
+	&"Announcement", &"Jackpot", &"Rush", &"UI", &"Celebration", &"CelImpact", &"CelLow", &"CelHigh", &"CelTone", &"CelReverb", &"Sigil"]
 const DEFAULT_BUS := &"Battle"
 
 ## 合成音源のない（仮音源の）音ID → 再生するバス。合成音源のバスは manifest に書いてある。
@@ -29,6 +29,15 @@ const SOUND_BUS := {
 	&"count": &"UI",
 	&"mark_select": &"UI",      # 絵柄マーキング（tools/audio/marking_sfx.py → audio/sfx/）
 	&"mark_clear": &"UI",
+	&"mana_absorb": &"Battle",   # 魔力ゲージ・運命解放（tools/audio/release_sfx.py → audio/sfx/）
+	&"mana_full": &"Announcement",
+	&"release_start": &"Announcement",
+	&"release_end": &"Battle",
+	&"reel_set": &"UI",         # リールカスタマイズ（tools/audio/synergy_sfx.py → audio/sfx/）
+	&"synergy_tick_1": &"UI",
+	&"synergy_tick_2": &"UI",
+	&"synergy_tick_3": &"UI",
+	&"synergy_on": &"UI",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {
@@ -53,6 +62,7 @@ const DUCK := {
 	&"true_awaken": -12.0,
 	&"boss_defeat": -10.0,
 	&"aim_release": -6.0,
+	&"release_start": -8.0,
 }
 ## 何度も聞く音は、鳴らすたびに音程と音量をごくわずかに揺らす（慣れて聞き流されるのを防ぐ）。
 ## グループ名 → [音程の揺れ（セント）, 音量の揺れ（dB）]。結果には関係しない演出用の乱数を使う。
@@ -92,6 +102,11 @@ var _pool_next := 0
 var _loops: Dictionary = {}       # 音ID → AudioStreamPlayer
 var _bgm: AudioStreamPlayer
 var _bgm_tween: Tween
+## BGM に重ねる追加レイヤー（運命解放）。音量・一時停止・再生位置は常に BGM に合わせる。
+var _bgm_layer: AudioStreamPlayer
+var _bgm_layer_name: StringName = &""
+var _bgm_layer_mix := 0.0
+var _bgm_layer_target := 0.0
 var _bgm_level_db := 0.0          # ダッキング前の BGM プレイヤー音量
 var _bgm_id: StringName = &""
 var _duck_until_ms := 0
@@ -113,13 +128,17 @@ func _ready() -> void:
 	_bgm = AudioStreamPlayer.new()
 	_bgm.bus = &"BGM"
 	add_child(_bgm)
+	_bgm_layer = AudioStreamPlayer.new()
+	_bgm_layer.bus = &"BGM"
+	add_child(_bgm_layer)
 	# よく使う音は先に用意して、最初の操作で引っかからないようにする。
 	for id: StringName in [&"lever_on", &"reel_start", &"reel_spin_3", &"reel_spin_2", &"reel_spin_1",
 			&"reel_stop_1", &"reel_stop_2", &"reel_stop_3", &"reel_stop_3_win", &"stop_button", &"button_empty"]:
 		get_stream(id)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_bgm_layer(delta)
 	if _duck_until_ms > 0 and Time.get_ticks_msec() >= _duck_until_ms:
 		_duck_until_ms = 0
 		_duck_db = 0.0
@@ -381,6 +400,36 @@ func stop_bgm(fade_out: float = 0.5) -> void:
 
 func is_bgm_playing() -> bool:
 	return _bgm.playing
+
+
+## BGM に追加レイヤーを重ねる（&"" で外す）。音源は layer_<name>_<いまの BGM の ID>。
+## 元の曲と同じ長さで作ってあり、曲が変わったらその曲用のレイヤーへ替わる。無い曲では鳴らさない。
+func set_bgm_layer(layer_name: StringName) -> void:
+	if layer_name != &"":
+		_bgm_layer_name = layer_name
+	_bgm_layer_target = 0.0 if layer_name == &"" else 1.0
+
+
+func _update_bgm_layer(delta: float) -> void:
+	_bgm_layer_mix = move_toward(_bgm_layer_mix, _bgm_layer_target, delta / 0.4)
+	if _bgm_layer_mix <= 0.0 or not _bgm.playing:
+		if _bgm_layer.playing:
+			_bgm_layer.stop()
+		return
+	var id := StringName("layer_%s_%s" % [_bgm_layer_name, _bgm_id])
+	if not ResourceLoader.exists("res://audio/bgm/%s.wav" % id):
+		_bgm_layer.stop()
+		return
+	_bgm_layer.stream_paused = _bgm.stream_paused
+	_bgm_layer.volume_db = _bgm.volume_db + linear_to_db(_bgm_layer_mix)
+	var stream := get_stream(id)
+	var pos := _bgm.get_playback_position()
+	var gap := absf(_bgm_layer.get_playback_position() - pos)
+	gap = minf(gap, stream.get_length() - gap)
+	# 曲が変わったか、位置がずれたら合わせ直す
+	if _bgm_layer.stream != stream or not _bgm_layer.playing or gap > 0.08:
+		_bgm_layer.stream = stream
+		_bgm_layer.play(pos)
 
 
 ## BGM の音量を一時的に下げる（確定音や特殊演出の前に呼ぶ）。

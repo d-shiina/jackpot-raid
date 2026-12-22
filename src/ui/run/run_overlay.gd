@@ -41,6 +41,10 @@ var _diorama: Diorama3D
 var _camp: CampScreen
 const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
+## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
+var reel_screen: ReelEditScreen
+## 絵柄マーキング（試し打ちへ写す。main_3d が渡す）。
+var marking: SymbolMarking
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
@@ -99,6 +103,10 @@ func _ready() -> void:
 		_message.text = ""
 		run.leave())
 	add_child(_camp)
+	reel_screen = ReelEditScreen.new()
+	reel_screen.blocked = func() -> bool: return input_blocked
+	reel_screen.closed.connect(_on_reel_screen_closed)
+	add_child(reel_screen)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
@@ -162,6 +170,8 @@ func refresh() -> void:
 	visible = screen != RunState.Screen.BATTLE
 	if not visible:
 		_last_screen = screen
+		if reel_screen.visible:
+			reel_screen.close()
 		return
 	if screen != _last_screen:
 		_open_reward = -1
@@ -195,9 +205,7 @@ func refresh() -> void:
 	_refresh_relics()
 	var edit: Dictionary = run.pending_reel_edit()
 	if not edit.is_empty() and screen != RunState.Screen.RUN_WON and screen != RunState.Screen.RUN_LOST:
-		_title.text = "リール改造"
-		_scene(&"forge")
-		_build_reel_pick(edit)
+		_show_reel_screen(edit)
 		return
 	if _viewing_equipment and (screen == RunState.Screen.MAP or screen == RunState.Screen.SHOP):
 		_title.text = "スロット筐体の整備台"
@@ -206,11 +214,11 @@ func refresh() -> void:
 		return
 	_viewing_equipment = false
 	if _viewing_reels and screen == RunState.Screen.MAP:
-		_title.text = "いまのリール"
-		_scene(&"forge")
-		_build_reel_pick({"op": &"view", "label": "リールの並び（上から降りてくる順）"})
+		_show_reel_screen({"op": &"view"})
 		return
 	_viewing_reels = false
+	if reel_screen.visible:
+		reel_screen.close()
 	_title.text = SCREEN_TITLES[screen]
 	_scene({RunState.Screen.REWARD: &"vault", RunState.Screen.REST: &"camp", RunState.Screen.EVENT: &"altar",
 		RunState.Screen.RUN_WON: &"gate", RunState.Screen.RUN_LOST: &"gate"}.get(screen, &""))
@@ -777,72 +785,28 @@ func _build_end(won: bool) -> void:
 		_start_new(), "")
 
 
-# ---- リール改造の対象選び ----
-func _build_reel_pick(edit: Dictionary) -> void:
-	var op: StringName = edit.get("op", &"")
-	var verbs := {&"add": "入れる場所（このコマの上に入ります）", &"remove": "取り除くコマ", &"upgrade": "強化するコマ",
-		&"enchant": "エンチャントを付けるコマ", &"convert": "変えるコマ", &"duplicate": "複製するコマ"}
-	var viewing := op == &"view"
-	if viewing:
-		_body.add_child(_label(str(edit.get("label", "")), 26, GOLD_LIGHT))
-	else:
-		_body.add_child(_label("%s　　%sを選んでください" % [edit.get("label", ""), verbs.get(op, "対象のコマ")], 26, GOLD_LIGHT))
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 18)
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(cols)
-	var build: ReelBuild = game.build
-	for r in build.reel_count():
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cols.add_child(col)
-		col.add_child(_label("%sリール（%d コマ）" % [["左", "中", "右"][r], build.length(r)], 22, INK_DIM))
-		var scroll := ScrollContainer.new()
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		col.add_child(scroll)
-		var list := VBoxContainer.new()
-		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_theme_constant_override("separation", 3)
-		scroll.add_child(list)
-		# 配列は index の大きい方が上（回すと上から降りてくる順）
-		for i in range(build.length(r) - 1, -1, -1):
-			var v: Dictionary = build.cell_visual(r, i)
-			var def: SymbolData = build.catalog.get_symbol(v.symbol_id) if build.catalog != null else null
-			var name := def.display_name if def != null and def.display_name != "" else String(v.symbol_id)
-			if int(v.upgrade_level) > 0:
-				name += "　+%d" % int(v.upgrade_level)
-			if v.enchantment_id != &"":
-				name += "　◆"
-			if v.is_locked:
-				name += "　（固定）"
-			var b := Button.new()
-			b.text = "%02d　%s" % [i, name]
-			b.icon = def.texture if def != null else null
-			b.expand_icon = true
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.custom_minimum_size = Vector2(0, 40)
-			b.focus_mode = Control.FOCUS_NONE
-			b.add_theme_font_size_override("font_size", 20)
-			b.add_theme_constant_override("icon_max_width", 34)
-			_style_button(b)
-			if viewing:
-				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				b.tooltip_text = def.description if def != null else ""
-			else:
-				b.pressed.connect(_apply_edit.bind(op, r, i))
-			list.add_child(b)
-	if viewing:
-		_footer_button("戻る", func() -> void:
-			_viewing_reels = false
-			refresh())
-		return
-	# 押し間違いで報酬を失わないよう、Enter には割り当てない
-	_footer.add_child(_button("改造をやめる", func() -> void:
-		_say("改造をやめました。", false)
-		run.cancel_reel_edit()))
+# ---- リールカスタマイズ ----
+
+func _show_reel_screen(offer: Dictionary) -> void:
+	_panel.visible = false
+	if not reel_screen.open(game, offer, run, marking):
+		_say("いまはリールを改造できない", false)
 
 
+func _on_reel_screen_closed(result: StringName) -> void:
+	_viewing_reels = false
+	match result:
+		&"committed":
+			_say("リールを改造しました。", true)
+			refresh()
+		&"cancelled":
+			_say("改造をやめました。", false)
+			run.cancel_reel_edit()
+		_:
+			refresh()
+
+
+## 位置を直接指定して施す（自動テスト用。画面からは ReelEditSession を通す）。
 func _apply_edit(op: StringName, reel: int, index: int) -> void:
 	var target := {"reel": reel, "index": index}
 	if op == &"add":

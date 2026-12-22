@@ -71,6 +71,8 @@ const LEVER_PULLED := 1.15
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## 目押しガイド（判定ラインの照準）。見た目だけ。
+var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
 var symbol_atlas: SymbolAtlas
 ## _ready の組み立てが終わったら true。それまでは入力を受け付けない。
@@ -111,6 +113,7 @@ var _lever_tween: Tween
 var _knob_mat: ShaderMaterial
 var _light_boost := 0.0
 var _gem_flash := 0.0
+var _movie := OS.has_feature("movie")
 var _time := 0.0
 var _materials: Dictionary = {}
 
@@ -131,6 +134,9 @@ func _ready() -> void:
 	_build_model()
 	_build_reels()
 	_build_lines()
+	aim_guide = AimGuide3D.new()
+	aim_guide.name = "AimGuide"
+	add_child(aim_guide)
 	interior_light = OmniLight3D.new()
 	interior_light.position = Vector3(0.0, REEL_Y, REEL_R + 0.16)
 	interior_light.light_color = Color(1.0, 0.95, 0.82)
@@ -143,7 +149,7 @@ func _ready() -> void:
 
 
 func now_usec() -> int:
-	return _logic_time + (Time.get_ticks_usec() - _last_real)
+	return _logic_time if _movie else _logic_time + (Time.get_ticks_usec() - _last_real)
 
 
 ## レバーオン。start_fx を指定すると、fx_duration 秒の始動演出のあとに回り出す。
@@ -165,8 +171,9 @@ func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
 	return ok
 
 
-func press_stop(reel: int) -> bool:
-	var ok := machine.stop_reel(reel, now_usec())
+## at は押した時刻（自動再生用。省略すると今）。
+func press_stop(reel: int, at: int = -1) -> bool:
+	var ok := machine.stop_reel(reel, now_usec() if at < 0 else at)
 	_button_press[reel] = 1.0
 	_button_flash[reel] = 1.0 if ok else 0.0
 	stop_feedback.emit(reel, ok)
@@ -275,7 +282,8 @@ func _ray_sphere(from: Vector3, dir: Vector3, center: Vector3, radius: float) ->
 
 func _process(delta: float) -> void:
 	var real := Time.get_ticks_usec()
-	_logic_time += real - _last_real
+	# 動画の書き出し中（--write-movie）は、描画にかかった実時間ではなくコマの長さで進める（映像と音をそろえるため）
+	_logic_time += roundi(delta / maxf(Engine.time_scale, 0.01) * 1000000.0) if _movie else real - _last_real
 	_last_real = real
 	machine.advance(_logic_time)
 	_time += delta

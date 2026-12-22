@@ -382,8 +382,10 @@ func _add_log_entry(head: String, lines: PackedStringArray) -> void:
 
 
 ## リールの上に目押しの評価を出す。at は画面座標。
-func show_grade(at: Vector2, grade: String) -> void:
-	var colors := {"PERFECT": Color(1.0, 0.85, 0.30), "GREAT": Color(0.55, 0.95, 0.85), "GOOD": Color(0.95, 0.95, 0.90), "MISS": Color(0.75, 0.70, 0.75)}
+## fb: AimFeedback.describe の結果（{} なら判定だけ）。detail: ずれをミリ秒でも出すか。
+func show_grade(at: Vector2, grade: String, fb: Dictionary = {}, detail: bool = false) -> void:
+	_show_aim_note(at + Vector2(0, 32), fb, detail)
+	var colors := {"PERFECT": Color(1.0, 0.85, 0.30), "GREAT": GameTheme.MANA, "GOOD": Color(0.95, 0.95, 0.90), "MISS": Color(0.68, 0.68, 0.68)}
 	var l := _label(grade, 34)
 	l.add_theme_color_override("font_color", colors.get(grade, Color.WHITE))
 	l.add_theme_color_override("font_outline_color", Color(0.20, 0.14, 0.10))
@@ -393,6 +395,35 @@ func show_grade(at: Vector2, grade: String) -> void:
 	var tw := l.create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 46.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.6)
+	tw.tween_callback(l.queue_free)
+
+
+## 判定の下に、早かったか遅かったかを出す。狙った絵柄が分かるときだけ（分からないときは何も出さない）。
+func _show_aim_note(at: Vector2, fb: Dictionary, detail: bool) -> void:
+	if fb.is_empty() or not fb.known:
+		return
+	var parts := PackedStringArray()
+	if fb.get("mana_hit", false):
+		parts.append("◆")   # 刻印した絵柄に合った（魔力の条件を満たした）
+	if fb.direction != &"":
+		parts.append("EARLY" if fb.direction == &"early" else "LATE")
+	elif fb.slipped:
+		parts.append("すべり %dコマ" % fb.slip)   # 入力は合っていた。リール制御で滑って評価が下がった
+	if detail:
+		parts.append("%dms" % roundi(absi(int(fb.error_usec)) / 1000.0))
+	if parts.is_empty():
+		return
+	var l := _label("  ".join(parts), 22)
+	# 早い = 橙、遅い = 青。色だけに頼らず文字でも分かる
+	var color := Color(1.0, 0.74, 0.42) if fb.direction == &"early" else (Color(0.58, 0.78, 1.0) if fb.direction == &"late" else GameTheme.SUB)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0.08, 0.10, 0.12))
+	l.add_theme_constant_override("outline_size", 8)
+	_grade_layer.add_child(l)
+	l.position = at - l.get_minimum_size() * 0.5
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 46.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.9)
 	tw.tween_callback(l.queue_free)
 
 

@@ -33,6 +33,8 @@ static func load_settings() -> void:
 	FxSettings.shake_scale = clampf(float(cfg.get_value("fx", "shake_scale", 1.0)), 0.0, 1.5)
 	FxSettings.skip_long_fx = bool(cfg.get_value("fx", "skip_long_fx", false))
 	FxSettings.vfx_quality = int(cfg.get_value("fx", "vfx_quality", 2))
+	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
+	FxSettings.aim_detail = bool(cfg.get_value("aim", "detail", false))
 
 
 static func save_settings() -> void:
@@ -44,6 +46,8 @@ static func save_settings() -> void:
 	cfg.set_value("fx", "shake_scale", FxSettings.shake_scale)
 	cfg.set_value("fx", "skip_long_fx", FxSettings.skip_long_fx)
 	cfg.set_value("fx", "vfx_quality", FxSettings.vfx_quality)
+	cfg.set_value("aim", "guide", FxSettings.aim_guide)
+	cfg.set_value("aim", "detail", FxSettings.aim_detail)
 	cfg.save(PATH)
 
 
@@ -112,9 +116,12 @@ func _build() -> void:
 	UiKit.slider(root, "揺れの強さ", 0.0, 1.5, 0.05, FxSettings.shake_scale, func(v: float) -> void: FxSettings.shake_scale = v)
 	UiKit.check(root, "長い演出を短くする", FxSettings.skip_long_fx, func(on: bool) -> void: FxSettings.skip_long_fx = on)
 	UiKit.option(root, "VFX の品質", ["低", "中", "高"], FxSettings.vfx_quality, func(i: int) -> void: FxSettings.vfx_quality = i)
+	UiKit.heading(root, "目押し")
+	UiKit.check(root, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
+	UiKit.check(root, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
 	UiKit.heading(root, "操作")
 	var help := Label.new()
-	help.text = "SPACE：レバー　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　T：ターンを終える\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
+	help.text = "SPACE：レバー　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　T：ターンを終える　　F：運命解放\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
 	help.add_theme_font_size_override("font_size", 20)
 	help.add_theme_color_override("font_color", INK)
 	root.add_child(help)

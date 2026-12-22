@@ -27,7 +27,16 @@ func _key(code: Key) -> void:
 
 
 func _click(world: Vector3) -> void:
-	var pos := get_viewport().get_camera_3d().unproject_position(world)
+	# 当たりの直後はカメラがまだ戻る途中のことがある。描画の遅い環境では 1 コマで 100px 以上ずれるので、落ち着いてから押す
+	var cam := get_viewport().get_camera_3d()
+	var pos := cam.unproject_position(world)
+	for i in 60:
+		await get_tree().process_frame
+		var next := cam.unproject_position(world)
+		var still := pos.distance_to(next) < 4.0
+		pos = next
+		if still:
+			break
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
