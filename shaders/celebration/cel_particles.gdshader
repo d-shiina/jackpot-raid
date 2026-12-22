@@ -2,7 +2,7 @@ shader_type spatial;
 // 祝福演出の粒（MultiMesh 1 枚ごとに 1 種類）。位置は時刻 t だけから決まるので、止める・巻き戻す・遅くするがそのまま効く。見た目だけ。
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
 
-uniform int mode = 0;                 // 0 吸い込み / 1 破片の飛散 / 2 光の帯 / 3 黄金の滝
+uniform int mode = 0;                 // 0 吸い込み / 1 破片の飛散 / 2 光の帯 / 3 黄金の滝 / 4 噴き上がるコイン
 uniform float t = 0.0;                // 0: 演出の時刻、1・2: 解放からの秒数、3: 落ちた距離
 uniform float amount = 0.0;           // 明るさ
 uniform float rush = 0.0;             // 0: 吸い込みの勢い（0〜1）
@@ -11,6 +11,7 @@ uniform vec3 color = vec3(1.0, 0.76, 0.3);     // sRGB
 uniform vec3 color2 = vec3(1.0, 0.96, 0.8);
 uniform float rainbow = 0.0;
 uniform float glint_time = 0.0;
+uniform float until = 3.0;            // 4: 噴き出しが止まる時刻
 
 varying vec4 seed;
 varying float bright;
@@ -84,6 +85,29 @@ void vertex() {
 		float wide = mix(0.012, 0.075, seed.x * seed.z) * (0.4 + 0.6 * (corner.y + 0.5));
 		VERTEX = c + vec3(side * corner.x * wide, 0.0);
 		bright = smoothstep(1.1, 0.15, t) * mix(0.5, 1.4, seed.w);
+	} else if (mode == 4) {
+		// ドパドパ噴き上がるコイン: 筐体の左右から柱のように上がり、受け皿からは手前へこぼれる
+		float period = mix(1.05, 1.65, seed.w);
+		float cyc = t / period + seed.y;
+		float age = fract(cyc) * period;
+		float born = t - age;
+		float r2 = fract(seed.x * 57.3 + floor(cyc) * 0.37);
+		float side = seed.x < 0.5 ? -1.0 : 1.0;
+		vec3 v;
+		if (seed.z < 0.78) {
+			at = vec3(side * 1.22, 0.75, 1.0);
+			v = vec3(side * mix(-0.15, 1.5, r2 * r2), mix(4.2, 7.2, seed.w), mix(-0.4, 0.9, r2));
+		} else {
+			at = vec3(side * 0.55 * r2, 0.62, 1.5);
+			v = vec3(side * mix(0.4, 2.2, r2), mix(1.6, 2.8, seed.w), mix(0.4, 1.5, r2));
+		}
+		at += v * age - vec3(0.0, 4.3 * age * age, 0.0);
+		float on = step(0.0, born) * step(born, until);
+		float spin = seed.w * 6.28 + age * mix(7.0, 16.0, r2);
+		float face = abs(cos(spin));
+		bright = on * (0.35 + 1.5 * pow(face, 6.0)) * smoothstep(0.0, 0.06, age) * smoothstep(period, period - 0.15, age);
+		float size = mix(0.050, 0.115, r2 * seed.w) * on;
+		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz + vec3(corner.x * size * max(face, 0.12), corner.y * size, 0.0);
 	} else {
 		// 黄金の粒の滝: 上から降り続け、舞い落ちる。t は落ちた距離（速さの変化は CPU 側で積分）
 		float w01 = seed.x * 2.0 - 1.0;
@@ -111,13 +135,16 @@ void fragment() {
 		shape = 1.0;
 	} else if (mode == 2) {
 		shape = (1.0 - p.x * p.x) * smoothstep(1.0, 0.6, abs(p.y));
+	} else if (mode == 4) {
+		float d = length(p);
+		shape = smoothstep(1.0, 0.86, d) * (0.45 + 0.75 * smoothstep(0.16, 0.0, abs(d - 0.76)) + 0.5 * smoothstep(0.5, 0.0, length(p - vec2(-0.3))));
 	} else {
 		float d = dot(p, p);
 		shape = max(0.0, 1.0 - d);
 		shape = shape * shape + 0.8 * smoothstep(0.10, 0.0, d);
 	}
 	vec3 c = mix(color, color2, clamp(seed.z * 0.7 + shape * 0.3, 0.0, 1.0));
-	c = mix(c, mix(vec3(1.0), hue(seed.x + seed.y), 0.75), rainbow * step(0.35, seed.w));
+	c = mix(c, mix(vec3(1.0), hue(seed.x + seed.y + glint_time * 0.25), 0.88), step(1.0 - rainbow, fract(seed.w * 7.0 + 0.001)));
 	vec3 col = c * shape * bright * amount;
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
 }

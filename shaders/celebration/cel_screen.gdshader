@@ -24,6 +24,12 @@ uniform float ray_time = 0.0;
 uniform float flash = 0.0;
 uniform float rainbow = 0.0;
 uniform float chroma = 0.0;
+uniform float cut = 0.0;           // 画面が消える進み（0 普通 → 横一本の線 → 点 → 1 真っ黒）
+uniform float off_glow = 1.0;      // 消える瞬間の線の明るさ
+uniform float prism = 0.0;         // 画面の縁をめぐる虹
+uniform float prism_time = 0.0;
+uniform float prism_ring = -1.0;   // 虹の輪の半径（負で無し）
+uniform float prism_ring_power = 0.0;
 
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -44,6 +50,18 @@ float ray_noise(float a, float n, float s) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
+	// プツン: 画が上下からつぶれて横一本の線になり、線が中央の点へ縮んで消える
+	float squash = 1.0;
+	float lit = 1.0;
+	vec2 raw = uv - 0.5;
+	if (cut > 0.0) {
+		float a1 = clamp(cut / 0.45, 0.0, 1.0);
+		float a2 = clamp((cut - 0.45) / 0.55, 0.0, 1.0);
+		squash = mix(1.0, 0.004, 1.0 - pow(1.0 - a1, 3.0));
+		float wide = mix(1.0, 0.004, 1.0 - pow(1.0 - a2, 2.0));
+		lit = smoothstep(0.5 * squash + 0.0025, 0.5 * squash, abs(raw.y)) * smoothstep(0.5 * wide + 0.004, 0.5 * wide, abs(raw.x));
+		uv = vec2(0.5 + raw.x, 0.5 + raw.y / squash);
+	}
 	vec2 p = (uv - center) * vec2(aspect, 1.0);
 	float d = length(p);
 	vec2 dir = p / max(d, 1e-4);
@@ -96,15 +114,38 @@ void fragment() {
 		float r1 = ray_noise(a + ray_time * 0.10, 46.0, 3.0) * ray_noise(a - ray_time * 0.16, 27.0, 11.0);
 		float beam = smoothstep(0.30, 0.95, r1) * exp(-d * 0.9) * smoothstep(0.05, 0.30, d);
 		vec3 rc = mix(color, color2, 0.35);
-		rc = mix(rc, 0.35 + 0.65 * hue(a / 6.28318 + ray_time * 0.08), rainbow * 0.75);
+		rc = mix(rc, 0.35 + 0.65 * hue(a / 6.28318 + ray_time * 0.08), rainbow * 0.90);
 		col += rc * beam * rays * 1.25;
 	}
 	col += wave_color * ring * wave_power * 0.55;
 	col += mix(color2, vec3(1.0), 0.4) * edge * crack;
+	// 虹: 縁をめぐる帯と、着地のたびに広がる太い虹の輪（白飛びさせないよう、明るい所には控えめに重ねる）
+	if (prism > 0.001) {
+		float edge_in = smoothstep(0.30, 0.95, d);
+		float swirl = 0.70 + 0.30 * sin(a * 5.0 + d * 7.0 - prism_time * 2.6);
+		vec3 rb = hue(a / 6.28318 * 2.0 + d * 0.55 - prism_time * 0.32);
+		vec3 add = rb * edge_in * swirl * prism;
+		if (prism_ring >= 0.0) {
+			float x = (d - prism_ring) / (0.10 + 0.16 * prism_ring);
+			add += hue(0.5 - x * 0.42) * smoothstep(1.0, 0.55, abs(x)) * prism_ring_power * smoothstep(0.12, 0.42, d);
+		}
+		add = clamp(add, 0.0, 0.92);
+		col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - add);
+	}
 	// 中央の光（静止の間はこれだけが残る）
 	float g = d / max(core_size, 1e-4);
 	col += (color2 * exp(-g * g) + color * 0.5 * exp(-g * 0.9)) * core;
 	// 白金の閃光（中心ほど強い）
 	col = mix(col, vec3(1.0, 0.98, 0.90), clamp(flash * (1.12 - 0.30 * d), 0.0, 1.0));
+	if (cut > 0.0) {
+		float thin = 1.0 - squash;
+		vec3 hot = mix(vec3(1.0), hue(raw.x * 1.4 + 0.5), rainbow * 0.55);
+		col = mix(col * (1.0 + thin * 0.8), hot, thin * thin * 0.85 * off_glow) * lit * (cut >= 1.0 ? 0.0 : 1.0);
+		if (cut >= 1.0) {
+			// 真っ暗。中央に小さな光だけが灯る
+			float g2 = length(raw * vec2(aspect, 1.0)) / max(core_size, 1e-4);
+			col = (color2 * exp(-g2 * g2) + color * 0.5 * exp(-g2 * 0.9)) * core;
+		}
+	}
 	COLOR = vec4(linear_canvas ? pow(max(col, vec3(0.0)), vec3(2.2)) : col, 1.0);
 }

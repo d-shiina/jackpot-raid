@@ -116,6 +116,7 @@ var _knob_mat: ShaderMaterial
 var _knob_gem: ShaderMaterial           # 作り直した玉の宝石の材質（石の祠・雷神）
 var _light_boost := 0.0
 var _gem_flash := 0.0
+var lamp_power := 1.0
 var _movie := OS.has_feature("movie")
 var _time := 0.0
 var _materials: Dictionary = {}
@@ -205,6 +206,14 @@ func apply_marking(marking: SymbolMarking) -> void:
 
 
 ## 宝石をまとめて光らせる（演出用）。
+## 筐体の灯り（リール 3 本と宝石）を設定する。祝福演出の暗転用。見た目だけ。
+func set_lamps(left: float, middle: float, right: float) -> void:
+	var on := [left, middle, right]
+	for i in reel_views.size():
+		reel_views[i].lamp = on[i]
+	lamp_power = (left + middle + right) / 3.0
+
+
 func flash_gems(amount: float = 1.0) -> void:
 	_gem_flash = maxf(_gem_flash, amount)
 
@@ -318,13 +327,14 @@ func _process(delta: float) -> void:
 	var spinning := 0.0 if machine.state == SlotMachine.State.IDLE else 1.0
 	var avg_back := 0.0
 	for v in reel_views:
-		avg_back += (v.backlight.x + v.backlight.y + v.backlight.z) / 9.0
+		avg_back += v.lamp * (v.backlight.x + v.backlight.y + v.backlight.z) / 9.0
 	interior_light.light_energy = (0.45 + 0.35 * spinning + 1.6 * _light_boost) * clampf(avg_back, 0.0, 1.5)
 	var line_peak := line_overlay.peak()
 	for gem_name: String in gems:
 		var e := 0.55 + 0.20 * sin(_time * 1.7 + float(gem_name.hash() % 7)) + 2.2 * _gem_flash
 		if gem_name.begins_with("LineGem"):
 			e += 2.5 * line_peak
+		e *= lamp_power
 		(gems[gem_name] as ShaderMaterial).set_shader_parameter("emission_energy", e)
 
 

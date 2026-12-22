@@ -38,7 +38,8 @@ func _scores() -> void:
 		for short: bool in [false, true]:
 			var s := CelebrationScore.build(tier, &"", short)
 			_check(s.phases.size() == 6 and s.release - s.still_at >= 0.2 - 0.0001, "%s%s: 静止 %.0fms" % [tier, "（短縮）" if short else "", (s.release - s.still_at) * 1000.0])
-			_check(short or is_equal_approx(s.end, 6.0), "%s: 全体 %.2f 秒" % [tier, s.end])
+			_check(short or is_equal_approx(s.end - (s.release - s.still_at), 5.8), "%s: 全体 %.2f 秒（静止を除いて 5.8 秒）" % [tier, s.end])
+			_check(s.cut_at < s.still_at and s.lamps_off.size() == 3 and s.lamps_off[2] < s.cut_at, "%s: 灯りが 3 つ落ちてから画面が消える" % tier)
 			_check(s.hits.size() >= (2 if short else 3), "%s: 祝福の着地 %d 回" % [tier, s.hits.size()])
 	var used: Dictionary = {}
 	for tier in CelebrationScore.TIERS:

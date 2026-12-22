@@ -1,6 +1,7 @@
 extends Node
 ## 祝福演出の各瞬間の静止画（見た目の確認用）。プレビュー画面を使い、時刻を指定して撮る。
-## 使い方: godot --path . --resolution 1920x1080 res://tests/celebration_look.tscn -- <出力先> [演出の番号,…] [解放からの秒数,…] [ui]
+## 使い方: godot --path . --resolution 1920x1080 res://tests/celebration_look.tscn -- <出力先> [演出の番号,…] [解放からの秒数,…] [ui] [soft]
+## soft を付けると「フラッシュを減らす」設定で撮る。
 ## 秒数は解放の瞬間を 0 とする（負は解放の前）。
 
 
@@ -17,6 +18,8 @@ func _run() -> void:
 	var view: CelebrationPreview = (load("res://scenes/celebration_preview.tscn") as PackedScene).instantiate()
 	add_child(view)
 	view._ui.visible = args.has("ui")
+	if args.has("soft"):
+		FxSettings.reduce_flashing = true
 	if args.has("ui"):
 		view.director.voices.set_solo(&"beam", true)   # 押したボタンの見え方も撮る
 	for i in 3:

@@ -26,6 +26,9 @@ var label: String
 var phases: PackedFloat32Array
 var charge_at: float
 var still_at: float
+## 画面がプツンと消え始める時刻（still_at までに消え切る）と、リールの灯りが左から順に落ちる時刻。
+var cut_at: float
+var lamps_off: PackedFloat32Array = []
 var release: float
 var festival_at: float
 var after_at: float
@@ -46,7 +49,7 @@ static func data() -> Dictionary:
 			_data = parsed
 		else:
 			push_error("CelebrationScore: %s を読めません" % PATH)
-			_data = {"lock": 0.04, "fest_at": 0.4, "layers": {}, "tiers": {}}
+			_data = {"lock": 0.04, "fest_at": 0.4, "cut": 0.135, "lamps": [0.5, 0.38, 0.26], "layers": {}, "tiers": {}}
 	return _data
 
 
@@ -86,6 +89,9 @@ static func build(p_tier: StringName, lead: StringName = &"", p_short: bool = fa
 	s.charge_at = ph[0]
 	s.still_at = s.charge_at + ph[1]
 	s.release = s.still_at + ph[2]
+	s.cut_at = s.still_at - float(data().get("cut", 0.135))
+	for before: float in data().get("lamps", []):
+		s.lamps_off.append(maxf(s.still_at - before, 0.0))
 	s.festival_at = s.release + ph[3]
 	s.after_at = s.festival_at + ph[4]
 	s.end = s.after_at + ph[5]
@@ -143,8 +149,8 @@ func world_level(t: float) -> Vector2:
 	if t < charge_at:
 		var a := t / maxf(charge_at, 0.01)
 		return Vector2(lerpf(0.0, -16.0, a), 20000.0 * pow(0.045, a))
-	if t < still_at - 0.06:
-		return Vector2(lerpf(-16.0, -44.0, (t - charge_at) / maxf(still_at - 0.06 - charge_at, 0.01)), 900.0)
+	if t < cut_at:
+		return Vector2(lerpf(-16.0, -44.0, (t - charge_at) / maxf(cut_at - charge_at, 0.01)), 900.0)
 	var back := bgm_at if bgm_at >= 0.0 else after_at
 	if t < back:
 		return Vector2(-80.0, 900.0)

@@ -1,5 +1,5 @@
 shader_type spatial;
-// 上位 RUSH の空。mode 1: 天の門が左右へ開く。mode 2: 神降臨（多重の光輪と、蛾の翼を広げた仮面の神）。
+// 祝福演出の空。mode 3: 回る虹の光芒（赤7・虹7・RUSH 突入）。上位 RUSH は mode 1: 天の門が左右へ開く。mode 2: 神降臨（多重の光輪と、蛾の翼を広げた仮面の神）。
 // 形はすべて式で描いた架空のもの。空の板 1 枚に貼る。見た目だけ。
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 
@@ -9,6 +9,7 @@ uniform float open = 0.0;          // 門の開き / 神の現れ具合
 uniform float power = 1.0;         // 光の強さ（着地の拍で脈打つ）
 uniform float time = 0.0;
 uniform vec2 extent = vec2(144.0, 81.0);   // 板の大きさ（m）
+uniform float rainbow = 0.0;       // 1・2: 虹色の混ざり具合
 uniform float origin_y = 5.0;      // 模様の中心の高さ（板の中心からの距離）
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -77,6 +78,21 @@ void fragment() {
 		// 門の前に回る大きな輪
 		float hl = halo(p, 15.0, 0.55, 48.0, time * 0.12) + 0.7 * halo(p, 19.5, 0.35, 72.0, -time * 0.08);
 		col += vec3(1.0, 0.86, 0.52) * hl * 0.55 * smoothstep(0.2, 0.9, open) * power;
+	} else if (mode == 3) {
+		// 中心から噴き出して回る虹。太い帯と細い帯を逆向きに重ねる
+		float k = a / 6.28318;
+		float wedge = smoothstep(-0.25, 0.25, sin(a * 12.0 + time * 1.1 + 0.25 * sin(d * 0.25 - time * 2.0)));
+		float fine = smoothstep(0.2, 0.9, sin(a * 30.0 - time * 1.7));
+		vec3 hue1 = clamp(abs(mod((k * 2.0 + d * 0.012 - time * 0.22) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+		vec3 hue2 = clamp(abs(mod((k * 2.0 + 0.33 - d * 0.018 + time * 0.12) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+		col = mix(hue2 * 0.42 + vec3(0.03, 0.0, 0.08), hue1 * 0.95 + 0.05, wedge);
+		col += hue1 * fine * 0.18;
+		// 着地の拍で外へ走る輪
+		float ringp = fract(d * 0.045 - time * 0.75);
+		col *= 0.82 + 0.38 * smoothstep(0.75, 1.0, ringp) * power;
+		col = mix(col, vec3(1.0, 0.95, 0.78), exp(-d * 0.13) * (0.55 + 0.35 * power));
+		vec2 sp3 = floor(p * 0.9);
+		col += step(0.965, h(sp3)) * pow(0.5 + 0.5 * sin(time * 6.0 + h(sp3 + 5.0) * 6.28), 3.0) * smoothstep(0.35, 0.0, length(fract(p * 0.9) - 0.5));
 	} else {
 		// 神域: 深い緑青の虚空に、白金の光が中心からあふれる
 		vec3 deep = mix(vec3(0.01, 0.07, 0.09), vec3(0.03, 0.20, 0.21), cloud);
@@ -125,6 +141,12 @@ void fragment() {
 		float curve = an.y - 3.4 * sqrt(max(an.x, 0.0) / 5.0) - 0.0;
 		float ant = line(curve, 0.16) + 0.5 * smoothstep(0.75, 0.0, abs(curve)) * step(0.5, fract(an.x * 3.0));
 		col += vec3(1.0, 0.88, 0.55) * ant * step(0.0, an.x) * step(an.x, 5.2) * smoothstep(0.5, 1.0, open);
+	}
+	if (mode != 3 && rainbow > 0.0) {
+		vec3 rb = clamp(abs(mod((a / 6.28318 * 2.0 + d * 0.016 - time * 0.12) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+		float lum = max(col.r, max(col.g, col.b));
+		float bands = 0.45 + 0.55 * smoothstep(-0.3, 0.3, sin(a * 14.0 + time * 0.7));
+		col = mix(col, rb * (0.25 + 0.85 * lum), rainbow * bands * smoothstep(7.0, 19.0, d));
 	}
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
 	ALPHA = amount;

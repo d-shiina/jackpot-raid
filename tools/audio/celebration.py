@@ -55,9 +55,15 @@ MONO = {"sub", "impact"}
 
 HUSH = 0.04          # 蓄積の終わりを、静止の手前で切る長さ
 LOCK = 0.04          # カチッの長さ（静止の最後に置く）
+LAMPS = [0.50, 0.38, 0.26]   # リールの灯りが左から消える時刻（静止の何秒前か）
+CUT = 0.135          # 画面がプツンと消え始める時刻（静止の何秒前か）
 GAP = 0.055          # 段の頭の直前に、ほかの音を絞る長さ
 FEST_AT = 0.4        # fest 区間が始まる時刻（解放から）
-FULL = [0.8, 1.0, 0.2, 0.4, 2.1, 1.5]     # 予感・蓄積・静止・解放・祝福・余韻
+
+
+def full(still):
+    """予感・蓄積・静止・解放・祝福・余韻（秒）。静止は、画面が消えて「落ちた？」と思わせる長さ。段階が上がるほど長い。"""
+    return [0.8, 1.0, still, 0.4, 2.1, 1.5]
 
 
 def n(name: str) -> float:
@@ -459,6 +465,7 @@ def tier_bar():
     f.add("crystal", 4 * beat - FEST_AT + 0.05, payout(1.7, 1090, 13.0, 587.3, 0.6), 0.6, send=0.03)
     for k in range(3):                                                    # 余韻に残る低い連打
         f.add("impact", (4.5 + k * 0.5) * beat - FEST_AT, taiko(70 + k, 58, 0.4, 0.1), 0.6 * 0.75 ** k, send=0.05)
+    blackout(b, lamp_off, power_cut(0.09, 11, 2600))
     return dict(build=b.finish(0.5, 5000), burst=s.finish(0.7, 5000), fest=f.finish(0.7, 5000))
 
 
@@ -477,6 +484,7 @@ def tier_seven():
     hook(f, beat, [(1, "A5", .5), (1.5, "A5", .25), (1.75, "B5", .25), (2, "D6", .5), (2.5, "B5", .25), (2.75, "D6", .25), (3, "F#6", .25), (3.25, "F#6", .25), (3.5, "E6", .25),
                    (3.75, "F#6", .25), (4, "A6", .5), (4.5, "F#6", .25), (4.75, "A6", .25), (5, "D7", 1.9)], 2200, 0.44, -5)
     frenzy(f, beat, [(1, ("D4", "F#4", "A4")), (3, ("B3", "D4", "F#4")), (5, ("D4", "F#4", "A4", "D5"))], 2500, tail_kyu=5)
+    blackout(b, lamp_off, power_cut(0.09, 12))
     return dict(build=b.finish(0.4, 8000), burst=s.finish(0.5, 9000), fest=f.finish(0.5, 9000))
 
 
@@ -504,6 +512,7 @@ def tier_rainbow():
     for i, (bt, ch) in enumerate(hits):
         L = beat * 0.9 if i < 4 else 1.6
         f.add("choir", bt * beat - FEST_AT, hardclip(S.choir([x * 2 for x in chord(*ch)], L, "a", a=0.01, r=L * 0.4, seed=3600 + i) * 6.0, 1.8, 9000), 0.42, send=0.2)
+    blackout(b, lamp_off, power_cut(0.09, 13))
     return dict(build=b.finish(0.5, 8000), burst=s.finish(0.8, 9000), fest=f.finish(0.8, 9000))
 
 
@@ -530,6 +539,7 @@ def tier_rush():
     hook(f, beat, [(1, "A5", .5), (1.5, "A5", .25), (1.75, "A5", .25), (2, "D6", .75), (2.75, "A5", .25), (3, "B5", .5), (3.5, "A5", .25), (3.75, "B5", .25), (4, "D6", .5),
                    (4.5, "C#6", .25), (4.75, "D6", .25), (5, "F#6", 1.6)], 4200, 0.44, 12, 0.62)
     frenzy(f, beat, [(1, ("D4", "F#4", "A4")), (2, ("D4", "A4", "D5")), (4, ("A3", "C#4", "E4", "A4")), (5, ("D4", "F#4", "A4", "D5"))], 4500, tail_kyu=4, kyu=("F#6", "A6"), hit_g=0.7)
+    blackout(b, lamp_off, power_cut(0.09, 14))
     return dict(build=b.finish(0.4, 8000), burst=s.finish(0.5, 9000), fest=f.finish(0.5, 9000))
 
 
@@ -545,10 +555,37 @@ def shatter(sec=1.4, seed=0, count=90):
     return m.out()
 
 
-def power_cut(sec=0.09, seed=0):
+def power_cut(sec=0.09, seed=0, top=5200):
     """世界の電源が落ちる音（高い所から一気に落ちて途切れる）。直後の無音を深くする。"""
-    fr = sweep(5200, 70, sec, 0.55)
+    fr = sweep(top, 70, sec, 0.55)
     return hardclip(square(fr, sec, 0.5) * 0.7 + hp(noise(sec, seed), 2000) * decay(sec, 0.01, 0) * 0.8, 3.0, 11000) * adsr(sec, 0.0005, 0.02, 0.9, 0.006)
+
+
+def blackout(b: Stems, lamp, cut) -> None:
+    """リールの灯りがバツッ・バツッ・バツッと落ち、画面がプツンと消える。消えた瞬間に、ほかの音も全部切れる。"""
+    at = 1.8 - CUT
+    for m in [*b.m.values(), b.wet]:
+        m.buf[n_of(at):] = 0
+    for i, before in enumerate(LAMPS):
+        for m in b.m.values():                                                # 灯りが落ちるたびに、溜めの音も一段ずつ痩せる
+            m.buf[n_of(1.8 - before):] *= 0.80
+        b.add("metal", 1.8 - before, lamp(i), 1.0, (-0.6, 0.0, 0.6)[i], 0)
+    b.add("beam", at, cut, 1.0, send=0)
+
+
+def lamp_off(i, seed=0):
+    """灯りが 1 つ落ちる音（接点の火花と、安定器の低い一打）。"""
+    return hardclip(lay((noise_burst(0.05, 1800, 9000, 0.006, seed + i), 1.2), (thump(0.09, 300 - 40 * i, 90, 0.02, 0.01), 0.9)), 3.0, 10000)
+
+
+def g_lamp_off(i):
+    """最上位の灯りが落ちる音（同期波の短い断末魔）。"""
+    return g_sync(sweep(900 - 150 * i, 60, 0.07, 0.5), 3.0, 0.07, 900 + i, 6.0) * np.exp(-tvec(0.07) / 0.02)
+
+
+def g_power_cut():
+    """最上位のプツン（世界そのものが吸い込まれて途切れる）。"""
+    return g_sync(sweep(3400, 40, 0.09, 0.45), sweep(6.0, 1.0, 0.09), 0.09, 910, 7.0) * adsr(0.09, 0.0005, 0.02, 0.95, 0.006)
 
 
 def tier_upper():
@@ -560,10 +597,6 @@ def tier_upper():
         t += gap
         gap *= 1.23
         k += 1
-    for v in b.m.values():                                                    # 電源が落ちたら、ほかの音も一緒に切れる
-        v.buf[n_of(1.67):] = 0
-    b.wet.buf[n_of(1.67):] = 0
-    b.add("beam", 1.67, power_cut(0.09, 58), 0.9, send=0)
     s = Stems(1.6)
     slam(s, 5, chord("D3", "A3", "D4", "F#4", "A4"), (170, 30, 0.32, 6.5), 1.0, 0.5, 980.0, 0.5)
     s.add("crystal", 0, shatter(1.3, 53, 130), 0.85, send=0.12)
@@ -584,6 +617,7 @@ def tier_upper():
                    (3.5, "F#6", .5), (4, "G6", .25), (4.25, "F#6", .25), (4.5, "E6", .25), (4.75, "F#6", .25), (5, "A6", 1.6)], 5200, 0.46, 12, 0.55)
     frenzy(f, beat, [(1, ("D4", "F#4", "A4")), (3, ("B3", "D4", "F#4", "B4")), (5, ("D4", "A4", "D5", "F#5"))], 5500, 0.30, ("D7", "F#7"), 0.8, 1.7, 7, 0.55, 0.42)
     f.add("crystal", 5 * beat - FEST_AT, shatter(1.3, 57, 110), 0.55, send=0.1)
+    blackout(b, lamp_off, power_cut(0.09, 58))
     return dict(build=b.finish(0.5, 7000), burst=s.finish(0.9, 8500), fest=f.finish(0.8, 8500))
 
 
@@ -763,6 +797,7 @@ def tier_top():
         f.add("beam", bt * beat - FEST_AT, g_cry(n(nm) / 2, L, 690 + i, 1.4, 4.4, 0.02), 0.34, 0.3, 0.04)
     for k in range(8):                                                        # 降臨のあとも叫びがこだまする
         f.add("beam", (7 + k * 0.375) * beat - FEST_AT, g_cry(n("F#7" if k % 2 else "D7"), beat * 0.34, 710 + k, 1.3, 3.0, 0.03), 0.52 * 0.84 ** k, 0.6 * (-1) ** k, 0.10)
+    blackout(b, g_lamp_off, g_power_cut())
     return dict(build=b.finish(0.7, 6500), burst=s.finish(1.2, 8000), fest=f.finish(1.2, 8000))
 
 
@@ -780,12 +815,12 @@ def top_lock() -> np.ndarray:
 # 段階の一覧。hits は文字が着地する拍（解放からの拍数）。bgm_beat は BGM が入る拍。loud は最大 300ms の RMS の目標。
 TIERS = {
     "normal": dict(fn=tier_normal, label="通常当たり", bpm=140, phases=[0, 0, 0, 0.15, 0.25, 0.35], hits=[], bgm_beat=None, loud=-14.0),
-    "bar": dict(fn=tier_bar, label="BAR", bpm=126, phases=[0.8, 1.0, 0.2, 0.4, 2.1, 1.5], hits=[1, 2.5, 4], bgm_beat=None, loud=-8.5),
-    "seven": dict(fn=tier_seven, label="赤7", bpm=140, phases=FULL, hits=[1, 3, 5], bgm_beat=None, loud=-8.4),
-    "rainbow": dict(fn=tier_rainbow, label="虹7", bpm=140, phases=FULL, hits=[1, 2, 3, 4, 5], bgm_beat=None, loud=-8.6),
-    "rush": dict(fn=tier_rush, label="RUSH 突入", bpm=140, phases=FULL, hits=[1, 2, 4, 5], bgm_beat=7, loud=-8.6),
-    "upper": dict(fn=tier_upper, label="上位 RUSH", bpm=140, phases=FULL, hits=[1, 3, 5], bgm_beat=7, loud=-8.5),
-    "top": dict(fn=tier_top, label="最上位 RUSH", bpm=148, phases=FULL, hits=[1, 3, 4, 5, 6], bgm_beat=8, loud=-8.4),
+    "bar": dict(fn=tier_bar, label="BAR", bpm=126, phases=full(0.4), hits=[1, 2.5, 4], bgm_beat=None, loud=-8.5),
+    "seven": dict(fn=tier_seven, label="赤7", bpm=140, phases=full(0.7), hits=[1, 3, 5], bgm_beat=None, loud=-8.4),
+    "rainbow": dict(fn=tier_rainbow, label="虹7", bpm=140, phases=full(0.8), hits=[1, 2, 3, 4, 5], bgm_beat=None, loud=-8.6),
+    "rush": dict(fn=tier_rush, label="RUSH 突入", bpm=140, phases=full(0.7), hits=[1, 2, 4, 5], bgm_beat=7, loud=-8.6),
+    "upper": dict(fn=tier_upper, label="上位 RUSH", bpm=140, phases=full(1.0), hits=[1, 3, 5], bgm_beat=7, loud=-8.5),
+    "top": dict(fn=tier_top, label="最上位 RUSH", bpm=148, phases=full(1.2), hits=[1, 3, 4, 5, 6], bgm_beat=8, loud=-8.4),
 }
 BUILD_LOUD = -17.0       # 蓄積の最後の音量（解放との落差を作る）
 CEIL = 10 ** (-1.2 / 20)
@@ -955,7 +990,7 @@ def main() -> None:
         else:
             files = old["tiers"][t]["files"]
         tiers[t] = score_entry(t, files)
-    score = {"lock": LOCK, "fest_at": FEST_AT, "layers": {k: {"bus": v[0], "label": v[1]} for k, v in LAYERS.items()}, "tiers": tiers}
+    score = {"lock": LOCK, "fest_at": FEST_AT, "cut": CUT, "lamps": LAMPS, "layers": {k: {"bus": v[0], "label": v[1]} for k, v in LAYERS.items()}, "tiers": tiers}
     score_path.write_text(json.dumps(score, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if len(want) == len(TIERS):
         REPORT.write_text("# 祝福演出の音素材の検証（自動生成: tools/audio/celebration.py）\n\n"

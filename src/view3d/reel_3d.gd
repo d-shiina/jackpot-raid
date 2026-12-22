@@ -32,6 +32,15 @@ var backlight: Vector3 = Vector3.ONE:
 		if _mat:
 			_mat.set_shader_parameter("backlight", v)
 
+## リールの灯り（1 で普通、0 で消灯）。祝福演出の暗転だけが使う。停止後にしか変えない。
+var lamp: float = 1.0:
+	set(v):
+		if v == lamp:
+			return
+		lamp = v
+		if _mat:
+			_mat.set_shader_parameter("lamp_power", v)
+
 var _mat: ShaderMaterial
 var _drum: MeshInstance3D
 var _strip_image: Image

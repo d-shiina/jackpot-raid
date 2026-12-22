@@ -183,8 +183,8 @@ func _build_cues() -> void:
 		_cue(0.0, func() -> void: stage.cabinet.flash_gems(1.0))
 		return
 	_cue(0.0, func() -> void: stage.camera.stop_shake())
-	_cue(score.charge_at, func() -> void: stage.camera.shake(0.16, score.still_at - score.charge_at))
-	_cue(score.still_at, func() -> void: stage.camera.stop_shake())
+	_cue(score.charge_at, func() -> void: stage.camera.shake(0.16, score.cut_at - score.charge_at))
+	_cue(score.cut_at, func() -> void: stage.camera.stop_shake())
 	_cue(score.release, func() -> void:
 		stage.camera.shake(shake, 0.55)
 		stage.cabinet.flash_gems(3.0)

@@ -27,6 +27,7 @@ var _gather: ShaderMaterial
 var _shards: ShaderMaterial
 var _ribbons: ShaderMaterial
 var _rain: ShaderMaterial
+var _coins: ShaderMaterial
 var _nodes: Array[MultiMeshInstance3D] = []
 var _rings: Array[MeshInstance3D] = []
 var _glyphs: Array[MeshInstance3D] = []
@@ -54,6 +55,7 @@ func setup(p_stage: SlotStage3D, p_world: RushWorldFx) -> void:
 	_shards = _particles(1, config.shard_count, 102)
 	_ribbons = _particles(2, config.ribbon_count, 103)
 	_rain = _particles(3, config.rain_count, 104)
+	_coins = _particles(4, config.coin_count, 105)
 	_build_rings()
 	_build_glyphs()
 	_build_words()
@@ -90,7 +92,7 @@ func prepare(score: CelebrationScore) -> void:
 	_has_shot = false
 	var c: Color = _look.color
 	var c2: Color = _look.color2
-	for m: ShaderMaterial in [_gather, _shards, _ribbons, _rain]:
+	for m: ShaderMaterial in [_gather, _shards, _ribbons, _rain, _coins]:
 		m.set_shader_parameter("color", _vec(c))
 		m.set_shader_parameter("color2", _vec(c2))
 		m.set_shader_parameter("rainbow", _look.rainbow)
@@ -101,6 +103,7 @@ func prepare(score: CelebrationScore) -> void:
 	_screen.set_shader_parameter("color2", _vec(c2))
 	_screen.set_shader_parameter("wave_color", _vec(_look.wave))
 	_screen.set_shader_parameter("rainbow", _look.rainbow)
+	_sky_mat.set_shader_parameter("rainbow", _look.rainbow if int(_look.sky) in [1, 2] else 0.0)
 	_screen.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
 	_shatter_mat.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
 	_light.light_color = c
@@ -142,6 +145,8 @@ func clear() -> void:
 	_shatter.visible = false
 	_light.light_energy = 0.0
 	_fade_boss(0.0)
+	if stage and stage.cabinet:
+		stage.cabinet.set_lamps(1.0, 1.0, 1.0)
 	if world:
 		world.set_circuit(0.0, 9.0)
 	if stage and stage.camera:
@@ -171,6 +176,9 @@ func apply(t: float) -> void:
 	_sky_at(vt, r, after, beat)
 	_screen_at(t, r, p1, p2, still, beat, quiet)
 	_camera_at(t, r, p1, p2, after)
+	_lamps_at(t, r)
+	if _look.rainbow > 0.5:
+		_light.light_color = (_look.color as Color).lerp(Color.from_hsv(fmod(maxf(r, 0.0) * 0.6, 1.0), 0.65, 1.0), 0.6 * _look.rainbow)
 	_light.light_energy = 0.0 if still else (0.5 * p1 + 1.2 * p2 if r < 0.0 else (3.2 * exp(-r * 3.0) + 1.1 + 1.0 * beat) * quiet)
 	var hide := 0.0
 	if _look.hide_enemy and r >= 0.0:
@@ -180,13 +188,18 @@ func apply(t: float) -> void:
 
 ## 着地（解放と文字）からの脈。着地の瞬間が 1 で、すぐ減衰する。
 func _beat(t: float) -> float:
+	return exp(-_since_hit(t) * 5.0)
+
+
+## 直近の着地からの秒数（まだなければ、とても大きい値）。
+func _since_hit(t: float) -> float:
 	var last := -1.0
 	if t >= _score.release:
 		last = _score.release
 	for h in _score.hits:
 		if t >= h:
 			last = h
-	return exp(-(t - last) * 5.0) if last >= 0.0 else 0.0
+	return t - last if last >= 0.0 else 1000.0
 
 
 ## 通常当たり: 短い黄金の発光だけ（リールも画面も隠さない）。
@@ -218,6 +231,13 @@ func _particles_at(vt: float, r: float, p1: float, p2: float, still: bool, after
 	_nodes[2].visible = r >= 0.0 and r < 1.1 and ribbons > 0.0
 	_ribbons.set_shader_parameter("t", maxf(r, 0.0))
 	_ribbons.set_shader_parameter("amount", 2.2 * ribbons)
+	# 噴き上がるコイン: 解放から祝福の終わりまで出続け、出たものは落ち切るまで残る
+	var fountain: float = _look.get("fountain", 0.0)
+	_nodes[4].visible = r >= 0.0 and fountain > 0.0 and after < 1.0
+	_coins.set_shader_parameter("t", maxf(r, 0.0))
+	_coins.set_shader_parameter("glint_time", maxf(r, 0.0))
+	_coins.set_shader_parameter("until", s.after_at - s.release)
+	_coins.set_shader_parameter("amount", 1.5 * fountain * (1.0 - smoothstep(0.6, 1.0, after)))
 	# 黄金の滝: 祝福で最大になり、余韻では舞い落ちる速さへ緩む
 	var rain: float = _look.rain
 	var fall := maxf(r, 0.0)
@@ -228,6 +248,16 @@ func _particles_at(vt: float, r: float, p1: float, p2: float, still: bool, after
 		_rain.set_shader_parameter("t", 4.6 * (fall - a) + 4.6 * (a - 0.42 * a * a / span))
 		_rain.set_shader_parameter("glint_time", fall)
 		_rain.set_shader_parameter("amount", 1.7 * rain * smoothstep(0.15, 0.7, r) * (1.0 - smoothstep(0.35, 1.0, after)))
+
+
+## リールの灯り: 消える直前に一度またたいて、左から順に落ちる。解放で一斉に戻る。
+func _lamps_at(t: float, r: float) -> void:
+	var on := PackedFloat32Array([1.0, 1.0, 1.0])
+	if r < 0.0:
+		for i in mini(_score.lamps_off.size(), 3):
+			var age := t - _score.lamps_off[i]
+			on[i] = 1.0 if age < 0.0 else (0.45 if age > 0.025 and age < 0.05 else 0.0)
+	stage.cabinet.set_lamps(on[0], on[1], on[2])
 
 
 ## 衝撃波の輪: 解放で大きく、着地ごとに小さく広がる。
@@ -248,6 +278,9 @@ func _rings_at(t: float) -> void:
 				var x := age / life
 				_rings[i].scale = Vector3.ONE * maxf(size * (1.0 - pow(1.0 - x, 3.0)), 0.05)
 				(_rings[i].material_override as ShaderMaterial).set_shader_parameter("amount", (2.2 if k == 0 else 1.1) * (1.0 - x) * (1.0 - x))
+				if _look.rainbow > 0.5:
+					var c := Color.from_hsv(fmod(0.17 * k + 0.5 * x, 1.0), 0.75, 1.0)
+					(_rings[i].material_override as ShaderMaterial).set_shader_parameter("color", _vec((_look.wave as Color).lerp(c, _look.rainbow)))
 				break
 		_rings[i].visible = on
 
@@ -319,9 +352,11 @@ func _words_at(t: float, after: float) -> void:
 			var l := layers[k] as Label3D
 			var d := float(k) / float(WORD_LAYERS - 1)
 			var c: Color = (_look.color as Color).darkened(0.62).lerp((_look.color as Color).lerp(_look.color2, 0.45), d * d)
+			if _look.rainbow > 0.7 and k == layers.size() - 1:
+				c = c.lerp(Color.from_hsv(fmod(settle * 0.55 + 0.4 * i, 1.0), 0.80, 1.0), 0.75 * _look.rainbow)     # 表の面も虹色に移ろう
 			if _look.rainbow > 0.5 and d < 1.0:
 				c = Color.from_hsv(fmod(0.12 * k + settle * 0.35, 1.0), 0.62, 0.45 + 0.5 * d)
-			var hot := (0.9 * exp(-settle * 6.0) + 0.55 * pulse) * d
+			var hot := (0.9 * exp(-settle * 6.0) + (0.55 if _look.rainbow <= 0.7 else 0.22) * pulse) * d
 			l.modulate = Color(c.r + hot, c.g + hot, c.b + hot * 0.8, alpha)
 			l.outline_modulate.a = alpha
 
@@ -330,20 +365,24 @@ func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 	var mode := _held_sky
 	var amount := world.domain_level() if _held_sky > 0 else 0.0
 	var opened := 1.0
-	if r >= 0.0 and int(_look.sky) > 0:
+	if r >= 0.0 and int(_look.sky) == 3 and _held_sky == 0:
+		# 虹の光芒は祝福の間だけ。余韻で元の空へ溶ける
+		mode = 3
+		amount = smoothstep(0.0, 0.10, r) * (1.0 - smoothstep(0.15, 0.85, after)) * float(_look.prism)
+	elif r >= 0.0 and int(_look.sky) in [1, 2]:
 		mode = int(_look.sky)
 		amount = 1.0
 		# 門は祝福の間に押し開かれ、神は着地のたびに翼を広げていく
 		opened = smoothstep(0.0, 1.0, clampf((r - 0.10) / maxf(_score.after_at - _score.release - 0.5, 0.2), 0.0, 1.0))
 	_sky.visible = amount > 0.004 and mode > 0
 	if _sky.visible:
-		_set_sky(mode, amount, opened, 0.72 + 0.75 * beat * (1.0 - after), _sky_time + vt)
+		_set_sky(mode, amount, opened, 0.72 + FxSettings.flash_amount(0.75) * beat * (1.0 - after), _sky_time + vt)
 
 
 func _set_sky(mode: int, amount: float, opened: float, power: float, time: float) -> void:
 	_sky_mat.set_shader_parameter("mode", mode)
 	# 神は、筐体の屋根のすぐ上に顔が収まる高さに現れる
-	_sky_mat.set_shader_parameter("origin_y", 5.0 if mode == 1 else 3.4)
+	_sky_mat.set_shader_parameter("origin_y", 5.0 if mode == 1 else (-0.5 if mode == 2 else -3.0))
 	_sky_mat.set_shader_parameter("amount", amount)
 	_sky_mat.set_shader_parameter("open", opened)
 	_sky_mat.set_shader_parameter("power", power)
@@ -359,20 +398,35 @@ func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: flo
 	var hole := 1.2
 	var core := 0.0
 	var core_size := 0.03
+	# プツンと消える進み。消え切ったあとは黒だけで、解放の直前にだけ小さな光が灯る
+	var off := 0.0 if r >= 0.0 else clampf((t - _score.cut_at) / maxf(_score.still_at - _score.cut_at, 0.01), 0.0, 1.0)
 	if still:
-		# 完全な停止: 黒と、中央の小さな黄金の光だけ。何も動かさない
-		dark = 0.985
-		hole = 0.0
-		core = 1.0
+		# 完全な停止: 真っ黒。最後の 200ms だけ、中央に小さな黄金の光。何も動かさない
+		off = 1.0
+		core = 1.0 if r >= -CelebrationTuning.MIN_STILL else 0.0
 		core_size = 0.012
 	elif r < 0.0:
-		dark = 0.40 * p1 + 0.55 * p2
-		hole = lerpf(lerpf(1.1, 0.62, p1), 0.10, p2 * p2)
+		# 消える落差が見えるように、溜めの間は暗くしすぎない
+		dark = 0.35 * p1 + 0.30 * p2
+		hole = lerpf(lerpf(1.1, 0.62, p1), 0.36, p2 * p2)
 		core = 0.10 * p1 + 0.85 * p2 * p2
 		core_size = lerpf(0.05, 0.10, p2) * (1.0 - 0.75 * smoothstep(0.75, 1.0, p2))
 	else:
 		core = 0.9 * exp(-r * 7.0)
+		# 虹が映えるよう、祝福の間は周りを少し落とす
+		dark = 0.30 * float(_look.prism) * quiet
+		hole = 0.62
 		core_size = 0.10 + 1.6 * r
+	sm.set_shader_parameter("cut", off)
+	sm.set_shader_parameter("off_glow", FxSettings.flash_amount(1.0))
+	# 虹: 蓄積でうっすら滲み、解放であふれ、着地のたびに太い輪が広がる
+	var prism: float = _look.prism
+	var wash := 0.25 * p2 * p2 if r < 0.0 else (0.62 + 0.30 * beat) * smoothstep(0.0, 0.08, r) * quiet
+	sm.set_shader_parameter("prism", FxSettings.flash_amount(prism * wash))
+	sm.set_shader_parameter("prism_time", maxf(t, 0.0) if not still else 0.0)
+	var since := _since_hit(t)
+	sm.set_shader_parameter("prism_ring", 0.10 + 2.3 * since if r >= 0.0 and since < 0.6 else -1.0)
+	sm.set_shader_parameter("prism_ring_power", FxSettings.flash_amount(prism * (1.0 - smoothstep(0.15, 0.6, since))) * quiet)
 	sm.set_shader_parameter("dark", dark)
 	sm.set_shader_parameter("hole", hole)
 	sm.set_shader_parameter("core", core)

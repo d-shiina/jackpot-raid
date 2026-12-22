@@ -26,6 +26,7 @@ uniform float paper_tex_mix = 0.0;  // 1 で紙の質感テクスチャを使う
 uniform vec3 backlight_color = vec3(1.0, 0.93, 0.78);
 uniform vec3 backlight = vec3(1.0, 1.0, 1.0); // 上段・中段・下段
 uniform float backlight_strength = 1.0;
+uniform float lamp_power = 1.0;                   // 灯り全体（0 で消灯。祝福演出の暗転用）
 uniform float hdr_boost = 1.5;
 uniform float time_sec = 0.0;
 // ---- 石板 ----
@@ -312,6 +313,7 @@ void fragment() {
 	float peak = max(col.r, max(col.g, col.b));
 	col *= min(1.0, mix(1.0, 1.15, clamp(glow, 0.0, 1.0)) / max(peak, 0.001));
 
+	col *= mix(vec3(0.05, 0.06, 0.08), vec3(1.0), lamp_power);
 	// 計算は sRGB 相当。3D はリニアで合成されるので最後に変換する。
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
 }
