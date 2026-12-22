@@ -16,8 +16,6 @@ const CASES: Array[Array] = [
 	["ALL PERFECT＋虹7", "PPP", &"rainbow_seven", &"rainbow_seven"],
 ]
 const STEP := 1000                 # 押す時刻を探す刻み（マイクロ秒）
-const GREAT_MK := Vector2i(560, 940)
-const PERFECT_MK := 420
 
 ## 停止の間隔（秒）。
 var gap: float = 0.9
@@ -89,7 +87,11 @@ func _process(_delta: float) -> void:
 	if _press_at < 0:
 		_press_at = _find(_next, _plan[_next], now)
 	if now >= _press_at:
+		# 刻印の有無で打ち方が変わらないよう、この回転だけ狙いなしとして評価させる（狙いは最初の停止で固定される）
+		var mark := _game.aim_target
+		_game.aim_target = &""
 		_cab.press_stop(_next, _press_at)
+		_game.aim_target = mark
 		_next += 1
 		_press_at = -1
 		_wait = gap
@@ -101,21 +103,14 @@ func _process(_delta: float) -> void:
 func _find(reel: int, want: String, from: int) -> int:
 	var model := _cab.machine.reels[reel]
 	var symbol: StringName = CASES[current - 1][2]
-	var span := model.strip_len * ReelModel.MK
 	var spare := -1
 	for i in 1600:
 		var t := from + i * STEP
 		var pos := model.pos_mk_at(t)
 		var base := posmod((pos + ReelModel.MK - 1) / ReelModel.MK, model.strip_len)
 		var target := posmod(base + _game.provide_slip(reel, pos, base), model.strip_len)
-		var d := posmod(target * ReelModel.MK - pos, span)
-		d = mini(d, span - d)
-		var ok := d <= PERFECT_MK
-		if want == "G":
-			ok = d >= GREAT_MK.x and d <= GREAT_MK.y
-		elif want == "M":
-			ok = d > ReelModel.MK
-		if not ok:
+		var grade: int = _game.judge_press(reel, pos, &"").grade
+		if grade != {"P": 0, "G": 1, "M": _game.rules.aim_window_free_mk.size()}[want]:
 			continue
 		if want != "P" or symbol == &"" or _cab.machine.config.strips[reel].symbol_at(target) == symbol:
 			return t
