@@ -70,6 +70,19 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 - トゥルーピークの上限 -1dBTP と Master のリミッターはそのまま（クリップはしない）
 - 溜め→無音→解放の型（上の研究の表）はそのまま使っている
 
+### ホール直撃版（2026-12-22 夜、人間の指示「本物のパチスロの脳汁音がいいよ。まだ上品すぎる」）
+
+祝福音（大当たり・RUSH 突入・上位 RUSH）は別の作業で作り直す（`tools/audio/celebration.py`）。ここではそれ以外を同じ方向へ寄せた。
+
+- 残響と合唱・鐘を外し、耳元で鳴る乾いた音にした。残響の代わりに 20〜40ms の短い跳ね返り（`_slap`）だけ使う
+- 主役は 2〜5kHz に張り出した歪んだ電子音（`_lead`）、機械の連打（`_tick` / `_ticks`、メダルが数えられていくチチチチ）、硬いキックとスネア（`_hot_kick` / `_snare_raw`）
+- 差し替えた音: `lever_on`、`reel_stop_1`〜`_3`、`reel_stop_3_win`、`stop_button`、`reach`、`reach_double`、`win_normal`、`win_rare`、
+  `aim_perfect`、`aim_good`、`stock_gain`、`stock_use`、`rush_continue_1`〜`_5`（中身は `sounds.py` 末尾の `_override`。以前の版は Git の履歴）
+- 先告知に `_d`（直撃）を足して既定にした。`_c`（全開）は候補として残る
+- BGM の `bgm_rush` / `bgm_heavens` / `bgm_gods` も作り直した（`bgm.py` の `_rush_raw`）: 合唱・鐘・長い残響を外し、硬い四つ打ち、16 分の機械の連打、
+  16 分の歪んだアルペジオ、裏で刻む歪んだ和音、最初から前に出る歪んだリード。上位はサイレンとシンバル、GOD'S DOMAIN は重低音と 2 本目のリード。音量は 2dB 上げた
+- 音量: 差し替えた音は「全開」扱い（分類の目標より 5dB 大きい）。トゥルーピーク -1dBTP と Master のリミッターはそのまま
+
 ### 主な音 ID
 
 | 用途 | 音 ID（候補） | 呼び方 |
@@ -78,7 +91,7 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 | リール回転 | `reel_spin_3` / `_2` / `_1`（ループ） | `start_reel_spin(speed)` → 停止ごとに `on_reel_stopped(残り本数)`、速度は `set_reel_speed()` |
 | 停止 | `reel_stop_1` / `_2` / `_3`、役成立の追加 `reel_stop_3_win` | `play_reel_stop(order 0..2, win)` |
 | 停止ボタン | `stop_button`、`button_empty` | `&"button"` でも鳴る |
-| 先告知 | `announce_normal` / `announce_strong` / `announce_premium`（各 `_a` FM の金属音・`_b` 結晶の澄んだ音・`_c` パチスロ全開＝既定） | グループ名で `play(&"announce_strong")` |
+| 先告知 | `announce_normal` / `announce_strong` / `announce_premium`（各 `_a` FM の金属音・`_b` 結晶の澄んだ音・`_c` パチスロ全開・`_d` ホール直撃＝既定） | グループ名で `play(&"announce_strong")` |
 | 大当たり確定 | `jackpot_confirm`（`_a`〜`_g`。既定 `_g` パチスロ全開） | `play(&"jackpot_confirm")` |
 | RUSH 突入 | `rush_enter`（`_a` 黄金の翼・`_b` 神秘の合唱・`_c` 電子の高揚・`_d` 報酬予測型・`_e` パチスロ全開＝既定） | `play(&"rush_enter")`。0.15/0.40/0.75/1.00/1.50 が VFX の合図と一致 |
 | RUSH 継続 | `rush_continue_1`〜`_5` | `play_rush_continue(連チャン数)`。1〜3・4〜6・7〜9・10〜19・20〜 で音色が変わり、段階内は半音ずつ（上限 +4 半音） |
@@ -122,9 +135,9 @@ $GODOT --path . res://scenes/sound_test.tscn
 | ID | 場面 | 作り |
 | --- | --- | --- |
 | `bgm_battle` | 通常の戦闘 | D ドリア、116BPM、Dm–C–B♭–C。撥弦の 16 分アルペジオ、控えめなドラム、4 小節ごとに鐘 |
-| `bgm_rush` | JACKPOT RUSH | D メジャー、140BPM、D–A–Bm–G。四つ打ち、16 分で走るベース、スーパーソウの刻み、歪んだリード |
-| `bgm_heavens` | HEAVEN'S GATE | 140BPM、D–Bm–G–A。上に合唱と鐘 |
-| `bgm_gods` | GOD'S DOMAIN | 148BPM、D リディア。重低音・合唱・鐘・全開のリード |
+| `bgm_rush` | JACKPOT RUSH | D メジャー、140BPM、D–A–Bm–G。硬い四つ打ち、16 分の機械の連打と歪んだアルペジオ、16 分で走るベース、裏で刻む歪んだ和音、歪んだリード。残響ほぼなし |
+| `bgm_heavens` | HEAVEN'S GATE | 140BPM、D–Bm–G–A。上にサイレンの鳴きとシンバル |
+| `bgm_gods` | GOD'S DOMAIN | 148BPM、D リディア。重低音、サイレン、シンバル、オクターブで重ねた 2 本のリード |
 
 `AudioManager.set_bgm(id)` で場面の曲にする（同じ曲なら頭から鳴らし直さない）。戦闘開始・やり直しで `bgm_battle`、RUSH 突入・昇格の祝福演出の余韻で
 段階に合った曲（拍に乗って入る）、RUSH 終了で `bgm_battle` に戻る。勝敗が付くと止まる。
