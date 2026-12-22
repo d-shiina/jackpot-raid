@@ -22,10 +22,8 @@ var enemy_markers: Array[Marker3D] = []
 var time_scale: float = 1.0
 var _time := 0.0
 var _gear: Node3D
-var _grass: MultiMeshInstance3D
 var _motes: GPUParticles3D
 var _lamps: Array[OmniLight3D] = []
-var _flames: Array[ShaderMaterial] = []
 
 
 func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
@@ -96,10 +94,7 @@ func shot(name: StringName) -> Dictionary:
 func _process(delta: float) -> void:
 	_time += delta * time_scale
 	_gear.rotation.z = _time * 0.035
-	(_grass.material_override as ShaderMaterial).set_shader_parameter("clock", _time)
 	_motes.speed_scale = time_scale
-	for m in _flames:
-		m.set_shader_parameter("clock", _time)
 	for i in _lamps.size():
 		_lamps[i].light_energy = config.lamp_energy * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
 
@@ -170,101 +165,76 @@ func _build_ground() -> void:
 
 
 func _build_ruins() -> void:
-	_gear = RuinProps.make(&"gear")
 	var tilt := Node3D.new()
-	tilt.position = Vector3(-7.5, 2.2, -19.0)
+	tilt.position = Vector3(-7.5, 2.4, -19.0)
 	tilt.rotation_degrees = Vector3(-8.0, 22.0, 0.0)
 	add_child(tilt)
-	tilt.add_child(_gear)
-	var layout: Array = [
+	_gear = PropLib.place(tilt, &"gear_giant", Vector3.ZERO, 0.0, 1.35)
+	for e: Array in [
 		# [部品, 位置, 向き（度）, 大きさ]
-		[&"arch", Vector3(8.2, 0, -11.5), -28.0, 1.0],
-		[&"column", Vector3(-6.6, 0, -9.2), 10.0, 1.0],
-		[&"column", Vector3(-10.4, 0, -5.4), 30.0, 0.95],
-		[&"column", Vector3(12.0, 0, -5.0), -40.0, 1.05],
-		[&"column_broken", Vector3(-3.2, 0, -12.4), 0.0, 1.0],
-		[&"column_broken", Vector3(-9.6, 0, 1.6), 70.0, 0.9],
-		[&"column_broken", Vector3(9.8, 0, 0.6), 15.0, 1.0],
-		[&"column_broken", Vector3(-7.8, 0, 8.6), 15.0, 1.0],
-		[&"wall", Vector3(3.2, 0, -13.2), 6.0, 1.0],
-		[&"wall", Vector3(-12.2, 0, -1.6), 84.0, 0.9],
-		[&"wall", Vector3(10.6, 0, 5.4), -70.0, 0.9],
-		[&"crystals", Vector3(-5.2, 0, -7.6), 0.0, 1.25],
-		[&"crystals", Vector3(6.2, 0, -8.2), 90.0, 1.0],
-		[&"crystals", Vector3(-8.2, 0, 4.2), 40.0, 0.8],
-		[&"crystals", Vector3(8.6, 0, 3.0), 40.0, 0.7],
-		[&"tree", Vector3(-13.2, 0, -8.2), 0.0, 1.25],
-		[&"tree", Vector3(-14.4, 0, -2.4), 0.0, 1.1],
-		[&"tree", Vector3(13.4, 0, -9.6), 0.0, 1.3],
-		[&"tree", Vector3(14.4, 0, -1.4), 0.0, 1.0],
-		[&"tree", Vector3(2.0, 0, -15.8), 0.0, 0.9],
-		[&"rock", Vector3(-4.4, 0, -10.6), 0.0, 1.0],
-		[&"rock", Vector3(5.0, 0, -10.6), 0.0, 1.2],
-		[&"rock", Vector3(9.4, 0, -2.6), 0.0, 0.8],
-		[&"rock", Vector3(-10.4, 0, 5.4), 0.0, 1.1],
-	]
-	for i in layout.size():
-		var e: Array = layout[i]
-		var n := RuinProps.make(e[0], i + 1)
-		n.name = "%s_%d" % [e[0], i]
-		n.position = e[1]
-		n.rotation_degrees.y = e[2]
-		n.scale = Vector3.ONE * float(e[3])
-		add_child(n)
-		if e[0] == &"crystals":
-			# 結晶は自分で光る。灯火と照り返しを重ねると白く飛ぶので、点光源の対象から外す
-			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-				mi.layers = 2
+		[&"arch_gate", Vector3(8.4, 0, -12.0), -28.0, 1.0],
+		[&"wall_arch", Vector3(-1.0, 0, -15.6), 4.0, 0.9],
+		[&"pillar_glyph", Vector3(-6.6, 0, -9.2), 10.0, 1.05],
+		[&"pillar", Vector3(-10.4, 0, -5.4), 30.0, 1.0],
+		[&"pillar_glyph", Vector3(12.0, 0, -5.0), -40.0, 1.05],
+		[&"pillar_broken", Vector3(-3.4, 0, -12.6), 0.0, 1.0],
+		[&"pillar_broken", Vector3(-9.6, 0, 1.6), 70.0, 0.9],
+		[&"pillar_broken", Vector3(9.8, 0, 0.6), 15.0, 0.9],
+		[&"pillar_broken", Vector3(-7.8, 0, 8.6), 15.0, 1.0],
+		[&"wall_ruin", Vector3(3.4, 0, -13.2), 6.0, 1.0],
+		[&"wall_low", Vector3(-6.4, 0, -12.6), -10.0, 1.1],
+		[&"wall_ruin", Vector3(-12.2, 0, -1.6), 84.0, 0.9],
+		[&"wall_low", Vector3(12.2, 0, -8.4), -40.0, 1.1],
+		[&"wall_ruin", Vector3(10.6, 0, 5.4), -70.0, 0.9],
+		[&"crystal_teal", Vector3(-5.4, 0, -8.0), 0.0, 1.6],
+		[&"crystal_teal", Vector3(6.6, 0, -8.6), 90.0, 1.4],
+		[&"crystal_teal", Vector3(-8.2, 0, 4.2), 40.0, 1.1],
+		[&"crystal_teal", Vector3(8.6, 0, 3.0), 160.0, 1.0],
+		[&"round_tree", Vector3(-13.2, 0, -8.2), 0.0, 1.35],
+		[&"ginkgo_tree", Vector3(-9.6, 0, -11.6), 40.0, 1.05],
+		[&"round_tree", Vector3(-14.4, 0, -2.4), 120.0, 1.2],
+		[&"ginkgo_tree", Vector3(13.4, 0, -10.6), 200.0, 1.2],
+		[&"round_tree", Vector3(14.4, 0, -1.4), 60.0, 1.1],
+		[&"ginkgo_tree", Vector3(4.6, 0, -15.8), 90.0, 0.95],
+		[&"rubble_a", Vector3(-4.2, 0, -10.8), 0.0, 1.0],
+		[&"rubble_b", Vector3(5.0, 0, -10.8), 30.0, 1.1],
+		[&"rubble_c", Vector3(9.4, 0, -2.6), 80.0, 0.9],
+		[&"rubble_a", Vector3(-10.4, 0, 5.4), 140.0, 1.0],
+		[&"bush", Vector3(-11.4, 0, -9.4), 0.0, 1.2],
+		[&"bush", Vector3(1.4, 0, -13.8), 70.0, 1.0],
+		[&"bush", Vector3(11.0, 0, -9.8), 140.0, 1.2],
+	]:
+		PropLib.place(self, e[0], e[1], e[2], e[3])
 	# 遠くに浮かぶ島（空気遠近で薄くなる）
 	for e: Array in [[Vector3(-26, 3, -38), 5.0], [Vector3(24, 6, -44), 6.0], [Vector3(9, 11, -52), 3.6]]:
 		var island := Node3D.new()
 		island.position = e[0]
 		island.scale = Vector3.ONE * float(e[1])
 		add_child(island)
-		RuinProps.add(island, RuinProps._blob(1, 0.5), RuinProps.stone(Color(0.62, 0.66, 0.68), 0.6), Vector3(0, -0.62, 0), Vector3.ZERO, Vector3(1.0, 0.75, 0.9))
-		RuinProps.add(island, RuinProps._blob(2, 0.2), RuinProps.toon(Color(0.46, 0.60, 0.26)), Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(1.02, 0.18, 0.92))
-		var c := RuinProps.make(&"column", 1)
-		c.scale = Vector3.ONE * 0.16
-		c.position = Vector3(0.2, 0.05, 0.1)
-		island.add_child(c)
+		RuinProps.add(island, RuinProps.blob(1, 0.5), RuinProps.stone(Color(0.62, 0.66, 0.68), 0.6), Vector3(0, -0.62, 0), Vector3.ZERO, Vector3(1.0, 0.75, 0.9))
+		RuinProps.add(island, RuinProps.blob(2, 0.2), RuinProps.toon(Color(0.46, 0.60, 0.26)), Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(1.02, 0.18, 0.92))
+		PropLib.place(island, &"pillar", Vector3(0.2, 0.05, 0.1), 0.0, 0.16)
 	# 草: 外周に多く、石畳の継ぎ目に少し。中央の戦う場所は空ける
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261222
-	var pts := PackedVector3Array()
-	while pts.size() < 1500:
+	var tufts: Array[Transform3D] = []
+	while tufts.size() < 700:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * 16.6
 		var keep := smoothstep(8.6, 13.5, r) if r > 8.6 else 0.012
 		if rng.randf() < keep:
-			pts.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
-	_grass = RuinProps.grass(pts, 5)
-	add_child(_grass)
+			tufts.append(PropLib.at(Vector3(cos(a) * r, 0.0, sin(a) * r), rng.randf() * 360.0, rng.randf_range(0.8, 1.5)))
+	PropLib.scatter(self, &"grass_tuft", tufts)
 
 
 ## 灯火（暖色の点光源）と、結晶の照り返し。薄暗い広場の主役の光。
 func _build_lights() -> void:
-	for i in config.lamp_positions.size():
-		var lamp := RuinProps.make(&"lamp", i + 1)
-		lamp.name = "Lamp_%d" % i
-		lamp.position = config.lamp_positions[i]
-		add_child(lamp)
-		_flames.append((lamp.get_node("Flame") as MeshInstance3D).material_override)
-		var l := OmniLight3D.new()
-		l.light_color = config.lamp_color
-		l.light_energy = config.lamp_energy
-		l.omni_range = config.lamp_range
-		l.light_cull_mask = ~2
-		l.position = Vector3(0, 2.1, 0)
-		lamp.add_child(l)
-		_lamps.append(l)
+	for at in config.lamp_positions:
+		var stand := PropLib.place(self, &"brazier", at, 0.0, 1.15)
+		PropLib.flame(stand, Vector3(0, 1.22, 0), 0.85)
+		_lamps.append(PropLib.omni(self, config.lamp_color, config.lamp_energy, at + Vector3(0, 2.1, 0), config.lamp_range))
 	for at: Vector3 in [Vector3(-4.4, 3.0, -5.8), Vector3(5.4, 2.8, -6.4)]:
-		var c := OmniLight3D.new()
-		c.light_color = config.crystal_color
-		c.light_energy = config.crystal_energy
-		c.omni_range = 6.0
-		c.light_cull_mask = ~2
-		c.position = at
-		add_child(c)
+		PropLib.omni(self, config.crystal_color, config.crystal_energy, at, 6.0)
 
 
 func _build_motes() -> void:
