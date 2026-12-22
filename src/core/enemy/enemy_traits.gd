@@ -225,6 +225,7 @@ static func _hit_part(b: Battle, u: EnemyUnit, i: int, dealt: int, role: StringN
 	if u.part_hp[i] > 0:
 		return
 	events.append({"type": &"part_break", "unit": u.index, "part": i, "name": p.name})
+	u.parts_broken[p.id] = true
 	if u.data.trait_id == &"warden" and u.phase == 0:
 		_enter_phase(u, events)
 	elif u.data.trait_id == &"cores" and u.parts_left() == 0:

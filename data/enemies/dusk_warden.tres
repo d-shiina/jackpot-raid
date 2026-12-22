@@ -57,3 +57,6 @@ tint = Color(1, 1, 1, 1)
 scale = 1.3
 glow = Color(0.9, 0.5, 1, 0.7)
 description = "第 1 幕の主。連撃と大技を織り交ぜる。"
+material = &"blood_crystal"
+material_percent = 100
+lore = "宵の刻だけ目を覚ます回廊の主。杖の音が三つ続いたら、次の一撃に備えよと言い伝えられている。"

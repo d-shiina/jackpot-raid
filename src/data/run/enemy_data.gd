@@ -41,6 +41,21 @@ extends Resource
 ## 部位・核（{ id, name, hp_percent, weak }）。
 @export var parts: Array[Dictionary] = []
 
+@export_group("報酬と変異（docs/ENEMIES.md 9〜12 章）")
+## 付いている変異（MutationData.id）。定義では空で、出会ったときの複製に入る。
+@export var mutations: Array[StringName] = []
+## 乱入してくるレア敵か。
+@export var rare: bool = false
+## このターン数だけ行動すると逃げる（0 なら逃げない）。
+@export var flee_turns: int = 0
+## 落とす素材と、その確率（%）。
+@export var material: StringName = &""
+@export var material_percent: int = 0
+## 倒したときの特別な報酬（レア敵）。{ relic / relic_choice / equipment: 数, heal: % }
+@export var spoils: Dictionary = {}
+## 図鑑の読み物。
+@export_multiline var lore: String = ""
+
 @export_group("見た目（表示側）")
 ## 3D モデルの種類。いまは石の番人 1 体だけなので色違い・大きさ・発光色で区別する。
 @export var model: StringName = &"stone_guardian"

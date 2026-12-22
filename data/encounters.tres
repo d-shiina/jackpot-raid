@@ -228,4 +228,4 @@ script = ExtResource("1")
 entries = Array[ExtResource("2")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12"), SubResource("e13"), SubResource("e14"), SubResource("e15"), SubResource("e16"), SubResource("e17"), SubResource("e18"), SubResource("e19")])
 hp_by_act = PackedInt32Array(100, 270, 640)
 attack_by_act = PackedInt32Array(100, 175, 290)
-home_act = {&"mosslim": 1, &"gear_rat": 1, &"float_eye": 1, &"moss_crab": 1, &"lamp_wisp": 1, &"scrap_golem": 2, &"clock_bird": 2, &"mimic": 2, &"fate_warden": 1, &"odds_eater": 2, &"time_executor": 3, &"mol": 2, &"ordia": 3}
+home_act = {&"mosslim": 1, &"gear_rat": 1, &"float_eye": 1, &"moss_crab": 1, &"lamp_wisp": 1, &"scrap_golem": 2, &"clock_bird": 2, &"mimic": 2, &"fate_warden": 1, &"odds_eater": 2, &"time_executor": 3, &"mol": 2, &"ordia": 3, &"golden_rat": 1, &"vault_keeper": 1, &"luck_wisp": 1, &"rogue_engine": 2}

@@ -31,6 +31,16 @@ var memo: Dictionary = {}
 var cooldowns: Dictionary = {}
 ## 部位・核の残り HP（data.parts と同じ並び）。
 var part_hp: PackedInt32Array = PackedInt32Array()
+## バリア（変異「鉄壁」）。ブロックと違ってターンをまたいで残り、ブレイクではがれる。
+var barrier: int = 0
+## 逃げ出すまでの残りターン（0 なら逃げない）と、逃げたか。逃げた敵は報酬を残さない。
+var flee_left: int = 0
+var fled: bool = false
+## 倒した一撃の余り（OverkillRules）。
+var overkill: int = 0
+## 図鑑に残す記録: 1 回の攻撃で受けた最大のダメージ、壊された部位 { id: true }。
+var max_hit: int = 0
+var parts_broken: Dictionary = {}
 
 
 func _init(p_data: EnemyData, p_index: int = 0, start: int = 0) -> void:
@@ -56,7 +66,7 @@ func copy() -> EnemyUnit:
 
 
 func alive() -> bool:
-	return hp > 0
+	return hp > 0 and not fled
 
 
 func param(key: StringName, fallback: int = 0) -> int:

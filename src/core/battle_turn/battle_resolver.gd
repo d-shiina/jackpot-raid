@@ -7,7 +7,9 @@ extends RefCounted
 
 ## その場で 1 スピンぶんをすべて反映する（RUSH の回転）。
 static func resolve_now(battle: Battle, action: SpinAction) -> Array[Dictionary]:
-	return _run(battle, action, func(_s: StringName) -> bool: return true, {}, &"attack", true)
+	var events := _run(battle, action, func(_s: StringName) -> bool: return true, {}, &"attack", true)
+	tell_overkill(battle, events)
+	return events
 
 
 ## 支援の部分だけを反映する（二重に反映しない）。
@@ -37,6 +39,32 @@ static func salvage(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 		if e.has(&"gold_percent"):
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": t.cell, "spin": action.number, "step": &"support"})
 	return events
+
+
+## 最後の敵を倒したあとに残っていた攻撃が、続けて当たっていたらのダメージを余りに足す（写しで計算し、ほかの状態は変えない）。
+static func add_surplus(battle: Battle, action: SpinAction, bonus: Dictionary) -> void:
+	if battle.outcome != Battle.Outcome.WIN or battle.last_down < 0:
+		return
+	var c := battle.clone()
+	c.outcome = Battle.Outcome.ONGOING
+	c.target = battle.last_down
+	var u := c.units[battle.last_down]
+	u.hp = 1 << 40
+	u.down = false
+	for e in resolve_attack(c, action.copy_for_preview(), bonus):
+		if e.type == &"damage_enemy" and int(e.unit) == u.index:
+			battle.units[u.index].overkill += int(e.amount)
+
+
+## このとき倒れた敵の余りの格付けを、出来事に足す。
+static func tell_overkill(battle: Battle, events: Array[Dictionary]) -> void:
+	for e in events.duplicate():
+		if e.type == &"enemy_down":
+			var u := battle.units[int(e.unit)]
+			var r := battle.overkill_rank(u)
+			if r > 0:
+				events.append({"type": &"overkill", "unit": u.index, "rank": r, "label": battle.overkill_rules.labels[r - 1], "amount": u.overkill,
+					"percent": u.overkill * 100 / u.max_hp, "spin": e.get("spin", 0), "step": &"attack"})
 
 
 ## pick: この段で扱う役か。bonus: { 役: 組み合わせによる増加 % }。first: 防御回転のブロックを含めるか。

@@ -429,7 +429,7 @@ func _test_determinism() -> void:
 
 func _test_equipment() -> void:
 	var cat := EquipmentCatalog.load_default()
-	_check(cat.ids.size() >= 15 and cat.sets.size() == 2, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
+	_check(cat.ids.size() >= 15 and cat.sets.size() == 4, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
 	var kinds := {}
 	for id in cat.ids:
 		var e := cat.get_item(id)
@@ -546,7 +546,7 @@ func _test_equipment() -> void:
 			rb.enemy = e.duplicate(true)
 	rb.current_id = rb.map.nodes.back().id
 	rb.begin_battle(gb2)
-	gb2.battle.strike(999999, &"test")
+	gb2.battle.strike(gb2.battle.enemy_hp, &"test")   # ちょうど倒す（余りのダメージで素材が増えないように）
 	rb.finish_battle(gb2)
 	var brw := rb.rewards()
 	var eq_r := brw.filter(func(x: Dictionary) -> bool: return x.kind == &"equipment")

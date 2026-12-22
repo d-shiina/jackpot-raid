@@ -33,6 +33,13 @@ var enemy: EnemyData
 ## いっしょに現れた敵の全員（先頭が enemy）。
 var enemies: Array[EnemyData] = []
 var encounters: EncounterTable = preload("res://data/encounters.tres")
+var mutations: MutationTable = preload("res://data/mutations.tres")
+var rares: RareTable = preload("res://data/rare_encounters.tres")
+## いまの戦闘がレア敵の乱入か、このランで乱入した回数。
+var rare_encounter: bool = false
+var rares_met: int = 0
+## 次の戦闘で必ず乱入させるレア敵（確認用。空なら抽選）。
+var force_rare: StringName = &""
 var _last_enemy_id: StringName = &""
 var _rewards: Array[Dictionary] = []
 var _shop: Array[Dictionary] = []
@@ -98,6 +105,8 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	gold = rules.start_gold
 	relic_ids.clear()
 	_remove_bought = 0
+	rares_met = 0
+	rare_encounter = false
 	_seen_events.clear()
 	_pending_edit = {}
 	stats = {"battles": 0, "elites": 0, "bosses": 0, "dealt": 0, "taken": 0, "gold_earned": 0, "max_chain": 0, "max_hit": 0, "spins": 0}
@@ -258,6 +267,19 @@ func _pick_enemy(type: StringName) -> EnemyData:
 	var pool := encounters.pool(act, tier, battles_this_act)
 	if pool.size() > 1:
 		pool = pool.filter(func(e: EncounterData) -> bool: return e.enemy_ids[0] != _last_enemy_id)
+	rare_encounter = false
+	if type == &"battle":
+		var id := _roll_rare()
+		if id != &"":
+			rare_encounter = true
+			rares_met += 1
+			_last_enemy_id = id
+			var row: Dictionary = rares.entries[id]
+			enemies = [_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * int(row.hp) / 100, encounters.act_attack(act, id) * int(row.attack) / 100)]
+			for e in enemies:   # 後の幕ではゴールドも増える
+				e.gold_min = e.gold_min * (100 + 40 * (act - int(row.home))) / 100
+				e.gold_max = e.gold_max * (100 + 40 * (act - int(row.home))) / 100
+			return enemies[0]
 	var total := 0
 	for e in pool:
 		total += e.weight
@@ -273,7 +295,38 @@ func _pick_enemy(type: StringName) -> EnemyData:
 	enemies = []
 	for id in picked.enemy_ids:
 		enemies.append(_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * picked.hp_percent / 100 * growth / 100, encounters.act_attack(act, id) * picked.attack_percent / 100))
+	_mutate(tier)
 	return enemies[0]
+
+
+## 戦闘の組み立てと戦利品の乱数。ラン・スロットの乱数を進めないよう、マスごとに作り直す（保存も要らない）。
+func _side_rng(tag: String) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([seed_value, act, current_id, battles_this_act, tag])
+	return r
+
+
+func _roll_rare() -> StringName:
+	if force_rare != &"":
+		var id := force_rare
+		force_rare = &""
+		return id
+	if rares_met >= rares.max_per_run or (act == 1 and battles_this_act < rares.min_battles):
+		return &""
+	return rares.roll(_side_rng("rare"), act)
+
+
+## 現れた敵に変異を付ける。
+func _mutate(tier: StringName) -> void:
+	if act == 1 and battles_this_act < mutations.min_battles:
+		return
+	var r := _side_rng("mutation")
+	var left := mutations.max_per_battle[clampi(act - 1, 0, mutations.max_per_battle.size() - 1)]
+	for e in enemies:
+		var ids := mutations.roll(r, act, tier, enemies.size())
+		if left > 0 and not ids.is_empty():
+			EnemyMutations.apply(e, ids)
+			left -= 1
 
 
 func _enemy_by_id(id: StringName) -> EnemyData:
@@ -336,7 +389,8 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	hp = b.player_hp
 	game.outside_battle = true
 	battles_this_act += 1
-	last_battle = {"outcome": b.outcome, "enemy": enemy.display_name, "turns": b.turn, "log": log.duplicate()}
+	last_battle = {"outcome": b.outcome, "enemy": enemy.display_name, "turns": b.turn, "log": log.duplicate(), "rare": rare_encounter}
+	_record_enemies(b)
 	if b.outcome != Battle.Outcome.WIN:
 		hp = 0
 		screen = Screen.RUN_LOST
@@ -346,13 +400,25 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	if game.battle_mods.heal_after_battle > 0:
 		hp = mini(hp + game.battle_mods.heal_after_battle, max_hp)
 	var tier := enemy.tier
+	var slain := b.units.filter(func(u: EnemyUnit) -> bool: return not u.fled)
 	if tier == &"elite":
 		stats.elites += 1
 	if tier == &"boss":
 		stats.bosses += 1
-	var g := rng.randi_range(enemy.gold_min, maxi(enemy.gold_min, enemy.gold_max))
-	for o in other_enemies(enemy):
-		g += rng.randi_range(o.gold_min, maxi(o.gold_min, o.gold_max)) / 2
+	var g := 0
+	var kills: Array[Dictionary] = []
+	for u in b.units:   # 逃げた敵のぶんも引いてから捨てる（続きの乱数を変えない）
+		var n := rng.randi_range(u.data.gold_min, maxi(u.data.gold_min, u.data.gold_max)) / (1 if u.index == 0 else 2)
+		if u.fled:
+			continue
+		var rank := b.overkill_rank(u)
+		g += n * (100 + (b.overkill_rules.gold_percent[rank - 1] if rank > 0 else 0)) / 100
+		if rank > 0:
+			kills.append({"name": u.data.display_name, "rank": rank, "label": b.overkill_rules.labels[rank - 1], "percent": u.overkill * 100 / u.max_hp})
+			stats["overkills"] = int(stats.get("overkills", 0)) + 1
+	last_battle["overkills"] = kills
+	last_battle["fled"] = b.units.size() - slain.size()
+	_gain_drops(b)
 	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
 	if g > 0:
@@ -361,6 +427,8 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 		&"normal":
 			if rng.randi_range(0, 99) < rules.normal_relic_percent:
 				_rewards.append(_relic_reward(rules.rarity_weights))
+			if not slain.is_empty():
+				_add_spoils(enemy.spoils)
 			_rewards.append(_reel_reward())
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
@@ -376,6 +444,73 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	screen = Screen.REWARD
 	changed.emit()
 	return {"ok": true, "outcome": b.outcome, "gold": g, "hp": hp}
+
+
+## レア敵の特別な報酬。
+func _add_spoils(spoils: Dictionary) -> void:
+	if spoils.has(&"heal"):
+		hp = mini(hp + max_hp * int(spoils[&"heal"]) / 100, max_hp)
+	if spoils.has(&"relic"):
+		_rewards.append(_relic_reward({&"uncommon": 60, &"rare": 40}))
+	if spoils.has(&"relic_choice"):
+		_rewards.append(_relic_choice_reward())
+	if spoils.has(&"equipment"):
+		_rewards.append(_equipment_choice_reward(int(spoils[&"equipment"]), {&"rare": 60, &"epic": 32, &"legendary": 8}, &""))
+
+
+## 倒した敵の素材（永続）。変異した敵は必ず落とす。余りのダメージが大きいほど増える（1 戦の上限あり）。
+func _gain_drops(b: Battle) -> void:
+	if collection == null:
+		return
+	var r := _side_rng("drop")
+	var o := b.overkill_rules
+	var bonus_left := o.material_cap
+	var got := {}
+	for u in b.units:
+		var roll := r.randi_range(0, 99)
+		var rare_roll := r.randi_range(0, 99)
+		if u.fled:
+			continue
+		var rank := b.overkill_rank(u)
+		var bonus := mini(o.materials[rank - 1] if rank > 0 else 0, bonus_left)
+		bonus_left -= bonus
+		var boss := u.data.tier == &"boss"   # ボスの素材は _gain_material が渡す。ここでは余りのぶんだけ
+		var n := bonus + (1 if not boss and (roll < u.data.material_percent or not u.data.mutations.is_empty()) else 0)
+		if n > 0 and u.data.material != &"":
+			got[u.data.material] = int(got.get(u.data.material, 0)) + n
+		if rank >= o.labels.size() and rare_roll < o.rare_material_percent:
+			got[equipment_rules.default_material] = int(got.get(equipment_rules.default_material, 0)) + 1
+	for m: StringName in got:
+		_add_material(m, int(got[m]))
+	for u in b.units:
+		if not u.fled and u.data.tier != &"boss" and u.data.material != &"" and (u.data.tier == &"elite" or u.data.rare or int(collection.enemy_record(u.data.id).kills) % equipment_rules.blueprint_kills == 0):
+			_gain_blueprint(u.data.material)
+
+
+func _add_material(id: StringName, n: int) -> void:
+	collection.add_material(id, n)
+	var list: Array = last_battle.get("materials", [])
+	list.append({"id": id, "count": n, "label": equipment_rules.material_names.get(id, String(id))})
+	last_battle["materials"] = list
+
+
+## 素材を使う設計図のうち、まだ持っていないものを 1 つ得る。
+func _gain_blueprint(material: StringName) -> void:
+	var bp := collection.next_blueprint(loadout.catalog, material)
+	if bp == &"":
+		return
+	collection.blueprints.append(bp)
+	last_battle["blueprint"] = bp
+	last_battle["blueprint_label"] = loadout.catalog.get_item(bp).display_name
+
+
+## 図鑑の記録（勝っても負けても、出会ったぶんを残す）。
+func _record_enemies(b: Battle) -> void:
+	if collection == null:
+		return
+	for u in b.units:
+		collection.record_enemy(u.data.id, not u.alive() and not u.fled, u.max_hit, u.data.mutations if not u.data.rare else [] as Array[StringName],
+			u.parts_broken.keys(), b.overkill_rank(u))
 
 
 # ---------------------------------------------------------------- 報酬
@@ -964,15 +1099,11 @@ func _gain_material(set_id: StringName) -> void:
 	if set_id != &"":
 		mat = (loadout.catalog.sets[set_id] as EquipmentSetData).material_id
 	var n := equipment_rules.boss_material + (equipment_rules.no_bring_material_bonus if no_bring else 0)
-	collection.add_material(mat, n)
+	_add_material(mat, n)
 	last_battle["material"] = mat
 	last_battle["material_count"] = n
 	last_battle["material_label"] = equipment_rules.material_names.get(mat, String(mat))
-	var bp := collection.next_blueprint(loadout.catalog, mat)
-	if bp != &"":
-		collection.blueprints.append(bp)
-		last_battle["blueprint"] = bp
-		last_battle["blueprint_label"] = loadout.catalog.get_item(bp).display_name
+	_gain_blueprint(mat)
 
 
 func _record_run_end() -> void:
@@ -1033,7 +1164,9 @@ func to_dict() -> Dictionary:
 		"map": map.to_array(), "current_id": current_id, "visited": visited.duplicate(), "battles_this_act": battles_this_act,
 		"relics": relic_ids.map(func(x: StringName) -> String: return String(x)),
 		"enemy": String(enemy.id) if enemy != null else "", "enemy_max_hp": enemy.max_hp if enemy != null else 0,
-		"enemies": enemies.map(func(e: EnemyData) -> Dictionary: return {"id": String(e.id), "scale": e.get_meta(&"scale", [100, 100])}),
+		"enemies": enemies.map(func(e: EnemyData) -> Dictionary: return {"id": String(e.id), "scale": e.get_meta(&"scale", [100, 100]),
+			"mutations": e.mutations.map(func(m: StringName) -> String: return String(m))}),
+		"rare_encounter": rare_encounter, "rares_met": rares_met,
 		"last_enemy": String(_last_enemy_id), "rewards": _rewards.duplicate(true), "shop": _shop.duplicate(true),
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
@@ -1064,6 +1197,8 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r.visited.assign((d.visited as Array).map(func(x: Variant) -> int: return int(x)))
 	r.battles_this_act = int(d.battles_this_act)
 	r._last_enemy_id = StringName(d.last_enemy)
+	r.rare_encounter = bool(d.get("rare_encounter", false))
+	r.rares_met = int(d.get("rares_met", 0))
 	r._rewards.assign(d.rewards)
 	r._shop.assign(d.shop)
 	r._event_result = String(d.event_result)
@@ -1084,7 +1219,13 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 		for x: Dictionary in d.get("enemies", []):
 			var base := r._enemy_by_id(StringName(x.id))
 			if base != null:
-				r.enemies.append(_scaled(base, int(x.scale[0]), int(x.scale[1])))
+				var e := _scaled(base, int(x.scale[0]), int(x.scale[1]))
+				var ids: Array[StringName] = []
+				for m in x.get("mutations", []):
+					ids.append(StringName(m))
+				if ids != base.mutations:
+					EnemyMutations.apply(e, ids)
+				r.enemies.append(e)
 		if not r.enemies.is_empty() and r.enemy != null and r.enemies[0].id == r.enemy.id:
 			r.enemy = r.enemies[0]
 	if p_game != null:

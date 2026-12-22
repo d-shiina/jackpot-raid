@@ -291,6 +291,9 @@ func _test_intent_matches_action() -> void:
 			continue
 		var b := Battle.new(load("res://data/game_rules.tres"), 100, load("res://data/enemies/" + f))
 		for i in 8:
+			if b.outcome != Battle.Outcome.ONGOING:
+				_check(b.units[0].fled, "%s が途中でいなくなるのは逃げたときだけ" % f)
+				break
 			b.player_hp = 100000
 			b.enemy_hp = b.enemy_max_hp
 			var intent := b.enemy_intent()

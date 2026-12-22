@@ -51,6 +51,9 @@ var enemy_strength_percent: int:
 ## 敵の行動の選択に使う種。スロットの乱数とは別に、戦闘ごとに 1 つ決める。
 var ai_seed: int = 0
 var break_rules: BreakRules = preload("res://data/break_rules.tres")
+var overkill_rules: OverkillRules = preload("res://data/overkill_rules.tres")
+## 最後に倒れた敵の番号（余りのダメージを足す相手）。
+var last_down: int = -1
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
 var player_status := StatusSet.new()
 ## 最後に成立した役（模倣・図柄を奪う能力が見る）。
@@ -91,6 +94,7 @@ func _init(p_rules: GameRules, max_hp_percent: int = 100, p_enemy: EnemyData = n
 		units.append(EnemyUnit.new(o, units.size(), start_index + units.size() if o.start_random else 0))   # 同じ敵でも行動をずらす
 	for u in units:
 		EnemyTraits.setup(u)
+		EnemyMutations.setup(u)
 	_plan_all()
 
 
@@ -144,9 +148,10 @@ func enemy_intent(i: int = -1) -> Dictionary:
 	var u := units[target if i < 0 else i]
 	var a := u.plan
 	if a == null:
-		return {"kind": &"attack", "value": 0, "hits": 1, "label": "攻撃", "damage": 0, "next_label": "", "note": ""}
+		return {"kind": &"attack", "value": 0, "hits": 1, "label": "攻撃", "damage": 0, "next_label": "", "note": "", "extra": 0}
 	var d := {"kind": a.kind, "value": a.value, "hits": EnemyTraits.hits(u, a), "label": a.default_label(),
-		"damage": _attack_damage(u, a.value) if a.is_attack() or a.kind == &"count" else 0, "next_label": "", "note": ""}
+		"damage": _attack_damage(u, a.value) if a.is_attack() or a.kind == &"count" else 0, "next_label": "", "note": "",
+		"extra": _attack_damage(u, EnemyMutations.shock_value(self, u))}
 	match a.kind:
 		&"charge":
 			var nx := u.action_at(u.intent_index + 1)
@@ -161,6 +166,7 @@ func enemy_intent(i: int = -1) -> Dictionary:
 		d.kind = &"broken"
 		d.label = "行動できない"
 		d.damage = 0
+		d.extra = 0
 	return d
 
 
@@ -184,7 +190,7 @@ func preview_incoming() -> Dictionary:
 
 
 func _attack_damage(u: EnemyUnit, value: int) -> int:
-	var v := value * (100 + u.strength_percent + EnemyTraits.attack_add(self, u)) / 100
+	var v := value * (100 + u.strength_percent + EnemyTraits.attack_add(self, u) + EnemyMutations.attack_add(u)) / 100
 	return v * (100 - mini(u.statuses.power(&"attack_down"), 75)) / 100
 
 
@@ -244,6 +250,7 @@ func add_break(points: int, events: Array[Dictionary], u: EnemyUnit = null) -> v
 	u.break_value = 0
 	u.break_max = u.data.break_max * (100 + break_rules.growth_percent * u.break_count) / 100
 	u.block = 0
+	u.barrier = 0
 	events.append({"type": &"enemy_break", "unit": u.index, "cancelled": label})
 	EnemyTraits.on_break(self, u, events)
 
@@ -501,6 +508,7 @@ func _act(u: EnemyUnit, events: Array[Dictionary]) -> bool:
 	# どの行動だったか（表示用。並びの最後に置く）
 	if outcome == Outcome.ONGOING and u.alive():
 		EnemyTraits.after_act(self, u, a, events)
+		EnemyMutations.after_act(self, u, a, events)
 	events.append(shown)
 	return _check_outcome(events)
 
@@ -534,6 +542,8 @@ func _end_statuses(events: Array[Dictionary]) -> void:
 				events.append({"type": &"enemy_heal", "unit": u.index, "amount": n, "from": u.index})
 			else:
 				hurt_unit(u, int(t.amount), t.id, events)
+		if u.alive():
+			EnemyMutations.end_turn(self, u, events)
 	if _check_outcome(events):
 		return
 	for t in player_status.tick():
@@ -570,7 +580,11 @@ func _attack_unit(u: EnemyUnit, amount: int, sym: StringName, line: int, events:
 		pct = pct * break_rules.weak_damage_percent / 100
 	if u.broken > 0:
 		pct = pct * break_rules.broken_damage_percent / 100
+	var before := u.hp
 	var e := _hit_unit(u, amount * pct / 100 if pct != 100 else amount, sym, line)
+	u.max_hit = maxi(u.max_hit, int(e.amount))
+	if before > 0 and u.hp == 0:
+		u.overkill = int(e.amount) - before
 	if weak:
 		e["weak"] = true
 	events.append(e)
@@ -583,11 +597,10 @@ func _retarget(events: Array[Dictionary]) -> void:
 	for u in units:
 		if not u.alive() and not u.down:
 			u.down = true
+			last_down = u.index
 			events.append({"type": &"enemy_down", "unit": u.index})
-			if int(sealed.get("unit", -1)) == u.index:
-				sealed = {}
-			if int(reel_haste.get("unit", -1)) == u.index:
-				reel_haste = {}
+			release_holds(u)
+			EnemyMutations.on_ally_down(self, u, events)
 	if units[target].alive():
 		return
 	for u in units:
@@ -597,9 +610,25 @@ func _retarget(events: Array[Dictionary]) -> void:
 			return
 
 
+## いなくなった敵が掛けていた図柄の封印とリールの干渉を解く。
+func release_holds(u: EnemyUnit) -> void:
+	if int(sealed.get("unit", -1)) == u.index:
+		sealed = {}
+	if int(reel_haste.get("unit", -1)) == u.index:
+		reel_haste = {}
+
+
+## 倒した敵の余りのダメージの格付け（0 = 無し）。
+func overkill_rank(u: EnemyUnit) -> int:
+	return overkill_rules.rank(u.overkill, u.max_hp) if u.down and not u.fled else 0
+
+
 func _hit_unit(u: EnemyUnit, amount: int, sym: StringName, line: int) -> Dictionary:
 	var blocked := mini(u.block, amount)
 	u.block -= blocked
+	var shield := mini(u.barrier, amount - blocked)
+	u.barrier -= shield
+	blocked += shield
 	var dealt := amount - blocked
 	u.hp = maxi(u.hp - dealt, 0)
 	return {"type": &"damage_enemy", "amount": dealt, "blocked": blocked, "symbol": sym, "line": line, "unit": u.index}

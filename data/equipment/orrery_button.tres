@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_orrery_button"
+role_power_bonus = {
+&"sword": 7,
+&"bolt": 7,
+&"skull": 7
+}
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_orrery_button_up1"
+max_hp_add = 4
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_orrery_button_up2"
+role_power_bonus = {
+&"shield": 10
+}
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_orrery_button_up3"
+role_power_bonus = {
+&"sword": 5,
+&"bolt": 5,
+&"skull": 5
+}
+
+[resource]
+script = ExtResource("E")
+id = &"orrery_button"
+display_name = "三色核のボタン"
+description = "剣・雷・ドクロの効果 +7%。"
+slot_kind = &"button"
+rarity = &"epic"
+set_id = &"orrery_core"
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
+upgrade_levels = PackedInt32Array(1, 2, 3)
+recipe = {
+&"broken_fate_core": 1,
+&"watch_lens": 1
+}

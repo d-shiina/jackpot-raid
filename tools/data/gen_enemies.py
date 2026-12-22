@@ -149,6 +149,66 @@ ROSTER = {
         actions=[("attack", 37, 1, "天輪"), ("multi_attack", 15, 3, "星の雨"), ("guard", 40, 1, "軌道の守り"), ("charge", 0, 1, "天球が揃う"), ("attack", 92, 1, "運命の裁定")]),
 }
 
+# レア敵（乱入）。ROSTER と同じ書き方。home = 数値の基準の幕
+RARES = {
+    "golden_rat": dict(
+        name="黄金のギアラット", tier="normal", home=1, hp=80, gold=(70, 95), tint=(1.0, .80, .30), scale=.72, glow=(1, .8, .25, .9),
+        desc="歯車まで金でできた獣。すきを見て逃げ出す。", weak=["sword"], brk=22, start_random=False, rare=True, flee=3,
+        trait=("runaway", "逃げ足", "3 ターン行動すると逃げ出す。逃げられると報酬は無い。", "攻撃を集めて一気に倒す。ブレイクしたターンは逃げる準備も止まる。", {}),
+        actions=[("attack", 7, 1, "金の前歯"), ("guard", 12, 1, "丸まる"), ("attack", 9, 1, "金の前歯")]),
+    "vault_keeper": dict(
+        name="宝物庫の番人", tier="normal", home=1, hp=150, gold=(35, 50), tint=(.92, .76, .42), scale=1.15, glow=(1, .75, .3, .7),
+        desc="宝物庫の扉を背負った石像。強いが、守っている物も良い。", weak=["bar", "skull"], brk=32, start_random=False, rare=True, spoils={"relic_choice": 1},
+        trait=("", "守りの誓い", "2 回守りを固めたあと、重い一撃を放つ。", "重い一撃の前に盾を集めるか、ブレイクで止める。", {}),
+        actions=[("attack", 11, 1, "錠前打ち"), ("guard", 16, 1, "扉を閉ざす"), ("charge", 0, 1, ""), ("attack", 26, 1, "大扉落とし")]),
+    "luck_wisp": dict(
+        name="幸運を運ぶ精霊", tier="normal", home=1, hp=95, gold=(20, 30), tint=(.75, 1, .82), scale=.68, glow=(.6, 1, .7, 1),
+        desc="攻撃してこない小さな精霊。触れられた者に運を分ける。", weak=["heart", "gem"], brk=18, start_random=False, rare=True, flee=3, spoils={"relic": 1, "heal": 40},
+        trait=("runaway", "気まぐれ", "攻撃はしてこないが、3 ターンで飛び去る。", "守りはいらない。すべてを攻撃に回す。", {}),
+        actions=[("guard", 14, 1, "ひらひら"), ("guard", 10, 1, "ひらひら")]),
+    "rogue_engine": dict(
+        name="暴走した運命機関", tier="normal", home=2, hp=430, gold=(45, 60), tint=(.60, .52, .66), scale=1.2, glow=(1, .35, .75, .9),
+        desc="止まり方を忘れた古代の機関。回るほど自分も壊れていく。", weak=["bolt"], brk=40, start_random=False, rare=True, spoils={"equipment": 3}, mutations=["rampage"],
+        trait=("accel", "暴走回転", "行動するたびに攻撃の回数が 1 増える（最大 4 回）。攻撃するたびに自分も傷つく。", "ブレイクで回転が落ちる。守って自滅を待つこともできる。", {"max_hits": 4}),
+        actions=[("multi_attack", 9, 1, "回転刃")]),
+}
+# 敵 → (出る幕, 重み, HP %, 攻撃 %)
+RARE_ENTRIES = {"golden_rat": ([1, 2, 3], 40, 100, 100), "vault_keeper": ([1, 2, 3], 20, 100, 90), "luck_wisp": ([1, 2, 3], 25, 100, 100), "rogue_engine": ([2, 3], 15, 100, 90)}
+
+# 敵 → (落とす素材, 確率 %, 図鑑の読み物)。素材の名前は gen_equipment.py の MATERIALS
+CODEX = {
+    "mosslim": ("moss_core", 45, "運命機関が止まってから、石畳の露に命が宿った。力を蓄える癖は、かつて水車を回していた頃の名残だという。"),
+    "gear_rat": ("worn_gear", 45, "壊れた歯車を集めて巣を作る。背中の歯車が熱を持つほど、噛みつく速さが増していく。"),
+    "float_eye": ("watch_lens", 45, "賭けの不正を見張っていた監視機関の目。見張る相手がいなくなっても、回るものから目を離せない。"),
+    "moss_crab": ("ancient_shell", 45, "遺跡の壁をそのまま背負って歩く。殻の内側には、昔の壁画がまだ残っている。"),
+    "lamp_wisp": ("wisp_ember", 45, "消し忘れられた灯に住みついた精霊。仲間の灯が弱ると、自分の火を分けに行く。"),
+    "scrap_golem": ("scrap_plate", 55, "捨てられた機械が寄り集まって立ち上がったもの。溜めた力の逃がし方を、いまも知らない。"),
+    "clock_bird": ("time_crystal", 55, "時計塔の針に止まり、時をついばんで生きる。腹の結晶には、誰かの失くした一刻が詰まっている。"),
+    "mimic": ("mimic_fang", 55, "壊れた筐体のふりをして客を待つ。何千回も見てきた当たりの動きを、すっかり覚えてしまった。"),
+    "fate_warden": ("fate_shield_shard", 100, "運命機関の門を守る騎士像。盾に刻まれた誓いが消えない限り、退くことを許されていない。"),
+    "odds_eater": ("odds_marrow", 100, "当たりの匂いに集まる四足の獣。喰らった運は消化できず、結晶になって背から生えてくる。"),
+    "time_executor": ("thunder_core", 100, "刻限を破った者を裁くために作られた。裁く相手がいなくなり、すべての者を遅刻とみなしている。"),
+    "mol": ("gluttony_core", 100, "運命機関のひとつを丸ごと飲みこんだ捕食者。腹の中で機関はまだ回り、飢えだけを生み続けている。"),
+    "ordia": ("broken_fate_core", 100, "三つの核で世界の偶然を量っていた守護者。核のひとつが欠けた日から、量りはずっと傾いたまま。"),
+    "dusk_warden": ("blood_crystal", 100, "宵の刻だけ目を覚ます回廊の主。杖の音が三つ続いたら、次の一撃に備えよと言い伝えられている。"),
+    "golden_rat": ("moth_dust", 100, "金庫の歯車をかじり続けたギアラットの成れの果て。捕まえた者は一晩で大金持ちになるという。"),
+    "vault_keeper": ("moth_dust", 100, "鍵をなくした宝物庫が、自分で歩いて鍵を探している。中身はまだ、誰も見たことがない。"),
+    "luck_wisp": ("moth_dust", 100, "大当たりの瞬間にだけ生まれる精霊。長くは留まれず、触れた者に残りの運を渡して消える。"),
+    "rogue_engine": ("thunder_core", 100, "制御を失った小さな運命機関。止めてくれる者を探して、回り続けながら彷徨っている。"),
+}
+
+# 変異: id, 前に付く言葉, 名前, 説明, 対策, {数値}, 重み, 出始める幕, 必要な敵の数, いっしょに付かない変異, オーラの色, 印
+MUTATIONS = [
+    ("frenzy", "狂暴な", "狂暴", "HP が 50% 以下になると、攻撃力が 40% 上がる。", "半分まで削ったら、一気に倒しきる。", {"hp": 50, "attack": 40}, 14, 1, 1, ["rampage"], (1, .25, .18), "sword"),
+    ("iron", "鉄壁の", "鉄壁", "最大 HP の 25% のバリアを張って現れる。バリアはターンをまたいで残る。", "ブレイクするとバリアがはがれる。", {"barrier": 25}, 14, 1, 1, ["regen"], (.55, .75, 1), "shield"),
+    ("regen", "再生する", "再生", "ターンの終わりに、最大 HP の 6% を回復する。", "ブレイクしている間は回復しない。攻撃を集めて倒す。", {"heal": 6}, 12, 1, 1, ["iron"], (.40, 1, .45), "heart"),
+    ("resonance", "共鳴する", "共鳴", "仲間が倒れるたびに、攻撃力が 35% 上がる。", "先に倒すか、最後に残さないようにまとめて削る。", {"attack": 35}, 14, 1, 2, [], (.75, .50, 1), "gem"),
+    ("golden", "黄金の", "黄金", "ゴールドが 3 倍。ただし 4 ターン行動すると逃げる。", "ほかの敵より先に狙う。ブレイクしたターンは逃げる準備も止まる。", {"gold": 200, "turns": 4}, 8, 1, 1, [], (1, .82, .25), "seven"),
+    ("rampage", "暴走した", "暴走", "攻撃力が 30% 高い。攻撃するたびに、最大 HP の 6% ぶん自分も傷つく。", "守りを固めれば、自分から弱っていく。", {"attack": 30, "recoil": 6}, 12, 2, 1, ["frenzy"], (1, .45, .75), "skull"),
+    ("charged", "帯電した", "帯電", "3 ターンごとに、雷の追加攻撃を放つ（攻撃の 60%）。", "予告に「雷」が出たターンは、ブロックを多めに積む。", {"every": 3, "power": 60}, 12, 2, 1, [], (.45, .85, 1), "bolt"),
+    ("giant", "巨大な", "巨大化", "HP が 40% 多く、体も大きい。", "長い戦いになる。弱点の役とブレイクを活かす。", {"hp": 40, "size": 28}, 14, 1, 1, [], (.90, .85, .70), "bar"),
+]
+
 # 敵の並び, 幕, 区分, 重み, 難しさの目安, この幕で何回戦ってから, HP %, 攻撃 %
 ENCOUNTERS = [
     (["mosslim"], [1], "normal", 10, 10, 0, 100, 100),
@@ -197,7 +257,7 @@ def action_block(sid, a):
 
 
 def write_roster(out_dir):
-    for eid, e in ROSTER.items():
+    for eid, e in list(ROSTER.items()) + list(RARES.items()):
         lines = ['[gd_resource type="Resource" script_class="EnemyData" format=3]', "",
                  '[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]',
                  '[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]', ""]
@@ -216,9 +276,41 @@ def write_roster(out_dir):
                   'trait_id = &"%s"' % tid, "trait_params = {%s}" % ", ".join('&"%s": %d' % kv for kv in params.items()),
                   'trait_name = "%s"' % tname, 'trait_text = "%s"' % ttext, 'counter_text = "%s"' % counter,
                   "parts = Array[Dictionary]([%s])" % ", ".join('{"id": &"%s", "name": "%s", "hp_percent": %d, "weak": &"%s"}' % p for p in e.get("parts", [])),
-                  "tint = %s" % color(e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"], ""]
+                  "tint = %s" % color(e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
+                  "rare = %s" % str(e.get("rare", False)).lower(), "flee_turns = %d" % e.get("flee", 0), "mutations = " + names(e.get("mutations", [])),
+                  "spoils = {%s}" % ", ".join('&"%s": %d' % kv for kv in e.get("spoils", {}).items()), ""]
         with open(os.path.join(out_dir, eid + ".tres"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
+
+
+def codex_fields(eid):
+    if eid not in CODEX:
+        return []
+    mat, pct, lore = CODEX[eid]
+    return ['material = &"%s"' % mat, "material_percent = %d" % pct, 'lore = "%s"' % lore]
+
+
+def write_mutations():
+    lines = ['[gd_resource type="Resource" script_class="MutationTable" format=3]', "",
+             '[ext_resource type="Script" path="res://src/data/run/mutation_table.gd" id="1"]',
+             '[ext_resource type="Script" path="res://src/data/run/mutation_data.gd" id="2"]', ""]
+    for i, (mid, prefix, name, text, counter, params, weight, act, enemies, exc, aura, icon) in enumerate(MUTATIONS):
+        lines += ['[sub_resource type="Resource" id="m%d"]' % i, 'script = ExtResource("2")', 'id = &"%s"' % mid, 'prefix = "%s"' % prefix,
+                  'display_name = "%s"' % name, 'text = "%s"' % text, 'counter_text = "%s"' % counter,
+                  "params = {%s}" % ", ".join('&"%s": %d' % kv for kv in params.items()), "weight = %d" % weight, "min_act = %d" % act,
+                  "min_enemies = %d" % enemies, "excludes = " + names(exc), "aura = " + color(aura), 'icon = &"%s"' % icon, ""]
+    lines += ["[resource]", 'script = ExtResource("1")',
+              'entries = Array[ExtResource("2")]([%s])' % ", ".join('SubResource("m%d")' % i for i in range(len(MUTATIONS))), ""]
+    with open(os.path.join(ROOT, "data", "mutations.tres"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
+def write_rares():
+    rows = ['&"%s": {"acts": %s, "weight": %d, "hp": %d, "attack": %d, "home": %d}' % (k, a, w, h, t, RARES[k]["home"]) for k, (a, w, h, t) in RARE_ENTRIES.items()]
+    with open(os.path.join(ROOT, "data", "rare_encounters.tres"), "w", encoding="utf-8") as f:
+        f.write("\n".join(['[gd_resource type="Resource" script_class="RareTable" format=3]', "",
+                           '[ext_resource type="Script" path="res://src/data/run/rare_table.gd" id="1"]', "", "[resource]", 'script = ExtResource("1")',
+                           "entries = {%s}" % ", ".join(rows), ""]))
 
 
 def write_encounters():
@@ -232,7 +324,7 @@ def write_encounters():
     lines += ["[resource]", 'script = ExtResource("1")',
               'entries = Array[ExtResource("2")]([%s])' % ", ".join('SubResource("e%d")' % i for i in range(len(ENCOUNTERS))),
               "hp_by_act = PackedInt32Array(%s)" % ", ".join(map(str, ACT_HP)), "attack_by_act = PackedInt32Array(%s)" % ", ".join(map(str, ACT_ATTACK)),
-              "home_act = {%s}" % ", ".join('&"%s": %d' % (k, v["home"]) for k, v in ROSTER.items()), ""]
+              "home_act = {%s}" % ", ".join('&"%s": %d' % (k, v["home"]) for k, v in list(ROSTER.items()) + list(RARES.items())), ""]
     with open(os.path.join(ROOT, "data", "encounters.tres"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
@@ -261,12 +353,14 @@ def main():
                   "start_random = %s" % ("true" if rnd else "false"),
                   "gold_min = %d" % gold[0], "gold_max = %d" % gold[1],
                   "tint = %s" % color(tint), "scale = %g" % scale, "glow = %s" % color(glow),
-                  'description = "%s"' % desc, ""]
+                  'description = "%s"' % desc] + codex_fields(eid) + [""]
         with open(os.path.join(out_dir, eid + ".tres"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
     write_roster(out_dir)
     write_encounters()
-    print("%d 体と編成 %d 組を書き出した" % (len(ENEMIES) + len(ROSTER), len(ENCOUNTERS)))
+    write_mutations()
+    write_rares()
+    print("%d 体と編成 %d 組を書き出した" % (len(ENEMIES) + len(ROSTER) + len(RARES), len(ENCOUNTERS)))
 
 
 if __name__ == "__main__":

@@ -115,6 +115,7 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 		if battle.outcome == Battle.Outcome.ONGOING:
 			events.append_array(BattleResolver.resolve_attack(battle, a, bonus))
 		else:
+			BattleResolver.add_surplus(battle, a, bonus)
 			events.append_array(BattleResolver.salvage(battle, a))
 	var basic := with_basic and not has_attack and rules.basic_attack_power > 0
 	if basic:
@@ -122,6 +123,7 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 			e["spin"] = 0
 			e["step"] = &"attack"
 			events.append(e)
+	BattleResolver.tell_overkill(battle, events)
 	var names: Array[Dictionary] = []
 	for c in active:
 		names.append({"id": c.data.id, "label": c.data.label, "role": c.role, "description": c.data.description})
