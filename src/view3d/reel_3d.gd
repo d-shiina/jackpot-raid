@@ -73,7 +73,7 @@ func setup(p_strip: ReelStrip, symbol_set: SymbolSet, atlas: SymbolAtlas, p_fx: 
 	_drum = MeshInstance3D.new()
 	_drum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_drum)
-	# 真鍮の境界と縁（石板と一緒に回る別オブジェクト）
+	# 境界の溝と真鍮の縁（石板と一緒に回る別オブジェクト）
 	_brass = MeshInstance3D.new()
 	_brass.name = "Brass"
 	_brass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -150,6 +150,8 @@ func apply_fx_config() -> void:
 	_mat.set_shader_parameter("rim_uv", fx.rim_width / maxf(width, 0.001))
 	_mat.set_shader_parameter("engrave", fx.engrave)
 	_brass_mat.set_shader_parameter("brass", Vector3(fx.brass_color.r, fx.brass_color.g, fx.brass_color.b))
+	_brass_mat.set_shader_parameter("seam", Vector3(fx.seam_color.r, fx.seam_color.g, fx.seam_color.b))
+	_brass_mat.set_shader_parameter("rim_uv", fx.rim_width / maxf(width, 0.001))
 	_rebuild_mesh()
 	if ResourceLoader.exists(PAPER_TEX):
 		_mat.set_shader_parameter("paper_tex", load(PAPER_TEX))
@@ -208,8 +210,8 @@ func apply_marking_config(cfg: SymbolMarkingConfig, atlas: SymbolAtlas) -> void:
 	_mat.set_shader_parameter("mark_sdf_range", SymbolAtlas.SDF_RANGE)
 	_mat.set_shader_parameter("mark_color", Vector3(cfg.outline_color.r, cfg.outline_color.g, cfg.outline_color.b))
 	_mat.set_shader_parameter("mark_ink", Vector3(cfg.ink_color.r, cfg.ink_color.g, cfg.ink_color.b))
-	_mat.set_shader_parameter("mark_width", Vector4(cfg.outline_width, cfg.ink_width, cfg.rim_gap, cfg.rim_width))
-	_mat.set_shader_parameter("mark_level", Vector4(cfg.glow_strength, cfg.rim_strength, cfg.halo_strength, cfg.corner_strength))
+	_mat.set_shader_parameter("mark_width", Vector4(cfg.outline_width, cfg.ink_width, cfg.frame_width, cfg.frame_gap))
+	_mat.set_shader_parameter("mark_level", Vector4(cfg.glow_strength, cfg.frame_glow, cfg.background_tint, cfg.corner_strength))
 	_mat.set_shader_parameter("mark_symbol_gain", cfg.symbol_brightness)
 	_mat.set_shader_parameter("mark_other", Vector2(cfg.other_brightness, cfg.other_saturation))
 	_mat.set_shader_parameter("mark_blur", cfg.spin_blur)
@@ -377,7 +379,7 @@ func _build_slabs() -> ArrayMesh:
 	return st.commit()
 
 
-## 石板の間の真鍮の境界と、左右の真鍮の縁。
+## 石板の間の溝の底（薄い影の色）と、左右の真鍮の縁。溝の底は、奥や隣が透けて見えないようにふさぐ役も持つ。
 func _build_brass() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -396,7 +398,21 @@ func _build_brass() -> ArrayMesh:
 		var a1 := float(j + 1) / SEGMENTS * TAU
 		_band(st, -width * 0.5, -xw, a0, a1, r_rim)
 		_band(st, xw, width * 0.5, a0, a1, r_rim)
+		# 縁の内側の壁。石板は縁より低いので、無いと斜めから見たときに円筒の中の暗がりが点線のように覗く
+		for x: float in [-xw, xw]:
+			_wall(st, x, a0, a1, radius - fx.slab_thickness, r_rim)
 	return st.commit()
+
+
+## x の位置に立つ、輪の側面（r0 から r1 まで）。
+func _wall(st: SurfaceTool, x: float, a0: float, a1: float, r0: float, r1: float) -> void:
+	var pts := [[r0, a0], [r0, a1], [r1, a0], [r1, a1]]
+	for idx: int in [0, 1, 2, 2, 1, 3]:
+		var r: float = pts[idx][0]
+		var a: float = pts[idx][1]
+		st.set_normal(Vector3(-signf(x), 0.0, 0.0))
+		st.set_uv(Vector2(x / width + 0.5, a / TAU))
+		st.add_vertex(Vector3(x, sin(a) * r, cos(a) * r))
 
 
 func _band(st: SurfaceTool, x0: float, x1: float, a0: float, a1: float, r: float) -> void:

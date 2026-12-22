@@ -6,6 +6,9 @@
 script = ExtResource("1")
 outline_color = Color(1, 0.76, 0.22, 1)
 glow_strength = 1.0
-outline_width = 0.03
+frame_width = 0.04
+frame_glow = 0.4
+background_tint = 0.27
+outline_width = 0.016
 other_brightness = 0.8
 other_saturation = 0.85

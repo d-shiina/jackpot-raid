@@ -11,9 +11,9 @@ extends Resource
 @export var arrow_edge_color: Color = Color(0.05, 0.16, 0.17, 0.9)
 @export var arrow_size: float = 0.030
 ## PERFECT になる範囲（絵柄の中心がここにあるときに押す）の背景の明るさ。
-@export var zone_color: Color = Color(1.0, 0.95, 0.75, 0.10)
+@export var zone_color: Color = Color(0.80, 1.0, 0.95, 0.06)
 ## 範囲の上下の端に付ける目盛り。
-@export var tick_color: Color = Color(1.0, 0.86, 0.52, 0.75)
+@export var tick_color: Color = Color(0.30, 0.80, 0.72, 0.70)
 @export var tick_length: float = 0.030
 @export var tick_half: float = 0.0014
 ## リールの面からの浮き（m）。小さいほど斜めから見たときのずれが小さい。
