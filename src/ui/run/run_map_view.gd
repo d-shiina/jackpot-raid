@@ -6,13 +6,13 @@ extends Control
 signal picked(id: int)
 
 const TYPES := {
-	&"battle": ["戦", "戦闘", Color(0.72, 0.36, 0.26)],
-	&"elite": ["強", "強敵", Color(0.62, 0.36, 0.78)],
-	&"boss": ["主", "ボス", Color(0.86, 0.20, 0.24)],
-	&"shop": ["店", "ショップ", Color(0.86, 0.68, 0.28)],
-	&"rest": ["憩", "休憩所", Color(0.36, 0.72, 0.50)],
-	&"event": ["？", "出来事", Color(0.36, 0.62, 0.86)],
-	&"treasure": ["宝", "宝箱", Color(0.92, 0.78, 0.36)],
+	&"battle": ["戦", "戦闘", Color(0.62, 0.30, 0.20)],
+	&"elite": ["強", "強敵", Color(0.48, 0.26, 0.56)],
+	&"boss": ["主", "ボス", Color(0.74, 0.16, 0.16)],
+	&"shop": ["店", "ショップ", Color(0.72, 0.54, 0.18)],
+	&"rest": ["憩", "休憩所", Color(0.22, 0.52, 0.36)],
+	&"event": ["？", "出来事", Color(0.16, 0.50, 0.56)],
+	&"treasure": ["宝", "宝箱", Color(0.82, 0.66, 0.26)],
 }
 const INK := Color(0.97, 0.94, 0.84)
 
@@ -82,7 +82,7 @@ func _draw() -> void:
 				continue
 			var walked: bool = n.get("visited", false) and (m.get("visited", false) or m.get("current", false))
 			var open: bool = n.get("current", false) and m.get("reachable", false)
-			var c := Color(0.99, 0.88, 0.56, 0.9) if (walked or open) else Color(0.6, 0.66, 0.74, 0.32)
+			var c := Color(0.99, 0.88, 0.56, 0.9) if (walked or open) else Color(0.86, 0.70, 0.36, 0.28)
 			draw_line(a, node_position(m), c, 4.0 if (walked or open) else 2.0, true)
 	# マス
 	for n: Dictionary in nodes:
@@ -98,9 +98,11 @@ func _draw() -> void:
 			if int(n.id) == _hover:
 				r += 4.0
 		var fill := col if (reach or here) else (col.darkened(0.55) if seen else col.darkened(0.35))
-		draw_circle(p, r, Color(0.04, 0.06, 0.10))
-		draw_circle(p, r - 3.0, fill)
-		draw_arc(p, r, 0.0, TAU, 40, Color(0.99, 0.88, 0.56) if (reach or here) else Color(0.5, 0.5, 0.5, 0.7), 3.0 if (reach or here) else 1.5, true)
+		# 真鍮の縁の八角の石札
+		_plate(p, r + 2.0, Color(0.07, 0.05, 0.03))
+		_plate(p, r, Color(0.99, 0.86, 0.50) if (reach or here) else Color(0.58, 0.46, 0.24))
+		_plate(p, r - 4.0, Color(0.07, 0.05, 0.03))
+		_plate(p, r - 5.5, fill)
 		var glyph: String = TYPES[n.type][0] if TYPES.has(n.type) else "・"
 		var fs := int(r * 1.05)
 		var ts := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -112,10 +114,21 @@ func _draw() -> void:
 			var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 			draw_string(font, p + Vector2(-ls.x * 0.5, r + 30.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.50, 0.92, 0.72))
 		elif reach:
+			# 数字キーの番号を左上の小さな札に出す（行き先の名前は下のボタンにある）
 			var order := order_ids.find(int(n.id)) + 1
-			var label := "%d　%s" % [order, type_name(n.type)]
-			var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-			draw_string(font, p + Vector2(-ls.x * 0.5, r + 28.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+			var bp := p + Vector2(-r - 4.0, -r - 2.0)
+			draw_circle(bp, 15.0, Color(0.07, 0.05, 0.03))
+			draw_circle(bp, 13.0, UiSkin.TURQUOISE)
+			var label := str(order)
+			var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+			draw_string(font, bp + Vector2(-ls.x * 0.5, ls.y * 0.30), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.05, 0.12, 0.10))
+
+
+func _plate(c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 8:
+		pts.append(c + Vector2.from_angle(TAU * (float(i) + 0.5) / 8.0) * r * 1.06)
+	draw_colored_polygon(pts, col)
 
 
 func _node_at(pos: Vector2) -> int:

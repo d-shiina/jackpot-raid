@@ -122,3 +122,11 @@
 ## 仮素材について
 
 画像が揃うまでは、絵柄は自作の SVG、木・真鍮・石・宝石はシェーダーで描いた模様、背景は簡単な 3D の形と光で進める。
+
+## 同梱フォント
+
+| ファイル | 書体 | ライセンス | 入手元 |
+| --- | --- | --- | --- |
+| `assets/fonts/ShipporiMincho-ExtraBold.ttf` | しっぽり明朝 ExtraBold | SIL Open Font License 1.1（`assets/fonts/ShipporiMincho-OFL.txt`） | github.com/google/fonts `ofl/shipporimincho` |
+
+UI 全体の既定フォント（`ui/theme.tres`）。枠・ボタン・刻印の帯は `tools/art/build_ui_skin.py` が受け取った質感から作る（`assets/art/ui/`）。

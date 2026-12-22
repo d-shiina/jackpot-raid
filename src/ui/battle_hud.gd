@@ -437,15 +437,7 @@ func _tween_bar(bar: HpBar, value: int) -> void:
 
 func _panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = SLATE
-	sb.border_color = GOLD
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(14)
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 8
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", UiSkin.plate(16))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
@@ -500,7 +492,7 @@ func _label(text: String, size: int) -> Label:
 func _bar_holder(color: Color, bar_size: Vector2) -> Control:
 	var holder := PanelContainer.new()
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.05, 0.06, 0.07, 0.85)
+	frame.bg_color = Color(0.03, 0.09, 0.08, 0.90)
 	frame.border_color = GOLD
 	frame.set_border_width_all(2)
 	frame.set_corner_radius_all(6)

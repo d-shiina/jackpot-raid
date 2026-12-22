@@ -7,7 +7,6 @@ signal closed
 signal new_run_requested
 
 const PATH := "user://settings.cfg"
-const NAVY := Color(0.05, 0.08, 0.13, 0.985)
 const GOLD := Color(0.86, 0.70, 0.36)
 const INK := Color(0.97, 0.94, 0.84)
 
@@ -85,13 +84,7 @@ func _build() -> void:
 		remove_child(c)
 		c.queue_free()
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = NAVY
-	sb.border_color = GOLD
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UiSkin.panel())
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(760, 0)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -105,6 +98,7 @@ func _build() -> void:
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", GOLD.lightened(0.3))
 	root.add_child(title)
+	root.add_child(UiSkin.rule())
 	UiKit.heading(root, "音量")
 	UiKit.slider(root, "全体", 0.0, 1.0, 0.05, _bus_linear("Master"), func(v: float) -> void: _set_bus("Master", v))
 	UiKit.slider(root, "BGM", 0.0, 1.0, 0.05, _bus_linear("BGM"), func(v: float) -> void: _set_bus("BGM", v))
@@ -122,12 +116,14 @@ func _build() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	root.add_child(buttons)
-	UiKit.button(buttons, "閉じる（Esc）", close)
+	root.add_child(UiSkin.glyph_strip(0.38))
+	UiSkin.style_button(UiKit.button(buttons, "閉じる（Esc）", close))
 	if show_new_run:
 		_new_button = UiKit.button(buttons, "新しいランを始める", _on_new_run)
-	UiKit.button(buttons, "ゲームを終了", func() -> void:
+		UiSkin.style_button(_new_button)
+	UiSkin.style_button(UiKit.button(buttons, "ゲームを終了", func() -> void:
 		save_settings()
-		get_tree().quit())
+		get_tree().quit()))
 
 
 func _on_new_run() -> void:

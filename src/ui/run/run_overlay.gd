@@ -10,14 +10,12 @@ signal new_run_requested
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
 
-const NAVY := Color(0.05, 0.08, 0.13, 0.985)
-const NAVY_LIGHT := Color(0.10, 0.15, 0.23, 1.0)
-const GOLD := Color(0.86, 0.70, 0.36)
-const GOLD_LIGHT := Color(0.99, 0.88, 0.56)
-const INK := Color(0.97, 0.94, 0.84)
-const INK_DIM := Color(0.70, 0.72, 0.74)
-const GOOD := Color(0.50, 0.92, 0.72)
-const BAD := Color(1.0, 0.52, 0.45)
+const GOLD := UiSkin.GOLD
+const GOLD_LIGHT := UiSkin.GOLD_LIGHT
+const INK := UiSkin.INK
+const INK_DIM := UiSkin.INK_DIM
+const GOOD := UiSkin.GOOD
+const BAD := UiSkin.BAD
 const SCREEN_TITLES := ["道を選ぶ", "", "戦利品", "ショップ", "休憩所", "出来事", "踏破", "力尽きた"]
 
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
@@ -30,7 +28,7 @@ var _relics: HFlowContainer
 var _body: VBoxContainer
 var _message: Label
 var _footer: HBoxContainer
-var _rule: ColorRect
+var _rule: Control
 var _map: RunMapView
 ## 数字キーで押せるボタン（上から順）。
 var _hotkeys: Array[Button] = []
@@ -54,12 +52,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _box(NAVY, GOLD, 2, 10, 26))
+	panel.add_theme_stylebox_override("panel", UiSkin.panel())
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 150
-	panel.offset_top = 70
-	panel.offset_right = -150
-	panel.offset_bottom = -70
+	panel.offset_left = 130
+	panel.offset_top = 56
+	panel.offset_right = -130
+	panel.offset_bottom = -56
 	add_child(panel)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
@@ -78,11 +76,8 @@ func _ready() -> void:
 	_relics.add_theme_constant_override("h_separation", 8)
 	_relics.add_theme_constant_override("v_separation", 6)
 	root.add_child(_relics)
-	var rule := ColorRect.new()
-	_rule = rule
-	rule.color = Color(GOLD, 0.55)
-	rule.custom_minimum_size.y = 2
-	root.add_child(rule)
+	_rule = UiSkin.rule()
+	root.add_child(_rule)
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 12)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -90,6 +85,7 @@ func _ready() -> void:
 	_message = _label("", 24, GOOD)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_message)
+	root.add_child(UiSkin.glyph_strip(0.38))
 	_footer = HBoxContainer.new()
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	_footer.add_theme_constant_override("separation", 14)
@@ -257,7 +253,6 @@ func _build_map() -> void:
 	for i in next.size():
 		var n: Dictionary = next[i]
 		var b := _button("%d　%s" % [i + 1, RunMapView.type_name(n.type)], _choose_node.bind(int(n.id)))
-		b.add_theme_color_override("font_color", RunMapView.type_color(n.type).lightened(0.45))
 		row.add_child(b)
 		_hotkeys.append(b)
 	var look := _button("リールを見る", func() -> void:
@@ -660,7 +655,7 @@ func _refresh_relics() -> void:
 	_relics.add_child(_label("レリック", 20, INK_DIM))
 	for rl: Dictionary in list:
 		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", _box(NAVY_LIGHT, Color(GOLD, 0.7), 1, 14, 8))
+		chip.add_theme_stylebox_override("panel", UiSkin.card(true, 9))
 		chip.tooltip_text = "%s\n%s" % [rl.get("label", ""), rl.get("description", "")]
 		chip.add_child(_label(str(rl.get("label", "")), 20, GOLD_LIGHT))
 		_relics.add_child(chip)
@@ -675,7 +670,7 @@ func _say(text: String, good: bool) -> void:
 
 func _card(title: String, description: String, button_text: String, enabled: bool, on_press: Callable, hotkey: bool) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(NAVY_LIGHT, Color(GOLD, 0.75 if enabled else 0.25), 1, 8, 16))
+	card.add_theme_stylebox_override("panel", UiSkin.card(enabled))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -716,13 +711,7 @@ func _button(text: String, on_press: Callable) -> Button:
 
 
 func _style_button(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", _box(Color(0.13, 0.19, 0.28), Color(GOLD, 0.8), 1, 6, 10))
-	b.add_theme_stylebox_override("hover", _box(Color(0.20, 0.29, 0.40), GOLD_LIGHT, 2, 6, 10))
-	b.add_theme_stylebox_override("pressed", _box(Color(0.30, 0.26, 0.14), GOLD_LIGHT, 2, 6, 10))
-	b.add_theme_stylebox_override("disabled", _box(Color(0.09, 0.11, 0.14), Color(GOLD, 0.2), 1, 6, 10))
-	b.add_theme_color_override("font_color", INK)
-	b.add_theme_color_override("font_hover_color", GOLD_LIGHT)
-	b.add_theme_color_override("font_disabled_color", Color(INK_DIM, 0.6))
+	UiSkin.style_button(b)
 
 
 func _label(text: String, size: int, color: Color) -> Label:
