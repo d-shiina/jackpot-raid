@@ -27,6 +27,8 @@ const SOUND_BUS := {
 	&"release": &"Jackpot",
 	&"hum": &"Ambient",
 	&"count": &"UI",
+	&"mark_select": &"UI",      # 絵柄マーキング（tools/audio/marking_sfx.py → audio/sfx/）
+	&"mark_clear": &"UI",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

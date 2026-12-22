@@ -67,7 +67,10 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left = -430.0
-	panel.self_modulate.a = 0.88
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.047, 0.098, 0.125, 0.92)
+	back.set_content_margin_all(14.0)
+	panel.add_theme_stylebox_override("panel", back)
 	layer.add_child(panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

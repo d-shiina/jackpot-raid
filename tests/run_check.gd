@@ -187,10 +187,14 @@ func _run(main: Node) -> void:
 	_check(ov.visible and not main.hud.visible, "報酬の画面が出て HUD が隠れる")
 	var hp_after: int = run.hp
 	# セーブと「つづきから」: 報酬の画面で保存されていて、読み直すと同じ状態に戻る
+	main.marking.toggle(&"sword")
+	main._save_run()
 	_check(FileAccess.file_exists(main.save_path), "戦闘の外でランが自動保存される")
 	var gold_before: int = run.gold
 	var screen_before: int = run.screen
+	main.marking.clear()
 	_check(main._load_run(), "セーブを読み込める")
+	_check(main.marking.has_mark(&"sword"), "マーキングの指定がセーブから戻る")
 	run = main.run
 	_check(run.gold == gold_before and run.screen == screen_before and run.hp == hp_after, "読み込むと同じ画面・HP・ゴールドに戻る")
 	await _advance(main, counts)
@@ -224,6 +228,7 @@ func _run(main: Node) -> void:
 	await get_tree().create_timer(0.3).timeout
 	run = main.run
 	_check(run.screen == RunState.Screen.REWARD and run.act == 1 and run.hp == run.max_hp, "新しいランは最初の装備選びから、HP 満タンで始まる")
+	_check(main.marking.is_empty(), "新しいランはマーキング未指定から")
 	await _shot("new_run")
 	print("%d 件の失敗" % _fail)
 	get_tree().quit(_fail)
