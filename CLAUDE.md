@@ -24,8 +24,8 @@
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
-- **装備システムは土台をロジックだけ実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 17 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）。
-  効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。画面・覚醒・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
+- **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
+  効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
 
 ## コマンド
 

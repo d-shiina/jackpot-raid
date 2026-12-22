@@ -1,6 +1,15 @@
-[gd_resource type="Resource" script_class="EquipmentRules" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EquipmentRules" load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://src/data/equipment/equipment_rules.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/equipment/equipment_rules.gd" id="Q"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_enchant_awaken"
+attack_bonus_percent = 10
+max_hp_add = 10
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("Q")
+enchant_awaken_effects = Array[Resource]([SubResource("e1")])
+enchant_awaken_text = "全部位が目覚める: 敵へのダメージ +10%、最大 HP +10"

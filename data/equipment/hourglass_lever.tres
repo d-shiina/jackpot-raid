@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
 [ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="T"]
@@ -23,6 +23,12 @@ script = ExtResource("T")
 id = &"eq_hourglass_lever_up3"
 assist_bp = 1000
 
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("T")
+id = &"eq_hourglass_lever_unique"
+assist_bp = 2000
+assist_extra_spins = 1
+
 [resource]
 script = ExtResource("E")
 id = &"hourglass_lever"
@@ -37,3 +43,5 @@ upgrade_levels = PackedInt32Array(1, 2, 3)
 recipe = {
 &"moth_dust": 1
 }
+unique_awaken_effects = Array[Resource]([SubResource("e5")])
+unique_awaken_text = "砂時計の覚醒: ASSIST_SLOW +20%、遅くなる回転 +1"

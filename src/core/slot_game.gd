@@ -106,6 +106,13 @@ var battle_mods: BattleModifiers = BattleModifiers.new()
 var _rush_relics: Array[RushRelicData] = []
 var _time_relics: Array[TimeRelicData] = []
 var _battle_relics: Array[BattleRelicData] = []
+var _lottery_relics: Array[LotteryRelicData] = []
+## 内部抽選への修正（魔導基板など）。
+var lot_mods: LotteryModifiers = LotteryModifiers.new()
+## 天井の数（通常時にフラグなしの回転が続いた数）。天井の効果が無くなると 0 に戻る。
+var pity_count: int = 0
+## 確変の残り回転数。
+var after_bonus_left: int = 0
 ## 装備の効果（Loadout.active_effects() の固定順）。レリックと同じ型で、同じ式に入る。
 var equipment_effects: Array[Resource] = []
 ## ランのマップ・ショップなど戦闘の外にいる（RunState が立てる）。真ならリール改造を始められる。
@@ -141,6 +148,7 @@ var _plan: Array[Dictionary] = []
 ## レバーオン時点の RUSH の状態（この回転がどの種類か）と攻撃倍率。
 var _spin_mode: RushState.Mode = RushState.Mode.NONE
 var _spin_attack: int = 100
+var _pity_hit: bool = false
 ## この回転のレバーオン時点でフラグを持っていなかったか（予告を抽選する回転）。
 var _fresh: bool = true
 ## この回転の内部抽選の確率 { 役: ppm }。
@@ -199,6 +207,10 @@ func start_run() -> void:
 	_rush_relics.clear()
 	_time_relics.clear()
 	_battle_relics.clear()
+	_lottery_relics.clear()
+	lot_mods = LotteryModifiers.new()
+	pity_count = 0
+	after_bonus_left = 0
 	equipment_effects.clear()
 	guard_spin = false
 	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
@@ -341,7 +353,11 @@ func _start_enemy_turn() -> void:
 ## いまの設定・RUSH 状態・補正での内部抽選の確率（ppm）。[役] の並び（BonusLotteryRules.roles）。
 func lottery_table() -> PackedInt32Array:
 	var rank := rush.state.rank if rush.mode() == RushState.Mode.RUSH else -1
-	return lottery.table(setting.value(), rank, lottery_mods)
+	var mods: Array = lottery_mods.duplicate()
+	mods.append_array(lot_mods.bonus_mods)
+	if after_bonus_left > 0 and lot_mods.after_bonus_percent != 100:
+		mods.append({"source": &"after_bonus", "role": &"all", "percent": lot_mods.after_bonus_percent})
+	return lottery.table(setting.value(), rank, mods)
 
 
 ## RUSH 関連のレリックを得る（レリック・ショップ・ボス報酬など入手経路は問わない）。出来事を返す。
@@ -395,6 +411,9 @@ func set_equipment_effects(effects: Array[Resource]) -> void:
 	var rm := RushModifiers.new()
 	var tm := TimeModifiers.new()
 	var bm := BattleModifiers.new()
+	var lm := LotteryModifiers.new()
+	for r in _lottery_relics:
+		lm.add(r)
 	for r in _rush_relics:
 		rm.add_relic(r)
 	for r in _time_relics:
@@ -408,6 +427,13 @@ func set_equipment_effects(effects: Array[Resource]) -> void:
 			tm.add(e)
 		elif e is BattleRelicData:
 			bm.add_relic(e)
+		elif e is LotteryRelicData:
+			lm.add(e)
+	lot_mods = lm
+	if lm.pity_spins == 0:
+		pity_count = 0
+	if lm.after_bonus_spins == 0:
+		after_bonus_left = 0
 	rush_mods = rm
 	rush.mods = rm
 	time_mods = tm
@@ -428,6 +454,12 @@ func player_max_hp() -> int:
 ## 次のレバーオンを防御回転にするか（Shift+Space）。
 func set_guard_spin(on: bool) -> void:
 	guard_spin = on
+
+
+## 内部抽選を変えるレリックを得る。
+func add_lottery_relic(relic: LotteryRelicData) -> void:
+	_lottery_relics.append(relic)
+	lot_mods.add(relic)
 
 
 func add_time_relic(relic: TimeRelicData) -> void:
@@ -486,6 +518,8 @@ func _on_lever(_t: int, _lock: int) -> void:
 	_slowed.clear()
 	# 内部抽選はレバーオンのたびに必ず 1 回引く（フラグ持ち越し中は結果を捨てる。乱数の消費数を一定にする）
 	var table := lottery_table()
+	if after_bonus_left > 0:
+		after_bonus_left -= 1
 	_spin_ppm.clear()
 	for i in table.size():
 		_spin_ppm[lottery.rules.roles[i]] = table[i]
@@ -500,12 +534,19 @@ func _on_lever(_t: int, _lock: int) -> void:
 		force_bonus = rules.jackpot_symbol
 	if force_bonus != &"":
 		drawn = force_bonus
+	# 天井: 通常時にフラグなしの回転が続いたら、次の抽選で確定（乱数は上で引いたまま。消費数は変えない）
+	if lot_mods.pity_spins > 0 and _fresh and _spin_mode == RushState.Mode.NONE and drawn == &"" \
+			and pity_count >= lot_mods.pity_spins:
+		drawn = lot_mods.pity_role
+		_pity_hit = true
 	force_jackpot = false
 	force_bonus = &""
 	var new_flag := false
 	if bonus_flag == &"" and drawn != &"":
 		bonus_flag = drawn
 		new_flag = true
+	if lot_mods.pity_spins > 0 and _spin_mode == RushState.Mode.NONE:
+		pity_count = 0 if bonus_flag != &"" else pity_count + 1
 	bonus_drawn.emit(bonus_flag, new_flag)
 	lottery_drawn.emit(jackpot_flag)
 	# 狙え: 告知済みのフラグを持ち越している回転
@@ -667,6 +708,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if bonus != &"":
 		bonus_flag = &""
 		announcer.on_flag_cleared()
+		if lot_mods.after_bonus_spins > 0:
+			after_bonus_left = lot_mods.after_bonus_spins
 	var bolt_count := 0
 	for r in indices.size():
 		for row in [-1, 0, 1]:
@@ -716,6 +759,13 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 				lm["power_percent"] = int(lm.get("power_percent", 100)) * battle_mods.diagonal_line_percent / 100
 				cell_info.line_mods[wi] = lm
 	var attack := (_spin_attack + battle_mods.attack_bonus_percent) * (rules.guard_spin_attack_percent if _guard_this_spin else 100) / 100
+	if bonus == &"" and lot_mods.normal_power_percent != 100:
+		attack = attack * lot_mods.normal_power_percent / 100
+	if bonus != &"" and lot_mods.after_bonus_free_spin_bp > 0 and rng.effect.randi_range(0, 9999) < lot_mods.after_bonus_free_spin_bp:
+		free_spins += 1
+		result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"chain_board"})
+	result["pity_hit"] = _pity_hit
+	_pity_hit = false
 	result.attack_percent = attack
 	if battle.outcome == Battle.Outcome.ONGOING:
 		if _guard_this_spin:

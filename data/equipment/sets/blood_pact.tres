@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
@@ -24,6 +24,27 @@ id = &"eq_blood_pact_5"
 max_hp_add = 20
 heal_after_battle = 15
 
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_blood_pact_true_awaken"
+role_power_bonus = {
+&"skull": 150
+}
+skull_self_damage_add = -2
+heal_after_battle = 20
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_blood_pact_fusion_main"
+role_power_bonus = {
+&"skull": 60
+}
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("B")
+id = &"eq_blood_pact_fusion_sub"
+max_hp_add = 15
+
 [resource]
 script = ExtResource("S")
 id = &"blood_pact"
@@ -34,3 +55,9 @@ bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResour
 bonus_texts = PackedStringArray("ドクロの自傷 -1、ドクロの効果 +20%", "ドクロの効果 +60%", "最大 HP +20、戦闘に勝つと HP を 15 回復")
 material_id = &"blood_crystal"
 boss_ids = Array[StringName]([&"dusk_warden"])
+true_awaken_effects = Array[Resource]([SubResource("e4")])
+true_awaken_text = "血族の最終形態: ドクロ +150%、自傷 -2、勝利後に 20 回復"
+fusion_main_effects = Array[Resource]([SubResource("e5")])
+fusion_main_text = "血が主: ドクロ +60%"
+fusion_sub_effects = Array[Resource]([SubResource("e6")])
+fusion_sub_text = "血が副: 最大 HP +15"

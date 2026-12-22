@@ -13,8 +13,42 @@ SCRIPTS = {
     "B": "res://src/data/run/battle_relic_data.gd",
     "T": "res://src/data/time_relic_data.gd",
     "R": "res://src/data/rush_relic_data.gd",
+    "L": "res://src/data/lottery_relic_data.gd",
+    "Q": "res://src/data/equipment/equipment_rules.gd",
 }
-CLASS = {"E": "EquipmentData", "S": "EquipmentSetData"}
+CLASS = {"E": "EquipmentData", "S": "EquipmentSetData", "Q": "EquipmentRules"}
+
+# エンチャント覚醒（全 5 部位が最大強化、型に関係なく）
+ENCHANT_AWAKEN = ("全部位が目覚める: 敵へのダメージ +10%、最大 HP +10", [("B", {"attack_bonus_percent": 10, "max_hp_add": 10})])
+
+# シリーズの覚醒: id → (真覚醒, 融合の主, 融合の副)。各 (説明, [(型, {効果})])
+SET_AWAKEN = {
+    "thunder_legacy": (
+        ("雷神の最終形態: 1 ターンの回転権 +1、雷 +100%、PERFECT のリール +30%",
+         [("B", {"spins_per_turn_add": 1, "role_power_bonus": {"bolt": 100}, "perfect_effect_add": 30})]),
+        ("雷が主: 雷 +60%", [("B", {"role_power_bonus": {"bolt": 60}})]),
+        ("雷が副: PERFECT のリール +15%", [("B", {"perfect_effect_add": 15})]),
+    ),
+    "blood_pact": (
+        ("血族の最終形態: ドクロ +150%、自傷 -2、勝利後に 20 回復",
+         [("B", {"role_power_bonus": {"skull": 150}, "skull_self_damage_add": -2, "heal_after_battle": 20})]),
+        ("血が主: ドクロ +60%", [("B", {"role_power_bonus": {"skull": 60}})]),
+        ("血が副: 最大 HP +15", [("B", {"max_hp_add": 15})]),
+    ),
+}
+
+# ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
+UNIQUE_AWAKEN_DEFAULT = ("単品が軸になる: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})])
+UNIQUE_AWAKEN = {
+    "bastion_cabinet": ("城塞の覚醒: 戦闘開始時ブロック 20、防御回転のブロック +8", [("B", {"start_block": 20, "guard_block_add": 8})]),
+    "stone_button": ("石の覚醒: 盾 +60%", [("B", {"role_power_bonus": {"shield": 60}})]),
+    "sword_button": ("刃の覚醒: 剣 +60%", [("B", {"role_power_bonus": {"sword": 60}})]),
+    "heart_button": ("癒しの覚醒: ハート +80%、勝利後に 8 回復", [("B", {"role_power_bonus": {"heart": 80}, "heal_after_battle": 8})]),
+    "iron_lever": ("鉄の覚醒: 最大 HP +30", [("B", {"max_hp_add": 30})]),
+    "golden_lever": ("黄金の覚醒: ゴールド +50%、ショップ 2 割引", [("B", {"gold_percent": 50, "shop_price_percent": -20})]),
+    "hourglass_lever": ("砂時計の覚醒: ASSIST_SLOW +20%、遅くなる回転 +1", [("T", {"assist_bp": 2000, "assist_extra_spins": 1})]),
+    "cursed_idol_button": ("呪いの覚醒: 敵へのダメージ +40%", [("B", {"attack_bonus_percent": 40})]),
+}
 
 # シリーズ: id, 名前, 説明, 素材, ボス, [(部位数, 説明, 型, {効果})]
 SETS = [
@@ -93,10 +127,21 @@ ITEMS = [
      [("R", {"entry_stock": 1, "max_hp_percent": -10})], [], {}),
     ("afterglow_board", "残光基板", "SECOND WIND の回転 +2。", "core_board", "rare", "",
      [("R", {"second_wind_extra_spins": 2})], [], {}),
+    # 抽選を変える基板（7A.1）。抽選表の値と、抽選のあとの扱いだけを変える（LotteryRelicData）。
+    ("reverse_board", "裏基板", "ボーナスの成立確率 3 倍。ボーナスが出なかった回転の与ダメージ半減。", "core_board", "epic", "",
+     [("L", {"bonus_percent": 300, "normal_power_percent": 50})], [], {"moth_dust": 3}),
+    ("ceiling_board", "天井基板", "通常時にフラグなしが 12 回転続くと、次の回転で BAR が確定する。", "core_board", "rare", "",
+     [("L", {"pity_spins": 12, "pity_role": "bar"})], [], {"moth_dust": 2}),
+    ("chain_board", "連鎖基板", "ボーナスが出るたび 50% で追加回転 +1。", "core_board", "rare", "",
+     [("L", {"after_bonus_free_spin_bp": 5000})], [], {"moth_dust": 2}),
+    ("kakuhen_board", "確変基板", "ボーナスのあと 15 回転、ボーナスの成立確率 2 倍。", "core_board", "epic", "",
+     [("L", {"after_bonus_spins": 15, "after_bonus_percent": 200})], [], {"moth_dust": 3}),
 ]
 
 
 def val(v):
+    if isinstance(v, str) and not v.startswith('"'):
+        return '&"%s"' % v if v.replace("_", "").isalnum() and v.isascii() else '"%s"' % v
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, int):
@@ -152,7 +197,7 @@ def main():
             "bonus_counts = PackedInt32Array(%s)" % ", ".join(str(n) for n, *_ in bonus),
             "bonus_effects = Array[Resource]([%s])" % ", ".join(effs),
             "bonus_texts = PackedStringArray(%s)" % ", ".join('"%s"' % t for _, t, *_ in bonus),
-            'material_id = &"%s"' % mat, "boss_ids = %s" % val(bosses)])
+            'material_id = &"%s"' % mat, "boss_ids = %s" % val(bosses)] + awaken_fields(w, sid))
     for iid, name, desc, kind, rarity, set_id, base, ups, recipe in ITEMS:
         w = Writer("E")
         b = [w.sub("eq_%s" % iid, t, fl) for t, fl in base]
@@ -163,8 +208,25 @@ def main():
                   "upgrade_levels = PackedInt32Array(%s)" % ", ".join(str(lv) for lv, *_ in ups)]
         if recipe:
             fields.append("recipe = %s" % val(recipe))
+        if not set_id and kind != "core_board":
+            text, effs = UNIQUE_AWAKEN.get(iid, UNIQUE_AWAKEN_DEFAULT)
+            ue = [w.sub("eq_%s_unique" % iid, t, fl) for t, fl in effs]
+            fields += ["unique_awaken_effects = Array[Resource]([%s])" % ", ".join(ue), 'unique_awaken_text = "%s"' % text]
         w.write(os.path.join(out, iid + ".tres"), fields)
+    w = Writer("Q")
+    text, effs = ENCHANT_AWAKEN
+    ee = [w.sub("eq_enchant_awaken", t, fl) for t, fl in effs]
+    w.write(os.path.join(ROOT, "data", "equipment_rules.tres"),
+            ["enchant_awaken_effects = Array[Resource]([%s])" % ", ".join(ee), 'enchant_awaken_text = "%s"' % text])
     print("装備 %d 個、シリーズ %d 個を書き出した" % (len(ITEMS), len(SETS)))
+
+
+def awaken_fields(w, sid):
+    out = []
+    for key, (text, effs) in zip(("true_awaken", "fusion_main", "fusion_sub"), SET_AWAKEN[sid]):
+        e = [w.sub("eq_%s_%s" % (sid, key), t, fl) for t, fl in effs]
+        out += ["%s_effects = Array[Resource]([%s])" % (key, ", ".join(e)), '%s_text = "%s"' % (key, text)]
+    return out
 
 
 if __name__ == "__main__":

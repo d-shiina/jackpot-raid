@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
@@ -23,6 +23,12 @@ script = ExtResource("B")
 id = &"eq_golden_lever_up3"
 gold_percent = 15
 
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_golden_lever_unique"
+gold_percent = 50
+shop_price_percent = -20
+
 [resource]
 script = ExtResource("E")
 id = &"golden_lever"
@@ -34,3 +40,5 @@ set_id = &""
 base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
+unique_awaken_effects = Array[Resource]([SubResource("e5")])
+unique_awaken_text = "黄金の覚醒: ゴールド +50%、ショップ 2 割引"

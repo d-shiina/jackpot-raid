@@ -26,6 +26,13 @@ extends Resource
 @export var boss_material: int = 1
 ## シリーズを持たないボスが落とす素材。
 @export var default_material: StringName = &"moth_dust"
+## エンチャント覚醒（全 5 部位が最大強化）で、型に関係なく加わる効果。
+@export var enchant_awaken_effects: Array[Resource] = []
+@export var enchant_awaken_text: String = ""
+## 鍛冶屋（ショップ）でのシリーズ変更の値段（U-121。ラン内だけ）。
+@export var series_change_gold: int = 80
+## 持ち込みなしで始めたランの、ボス素材の追加数（U-129）。
+@export var no_bring_material_bonus: int = 1
 ## 素材の表示名。
 @export var material_names: Dictionary = {&"blood_crystal": "血の結晶", &"thunder_core": "雷の核", &"moth_dust": "鱗粉"}
 ## 休憩の「部位を鍛える」で上がる段階。
