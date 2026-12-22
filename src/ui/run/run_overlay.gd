@@ -20,7 +20,7 @@ const INK := UiSkin.INK
 const INK_DIM := UiSkin.INK_DIM
 const GOOD := UiSkin.GOOD
 const BAD := UiSkin.BAD
-const SCREEN_TITLES := ["道を選ぶ", "", "戦利品", "ショップ", "休憩所", "出来事", "踏破", "力尽きた"]
+const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "謎の石碑", "踏破", "力尽きた"]
 
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
 var run: RunState
@@ -35,6 +35,7 @@ var _footer: HBoxContainer
 var _rule: Control
 var _map: RunMap3D
 var _shop: ShopView3D
+var _diorama: Diorama3D
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
@@ -83,6 +84,9 @@ func _ready() -> void:
 		AudioManager.play(&"ui_open")
 		refresh())
 	add_child(_shop)
+	_diorama = Diorama3D.new()
+	_diorama.visible = false
+	add_child(_diorama)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
@@ -157,12 +161,14 @@ func refresh() -> void:
 	_map_hud.visible = false
 	_shop.visible = false
 	_panel.visible = true
+	_scene(&"")
 	_rule.visible = not _title_shown
 	if _title_shown:
 		_build_title()
 		return
 	if _prep:
 		_title.text = "出発の準備"
+		_scene(&"bench")
 		_build_prep()
 		return
 	_stats.text = "第 %d 幕　　HP %d / %d　　ゴールド %d" % [run.act, run.hp, run.max_hp, run.gold]
@@ -170,19 +176,24 @@ func refresh() -> void:
 	var edit: Dictionary = run.pending_reel_edit()
 	if not edit.is_empty() and screen != RunState.Screen.RUN_WON and screen != RunState.Screen.RUN_LOST:
 		_title.text = "リール改造"
+		_scene(&"forge")
 		_build_reel_pick(edit)
 		return
 	if _viewing_equipment and (screen == RunState.Screen.MAP or screen == RunState.Screen.SHOP):
-		_title.text = "装備"
+		_title.text = "スロット筐体の整備台"
+		_scene(&"bench")
 		_build_equipment()
 		return
 	_viewing_equipment = false
 	if _viewing_reels and screen == RunState.Screen.MAP:
 		_title.text = "いまのリール"
+		_scene(&"forge")
 		_build_reel_pick({"op": &"view", "label": "リールの並び（上から降りてくる順）"})
 		return
 	_viewing_reels = false
 	_title.text = SCREEN_TITLES[screen]
+	_scene({RunState.Screen.REWARD: &"vault", RunState.Screen.REST: &"camp", RunState.Screen.EVENT: &"altar",
+		RunState.Screen.RUN_WON: &"gate", RunState.Screen.RUN_LOST: &"gate"}.get(screen, &""))
 	match screen:
 		RunState.Screen.MAP: _build_map()
 		RunState.Screen.REWARD: _build_reward()
@@ -191,6 +202,19 @@ func refresh() -> void:
 		RunState.Screen.EVENT: _build_event()
 		RunState.Screen.RUN_WON: _build_end(true)
 		RunState.Screen.RUN_LOST: _build_end(false)
+
+
+## 情景（左側の立体の小景）を出して、石板を右半分へ寄せる。空なら情景なしで石板を中央に。
+func _scene(theme: StringName) -> void:
+	var on := theme != &""
+	_diorama.visible = on
+	if on:
+		_diorama.show_theme(theme)
+	_panel.anchor_left = 0.47 if on else 0.0
+	_panel.offset_left = 0.0 if on else 130.0
+	_panel.offset_right = -36.0 if on else -130.0
+	_panel.offset_top = 36.0 if on else 56.0
+	_panel.offset_bottom = -36.0 if on else -56.0
 
 
 ## 数字キーの n 番目（0 始まり）を押す。押せたら true。テストからも使う。

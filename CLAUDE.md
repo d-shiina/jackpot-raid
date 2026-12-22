@@ -15,6 +15,8 @@
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。
 - **ランとして遊べる（2026-12-22）。** タイトル → マップ → 戦闘 → 報酬（レリック・リール改造）→ ショップ・休憩・出来事 → ボス、を 3 幕。
   ロジックは `RunState`（`src/core/run/`、`docs/RUN_SYSTEM.md`）、画面は `RunOverlay`（`src/ui/run/`）、連戦の遷移は `main_3d.gd`。
+  マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。枠やボタンは `UiSkin`。
+  目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
   敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、協力プレイ。
@@ -54,6 +56,8 @@ $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー�
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>   # ランの通し確認（タイトル〜連戦〜敗北〜新しいラン。要ディスプレイ、約 2 分）
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
+$GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
+python3 tools/art/build_ui_skin.py            # UI の枠・ボタン・刻印の帯を質感から作り直す（assets/art/ui/）。その後 --import
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）

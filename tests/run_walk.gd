@@ -145,6 +145,10 @@ func _run(main: Node) -> void:
 		break
 	_check(ov.press_enter(), "終わりの画面から新しいランを始められる")
 	await get_tree().process_frame
+	# ボスの素材を持っていると、出発の準備（制作と持ち込み）を挟む
+	if ov._prep:
+		ov._depart(&"")
+		await get_tree().process_frame
 	_check(main.run.screen == RunState.Screen.REWARD and main.run.act == 1, "新しいランは第 1 幕の最初の装備選びから")
 	print("%d 件の失敗" % _fail)
 	get_tree().quit(_fail)
