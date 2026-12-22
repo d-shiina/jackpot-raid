@@ -128,5 +128,6 @@
 | ファイル | 書体 | ライセンス | 入手元 |
 | --- | --- | --- | --- |
 | `assets/fonts/ShipporiMincho-ExtraBold.ttf` | しっぽり明朝 ExtraBold | SIL Open Font License 1.1（`assets/fonts/ShipporiMincho-OFL.txt`） | github.com/google/fonts `ofl/shipporimincho` |
+| `assets/fonts/ZenKakuGothicNew-Medium.ttf`・`-Bold.ttf` | Zen Kaku Gothic New（説明文・数値用） | SIL Open Font License 1.1（`assets/fonts/ZenKakuGothicNew-OFL.txt`） | github.com/google/fonts `ofl/zenkakugothicnew` |
 
 UI 全体の既定フォント（`ui/theme.tres`）。枠・ボタン・刻印の帯は `tools/art/build_ui_skin.py` が受け取った質感から作る（`assets/art/ui/`）。

@@ -440,3 +440,19 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
   解放まで結果を見せない、終了・中断で元へ戻る、戦闘の状態と進行用の乱数が変わらない）。60fps で書き出した動画で、閃光と衝撃音の差が 1 コマ以内。各段階の静止画を目視。
   `test_logic`・`test_rush`・`test_run`・`test_lottery`・`test_reelbuild`・`test_fate`、`sound_check`、`rush_check`（赤 7 → 突入 → 終了）、`play_check` を再実行。
 - 未確認: **音を耳で聴いた良し悪し**（開発環境に音声出力がない）、実機 GPU での速さと滑らかさ、実際のスピーカーでの映像と音のずれ、Compatibility での見た目。
+
+## UI の全面リファクタリング（2026-12-22 午後、人間の指示。第 1 段 = 野営地）
+
+- 指示の全文と部品の一覧は `docs/UI_DESIGN.md`。「まず野営地の 1 画面を完成させ、デザイン確認後にほかの画面へ展開」。
+- 共通部品を `src/ui/kit/` に作った（`GameTheme`・`OrnamentPanel`・`FantasyButton`・`GlowFrame`・`StatDisplay`・`GameHUD`・`ActionCard`・`IconMedal`・`HpPreview`・`ScreenTransition`）。
+  素材は `tools/art/build_ui_kit.py`（`assets/ui/`）、アイコンは SVG（`assets/ui/icons/`）、説明文と数値は Zen Kaku Gothic New（OFL）。
+- 野営地（`CampScreen`、`src/ui/run/camp_screen.gd`）: 全画面の 3D の焚き火、下段に 休息・鍛錬・整備 の 3 枚、選ぶと上に効果と回復量のプレビュー、右下に「立ち去る」。
+  石板・左右分割・「これにする」ボタンは使っていない。ロジック（`RunState`）は読んでいるだけで変更なし。
+
+### 検証状況
+
+- 済: `tests/camp_look.tscn` で 1920×1080・2560×1440・1280×720 の 3 状態（休息・鍛錬・整備）を撮り、文字の欠け・重なり・はみ出しがないことを目で確認。
+- 済: `tests/run_check.tscn`（通し）0 件の失敗。
+- 未: 動き（ホバーの拡大・選択の浮き上がり・決定時に光が走る・画面遷移）の見え方、マウスのホバー、ゲームパッド、Mac の実機での見え方。
+- 未: ほかの画面（宝物庫・イベント・リール確認・整備台・リザルト）への展開。人間のデザイン確認待ち。
+
