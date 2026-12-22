@@ -18,6 +18,9 @@ func _initialize() -> void:
 	_test_session()
 	_test_advisor()
 	_test_trial_isolated()
+	_test_progress()
+	_test_step_scan()
+	_test_enchant_advice()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -494,3 +497,64 @@ func _test_trial_isolated() -> void:
 		now += 5000000
 	_check(t.totals.spins == 400 and t.totals.damage > 0 and t.totals.stops == 1200, "400 回転できる %s" % t.totals)
 	_check(snap.call() == before, "試し打ちで、本番のラン・乱数・フラグ・リールが 1 つも変わらない")
+
+
+func _test_progress() -> void:
+	var g := _game(3)
+	_set_reels(g, ["SB-SHDG7KSBDHG-", "SBDHG-7K-SBDHG-", "SBDHG-7K-SBDHG-"])
+	var strips := g.build.role_strips()
+	var rows := SynergyProgress.list(strips, g.synergies, g.synergy_state)
+	_check(rows.size() == g.synergies.list.size(), "図鑑に全シナジーが並ぶ")
+	var phase := 0   # 0 = あと 1 枚、1 = 発動中、2 = 残り。戻らないこと
+	var ordered := true
+	for r in rows:
+		var p := 0 if r.missing.size() == 1 else (1 if r.stacks > 0 else 2)
+		ordered = ordered and p >= phase
+		phase = p
+	_check(ordered and rows[0].missing.size() == 1, "「あと 1 枚」が先に並ぶ")
+	# 案内した場所に実際に足すと、そのとおり成立する
+	var tried := 0
+	for r in rows:
+		if r.missing.size() != 1:
+			continue
+		for place in SynergyProgress.goal_places(strips, r.data):
+			if not place.completes:
+				continue
+			var syms: Array[StringName] = strips[place.reel].symbols.duplicate()
+			syms.insert(place.at, place.symbol)
+			tried += 1
+			if SynergyDetector.find(syms, r.data).is_empty():
+				_check(false, "%s は案内した場所で成立しない %s" % [r.data.id, place])
+				return
+	_check(tried > 0, "案内した %d か所すべてで成立する" % tried)
+
+
+func _test_step_scan() -> void:
+	var g := _game(3)
+	var svc := HitRateService.new()
+	var s := ReelEditSession.open(g, {"op": &"add", "arg": &"bolt", "source": &"debug"})
+	var whole := PlacementAdvisor.new(s, svc)
+	whole.scan()
+	whole.simulate(true)
+	var parts := PlacementAdvisor.new(s, svc)
+	parts.begin_scan()
+	while parts.scanning():
+		parts.step_scan(5)
+	parts.simulate(true)
+	var key := func(a: PlacementAdvisor) -> Array:
+		return a.suggest().map(func(c: Dictionary) -> String: return a.place_text(c))
+	_check(key.call(whole) == key.call(parts) and key.call(whole).size() == 3, "分けて数えても、おすすめは同じ %s" % [key.call(parts)])
+	svc.finish()
+
+
+func _test_enchant_advice() -> void:
+	var g := _game(3)
+	var svc := HitRateService.new()
+	var a := PlacementAdvisor.new(ReelEditSession.open(g, {"op": &"enchant", "arg": &"blood", "source": &"debug"}), svc)
+	a.scan()
+	a.simulate(true)
+	var idle := a.candidates.filter(func(c: Dictionary) -> bool: return c.role in [&"blank", &"shield", &"heart"] and c.status == &"boost")
+	_check(idle.is_empty(), "攻撃しない絵柄への血の刻印は「強まる」にしない")
+	var roles := a.suggest().map(func(c: Dictionary) -> StringName: return c.role)
+	_check(roles.all(func(r: StringName) -> bool: return r in PlacementAdvisor.ATTACK_ROLES or r == &"wild") and roles.size() == 3, "おすすめは効果の出る絵柄だけ %s" % [roles])
+	svc.finish()

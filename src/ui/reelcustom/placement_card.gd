@@ -32,7 +32,7 @@ static func make(number: int, place: String, reasons: Array, status: StringName,
 		l.custom_minimum_size.x = 100
 		col.add_child(l)
 	if on:
-		col.add_child(GameTheme.label("もう一度押すか Enter で配置", &"note", GameTheme.MANA))
+		col.add_child(GameTheme.label("もう一度押すか Enter で決定", &"note", GameTheme.MANA))
 	return c
 
 

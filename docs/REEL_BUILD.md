@@ -12,6 +12,8 @@
 - 表示側は `build.display_symbols(reel)`（コマの絵柄 ID）と `build.cell_visual(reel, index)`（強化段階・属性・エンチャント・レア度）で見た目を引く。
 - セーブ: `ReelBuild.to_dict()` / `from_dict()`。
 
+編集の画面・隣接シナジー・おすすめ配置・試し打ちは `docs/REEL_CUSTOMIZATION.md`。
+
 ## 2. 改造の操作（`ReelBuildEditor`）
 
 追加・削除・変換・複製・強化・入れ替え・エンチャントの 7 種。`SlotGame.begin_reel_edit(source)` で始め、`commit_reel_edit(editor)` で確定する。

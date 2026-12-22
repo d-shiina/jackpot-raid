@@ -7,6 +7,9 @@ extends RefCounted
 
 const REEL_NAMES := ReelBuildEditor.REEL_NAMES
 
+## 敵にダメージを与える絵柄（与ダメージの回復が乗る）。
+const ATTACK_ROLES: Array[StringName] = [&"sword", &"bolt", &"skull"]
+
 var session: ReelEditSession
 var service: HitRateService
 var rules: PlacementRules
@@ -85,6 +88,16 @@ func changes_of(c: Dictionary) -> Array[Dictionary]:
 		ctx.gear_power, session.game.battle_mods.gold_percent)
 
 
+## 強化・刻印が効く絵柄か（揃っても何も起きないブランクや、攻撃しない絵柄への「与ダメージの回復」は無駄になる）。
+func _worth(role: StringName) -> bool:
+	if role == ctx.rules.wild_symbol:
+		return true
+	if int(ctx.rules.role_power.get(role, 0)) <= 0:
+		return false
+	var ench: EnchantData = session.draft().catalog.enchants.get(arg) if op == &"enchant" else null
+	return ench == null or not ench.effect.has(&"lifesteal_percent") or role in ATTACK_ROLES
+
+
 ## 候補 1 つの、すぐ分かる評価（成立率の試算を除く）。
 func evaluate(target: Dictionary) -> Dictionary:
 	var draft := session.draft()
@@ -108,7 +121,7 @@ func evaluate(target: Dictionary) -> Dictionary:
 	var bad: bool = not diff.lost.is_empty() or not diff.lowered.is_empty()
 	if not diff.gained.is_empty():
 		c.status = &"new"
-	elif not diff.raised.is_empty() or op in [&"upgrade", &"enchant"]:
+	elif not diff.raised.is_empty() or (op in [&"upgrade", &"enchant"] and _worth(role)):
 		c.status = &"boost"
 	elif bad:
 		c.status = &"lost"
@@ -182,6 +195,10 @@ func suggest(mode: StringName = &"best") -> Array[Dictionary]:
 	for c in candidates:
 		if c.ok:
 			pool.append(c)
+	if op in [&"upgrade", &"enchant"]:
+		var worth := pool.filter(func(c: Dictionary) -> bool: return _worth(c.role))
+		if not worth.is_empty():
+			pool.assign(worth)
 	if mode == &"best":
 		return _pick_best(pool)
 	# 集中・均等は、リールごとにいちばん良い場所を 1 つずつ
@@ -231,6 +248,8 @@ func _signature(c: Dictionary) -> String:
 	var why: Array = d.gained + d.raised
 	if why.is_empty():
 		why = c.progress
+	if why.is_empty() and op in [&"upgrade", &"enchant"]:
+		return String(c.role)   # 強化と刻印は、リールより「どの絵柄か」が選ぶ理由になる
 	return str(why) if not why.is_empty() else "reel%d" % c.reel
 
 
@@ -252,6 +271,8 @@ func _score(c: Dictionary) -> void:
 	c.score = power * rules.weight_power + d.gained.size() * rules.weight_new + d.raised.size() * rules.weight_stack \
 		+ (d.lost.size() + d.lowered.size()) * rules.weight_lost + c.progress.size() * rules.weight_progress \
 		+ hit * rules.weight_hit + any * rules.weight_any + gap * rules.weight_gap
+	if op in [&"upgrade", &"enchant"] and _worth(c.role):
+		c.score += float(b[1].roles.get(c.role, 0.0)) * 100.0 * rules.weight_hit
 	c.reasons = _reasons(c, power, hit, any)
 
 
@@ -287,6 +308,11 @@ func _reasons(c: Dictionary, power: float, hit: float, any: float) -> Array[Dict
 		out.append({"kind": &"bad", "text": "適当に押したときに何か揃う割合が %.1f ポイント下がる" % -any})
 	if absf(power) >= 0.5:
 		out.append({"kind": &"good" if power > 0 else &"bad", "text": "%sを狙ったときの 1 回転の効果 %+.1f%%" % [name, power]})
+	if op in [&"upgrade", &"enchant"]:
+		if not _worth(c.role):
+			out.append({"kind": &"bad", "text": "%sに付けても効果が出ない" % name})
+		elif c.role != ctx.rules.wild_symbol:
+			out.append({"kind": &"good", "text": "%sは狙うと %.1f%% で揃うので、効果が出やすい" % [name, c.base_sim[1].roles.get(c.role, 0.0) * 100.0]})
 	if out.is_empty():
 		out.append({"kind": &"plain", "text": "大きな変化はない"})
 	return out
