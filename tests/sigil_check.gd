@@ -249,13 +249,12 @@ func _game() -> void:
 		_reset()
 		grades.clear()
 		seen.clear()
-		var hp: int = game.battle.enemy_hp
 		_check(demo.play(i), "%d %s: 再生できる" % [i, SigilDemo.CASES[i - 1][0]])
 		await demo.case_finished
 		if i in [3, 6, 7]:
 			_check(grades.count("PERFECT") == 3 and seen.get("phase", false) and not seen.get("lever", true),
 				"%d: 3 本とも PERFECT。結果は確定済みで、表示だけを待たせている" % i)
-			_check(game.battle.enemy_hp < hp, "%d: ダメージは演出を待たずに確定している" % i)
+			_check(game.stock.actions.size() == 1 and int(game.stock_preview().damage) > 0, "%d: 役は演出を待たずに確定し、ストックに入っている" % i)
 		var t0 := Time.get_ticks_msec()
 		while _s.is_active() and Time.get_ticks_msec() - t0 < 4000:
 			await get_tree().process_frame

@@ -17,6 +17,7 @@ run/max_fps=0
 
 FxSettings="*res://src/fx/fx_settings.gd"
 AudioManager="*res://src/audio/audio_manager.gd"
+RenderBudget="*res://src/view3d/render_budget.gd"
 
 [audio]
 
@@ -109,8 +110,8 @@ anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=2
 anti_aliasing/quality/use_debanding=true
 textures/default_filters/anisotropic_filtering_level=3
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
-lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
 textures/canvas_textures/default_texture_filter=1
 
 [editor_plugins]

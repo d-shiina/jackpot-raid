@@ -39,11 +39,22 @@ static var selected := 0
 		data = value
 		if is_node_ready():
 			_build()
+## 色分け（協力の仲間。専用のモデルができるまでの仮の見分け）。
+@export var tint := Color.WHITE
+## 主人公の切り替え（cycle）で一緒に替わるか。協力の仲間は替わらない。
+var follows_selection := true
 ## 見た目の全高（メートル）。
 @export var height: float = 1.0:
 	set(value):
 		height = value
 		_apply_scale()
+
+## 動きの速さの倍率（戦闘の演出の速さに合わせる）。
+var time_scale := 1.0:
+	set(value):
+		time_scale = value
+		if _anim != null:
+			_anim.speed_scale = value
 
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -71,7 +82,8 @@ static func cycle(tree: SceneTree) -> void:
 
 
 func _ready() -> void:
-	add_to_group(GROUP)
+	if follows_selection:
+		add_to_group(GROUP)
 	_build()
 
 
@@ -96,12 +108,15 @@ func _build() -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			mat.albedo_color *= tint
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
+	_anim.speed_scale = time_scale
 	_set_glow(data.glow)
 	for loop: StringName in [&"idle", &"walk", &"run"]:
 		if _anim.has_animation(loop):
 			_anim.get_animation(loop).loop_mode = Animation.LOOP_LINEAR
+	_anim.add_animation_library(&"battle", BattleMoves.library(_skeleton, _anim.get_node(_anim.root_node).get_path_to(_skeleton)))
 	_anim.animation_finished.connect(_on_animation_finished)
 	_play_base(0.0)
 
@@ -159,6 +174,20 @@ func play_action(action: StringName) -> void:
 	_anim.play(action, BLEND)
 
 
+## 戦闘の動き（BattleMoves の名前）。振り始めを遅らせないよう、つなぎは短い。
+func play_battle(move: StringName, blend: float = 0.03) -> void:
+	if _anim == null:
+		return
+	_action = StringName("battle/" + move)
+	_anim.stop(true)
+	_anim.play(_action, blend)
+
+
+## 剣を構えた待機。戦闘の間はこれが基本の姿。
+func play_stance() -> void:
+	_set_base(&"battle/stance", 1.0)
+
+
 func _set_base(anim: StringName, rate: float) -> void:
 	if _action == &"" and _base == anim and is_equal_approx(_base_rate, rate):
 		return
@@ -178,7 +207,7 @@ func _play_base(blend: float) -> void:
 func _on_animation_finished(anim: StringName) -> void:
 	if anim != _action:
 		return
-	if anim != &"victory" and anim != &"rush":
+	if anim != &"victory" and anim != &"rush" and not (String(anim).begins_with("battle/") and BattleMoves.moves()[StringName(String(anim).trim_prefix("battle/"))].get("stay", false)):
 		_action = &""
 		_play_base(BLEND)
 	action_finished.emit(anim)
@@ -198,6 +227,25 @@ func socket(place: StringName) -> BoneAttachment3D:
 		at.bone_name = SOCKETS[place]
 		_sockets[place] = at
 	return _sockets[place]
+
+
+## 右手に武器を持たせる（モデルは +Y が刃先、+Z が刃の向き、原点が握り）。null なら外すだけ。
+func hold(weapon: Node3D) -> void:
+	var at := socket(&"hand_r")
+	if at == null:
+		return
+	for c in at.get_children():
+		at.remove_child(c)
+		c.queue_free()
+	if weapon == null:
+		return
+	# 腕を下ろした基本の姿で、刃先が前、刃が下を向く握り
+	var hand := _skeleton.get_bone_global_rest(_skeleton.find_bone("RightHand"))
+	var tip := Vector3(0.0, -0.30, 0.95).normalized()
+	var edge := Vector3(0.0, -0.95, -0.30).normalized()
+	var want := Transform3D(Basis(tip.cross(edge), tip, edge), hand.origin + hand.basis.y.normalized() * 0.042)
+	weapon.transform = hand.affine_inverse() * want
+	at.add_child(weapon)
 
 
 func _fade_glow(to: float, seconds: float) -> void:

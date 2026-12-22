@@ -1,19 +1,17 @@
 class_name MarkingBar
 extends Control
-## 筐体の下に置く、マーキングする絵柄の一覧（docs/SYMBOL_MARKING.md）。
+## 祭壇の右の刻印盤（操作台の黒いくぼみ）に置く、マーキングする絵柄の一覧（docs/SYMBOL_MARKING.md）。
 ##
 ## 操作: 左クリックで指定（もう一度で解除）、右クリックで解除。← → でカーソル、↑ で指定／解除、↓ で解除（ゲームパッドは十字キー）。
 ## 指定の中身は SymbolMarking が持つ。ここは見せることと、操作を伝えることだけ。
 
 enum Mode { HIDDEN, LOCKED, EDITABLE }
 
-const ICON := 54.0
-const GAP := 11.0
-const PAD := 26.0
-const HEAD := 62.0
-const HEIGHT := 74.0
-## 画面の下端から、一覧の下端まで（下の操作説明の行を空ける）。
-const BOTTOM := 42.0
+const ICON := 42.0
+const GAP := Vector2(12.0, 5.0)
+const HEAD := 40.0
+## 見出しと絵柄 2 段の大きさ。刻印盤のくぼみに収まる。
+const BOARD := Vector2(352.0, 96.0)
 ## キー操作のあと、カーソルと説明を出しておく時間（秒）。
 const CURSOR_TIME := 4.0
 
@@ -33,8 +31,13 @@ var mode := Mode.HIDDEN
 var _cursor := -1
 var _cursor_left := 0.0
 var _sparks: CPUParticles2D
-var _back := StyleBoxFlat.new()
 var _title: Label
+## 盤の面を写した土台。中の部品は盤の上の座標（BOARD）のまま置けばよい。
+var _plate: Node2D
+var _plate_hit: Control
+## 絵柄 1 つごとの置き場。位置ごとに傾きと縮みを変えて、遠近を合わせる。
+var _seats: Array[Node2D] = []
+var _corners := PackedVector2Array()
 
 
 func setup(p_marking: SymbolMarking, p_config: SymbolMarkingConfig, p_atlas: SymbolAtlas, p_set: SymbolSet) -> void:
@@ -48,16 +51,20 @@ func setup(p_marking: SymbolMarking, p_config: SymbolMarkingConfig, p_atlas: Sym
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate.a = 0.0
-	_back.bg_color = Color(0.03, 0.17, 0.18, 0.80)
-	_back.border_color = GameTheme.GOLD
-	_back.set_border_width_all(1)
-	_back.set_corner_radius_all(10)
-	_back.shadow_color = Color(0, 0, 0, 0.35)
-	_back.shadow_size = 8
-	_title = GameTheme.label("刻印", &"body", GameTheme.HILITE)
+	_plate = Node2D.new()
+	add_child(_plate)
+	# 見えている間は、盤の上のクリックを後ろ（停止ボタンの当たり判定）へ通さない
+	_plate_hit = Control.new()
+	_plate_hit.size = BOARD
+	_plate_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_hit.draw.connect(_draw_plate)
+	_plate.add_child(_plate_hit)
+	_title = GameTheme.label("刻\n印", &"note", GameTheme.HILITE)
 	_title.add_theme_font_override("font", GameTheme.serif())
-	_title.position = Vector2(PAD, 20)
-	add_child(_title)
+	_title.add_theme_constant_override("line_spacing", -2)
+	_title.position = Vector2(8, 20)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_hit.add_child(_title)
 	_sparks = CPUParticles2D.new()
 	_sparks.emitting = false
 	_sparks.one_shot = true
@@ -89,9 +96,10 @@ func _ready() -> void:
 func set_symbols(symbols: Array[StringName]) -> void:
 	if symbols.size() == icons.size() and range(icons.size()).all(func(i: int) -> bool: return icons[i].symbol == symbols[i]):
 		return
-	for i in icons:
-		remove_child(i)
-		i.queue_free()
+	for seat in _seats:
+		remove_child(seat)
+		seat.queue_free()
+	_seats.clear()
 	icons.clear()
 	_cursor = -1
 	tooltip.visible = false
@@ -102,32 +110,36 @@ func set_symbols(symbols: Array[StringName]) -> void:
 		icon.atlas_index = maxi(symbol_set.index_of(symbols[i]), 0)
 		icon.config = config
 		icon.size = Vector2(ICON, ICON)
-		icon.position = Vector2(PAD + HEAD + i * (ICON + GAP), (HEIGHT - ICON) * 0.5)
+		var cols := maxi(ceili(symbols.size() / 2.0), 5)
+		var at := Vector2(HEAD + (i % cols) * (ICON + GAP.x), (BOARD.y - ICON * 2.0 - GAP.y) * 0.5 + (i / cols) * (ICON + GAP.y))
+		icon.position = -icon.size * 0.5
+		var seat := Node2D.new()
+		seat.set_meta(&"at", at + icon.size * 0.5)
+		_seats.append(seat)
+		add_child(seat)
 		icon.mark_pressed.connect(_on_mark.bind(icon))
 		icon.clear_pressed.connect(_on_clear)
 		icon.hover_changed.connect(func(on: bool) -> void:
 			if on:
 				_set_cursor(-1)   # マウスで指したら、キーのカーソルは片付ける
 			_update_tooltip())
-		add_child(icon)
+		seat.add_child(icon)
 		icon.set_interactive(mode == Mode.EDITABLE)
 		icons.append(icon)
-	var width := PAD * 2.0 + HEAD + symbols.size() * (ICON + GAP) - GAP
-	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	offset_left = -width * 0.5
-	offset_right = width * 0.5
-	offset_top = -BOTTOM - HEIGHT
-	offset_bottom = -BOTTOM
+	# 火花と説明は、いつも絵柄より手前
+	move_child(_sparks, -1)
+	move_child(tooltip, -1)
+	_corners.clear()
+	_fit()
 	_refresh()
-	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	var now: Mode = mode_source.call() if mode_source.is_valid() else Mode.HIDDEN
+	_fit()
 	if now != mode:
 		mode = now
-		# 見えている間は、一覧の上のクリックを後ろへ通さない（すぐ上の停止ボタンの当たり判定が一覧の裏まで広がっているため）
-		mouse_filter = Control.MOUSE_FILTER_IGNORE if mode == Mode.HIDDEN else Control.MOUSE_FILTER_STOP
+		_plate_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE if mode == Mode.HIDDEN else Control.MOUSE_FILTER_STOP
 		for i in icons:
 			i.set_interactive(mode == Mode.EDITABLE)
 		if mode != Mode.EDITABLE:
@@ -188,7 +200,7 @@ func _on_mark(icon: MarkingIcon) -> void:
 	if icon.selected:
 		AudioManager.play(&"mark_select")
 		if config.spark_count > 0:
-			_sparks.position = icon.position + icon.size * 0.5
+			_sparks.position = (icon.get_parent() as Node2D).position
 			_sparks.restart()
 	else:
 		AudioManager.play(&"mark_clear")
@@ -213,23 +225,46 @@ func _update_tooltip() -> void:
 	if target == null or not info_source.is_valid():
 		tooltip.visible = false
 		return
-	tooltip.show_info(info_source.call(target.symbol), target.position + Vector2(ICON * 0.5, 0.0))
+	tooltip.show_info(info_source.call(target.symbol), (target.get_parent() as Node2D).transform * Vector2(0.0, -ICON * 0.5))
 
 
-func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	draw_style_box(_back, r)
-	# 内側の細い線と、両端・見出しの区切りの飾り
-	draw_rect(r.grow(-5.0), Color(GameTheme.GOLD, 0.35), false, 1.0)
-	var y := size.y * 0.5
-	for x: float in [0.0, size.x]:
-		_diamond(Vector2(x, y), 9.0, GameTheme.INK)
-		_diamond(Vector2(x, y), 7.0, GameTheme.GOLD)
-		_diamond(Vector2(x, y), 3.0, GameTheme.MANA)
-	var sx := PAD + HEAD - 12.0
-	draw_line(Vector2(sx, 16), Vector2(sx, size.y - 16), Color(GameTheme.GOLD, 0.6), 1.0)
-	_diamond(Vector2(sx, y), 3.5, GameTheme.GOLD)
+## func(uv: Vector2) -> Vector2。刻印盤の面の上の点（左上 0,0、右下 1,1）が画面のどこに見えるか。
+## 表示側（main_3d）が祭壇とカメラから渡す。渡さなければ平らに置く。
+var board_point: Callable
 
 
-func _diamond(c: Vector2, r: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), color)
+## 盤の上の点（BOARD の座標）を画面の座標へ。
+func _project(at: Vector2) -> Vector2:
+	return board_point.call(at / BOARD) if board_point.is_valid() else at
+
+
+## その点のまわりの傾き・縮み。絵柄は小さいので、1 つずつこれを当てれば盤の遠近と合って見える。
+func _local(at: Vector2) -> Transform2D:
+	var r := ICON * 0.5
+	var x := (_project(at + Vector2(r, 0.0)) - _project(at - Vector2(r, 0.0))) / ICON
+	var y := (_project(at + Vector2(0.0, r)) - _project(at - Vector2(0.0, r))) / ICON
+	return Transform2D(x, y, _project(at) - position)
+
+
+## 刻印盤の面に貼る。画面の大きさや構図が変わっても、祭壇に彫り込んだように見える。
+func _fit() -> void:
+	var now := PackedVector2Array([_project(Vector2.ZERO), _project(Vector2(BOARD.x, 0.0)), _project(BOARD), _project(Vector2(0.0, BOARD.y))])
+	if now == _corners:
+		return
+	_corners = now
+	var r := Rect2(now[0], Vector2.ZERO)
+	for p in now:
+		r = r.expand(p)
+	position = r.position
+	size = r.size
+	# 見出しは左端にあるので、土台は見出しの場所の傾きに合わせる。クリックを受ける範囲もこの四角でほぼ重なる
+	var head := Vector2(HEAD * 0.5, BOARD.y * 0.5)
+	var t := _local(head)
+	_plate.transform = t * Transform2D(0.0, -head)
+	for seat in _seats:
+		seat.transform = _local(seat.get_meta(&"at"))
+
+
+func _draw_plate() -> void:
+	_plate_hit.draw_line(Vector2(HEAD - 9.0, 12), Vector2(HEAD - 9.0, BOARD.y - 12), Color(GameTheme.GOLD, 0.6), 1.0)
+	OrnateDraw.diamond(_plate_hit, Vector2(HEAD - 9.0, BOARD.y * 0.5), 3.5, GameTheme.GOLD)

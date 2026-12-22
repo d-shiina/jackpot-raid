@@ -32,7 +32,7 @@ assist_extra_spins = 1
 [resource]
 script = ExtResource("E")
 id = &"hourglass_lever"
-display_name = "砂時計のレバー"
+display_name = "砂時計の起動核"
 description = "リーチのとき、最後のリールが遅くなる確率 +15%（ASSIST_SLOW）。"
 slot_kind = &"lever"
 rarity = &"rare"
@@ -41,7 +41,7 @@ base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
 recipe = {
-&"moth_dust": 1
+&"time_crystal": 3
 }
 unique_awaken_effects = Array[Resource]([SubResource("e5")])
 unique_awaken_text = "砂時計の覚醒: ASSIST_SLOW +20%、遅くなる回転 +1"

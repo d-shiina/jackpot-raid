@@ -41,7 +41,7 @@ func _run() -> void:
 		say.call("case%s play=%s" % [w, demo.play(int(w))])
 		await demo.case_finished
 		var t := 0.0
-		while t < CLEAR and (sigil.is_active() or main.game.phase == SlotGame.Phase.PLAYER_ATTACK):
+		while t < CLEAR and (sigil.is_active() or main.game.phase == SlotGame.Phase.SPIN_RESULT):
 			t += 0.1
 			await _wait(0.1)
 		await _wait(1.0)

@@ -7,12 +7,16 @@ extends RefCounted
 ## 内部抽選と目押し: docs/SLOT_SPEC.md、RUSH: docs/RUSH_SYSTEM.md、予告・時間干渉: docs/FATE_SYSTEM.md。
 
 ## 戦闘の進行状態。レバーを引けるのは PLAYER_READY だけ。
-## 表示側は「見せ終わった」ことを finish_player_presentation() / finish_enemy_turn() で知らせ、
+## 1 ターンの流れ: スピン × 回転権の数（結果は stock に貯める）→ ACTION_RESOLUTION（まとめて戦闘へ反映）
+## → SLOT_TO_BATTLE → PLAYER_BATTLE → 敵の行動 → BATTLE_TO_SLOT → 次のターン（docs/BATTLE_PHASE.md）。
+## 表示側は「見せ終わった」ことを finish_player_presentation() / finish_player_battle() / finish_enemy_turn() で知らせ、
 ## それまで次の PLAYER_READY へは進まない（固定の秒数ではなく、演出の完了で進む）。
 ## RUSH 中の回転は通常の残りスピンを使わない（rush_spin_available()）。RUSH フェーズが続く間は敵のターンへ移らない。
 enum Phase {
-	TURN_START, PLAYER_READY, SPINNING, REEL_STOPPING, RESULT_RESOLVING, PLAYER_ATTACK, RUSH,
-	ENEMY_PREPARING, ENEMY_ATTACK, ENEMY_RESOLVING, TURN_END, VICTORY, DEFEAT,
+	TURN_START, PLAYER_READY, SPINNING, REEL_STOPPING, RESULT_RESOLVING, SPIN_RESULT, RUSH,
+	ACTION_RESOLUTION, SLOT_TO_BATTLE, PLAYER_BATTLE,
+	ENEMY_PREPARING, ENEMY_ATTACK, ENEMY_RESOLVING, BATTLE_TO_SLOT, TURN_END, VICTORY, DEFEAT,
+	PARTY_WAIT,   # 協力: 自分のスピンが終わり、仲間を待っている
 }
 
 signal phase_changed(phase: Phase)
@@ -54,8 +58,16 @@ signal divine_intervention(info: Dictionary)
 ##           voided, omens, fate, assist, reversal, divine, turn, spins_left, rush_spin }
 ## 1 スピンごとに届く（名前は 1 ターン 1 スピンだった頃の名残）。敵の行動は enemy_turn_resolved で別に届くので、
 ## enemy_events はいつも空、enemy_acted はいつも false（互換のため残す）。
+## 通常の回転では、player_events は「この役だけで見込める効果」で、まだ戦闘には反映していない（stocked = true、action: SpinAction）。
+## RUSH の回転ではその場で反映済み（stocked = false）。
 signal turn_resolved(result: Dictionary)
+## 貯めた成立役が変わった（スピンの確定・ターンの開始）。表示側は stock.actions と stock_preview() を読む。
+signal stock_changed
+## 全スピンが終わり、貯めた成立役を戦闘へ反映した（確定済み）。plan は TurnActionBuffer.resolve の結果。
+signal player_battle_resolved(plan: Dictionary)
 signal battle_started
+## 協力: 仲間のこのターンのスピンが決まった（見せるのは Party の時刻表に合わせて表示側が行う）。
+signal party_turn_ready
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
 signal rush_event(event: Dictionary)
 ## RUSH の HUD に出す値が変わった（RushController.hud_snapshot()）。
@@ -74,6 +86,12 @@ var machine: SlotMachine
 var rules: GameRules
 var rng: RngService
 var battle: Battle
+## このターンに貯めた成立役。
+var stock: TurnActionBuffer
+## 協力（null なら 1 人）。代表の SlotGame だけが持つ。
+var party: Party
+## 仲間（コンピューター）の筐体か。RUSH の回転もその場では反映せず貯め、スピンが尽きたら PARTY_WAIT で止まる。
+var is_ally: bool = false
 ## RUSH の調整値。
 var rush_rules: RushRules
 ## 筐体の設定（ランをまたがない。start_run でリセット）。
@@ -169,6 +187,8 @@ var _plan: Array[Dictionary] = []
 var _spin_mode: RushState.Mode = RushState.Mode.NONE
 var _spin_attack: int = 100
 var _pity_hit: bool = false
+## この回転のレバーオンで持っていたボーナスのフラグ（記録用）。
+var _flag_at_lever: StringName = &""
 ## この回転のレバーオン時点でフラグを持っていなかったか（予告を抽選する回転）。
 var _fresh: bool = true
 ## この回転の内部抽選の確率 { 役: ppm }。
@@ -188,6 +208,7 @@ var _rush_spin: bool = false
 var _guard_this_spin: bool = false
 ## この回転が運命解放中か（レバーオンで決まる）。
 var _released_spin: bool = false
+var _haste_cleared: bool = false
 ## この回転の aim_target（最初の停止で固定する。回っているあいだは狙いを変えられる）。
 var _spin_target: StringName = &""
 
@@ -207,6 +228,7 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	catalog = ReelCatalog.load_default()
 	build_rules = load("res://data/reel_build_rules.tres")
 	synergies = SynergyCatalog.load_default()
+	stock = TurnActionBuffer.new(load("res://data/turn_rules.tres"))
 	base_config = machine.config
 	reel_build_changed.connect(_refresh_synergies)   # 表示側より先に判定し直す
 	machine.lever_pulled.connect(_on_lever)
@@ -222,7 +244,7 @@ func start_run() -> void:
 	setting = MachineSetting.new(rush_rules)
 	rush_mods = RushModifiers.new()
 	rush = RushController.new(rush_rules, setting, rush_mods)
-	rush_phase = RushPhase.new(rush_rules.spins_per_phase_solo)
+	rush_phase = RushPhase.new(rush_rules.spins_per_phase_multi if is_ally else rush_rules.spins_per_phase_solo)
 	lottery_mods.clear()
 	time_mods = TimeModifiers.new()
 	omen.fate_rate_percent = 100
@@ -256,13 +278,19 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	var start_index := 0
 	if run != null and run.has_method("enemy_start_index"):
 		start_index = run.enemy_start_index(enemy)
-	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent, enemy, start_index)
+	var others: Array[EnemyData] = []
+	if run != null and run.has_method("other_enemies"):
+		others = run.other_enemies(enemy)
+	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent, enemy, start_index, others, rng.enemy.randi())
 	battle.player_max_hp = player_max_hp()
 	battle.player_hp = battle.player_max_hp
 	outside_battle = false
+	stock.clear()
 	if run != null and int(run.get("hp")) > 0:
 		battle.player_hp = clampi(int(run.get("hp")), 1, battle.player_max_hp)
 	_push_battle_mods()
+	if party != null:
+		party.assemble(self)
 	if battle_mods.start_block > 0:
 		battle.add_block(battle_mods.start_block, &"relic")
 	battle_log = {"spins": 0, "dealt": 0, "taken": 0, "blocked": 0, "healed": 0, "max_hit": 0, "bonuses": 0,
@@ -293,6 +321,8 @@ func rush_spin_available() -> bool:
 ## RUSH 中は RUSH フェーズの回転だけ。フェーズの上限に達したら（マルチプレイ）通常スピンが残っていても敵のターンへ移り、
 ## RUSH は次のターンへ繰り越す。ソロは上限なし（RushRules.spins_per_phase_solo = 0）。
 func _has_spin() -> bool:
+	if battle.fallen:
+		return false
 	if rush.is_active():
 		return rush_spin_available()
 	return spins_left > 0 or free_spins > 0
@@ -320,6 +350,16 @@ func debug_fill_mana() -> void:
 		mana_changed.emit(gauge.snapshot())
 
 
+## デバッグ用: 役を揃えずに RUSH へ入る（debug_enabled のときだけ）。すでに RUSH 中なら上のランクへ昇格する。
+func debug_enter_rush(rank: int) -> bool:
+	if not debug_enabled or phase != Phase.PLAYER_READY or battle.outcome != Battle.Outcome.ONGOING:
+		return false
+	if not rush.is_active():
+		rush_phase.begin([0])
+	_emit_rush(rush.enter(rank, &"debug"))
+	return true
+
+
 ## 次の回転のリール速度へ運命解放の減速を重ねる。ASSIST_SLOW とは掛け合わせず、遅いほうだけを使う。
 func _apply_release_speed() -> void:
 	if not gauge.is_active():
@@ -333,7 +373,7 @@ func _apply_release_speed() -> void:
 
 ## 表示側: スピンの結果（当たりの演出・攻撃・RUSH の演出）を見せ終わった。
 func finish_player_presentation() -> void:
-	if phase != Phase.PLAYER_ATTACK:
+	if phase != Phase.SPIN_RESULT:
 		return
 	if battle.outcome == Battle.Outcome.WIN:
 		_set_phase(Phase.VICTORY)
@@ -341,8 +381,66 @@ func finish_player_presentation() -> void:
 		_set_phase(Phase.DEFEAT)
 	elif _has_spin():
 		_set_phase(Phase.PLAYER_READY)
+	elif is_ally:
+		_set_phase(Phase.PARTY_WAIT)
+	else:
+		_start_player_battle()
+
+
+## 協力: まだスピンを見せ終わっていない仲間を待っている。全員がそろった（または待たずに進む）ときに呼ぶ。
+func finish_party_wait() -> void:
+	if phase == Phase.PARTY_WAIT and not is_ally:
+		_resolve_player_battle()
+
+
+## 全スピンが終わった: 貯めた成立役を戦闘へまとめて反映する（ここで 1 回だけ。演出を飛ばしても結果は同じ）。
+func _start_player_battle() -> void:
+	if party != null and not auto_advance:
+		_set_phase(Phase.PARTY_WAIT)
+	else:
+		_resolve_player_battle()
+
+
+func _resolve_player_battle() -> void:
+	_set_phase(Phase.ACTION_RESOLUTION)
+	var plan := party.resolve(self) if party != null else stock.resolve(battle)
+	_log_events(plan.events)
+	_set_phase(Phase.SLOT_TO_BATTLE)
+	player_battle_resolved.emit(plan)
+	if auto_advance:
+		finish_player_battle()
+
+
+## 表示側: 戦場への突入が終わり、攻撃を見せ始めた。
+func begin_player_battle() -> void:
+	if phase == Phase.SLOT_TO_BATTLE:
+		_set_phase(Phase.PLAYER_BATTLE)
+
+
+## 表示側: 自分の攻撃を見せ終わった。勝敗が付いていなければ敵の行動へ。二重に呼ばれても 1 回しか進まない。
+func finish_player_battle() -> void:
+	if phase != Phase.SLOT_TO_BATTLE and phase != Phase.PLAYER_BATTLE:
+		return
+	if battle.outcome == Battle.Outcome.WIN:
+		_set_phase(Phase.VICTORY)
+	elif battle.outcome == Battle.Outcome.LOSE:
+		_set_phase(Phase.DEFEAT)
 	else:
 		_start_enemy_turn()
+
+
+## いま貯まっている成立役で行動したときの見込み（TurnActionBuffer.preview）。
+func stock_preview() -> Dictionary:
+	return stock.preview(battle)
+
+
+## 進行状態ごとに受け付ける入力。{ lever, stop, skip }。レバーの可否は can_play() も満たす必要がある。
+static func allowed_inputs(p: Phase) -> Dictionary:
+	return {
+		"lever": p == Phase.PLAYER_READY,
+		"stop": p == Phase.SPINNING or p == Phase.REEL_STOPPING,
+		"skip": p in [Phase.SLOT_TO_BATTLE, Phase.PLAYER_BATTLE, Phase.ENEMY_PREPARING, Phase.ENEMY_ATTACK, Phase.ENEMY_RESOLVING],
+	}
 
 
 ## 回転権を残したままターンを終える（パス、U-207 推奨案）。残りの回転権・追加回転は捨てる（繰り越さない）。
@@ -352,7 +450,7 @@ func pass_turn() -> bool:
 		return false
 	spins_left = 0
 	free_spins = 0
-	_start_enemy_turn()
+	_start_player_battle()   # 貯めた役があればそれで戦う
 	return true
 
 
@@ -367,9 +465,15 @@ func begin_enemy_resolving() -> void:
 		_set_phase(Phase.ENEMY_RESOLVING)
 
 
+## 表示側: 敵の行動を見せ終わり、筐体へ戻り始めた。
+func begin_return_to_slot() -> void:
+	if phase in [Phase.ENEMY_PREPARING, Phase.ENEMY_ATTACK, Phase.ENEMY_RESOLVING]:
+		_set_phase(Phase.BATTLE_TO_SLOT)
+
+
 ## 表示側: 敵の行動（待機への復帰とカメラの戻りまで）を見せ終わった。二重に呼ばれても 1 回しか進まない。
 func finish_enemy_turn() -> void:
-	if phase != Phase.ENEMY_PREPARING and phase != Phase.ENEMY_ATTACK and phase != Phase.ENEMY_RESOLVING:
+	if not phase in [Phase.ENEMY_PREPARING, Phase.ENEMY_ATTACK, Phase.ENEMY_RESOLVING, Phase.BATTLE_TO_SLOT]:
 		return
 	_set_phase(Phase.TURN_END)
 	if battle.outcome == Battle.Outcome.LOSE:
@@ -399,22 +503,49 @@ func _end_gauge() -> void:
 
 
 func _begin_turn() -> void:
+	if battle.time_stolen and rush.is_active():
+		battle.spin_penalty = 0   # RUSH の間は時間を盗まれない
+	battle.time_stolen = false
 	spins_left = maxi(rules.spins_per_turn + battle_mods.spins_per_turn_add - battle.spin_penalty, 1)
 	battle.spin_penalty = 0
+	free_spins += battle.bonus_spins
+	battle.bonus_spins = 0
+	stock.clear()
 	battle_log["turns"] = int(battle_log.get("turns", 0)) + 1
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
 	if rush.is_active():
 		rush_phase.begin([0])
+	_haste_cleared = false
+	_apply_haste()
+	if battle.fallen:
+		spins_left = 0
+		free_spins = 0
 	_set_phase(Phase.TURN_START)
+	if party != null:
+		party.begin_turn(self)
+		party_turn_ready.emit()
+	stock_changed.emit()
 	turn_started.emit(battle.turn)
-	_set_phase(Phase.PLAYER_READY)
+	if battle.fallen and is_ally:
+		_set_phase(Phase.PARTY_WAIT)   # 解決するのは代表だけ
+	elif battle.fallen:
+		_start_player_battle()   # 倒れている間は仲間だけが戦う
+	else:
+		_set_phase(Phase.PLAYER_READY)
+
+
+## 仲間の筐体の次のターン（代表のターンの始まりに Party が呼ぶ）。
+func next_ally_turn() -> void:
+	if is_ally:
+		phase = Phase.TURN_END
+		_begin_turn()
 
 
 func _start_enemy_turn() -> void:
 	_set_phase(Phase.ENEMY_PREPARING)
 	var events := battle.resolve_enemy()
 	for e in events:
-		if e.type == &"damage_player":
+		if e.type == &"damage_player" and int(e.get("member", 0)) == battle.member:
 			battle_log["taken"] = int(battle_log.get("taken", 0)) + int(e.amount)
 			battle_log["blocked"] = int(battle_log.get("blocked", 0)) + int(e.blocked)
 	enemy_turn_resolved.emit(events)
@@ -504,33 +635,18 @@ func _synergy_with(key: StringName) -> StringName:
 	return &""
 
 
-## シナジーの発動（追加攻撃、回復に応じたブロック）。1 回転につき、シナジーごとに 1 回。
-func _synergy_effects(player_events: Array) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
+## シナジーの追撃のうち、この回転で起きるもの。確率のものだけ、ここで乱数を引いて決めておく（ゲーム効果の系列）。
+func _roll_follows(wins: Array[Dictionary]) -> Array:
+	var out := []
 	for f in synergy_mods.follows:
-		var base := 0
-		for e: Dictionary in player_events:
-			if e.type == &"damage_enemy" and e.symbol == f.role and int(e.line) >= 0:
-				base += int(e.amount) + int(e.blocked)
-		if base <= 0 or battle.outcome != Battle.Outcome.ONGOING:
+		var hit := false
+		for w in wins:
+			hit = hit or w.symbol == f.role
+		if not hit:
 			continue
-		# 確率のものだけ乱数を引く（ゲーム効果の系列）
 		if int(f.chance_bp) < 10000 and rng.effect.randi_range(0, 9999) >= int(f.chance_bp):
 			continue
-		for e in battle.strike(base * int(f.power_percent) / 100, f.symbol):
-			if e.type == &"damage_enemy":
-				e["synergy"] = f.id
-			out.append(e)
-	if synergy_mods.heal_to_block_percent > 0 and battle.outcome == Battle.Outcome.ONGOING:
-		var healed := 0
-		for e: Dictionary in player_events:
-			if e.type == &"heal":
-				healed += int(e.amount)
-		var gain := healed * synergy_mods.heal_to_block_percent / 100
-		if gain > 0:
-			var ev := battle.add_block(gain, &"synergy")
-			ev["synergy"] = _synergy_with(&"heal_to_block_percent")
-			out.append(ev)
+		out.append(f)
 	return out
 
 
@@ -680,6 +796,7 @@ func _on_lever(_t: int, _lock: int) -> void:
 		new_flag = true
 	if lot_mods.pity_spins > 0 and _spin_mode == RushState.Mode.NONE:
 		pity_count = 0 if bonus_flag != &"" else pity_count + 1
+	_flag_at_lever = bonus_flag
 	bonus_drawn.emit(bonus_flag, new_flag)
 	lottery_drawn.emit(jackpot_flag)
 	# 狙え: 告知済みのフラグを持ち越している回転
@@ -861,6 +978,9 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		bonus_worst = maxi(bonus_worst, int(a.get("stop_grade", a.grade)))
 		grades.append(a.grade)
 		own = own and bool(a.get("manual", false))
+	# 視覚干渉は、そのリールを正確に止めた回転で解ける（敵への反動はターンの終わりに反映する）
+	if not battle.reel_haste.is_empty() and int((_aims.get(int(battle.reel_haste.reel), {"grade": 9}) as Dictionary).grade) <= 1:
+		_haste_cleared = true
 	var grade_percent := effect_sum / maxi(indices.size(), 1)
 	# ボーナスの発動
 	var bonus: StringName = &""
@@ -937,22 +1057,50 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false
 	result.attack_percent = attack
-	if battle.outcome == Battle.Outcome.ONGOING:
-		if _guard_this_spin:
-			result.player_events.append(battle.add_block(rules.guard_spin_block + battle_mods.guard_block_add, &"guard_spin"))
-		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
+	# この回転で確定した行動。通常の回転は貯めておき、ターンの終わりにまとめて反映する。RUSH の回転はその場で反映する
+	var action := SpinAction.new()
+	action.flag = _flag_at_lever
+	action.rush = _rush_spin
+	action.bonus = bonus
+	action.stop_indices = indices
+	action.grades = grades
+	action.grade_name = result.grade_name
+	action.wins = wins
+	action.line_mods = cell_info.line_mods
+	action.grade_percent = grade_percent
+	action.line_bonus = bonus_line
+	action.line_multipliers = mults
+	action.bolt_count = bolt_count
+	action.attack_percent = attack
+	if _released_spin:
 		var gr := gauge.rules
-		battle.release_effect = {"attack": gr.attack_percent, "guard": gr.guard_percent, "heal": gr.heal_percent,
-			"add": gr.combine == &"add"} if _released_spin else {}
-		result.player_events.append_array(battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, attack, cell_info.line_mods))
-		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
-		result.player_events.append_array(_synergy_effects(result.player_events))
-		result.player_events.append_array(_slow_success_effects())
-		for e in result.player_events:
-			if e.type == &"max_hp_gain":
-				run_max_hp_bonus += int(e.amount)
-		# 2〜8. RUSH の進行
+		action.release_effect = {"attack": gr.attack_percent, "guard": gr.guard_percent, "heal": gr.heal_percent, "add": gr.combine == &"add"}
+	action.guard_spin = _guard_this_spin
+	action.guard_block = rules.guard_spin_block + battle_mods.guard_block_add if _guard_this_spin else 0
+	action.triggers = _triggers(cell_info, wins)
+	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
+	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
+	result["action"] = action
+	result["stocked"] = not _rush_spin or is_ally
+	if battle.outcome == Battle.Outcome.ONGOING:
+		action.follows = _roll_follows(wins)
+		action.slow_hits = _slow_success_hits()
+		battle.spin_count += 1
+		if _rush_spin and not is_ally:
+			result.player_events.append_array(BattleResolver.resolve_now(battle, action))
+			_log_events(result.player_events)
+			if battle.outcome == Battle.Outcome.WIN:
+				# RUSH で倒し切った: 使わなかった役から、ランに残る効果だけを受け取る
+				for a in stock.actions:
+					_log_events(BattleResolver.salvage(battle, a))
+				stock.clear()
+		else:
+			stock.add(action)
+			result.player_events.append_array(stock.preview_action(battle, action))
+		# RUSH の進行（突入・継続・ストック・昇格）
 		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
+		if not _rush_spin and rush.is_active() and not is_ally:
+			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
 	result["rush"] = rush.hud_snapshot()
@@ -969,7 +1117,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		mana_gained.emit(mana)
 	if mana.release_ended:
 		release_ended.emit()
-	_set_phase(Phase.PLAYER_ATTACK)
+	_set_phase(Phase.SPIN_RESULT)
+	stock_changed.emit()
 	turn_resolved.emit(result)
 	if auto_advance:
 		finish_player_presentation()
@@ -985,8 +1134,19 @@ func _log_spin(result: Dictionary) -> void:
 	for g: int in result.reel_grades:
 		if g == 0:
 			L["perfects"] = int(L.get("perfects", 0)) + 1
-	for e: Dictionary in result.player_events:
+	if result.spin_mode != RushState.Mode.NONE or rush.is_active():
+		L["max_chain"] = maxi(int(L.get("max_chain", 0)), rush.state.chain)
+
+
+## 戦闘へ反映した出来事を、戦闘の記録とランに残る値（最大 HP）へ足す。
+func _log_events(events: Array) -> void:
+	var L := battle_log
+	for e: Dictionary in events:
+		if int(e.get("member", 0)) != battle.member:
+			continue   # 仲間のぶん
 		match e.type:
+			&"max_hp_gain":
+				run_max_hp_bonus += int(e.amount)
 			&"damage_enemy":
 				L["dealt"] = int(L.get("dealt", 0)) + int(e.amount)
 				L["max_hit"] = maxi(int(L.get("max_hit", 0)), int(e.amount))
@@ -996,8 +1156,6 @@ func _log_spin(result: Dictionary) -> void:
 				L["gold_percent"] = int(L.get("gold_percent", 0)) + int(e.percent)
 			&"damage_player":
 				L["taken"] = int(L.get("taken", 0)) + int(e.amount)
-	if result.spin_mode != RushState.Mode.NONE or rush.is_active():
-		L["max_chain"] = maxi(int(L.get("max_chain", 0)), rush.state.chain)
 
 
 ## 成立ラインごとのコマと効果。{ line_cells: [[instance_id ×3]], line_mods: [{power_percent, hits}], effects: {id: effect}, symbols: {id: 役} }
@@ -1022,12 +1180,8 @@ func _cell_effects(wins: Array[Dictionary], indices: PackedInt32Array) -> Dictio
 	return {"line_cells": line_cells, "line_mods": line_mods, "effects": effects, "symbols": symbols}
 
 
-## 発動系の効果（コマごと 1 回）。そのコマを含むラインの与ダメージを添える。
-func _triggers(info: Dictionary, wins: Array[Dictionary], player_events: Array[Dictionary]) -> Array:
-	var dmg_by_line := {}
-	for e in player_events:
-		if e.type == &"damage_enemy":
-			dmg_by_line[e.line] = int(dmg_by_line.get(e.line, 0)) + int(e.amount)
+## 発動系の効果（コマごと 1 回）。lines はそのコマを含む wins の番号（与ダメージは反映するときに数える）。
+func _triggers(info: Dictionary, wins: Array[Dictionary]) -> Array:
 	var out := []
 	var ids: Array = info.effects.keys()
 	ids.sort()
@@ -1038,11 +1192,11 @@ func _triggers(info: Dictionary, wins: Array[Dictionary], player_events: Array[D
 			has_trigger = has_trigger or eff.has(k)
 		if not has_trigger:
 			continue
-		var dmg := 0
+		var lines := []
 		for wi in wins.size():
 			if (info.line_cells[wi] as Array).has(id):
-				dmg += int(dmg_by_line.get(wins[wi].line, 0))
-		out.append({"cell": id, "effect": eff, "symbol": info.symbols[id], "line_damage": dmg})
+				lines.append(wi)
+		out.append({"cell": id, "effect": eff, "symbol": info.symbols[id], "lines": lines})
 	return out
 
 
@@ -1145,6 +1299,25 @@ func _prepare_next_spin() -> void:
 	var total := pct * time_mods.base_speed_percent / 100
 	machine.next_speed_percent = PackedInt32Array([total, total, total])
 	_apply_release_speed()
+	_apply_haste()
+
+
+## 敵の視覚干渉: 予告したリール 1 本だけを速くする。通常の回転だけで、RUSH の回転・減速の効果中・運命解放中には掛けない。
+## そのリールを GREAT 以上で止めると、次の回転から元の速さに戻る。
+func _apply_haste() -> void:
+	if battle == null or battle.reel_haste.is_empty() or _haste_cleared or rush.is_active() or gauge.is_active() or not _assist_next.is_empty():
+		return
+	var speeds := machine.next_speed_percent
+	speeds[int(battle.reel_haste.reel)] = time_mods.base_speed_percent * (100 + int(battle.reel_haste.percent)) / 100
+	machine.next_speed_percent = speeds
+
+
+## 狙う敵を替える（レバーを引ける間だけ。貯めた攻撃は、ターンの終わりに狙っている敵へ向かう）。
+func set_target(i: int) -> bool:
+	if phase != Phase.PLAYER_READY or not battle.set_target(i):
+		return false
+	stock_changed.emit()
+	return true
 
 
 ## 運命逆転を試す。起きたら最後のリールの停止位置を変えて情報を返す。起きなければ {}。
@@ -1186,19 +1359,15 @@ func _try_reversal(indices: PackedInt32Array, wins: Array[Dictionary]) -> Dictio
 
 
 ## 減速中のリールを PERFECT・GREAT で止めたときの効果（因果の魔導基板・時空シリーズ 3 部位）。
-func _slow_success_effects() -> Array[Dictionary]:
-	var events: Array[Dictionary] = []
+func _slow_success_hits() -> Array:
+	var out := []
 	for r: int in _slowed:
 		var a: Dictionary = _aims.get(r, {})
 		if a.is_empty() or int(a.grade) > 1:
 			continue
-		if time_mods.slow_success_damage > 0:
-			for e in battle.strike(time_mods.slow_success_damage, &"causal"):
-				e["reel"] = r
-				events.append(e)
-		if time_mods.slow_success_mana > 0:
-			events.append({"type": &"mana_gain", "amount": time_mods.slow_success_mana, "reel": r, "source": &"chrono_set"})
-	return events
+		if time_mods.slow_success_damage > 0 or time_mods.slow_success_mana > 0:
+			out.append({"reel": r, "damage": time_mods.slow_success_damage, "mana": time_mods.slow_success_mana})
+	return out
 
 
 ## デバッグ指定を 1 回だけ取り出す（debug_enabled でなければ常に空）。

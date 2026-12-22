@@ -15,6 +15,8 @@ const FAR_TEX := "res://assets/art/backgrounds/ruins_hall_far.png"
 ## RUSH 専用の背景画像。置けばそのまま使う（無ければ通常の遠景を夕焼けの色へ置き換えて描く）。
 const RUSH_FAR_TEX := "res://assets/art/backgrounds/rush_far.png"
 
+## RUSH の空を戦場の映像へ重ねる濃さ。
+const SKY_OVER_BATTLE := 0.13
 const GOLD := Color(1.0, 0.74, 0.25)
 const PALE := Color(1.0, 0.96, 0.80)
 const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "STAGE 2 装甲解放", "STAGE 3 黄金の羽化", "STAGE 4 神域接近", "STAGE 5 因果超越"]
@@ -22,7 +24,7 @@ const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "ST
 ## 段階が上がる連チャン数（STAGE 1〜5 の下限）。見た目だけの区切りで、上位 RUSH への抽選とは無関係。
 @export var stage_chains: PackedInt32Array = PackedInt32Array([0, 4, 7, 10, 20])
 ## 蝶の紋章の位置（ワールド）。羽の付け根と、亀裂の光が広がる中心。
-@export var emblem_position: Vector3 = Vector3(0.0, 2.22, 1.02)
+@export var emblem_position: Vector3 = Vector3(0.0, 1.87, 0.40)   # リールの冠の宝石
 @export var wing_span: float = 3.2
 
 var stage: SlotStage3D
@@ -33,6 +35,8 @@ var time_director: TimeDirector
 var current_stage: int = 0
 ## 上位 RUSH の専用の空（0 なし / 1 天の門 / 2 神域）。描くのは CelebrationFx。RUSH が終わって魔力が消えたら 0 に戻る。
 var domain: int = 0
+## 祝福演出の間は、祭壇の姿を今のまま止めておく（解放の前に昇格を見せないため）。
+var hold_form: bool = false
 ## RUSH のランクごとの、段階の下限（上位 RUSH は入った時点で世界が大きく変わる）。
 @export var rank_stage_floor: PackedInt32Array = PackedInt32Array([1, 3, 4])
 
@@ -99,7 +103,7 @@ func setup(p_stage: SlotStage3D, p_equip: EquipVfx, p_time: TimeDirector) -> voi
 	time_director = p_time
 	var env := stage.environment
 	_base = {
-		"ambient": env.ambient_light_color, "ambient_energy": env.ambient_light_energy, "bg": env.background_color,
+		"ambient": env.ambient_light_color, "ambient_energy": env.ambient_light_energy, "bg": env.background_color, "pic": stage.backdrop.base_tint,
 		"key": stage.key_light.light_color, "key_rot": stage.key_light.rotation_degrees,
 		"fill": stage.sky_fill.light_color, "fill_energy": stage.sky_fill.light_energy,
 	}
@@ -147,6 +151,11 @@ func stage_for(chain: int, rank: int) -> int:
 ## 専用の空の出具合（黄金の魔力と一緒に満ち引きする。SECOND WIND では消える）。
 func domain_level() -> float:
 	return clampf(_gold, 0.0, 1.0) if domain > 0 else 0.0
+
+
+## 上位 RUSH の専用の姿へ、祭壇を変形させる（0 でもとへ戻す）。
+func set_form(rank: int) -> void:
+	stage.cabinet.engine.ascension.want(rank)
 
 
 ## 祝福演出から、筐体の回路（亀裂の光）を光らせる。amount 0 で手を離す。
@@ -311,6 +320,8 @@ func reset() -> void:
 	_title.visible = false
 	_punch = 0.0
 	domain = 0
+	hold_form = false
+	stage.cabinet.engine.ascension.snap(0)
 	set_stage(0, 0.0)
 
 
@@ -321,6 +332,9 @@ func on_lever() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	# 黄金の魔力と一緒に開き、SECOND WIND と終了でたたむ
+	if not hold_form:
+		set_form(domain if _gold > 0.5 else 0)
 	if _gold <= 0.001 and _ember <= 0.001 and _emblem <= 0.001 and _beyond <= 0.001 and not _sky_quad.visible and not _dim_used \
 			and _circuit <= 0.001 and not _circuit_used:
 		if current_stage == 0:
@@ -390,7 +404,8 @@ func _apply() -> void:
 	_wing_dust.emitting = _wing > 0.6 and _wing_dissolve < 0.3
 	# 空・光・環境
 	_sky_quad.visible = g > 0.005
-	_sky_mat.set_shader_parameter("amount", g)
+	# 後ろの戦場が見えるように、空は薄く重ねるだけにする
+	_sky_mat.set_shader_parameter("amount", g * SKY_OVER_BATTLE)
 	_sky_mat.set_shader_parameter("celestial", _god)
 	_sky_mat.set_shader_parameter("platinum", _god)
 	_sky_mat.set_shader_parameter("time_scale", _world_scale)
@@ -403,6 +418,7 @@ func _apply() -> void:
 	stage.sky_fill.light_color = (_base.fill as Color).lerp(Color(0.78, 0.52, 0.92), g)
 	stage.sky_fill.light_energy = lerpf(_base.fill_energy, 0.42, g)
 	stage.backdrop.tint = Color.WHITE.lerp(Color(0.92, 0.66, 0.58), g)
+	stage.backdrop.base_tint = (_base.pic as Color).lerp(Color.WHITE, g)
 	_gold_light.light_energy = g * (0.9 + 0.25 * pulse) + _ember * 0.25
 	# 彩度の低下（STAGE 5）。黄金の光は加算なので相対的に強く残る
 	# 溜めの間は周囲を暗く・色を薄くし、解放の瞬間に明るさと彩度を押し上げる（溜めと解放の落差を作る）
@@ -523,11 +539,12 @@ func _build_awaken() -> void:
 	equip.set_extra_pass(_awaken_mat)
 	# ボタンの水晶とレバーの玉は、黄金の膜を重ねる（部品ごとに別のマテリアル）
 	var cab := stage.cabinet
-	for key: String in ["Button_Cap_0", "Button_Cap_1", "Button_Cap_2", "Lever_Knob"]:
+	for key: String in ["Button_Cap_0", "Button_Cap_1", "Button_Cap_2", "Core_Crystal"]:
 		if not cab.parts.has(key):
 			continue
 		var m := ShaderMaterial.new()
 		m.shader = GEM
+		m.set_shader_parameter("clear", 1.0 if key.begins_with("Button_Cap") else 0.0)   # RUSH 中も J / K / L を読めるように
 		(cab.parts[key] as MeshInstance3D).material_overlay = m
 		_gem_mats.append(m)
 	# 蝶の紋章の光（紋章の前に置く、ふちの柔らかい光の板）
@@ -565,6 +582,7 @@ func _build_sky() -> void:
 	_sky_quad.material_override = _sky_mat
 	_sky_quad.visible = false
 	add_child(_sky_quad)
+	stage.lcd.show_inside(_sky_quad, func() -> float: return _sky_mat.get_shader_parameter("amount"))
 
 
 func _build_wings() -> void:
@@ -572,7 +590,7 @@ func _build_wings() -> void:
 	var root := Node3D.new()
 	root.name = "RushWings"
 	add_child(root)
-	root.position = Vector3(0.0, emblem_position.y + 0.36, 0.75)
+	root.position = Vector3(0.0, emblem_position.y - 0.20, -0.45)   # リールの後ろから左右へ広がる
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var hind := i >= 2
@@ -595,6 +613,7 @@ func _build_wings() -> void:
 		pivot.visible = false
 		_wing_pivots.append(pivot)
 		_wing_mats.append(m)
+		stage.lcd.show_inside(pivot)
 
 
 func _ring(size: float, params: Dictionary) -> MeshInstance3D:
@@ -615,7 +634,7 @@ func _ring(size: float, params: Dictionary) -> MeshInstance3D:
 
 func _build_rings() -> void:
 	# 敵を縛る輪（傾けた 2 本。STAGE 2 でもう 1 本）
-	var center := stage.boss_position + Vector3(0.0, 2.1, 0.2)
+	var center := stage.to_local(stage.field.enemy_center())   # 3D 戦場の敵を縛る（筐体の画面の背景にも映る）
 	var tilts := [Vector3(-1.25, 0.0, 0.30), Vector3(-1.25, 0.0, -0.30), Vector3(-1.52, 0.0, 0.0)]
 	var sizes := [6.4, 6.4, 7.6]
 	for i in 3:

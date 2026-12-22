@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 19
+hits = 1
+label = "丸かじり"
+weight = 5
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 7
+hits = 3
+label = "骰の牙"
+weight = 4
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"guard"
+value = 18
+hits = 1
+label = "胃袋の壁"
+weight = 2
+cooldown = 2
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 16
+hits = 1
+label = "運の澱み"
+weight = 3
+cooldown = 2
+status = &"attack_down"
+status_stacks = 1
+status_turns = 1
+
+[resource]
+script = ExtResource("1")
+id = &"odds_eater"
+display_name = "確率喰らい"
+tier = &"elite"
+acts = PackedInt32Array(2)
+max_hp = 460
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 35
+gold_max = 50
+pattern = &"weighted"
+weak_roles = Array[StringName]([&"sword"])
+break_max = 42
+trait_id = &"odds"
+trait_params = {&"per_energy": 6, &"max_energy": 10, &"backflow_percent": 2}
+trait_name = "確率吸収"
+trait_text = "役が成立するたびに運を喰らい、1 につき攻撃力 +6%（最大 10）。"
+counter_text = "ブレイクさせると、ためた運が逆流して本人が傷つく。"
+parts = Array[Dictionary]([])
+tint = Color(0.45, 0.3, 0.4, 1)
+scale = 1.2
+glow = Color(1, 0.4, 0.2, 0.7)
+description = "成立した役の運を喰らい、力に変える。"
+material = &"odds_marrow"
+material_percent = 100
+lore = "当たりの匂いに集まる四足の獣。喰らった運は消化できず、結晶になって背から生えてくる。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

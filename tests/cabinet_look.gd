@@ -1,15 +1,7 @@
 extends Node
-## 筐体のレバーとボタンの見え方の確認（戦闘画面の全体と、レバー・ボタンの拡大）。
+## 起動核と停止ボタンの見え方の確認（戦闘画面の全体と、その拡大）。
 ## 使い方: godot --path . --resolution 1920x1080 res://tests/cabinet_look.tscn -- <出力先> [shrine|thunder|both] [raw]
 ## raw を付けると、3D の輪郭をなめらかにする設定を切って撮る（比較用）。
-
-
-## 全部位が雷神の装備だと答える見た目確認用の装備。
-class AllThunder extends Loadout:
-	func equipped(slot: StringName) -> EquipmentData:
-		var d := EquipmentData.new()
-		d.id = &"thunder_eye_cabinet" if slot == &"cabinet" else (&"thunder_lever" if slot == &"lever" else &"thunder_button")
-		return d
 
 
 func _ready() -> void:
@@ -28,7 +20,10 @@ func _ready() -> void:
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	for kind: String in (["shrine", "thunder"] if kinds == "both" else [kinds]):
 		if kind == "thunder":
-			main.stage.cabinet.apply_equipment(AllThunder.new())
+			var looks := {}
+			for slot in FateEngine3D.SLOTS:
+				looks[slot] = {"series": &"thunder", "tint": Color.WHITE}
+			main.stage.cabinet.engine.apply_looks(looks, &"")
 		for i in 12:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -38,7 +33,7 @@ func _ready() -> void:
 		img.save_png("%s/%s.png" % [out, kind])
 		var cam := get_viewport().get_camera_3d()
 		var cab: Cabinet3D = main.stage.cabinet
-		for part: String in ["Lever_Knob", "Lever_Base", "Button_Cap_1"]:
+		for part: String in ["Core_Crystal", "Core_Base", "Button_Cap_1"]:
 			var c := cam.unproject_position((cab.parts[part] as Node3D).global_position)
 			var r := Rect2i(Vector2i(c) - Vector2i(150, 110), Vector2i(300, 220)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 			if r.has_area():

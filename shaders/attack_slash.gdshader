@@ -4,6 +4,7 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform vec3 tint = vec3(1.0, 0.95, 0.7);
 uniform vec3 tint2 = vec3(1.0, 1.0, 1.0);
+uniform float gain = 2.2;   // 明るさ。全画面の戦場では白く飛ばないよう下げる
 uniform float progress = 0.0;
 uniform float noise_amount = 0.0;
 uniform float shape = 0.0;      // 0 三日月の斬撃、1 稲妻、2 六角の盾、3 輪（衝撃波）
@@ -50,6 +51,6 @@ void fragment() {
 	}
 	float n = vnoise(p * 6.0 + vec2(0.0, -TIME * 3.0));
 	a *= mix(1.0, 0.4 + 1.2 * n, noise_amount);
-	vec3 col = mix(tint, tint2, smoothstep(0.3, 1.0, a)) * a * fade * 2.2;
+	vec3 col = mix(tint, tint2, smoothstep(0.3, 1.0, a)) * a * fade * gain;
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
 }

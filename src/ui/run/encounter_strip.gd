@@ -5,7 +5,7 @@ const RARITY := {
 	"rare": ["レア", "85ceff"], "epic": ["エピック", "d5adff"],
 	"legendary": ["レジェンダリー", "ffd87c"], "cursed": ["呪い", "ff897b"]
 }
-const TYPES := {"gold": "ゴールド", "equipment": "装備", "cabinet": "筐体", "lever": "レバー",
+const TYPES := {"gold": "ゴールド", "equipment": "装備", "cabinet": "筐体", "lever": "起動核",
 	"button": "ボタン", "core_board": "魔導基板", "relic": "レリック", "relic_choice": "レリック",
 	"reel": "リール改造", "event": "選択肢"}
 var row: HBoxContainer

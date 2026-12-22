@@ -44,7 +44,7 @@ func _refresh_targets() -> void:
 	for key: String in _cabinet.parts:
 		var mi: MeshInstance3D = _cabinet.parts[key]
 		# ボタンの水晶とレバーの玉は自前で光るので除く
-		if key.begins_with("Button_Cap") or key == "Lever_Knob":
+		if key.begins_with("Button_Cap") or key == "Core_Crystal":
 			continue
 		_targets.append(mi)
 	apply()

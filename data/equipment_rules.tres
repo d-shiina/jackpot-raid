@@ -13,3 +13,4 @@ max_hp_add = 10
 script = ExtResource("Q")
 enchant_awaken_effects = Array[Resource]([SubResource("e1")])
 enchant_awaken_text = "全部位が目覚める: 敵へのダメージ +10%、最大 HP +10"
+material_names = {&"moss_core": "苔の核", &"worn_gear": "摩耗した歯車", &"watch_lens": "監視機関のレンズ", &"ancient_shell": "古代の甲殻", &"wisp_ember": "灯の残り火", &"scrap_plate": "廃材の板金", &"time_crystal": "時刻結晶", &"mimic_fang": "擬態の牙", &"fate_shield_shard": "運命の盾片", &"odds_marrow": "運の結石", &"thunder_core": "雷の核", &"blood_crystal": "血の結晶", &"gluttony_core": "暴食の核", &"broken_fate_core": "破損した運命核", &"moth_dust": "金の鱗粉"}

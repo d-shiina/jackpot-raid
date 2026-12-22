@@ -32,7 +32,7 @@ role_power_bonus = {
 [resource]
 script = ExtResource("E")
 id = &"thunder_lever"
-display_name = "雷鳴のレバー"
+display_name = "雷鳴の起動核"
 description = "雷の効果 +30%。"
 slot_kind = &"lever"
 rarity = &"uncommon"

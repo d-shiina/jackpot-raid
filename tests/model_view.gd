@@ -1,9 +1,9 @@
 extends Node3D
 ## 筐体モデル単体の確認: 無地の背景に置いて、正面と斜めから撮る。
-## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|<assets/models からの GLB パス>]
+## 使い方: godot --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [shrine|thunder|blood|bastion|<assets/models からの GLB パス>]
 
 var _out := "/tmp/model"
-var _style: StringName = &"sky"
+var _style: StringName = &"shrine"
 
 
 func _ready() -> void:
@@ -46,9 +46,12 @@ func _ready() -> void:
 		_style = StringName(String(_style).get_file().get_basename())
 	else:
 		var cab := Cabinet3D.new()
-		cab.style = _style
 		cab.input_enabled = false
 		add_child(cab)
+		var looks := {}
+		for slot in FateEngine3D.SLOTS:
+			looks[slot] = {"series": _style, "tint": Color.WHITE}
+		cab.engine.apply_looks(looks, &"")
 	var cam := Camera3D.new()
 	cam.fov = 35.0
 	add_child(cam)
@@ -72,11 +75,6 @@ func _run(cam: Camera3D) -> void:
 	var target := Vector3(0.0, 0.88, 0.2)
 	for view: Array in [["front", Vector3(0.0, 1.25, 4.6)], ["oblique", Vector3(3.0, 1.9, 3.6)], ["oblique_left", Vector3(-2.6, 2.6, 3.4)], ["top", Vector3(0.0, 4.2, 2.6)], ["side", Vector3(5.2, 1.1, 0.4)]]:
 		cam.position = view[1]
-		if view[0] == "side" and get_child_count() > 0:
-			# 側面: レバーを引いた状態にして、筐体や操作台とぶつからないかを見る
-			for c in get_children():
-				if c is Cabinet3D:
-					(c as Cabinet3D).preview_lever(1.0)
 		cam.look_at(target)
 		await _shot("%s_%s" % [_style, view[0]])
 	get_tree().quit()

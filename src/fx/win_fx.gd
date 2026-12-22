@@ -165,6 +165,9 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 			var text := "%d LINES!" % wins.size() if wins.size() >= 2 else ("PERFECT HIT!" if result.grade_name == "PERFECT" else "BIG HIT!")
 			if headline:
 				_show_banner(text, color.lerp(Color.WHITE, 0.25), 92, 1.1)
+	# 通常の回転はターンの終わりにまとめて攻撃する。ここでは数字を出さず、左の石板の札に任せる
+	if result.get("stocked", false):
+		return tier
 	# 数字: 与ダメージは数え上げ、それ以外は短く出す
 	if dealt > 0:
 		_count_up(dealt, tier, color)

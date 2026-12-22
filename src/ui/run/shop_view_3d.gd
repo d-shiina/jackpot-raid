@@ -14,7 +14,7 @@ const RARITY_NAMES := {&"common": "コモン", &"uncommon": "アンコモン", &
 const RARITY_COLORS := {&"common": Color(0.85, 0.85, 0.80), &"uncommon": Color(0.45, 0.90, 0.60), &"rare": Color(0.40, 0.70, 1.0),
 	&"epic": Color(0.75, 0.45, 1.0), &"legendary": Color(1.0, 0.78, 0.25), &"cursed": Color(0.90, 0.25, 0.35)}
 const KIND_NAMES := {&"relic": "レリック", &"heal": "消耗品", &"equipment": "装備", &"reel": "リール改造"}
-const SLOT_NAMES := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "レバー", &"button": "停止ボタン"}
+const SLOT_NAMES := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "起動核", &"button": "停止ボタン"}
 
 var run: RunState
 var items: Array = []
@@ -336,10 +336,8 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 			var d: Dictionary = run.loadout.catalog.describe(it.get("id", &""))
 			rarity = d.get("rarity", rarity)
 			var slot: StringName = d.get("slot_kind", &"button")
-			var path: String = {&"lever": "res://assets/models/tripo/lever_tripo.glb", &"button": "res://assets/models/tripo/button_tripo.glb",
-				&"cabinet": "res://assets/models/tripo/stone_shrine_front.glb"}.get(slot, "")
-			if path != "" and ResourceLoader.exists(path):
-				var model: Node3D = (load(path) as PackedScene).instantiate()
+			var model := AltarItem3D.make(slot, run.loadout.catalog.get_item(it.get("id", &"")))
+			if model != null:
 				holder.add_child(model)
 				_fit(holder, model, size)
 			else:

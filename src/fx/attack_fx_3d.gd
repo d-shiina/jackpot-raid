@@ -10,6 +10,9 @@ const SHAPES := {&"slash": 0.0, &"bolt": 1.0, &"shield": 2.0, &"ring": 3.0}
 
 ## 敵の中心（ワールド座標）。SlotStage3D が置く。
 var target := Vector3(0.0, 4.0, -3.0)
+## 系統のない斬撃の色と、明るさ。全画面の戦場では役の色を付け、暗い背景で白く飛ばないよう抑える（BattlePresenter が決める）。
+var plain_tint := Color(1.0, 0.92, 0.62)
+var gain := 2.2
 ## 確認用: 0 以上なら動かさず、この進み具合で止めたまま出す（静止画の撮影用）。
 var freeze_progress := -1.0
 
@@ -39,7 +42,10 @@ func _spawn(shape: StringName, el: Dictionary, style: Dictionary, power: float, 
 	var tint2: Color = el.tint2
 	if el.name == "無":
 		# 系統なし（古代の筐体）は光の斬撃
-		tint = Color(1.0, 0.92, 0.62)
+		tint = plain_tint
+		if gain < 2.0:
+			tint2 = plain_tint.lerp(Color.WHITE, 0.35)
+	mat.set_shader_parameter("gain", gain)
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("tint2", Vector3(tint2.r, tint2.g, tint2.b))
 	mat.set_shader_parameter("noise_amount", el.noise)

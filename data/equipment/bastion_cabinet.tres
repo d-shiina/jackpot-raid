@@ -47,7 +47,8 @@ base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
 recipe = {
-&"moth_dust": 2
+&"fate_shield_shard": 1,
+&"ancient_shell": 2
 }
 unique_awaken_effects = Array[Resource]([SubResource("e5")])
 unique_awaken_text = "城塞の覚醒: 戦闘開始時ブロック 20、防御回転のブロック +8"

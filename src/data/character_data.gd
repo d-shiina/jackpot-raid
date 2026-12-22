@@ -13,3 +13,5 @@ extends Resource
 ## 動力石の発光の強さ（ふだん / RUSH の動きのとき）。
 @export var glow: float = 1.6
 @export var glow_rush: float = 4.5
+## 瞳の位置（全高を 1 としたときの、中心からの横・高さ・前）。必殺技で図柄を映すのに使う。
+@export var eye := Vector3(0.0425, 0.796, 0.09)

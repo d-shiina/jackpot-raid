@@ -22,6 +22,7 @@ var hovered := false
 
 var _tween: Tween
 var _slab := StyleBoxFlat.new()
+var _side := StyleBoxFlat.new()
 var _ring := StyleBoxFlat.new()
 var _cursor_box := StyleBoxFlat.new()
 
@@ -32,6 +33,7 @@ func _ready() -> void:
 	pivot_offset = size * 0.5
 	_slab.set_corner_radius_all(6)
 	_slab.set_border_width_all(1)
+	_side.set_corner_radius_all(6)
 	_ring.draw_center = false
 	_ring.border_color = Color(config.outline_color, 1.0)
 	_ring.set_border_width_all(3)
@@ -97,6 +99,10 @@ func _draw() -> void:
 	var lit := 1.0 if selected or hovered or cursor else (0.66 if others_selected else 0.84)
 	_slab.bg_color = Color(SLAB.r * lit, SLAB.g * lit, SLAB.b * lit)
 	_slab.border_color = Color(GameTheme.GOLD, 0.55)
+	# 盤から少し浮いた石の厚み（手前の側面と、盤に落ちる影）
+	draw_rect(Rect2(rect.position + Vector2(1.0, 4.0), rect.size + Vector2(1.0, 2.0)), Color(0.0, 0.0, 0.0, 0.45))
+	_side.bg_color = Color(SLAB.r * lit * 0.46, SLAB.g * lit * 0.44, SLAB.b * lit * 0.40)
+	draw_style_box(_side, Rect2(rect.position + Vector2(0.0, 3.5), rect.size))
 	draw_style_box(_slab, rect)
 	if atlas != null:
 		var cell := Vector2(SymbolAtlas.CELL, SymbolAtlas.CELL)

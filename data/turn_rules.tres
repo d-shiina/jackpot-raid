@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="TurnRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/turn_combo_data.gd" id="1_pra71"]
+[ext_resource type="Script" path="res://src/data/battle/turn_rules.gd" id="2_kv2p5"]
+
+[sub_resource type="Resource" id="Resource_s6cpf"]
+script = ExtResource("1_pra71")
+id = &"triple"
+label = "三重共鳴"
+description = "同じ役を 3 回そろえた。その役の効果 +25%"
+same_role = 3
+group = &"same"
+attack_add = 25
+guard_add = 25
+heal_add = 25
+
+[sub_resource type="Resource" id="Resource_2orx6"]
+script = ExtResource("1_pra71")
+id = &"twin"
+label = "共鳴"
+description = "同じ役を 2 回そろえた。その役の効果 +10%"
+same_role = 2
+group = &"same"
+attack_add = 10
+guard_add = 10
+heal_add = 10
+
+[sub_resource type="Resource" id="Resource_wfe8m"]
+script = ExtResource("1_pra71")
+id = &"barrage"
+label = "連続攻撃"
+description = "3 回とも攻撃役。攻撃 +10%"
+requires = {
+&"attack": 3
+}
+attack_add = 10
+
+[sub_resource type="Resource" id="Resource_6brgi"]
+script = ExtResource("1_pra71")
+id = &"thunder_edge"
+label = "雷光強化"
+description = "雷と宝石。攻撃 +15%"
+requires = {
+&"bolt": 1,
+&"boost": 1
+}
+attack_add = 15
+
+[sub_resource type="Resource" id="Resource_i60yh"]
+script = ExtResource("1_pra71")
+id = &"counter"
+label = "カウンター態勢"
+description = "守りを 2 回と攻撃役。防いだダメージの 50% を反撃"
+requires = {
+&"attack": 1,
+&"guard": 2
+}
+reflect_percent = 50
+
+[sub_resource type="Resource" id="Resource_aaa3c"]
+script = ExtResource("1_pra71")
+id = &"sanctuary"
+label = "支援態勢"
+description = "回復と守りだけのターン。どちらも +20%"
+requires = {
+&"guard": 1,
+&"heal": 1
+}
+excludes = Array[StringName]([&"attack", &"bonus"])
+guard_add = 20
+heal_add = 20
+
+[resource]
+script = ExtResource("2_kv2p5")
+combos = Array[ExtResource("1_pra71")]([SubResource("Resource_s6cpf"), SubResource("Resource_2orx6"), SubResource("Resource_wfe8m"), SubResource("Resource_6brgi"), SubResource("Resource_i60yh"), SubResource("Resource_aaa3c")])

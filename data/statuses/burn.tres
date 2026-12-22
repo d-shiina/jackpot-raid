@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/status_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"burn"
+display_name = "燃焼"
+description = "ターンの終わりに、強さ × 2 のダメージ。"
+timing = &"turn_end"
+stacking = &"refresh"
+max_stacks = 5
+decay = 0
+value = 2
+good = false
+icon = &"bolt"
+color = Color(0.95, 0.48, 0.24, 1)

@@ -124,7 +124,20 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	return textureLod(symbol_atlas, (cell + local) / grid, lod);
 }
 
+// 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
+uniform vec3 clip_origin = vec3(0.0);
+uniform vec3 clip_up = vec3(0.0, 1.0, 0.0);
+uniform float clip_half = 0.0;      // 0 で切らない
+varying vec3 clip_pos;
+
+void vertex() {
+	clip_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
+	if (clip_half > 0.0 && abs(dot(clip_pos - clip_origin, clip_up)) > clip_half) {
+		discard;
+	}
 	float n = float(drum_len);
 	// 正面から見て何コマ下にあるか（-n/2 .. n/2）。円筒の向きと UV から求める
 	float k = pos - UV.y * n;

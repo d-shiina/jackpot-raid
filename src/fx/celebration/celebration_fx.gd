@@ -37,6 +37,9 @@ var _word_fit: PackedFloat32Array = [1.0, 1.0]
 var _light: OmniLight3D
 var _sky: MeshInstance3D
 var _sky_mat: ShaderMaterial
+## 上位 RUSH の間に出し続ける空の濃さと光の強さ（なし / 天の門 / 神域）。後ろの敵が見え、白くならないように薄く重ねる。
+const HELD_SKY := [0.0, 0.20, 0.40]
+const HELD_POWER := [0.72, 0.34, 0.62]
 var _held_sky := 0                              # 演出の外で出し続けている空（上位 RUSH の間）
 var _sky_time := 0.0
 var _layer: CanvasLayer
@@ -77,11 +80,11 @@ func _process(delta: float) -> void:
 	if _busy:
 		return
 	_held_sky = world.domain
-	var level := world.domain_level() if _held_sky > 0 else 0.0
+	var level := world.domain_level() * float(HELD_SKY[_held_sky])
 	_sky.visible = level > 0.004
 	if _sky.visible:
 		_sky_time += delta * maxf(world.time_scale, 0.0)
-		_set_sky(_held_sky, level, 1.0, 0.72, _sky_time)
+		_set_sky(_held_sky, level, 1.0, HELD_POWER[_held_sky], _sky_time)
 
 
 ## 演出の準備。score に合わせて題字と色を整える。
@@ -363,7 +366,7 @@ func _words_at(t: float, after: float) -> void:
 
 func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 	var mode := _held_sky
-	var amount := world.domain_level() if _held_sky > 0 else 0.0
+	var amount := world.domain_level() * float(HELD_SKY[_held_sky])
 	var opened := 1.0
 	if r >= 0.0 and int(_look.sky) == 3 and _held_sky == 0:
 		# 虹の光芒は祝福の間だけ。余韻で元の空へ溶ける
@@ -371,12 +374,13 @@ func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 		amount = smoothstep(0.0, 0.10, r) * (1.0 - smoothstep(0.15, 0.85, after)) * float(_look.prism)
 	elif r >= 0.0 and int(_look.sky) in [1, 2]:
 		mode = int(_look.sky)
-		amount = 1.0
+		# 祝福の間は空だけになり、終わりに近づくと後ろの戦場が透けて戻る
+		amount = lerpf(1.0, HELD_SKY[mode], after)
 		# 門は祝福の間に押し開かれ、神は着地のたびに翼を広げていく
 		opened = smoothstep(0.0, 1.0, clampf((r - 0.10) / maxf(_score.after_at - _score.release - 0.5, 0.2), 0.0, 1.0))
 	_sky.visible = amount > 0.004 and mode > 0
 	if _sky.visible:
-		_set_sky(mode, amount, opened, 0.72 + FxSettings.flash_amount(0.75) * beat * (1.0 - after), _sky_time + vt)
+		_set_sky(mode, amount, opened, lerpf(0.72, HELD_POWER[mode], after) + FxSettings.flash_amount(0.75) * beat * (1.0 - after), _sky_time + vt)
 
 
 func _set_sky(mode: int, amount: float, opened: float, power: float, time: float) -> void:
@@ -483,8 +487,9 @@ func _fade_boss(amount: float) -> void:
 	if amount <= 0.0 and not _boss_faded:
 		return
 	_boss_faded = amount > 0.0
-	for n in stage.boss.find_children("*", "GeometryInstance3D", true, false):
-		(n as GeometryInstance3D).transparency = clampf(amount, 0.0, 1.0)
+	for e in stage.field.enemies:
+		for n in e.find_children("*", "GeometryInstance3D", true, false):
+			(n as GeometryInstance3D).transparency = clampf(amount, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------- 組み立て
@@ -623,6 +628,7 @@ func _build_sky() -> void:
 	_sky.material_override = _sky_mat
 	_sky.visible = false
 	add_child(_sky)
+	stage.lcd.show_inside(_sky, func() -> float: return _sky_mat.get_shader_parameter("amount"))
 
 
 func _build_screen() -> void:

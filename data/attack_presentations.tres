@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="AttackPresentationTable" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/attack_presentation_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/battle/attack_presentation.gd" id="2"]
+
+[sub_resource type="Resource" id="basic"]
+script = ExtResource("2")
+id = &"basic"
+symbols = Array[StringName]([&"basic", &"reflect"])
+style = 0
+windup_shot = &""
+strike_shots = Array[StringName]([&"IMPACT", &"SLASH_L"])
+push = 0.05
+windup = 0.17
+slow = 0.0
+recover = 0.36
+shockwave = 0.0
+circle = 0.0
+shake = 0.7
+
+[sub_resource type="Resource" id="slash"]
+script = ExtResource("2")
+id = &"slash"
+symbols = Array[StringName]([&"sword", &"wild"])
+style = 0
+windup_shot = &""
+strike_shots = Array[StringName]([&"SLASH_L", &"IMPACT", &"SLASH_LOW"])
+push = 0.08
+windup = 0.17
+slow = 0.0
+recover = 0.4
+shockwave = 0.0
+circle = 0.0
+shake = 1.0
+
+[sub_resource type="Resource" id="thunder"]
+script = ExtResource("2")
+id = &"thunder"
+symbols = Array[StringName]([&"bolt"])
+style = 1
+windup_shot = &"CAST"
+strike_shots = Array[StringName]([&"SKY", &"SLASH_LOW"])
+push = 0.06
+windup = 0.34
+slow = 0.08
+recover = 0.44
+shockwave = 3.4
+circle = 2.4
+shake = 1.1
+
+[sub_resource type="Resource" id="crush"]
+script = ExtResource("2")
+id = &"crush"
+symbols = Array[StringName]([&"skull"])
+style = 2
+windup_shot = &""
+strike_shots = Array[StringName]([&"HEAVY_LOW"])
+push = 0.05
+windup = 0.26
+slow = 0.1
+recover = 0.46
+shockwave = 4.6
+circle = 0.0
+shake = 1.35
+
+[sub_resource type="Resource" id="bonus"]
+script = ExtResource("2")
+id = &"bonus"
+symbols = Array[StringName]([&"bar", &"seven", &"rainbow_seven"])
+style = 2
+windup_shot = &"BEHIND"
+strike_shots = Array[StringName]([&"FINISH"])
+push = 0.05
+windup = 0.36
+slow = 0.16
+recover = 0.8
+shockwave = 6.0
+circle = 2.6
+shake = 1.4
+
+[resource]
+script = ExtResource("1")
+entries = Array[ExtResource("2")]([SubResource("basic"), SubResource("slash"), SubResource("thunder"), SubResource("crush"), SubResource("bonus")])
+fallback = SubResource("basic")
+combo_step = 0.18

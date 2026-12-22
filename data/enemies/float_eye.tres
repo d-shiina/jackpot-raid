@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 10
+hits = 1
+label = "光線"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"gaze"
+value = 15
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 14
+hits = 1
+label = "凝視の光"
+
+[resource]
+script = ExtResource("1")
+id = &"float_eye"
+display_name = "フロートアイ"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 72
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 10
+gold_max = 16
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 20
+trait_id = &"gaze"
+trait_params = {&"backfire_percent": 12}
+trait_name = "視覚干渉"
+trait_text = "予告したリール 1 本を、次のターンだけ 15% 速くする。"
+counter_text = "そのリールを GREAT 以上で止めると元に戻り、敵が傷つく。"
+parts = Array[Dictionary]([])
+tint = Color(0.6, 0.78, 0.95, 1)
+scale = 0.74
+glow = Color(0.5, 0.8, 1, 0.5)
+description = "宙に浮く目。見つめたリールを速く回す。"
+material = &"watch_lens"
+material_percent = 32
+lore = "賭けの不正を見張っていた監視機関の目。見張る相手がいなくなっても、回るものから目を離せない。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

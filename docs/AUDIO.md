@@ -87,7 +87,7 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 
 | 用途 | 音 ID（候補） | 呼び方 |
 | --- | --- | --- |
-| レバー ON | `lever_on` | `play(&"lever_on")`（`&"lever"` でも鳴る） |
+| 起動核（以前のレバー ON。いまの音は `core_press`、`tools/audio/altar_sfx.py`） | `lever_on` | `play(&"lever_on")`（`&"lever"` でも鳴る） |
 | リール回転 | `reel_spin_3` / `_2` / `_1`（ループ） | `start_reel_spin(speed)` → 停止ごとに `on_reel_stopped(残り本数)`、速度は `set_reel_speed()` |
 | 停止 | `reel_stop_1` / `_2` / `_3`、役成立の追加 `reel_stop_3_win` | `play_reel_stop(order 0..2, win)` |
 | 停止ボタン | `stop_button`、`button_empty` | `&"button"` でも鳴る |
@@ -175,3 +175,8 @@ $GODOT --path . res://scenes/sound_test.tscn
 | `reel_set` | 絵柄をリールへ置いた |
 | `synergy_tick_1`〜`synergy_tick_3` | 3 つの絵柄が順に光る |
 | `synergy_on` | シナジー成立（金属音） |
+
+## 3D 戦闘の音（2026-12-23）
+
+`python3 tools/audio/battle_sfx.py` → `audio/sfx/battle_*.wav`（17 種、Battle バス。レア敵の乱入 `rare_lever`・`rare_appear` と `overkill` を含む）。振り（軽・重）、斬撃（軽・重）、大槌の着地、落雷、溜め、駆け込み、武器の呼び出し、防御、強化、受け止め、被弾、大爆発。
+当たりの音は先頭が当たる瞬間。鳴らすのは `BattleHitFx` と `BattlePresenter`。耳での確認はまだ。

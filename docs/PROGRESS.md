@@ -1,14 +1,90 @@
 # 進捗
 
-最終更新: 2026-12-21
+最終更新: 2026-12-23
+
+## 大規模アップデートの仕上げ（2026-12-23、D-052、`docs/BATTLE_UPDATE.md`）
+
+- デバッグルーム（F7、`docs/DEBUG_ROOM.md`）。F1〜F7 は開発用の起動だけで効くようにした。
+- ボスの登場、段階の変化、部位が壊れたときの構図。設定に「ボスの登場演出」。
+- 直したもの: RUSH 中に停止ボタンが黄金で塗りつぶされ、J / K / L が読めなかった。
+- ラン全体のシミュレーションに、被ダメージ・ブレイク・妨害・RUSH・オーバーキル・報酬の集計を追加し、8 種類の打ち手で各 300 ランを計測。数値は変えていない（`docs/BATTLE_PHASE.md` 5 章）。
+- 確認済み（クラウド）: ロジックのテスト 13 種すべて。画面なしの `debug_room` 61・`party` 34・`enemies` 84・`battle_flow` 22・`altar` 33・`hunt` 35・`sound` 44・`release` 11・`celebration` 117・`sigil` 56。
+  実画面の `run_check` 25・`play_check` 10・`input_check` 16・`marking_check` 21・`rush_check` 15・`bestiary_check` 10・`menu_look`。最後の J / K / L の修正（シェーダーだけ）は静止画で確認し、テストは再実行していない。
+- 未確認: 書き出した正式版でデバッグの操作が効かないこと（デバッグ無効の状態を作って確認しただけ）、人間の試遊、Mac での速さ、音を耳で、ゲームパッド、Compatibility。
+- 次の作業の始め方: 必要な素材・未実装・既知の問題は `docs/BATTLE_UPDATE.md` 3〜5 章。敵のモデルが届いたら `assets/models/enemies/<id>.glb` に置いてつなぐ。
+
+## 協力: 仲間 3 人はコンピューター（2026-12-23、D-051、`docs/MULTIPLAYER.md` 0 章）
+
+- **通信は無い。オンライン対応ではない。** タイトルで 1〜4 人を選ぶと、コンピューターの仲間と 1 つの敵を倒すランになる。
+- 計算: 全員同時の 3 スピン、敵の共有と人数倍率、敵が狙う相手、連携 5 種、倒れと復帰、仲間の RUSH の持ち越し。
+- 画面: 仲間の札（リール・成立役・RUSH・準備完了）、待つ間の観戦、戦場の 4 人、一斉攻撃、連携、同時の被弾、倒れ・起き上がり、敵の狙い。
+- 直したもの: 倒れた仲間の筐体が、次のターンの始めに敵の番まで自分で進めてしまい、1 ターンで戦闘が最後まで進んでいた（計算だけの段階の試算もこの影響を受けていた）。直してから人数倍率を決め直した。
+- 確認済み（クラウド）: ロジックのテスト 13 種（`test_party` 143 を追加）。画面なしの `party_check` 34・`enemies` 84・`battle_flow`・`altar` 33・`hunt` 35・`sound` 44・`release`・`celebration` 117・`sigil` 56。実画面の `party_check title` 4 と `party_look` の静止画。
+  実画面の `run_check` 25・`play_check` 10・`input_check` 16・`marking_check` 21・`rush_check` 15・`bestiary_check` 10。このあと、反動で倒れる場面・仲間の札の位置・構図を直し、`party_check`・`battle_flow_check`・`test_battle_turn` 308 をやり直して通過。
+- シミュレーション（各 120 ラン、想定の打ち手、誤差 ±9%、`docs/reports/PARTY_SIM_REPORT.md`）: クリア率 ふつう 2 人 60.0%・3 人 55.0%・4 人 58.3%、上手 4 人 64.2%（1 人は ふつう 53.7%・上手 67.0%）。
+  4 人の平均ターンは 雑魚 2.5・エリート 4.7・ボス 7.4。
+- 仮のもの: 仲間のモデルと顔（主人公 2 人の色違い）、仲間の強さの成長（装備の代わりの倍率）、数値すべて。
+- 未確認: 人間の試遊、Mac での速さ（4 人＋敵 3 体）、音を耳で、ゲームパッド。
+
+## 変異・レア敵・オーバーキル・素材・図鑑（2026-12-23、D-050、`docs/ENEMIES.md` 9〜14 章）
+
+- 計算・データ・画面・演出を実装。モルとオルディアの装備シリーズは、専用の形（各 18 部品）と制作まで。
+- 確認済み（クラウド）: ロジックのテスト 12 種すべて。表示は `hunt_check` 35・`bestiary_check` 10・`enemies_check` 84・`battle_flow_check`・`altar_check` 33・`sound_check`・`release_check`・`celebration_check`・`sigil_check`、
+  実画面の `run_check` 25・`play_check` 10・`input_check` 16・`rush_check` 15・`marking_check` 21。
+- 直したもの: 最後の敵が逃げて勝ったとき、敵の番の表示が飛ばされて敵が消えなかった（`BattlePresenter`）。直したあとに `hunt`・`battle_flow`・`enemies`・`play`・`marking` を確認。
+- シミュレーション（各 300 ラン、想定の打ち手、`docs/reports/RUN_SIM_REPORT.md`）: クリア率 狙わない 0.3%・ふつう 53.7%・上手 67.0%。目押しの成功率 0 / 25 / 50 / 75 / 100% では 14.0 / 22.0 / 37.7 / 58.0 / 79.7%。
+  平均ターンは ふつうで 雑魚 3.3・エリート 5.1・ボス 7.6（目標 2〜4 / 4〜7 / 7〜12）。目押し 100% ではボス 6.2 で、まだ短い。
+- 仮のもの: 敵のモデル（すべて石の番人の色違い）、カットインの敵の絵（無し。文字と帯だけ）、新シリーズの起動核の重ね音（流用）。
+- 未確認: 音を耳で、Mac での速さ、人間の試遊、図鑑のゲームパッド操作、Compatibility。
+
+## 戦闘の攻撃の作り込みと、敵の計算側（2026-12-23、`docs/BATTLE_PHASE.md` 4 章）
+
+- 技ごとの体の動き 11 種、手に持つ武器 2 つ、VFX、当たった瞬間の止めとのけぞり、赤7・BAR・RUSH の締め、戦闘専用の音 14 種。
+- 敵 13 体の固有能力・編成 20 組・ブレイク・状態異常・複数の敵（1〜3 体）を、計算と画面の両方に実装（`docs/ENEMIES.md`、D-049）。狙う相手は A / D かクリック、説明は E。モデルはすべて石の番人の仮。
+- 確認済み（クラウド）: `test_fate` 52・`test_lottery` 56・`test_reelbuild` 51・`test_release` 4058・`test_marking` 91、`battle_flow_check`・`altar_check` 33・`release_check`・`sound_check`・`camera_check`、
+  実画面の `input_check`・`rush_check`・`play_check` 10（最後まで通過）・`run_check` 25。`test_enemies` 167・`test_logic` 235・`test_battle_turn` 284・`test_run` 147・`test_rush` 69・`test_synergy` 171 は VFX を入れる前に通過。
+- 敵の画面を入れたあとに通過: `enemies_check` 84（10 編成）・`battle_flow_check`・`altar_check` 33・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`marking_check` 21・`rush_check` 15・`run_check` 25・`play_check` 10。計算側は変えていないのでロジックのテストは再実行していない。
+- シミュレーション（各 300 ラン、想定の打ち手）: クリア率 狙わない 0.3%・ふつう 56.7%・上手 70.0%（`docs/reports/RUN_SIM_REPORT.md`）。敵を替える前は ふつう 55.7%・上手 63.3%。ボスは 6〜7 ターンで、目標の 7〜12 より短い。
+- 未確認: 音を耳で、Mac での速さ（3 体並ぶと敵のモデルも 3 つ描く）、人間の試遊、ゲームパッド、Compatibility。
+
+## 筐体を「運命機関の祭壇」に（2026-12-23、D-048、`docs/FATE_ENGINE.md`）
+
+- 画面全体を戦闘の液晶にし、リールをその窓の奥に埋め込んだ。レバーは起動核、残り回転数は運命の欠片で見せる。4 シリーズの部品と、セット覚醒の演出を入れた。
+- 同日の指摘で直したもの: 刻印の角度、リールの埋め込みと映像の効果、J/K/L（金の縁の立体文字、刻印の輪、金の爪、底の紋様）、リールの窓の高さ（「リールの縦幅足りてない」。3 段が欠けずに見える高さへ広げた。直後に `input_check` 16・`marking_check` 21・`altar_check` 26・`battle_flow_check` が通過）。
+
+### 検証状況
+
+- 確認済み（クラウド、ソフトウェア描画）: ロジックのテスト 10 種、`battle_flow_check`・`sigil_check`・`release_check`・`celebration_check`、
+  `input_check` 16・`marking_check` 21・`rush_check` 15（いずれも `fast`）、`run_check` 25。
+  `sound_check`・`camera_check`・`reel_edit_check`。J/K/L の作り直しのあとに再実行したのは `altar_check` 26・`input_check` 16・`battle_flow_check`・`sigil_check`。
+  4 シリーズ・覚醒・RUSH・大当たりの見た目は 1920×1080 の静止画、待機の画面は 1280×720 と 2560×1440 でも確認。
+- `run_check` は、ほかの重い確認を 3 本並行させたときに敗北の部分で 4 件失敗した。単独では全部通る。`reel_edit_check` も 3 本並行だと時間切れで失敗し、単独では通る。
+- `play_check` は最初の 5 項目が通ったところで時間切れ。最後までは確認していない。
+- 未確認: Mac での速さ（目標 60fps）・手触り・音・走査線のモアレ、Compatibility、ゲームパッドの実機。
+- 血の祭壇と城塞は見た目だけで、効果のあるセットはまだ無い。
+
+## 3 スピン制と 3D 戦闘（2026-12-22、D-047、`docs/BATTLE_PHASE.md`）
+
+- 実装済み（Phase 1）: 役のストックと組み合わせ、上部液晶と左右の石板、暗い遺跡の広間の戦場、液晶への突入から復帰まで、勝利・敗北・RUSH の撃破、早送り、レバーの入力制御。
+- develop（目押しの評価 D-046）を取り込んだ状態で通過（クラウド）: ロジック 10 種（`test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 4058、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`test_lottery` 56、`test_reelbuild` 51、`test_fate` 52）、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25。
+- `play_check` は取り込み前に、決着・やり直しまでの 9 項目が通過したあと時間切れ（描画の遅い環境で 9 分 40 秒）。最後の「F3 の大当たりフラグ」はこの状態では未確認。`camera_check` は運命干渉の 3 項目を通過（`fate` のみ）。取り込み後はどちらも未実行。
+- 未検証: 人間の試遊、Mac の実 GPU での速さ、音の聴こえ方、Compatibility。
+- 実装済み（Phase 2 の主要部分）: 攻撃ごとの構図と効果、必殺技、RUSH の締めの一撃、演出の速さ 4 段階と必殺技の設定、設定メニューの 2 列化。
+- Phase 2 の変更後に通過（クラウド）: `test_battle_turn` 180・`test_logic` 235・`test_rush` 69、`battle_flow_check`（RUSH の締めと演出の速さの項目を追加）・`release_check`・`sigil_check`・`celebration_check`・`menu_look`、実画面の `input_check` 16・`run_check` 25・`rush_check` 15。
+- `rush_check` は 1 回だけ「赤 7 をそろえると RUSH に入る」が失敗した（`run_check` と並列で実行中）。同じ条件の再実行 2 回と、突入だけの繰り返し 実画面 10 回・画面なし 24 回（変更前のコミットも 24 回）はすべて成功。原因は特定できていない。
+- 777 などが貯まったターン専用の突入と、上位 RUSH（天の門・神域）での祭壇の変形を追加（2026-12-23）。
+  確認: altar_check 33 件・battle_flow_check・celebration_check・release_check・input_check 16 件・rush_check 15 件・run_check 25 件が通過（クラウドの画面。抽選と戦闘の計算は変更なし）。静止画で見え方を確認。実機での速さ・音の重なり・人間の感想は未確認。
+- Phase 2 で残っているもの: 攻撃ごとのキャラクターの動き（いまは 1 種類）、戦闘用の新しい効果音（既存の音を使っている）。
 
 ## 3D の背景・小物・描画品質（2026-12-22、D-045）
 
 - 実装済み: 小物 82 部品（`assets/models/props/props.glb`）、情景 6 つ・マップ・ショップの作り直し、暗めの照明、レバーの玉の作り直し（石の祠・雷神）、3D の MSAA 4X＋SMAA・デバンディング・異方性 8X・影の品質。
 - クラウド（ソフトウェア描画、1920×1080）で確認: `scene_look`・`map_look`・`cabinet_look`・`run_ui_look` の静止画、`run_check` の通し、`test_logic` 233 件・`test_run` 147 件が通過。
-- 未検証: Mac の実 GPU での見え方と速さ、Retina での解像度の効き（原因はコードから推定したもの）、2560×1440 と 1280×720 の情景。
-- 重さ: クラウドのソフトウェア描画では、戦闘画面の 1 コマが以前の設定 485ms、いまの設定 882ms（`battle_perf`、各 12 コマ）。増えた分のほとんどは MSAA 4X。実 GPU での値は未測定。目押しは 60fps を割ると不利になるので、実機で割るなら画質を下げる。
-- 残り: 石の祠と雷神の本体は受け取ったモデルのままで、近くで見るとテクスチャと面の粗さが残る。戦闘画面の背景は昼間のまま（戦闘側で対応中）。
+- 未検証: Mac の戦闘画面（レバーとボタン）の見え方、対策後の速さ、Retina での解像度の効き（原因はコードから推定したもの）、2560×1440 と 1280×720 の情景。
+- 重さ（Mac、M2 Pro の実測、`battle_perf`、画質を下げる前）: 1920×1080 で 10.2ms（98fps）、2880×1620 で 21.5ms（47fps）。後者は当時「4320×2430」と報告されたが、画素数の表示の誤りだった（直した）。
+  対策: 3D だけを 300 万画素までに抑えて描く（`RenderBudget`、UI と文字は実際の画素数）。影のぼかしは標準に戻した（1920×1080 で約 1.8ms 減る実測）。MSAA と SMAA は残した。
+  **対策後の Mac の速さは未測定。** 全画面（3024×1964）も未測定。クラウドでは 3024×1964 で縮小が効くことと、筐体の静止画を確認した。
+- 残り: 石の祠と雷神の本体は受け取ったモデルのままで、近くで見るとテクスチャと面の粗さが残る。戦闘画面も暗い遺跡の屋内にした（D-047）。
 
 ## 目押しガイド・魔力ゲージ・運命解放（2026-12-22、`docs/FATE_RELEASE.md`）
 
@@ -474,7 +550,7 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
   解放後 3 秒の聴感補正つき音量は、以前より上がった（段階ごとの値は `docs/reports/CELEBRATION_AUDIO_REPORT.md` の音圧を参照）。
 - 未確認: 耳で聴いた良し悪し（人間の試聴待ち）、スピーカーやイヤホンでの耳への刺さり具合。
 
-### 祝福演出の虹色化と「プツン」の暗転（2026-12-22 夜、人間の指示、D-047）
+### 祝福演出の虹色化と「プツン」の暗転（2026-12-22 夜、人間の指示、D-050）
 
 - 灯りが 3 本落ちる → 画面が線になって消える → 暗闇 → 解放。虹の空・縁の虹・虹の輪・コインの噴水（粒 1500 個）・虹の題字を追加。
 - 確認済み（クラウド）: `celebration_check`・`test_logic`・`test_rush` すべて通過、各段階の静止画、録画での無音と同期。

@@ -13,6 +13,8 @@ func _ready() -> void:
 	# 結果が毎回同じになるようシードを固定する（当たりの大きさで演出の長さが変わり、待ち時間がずれるため）
 	main.seed_value = 20261221
 	add_child(main)
+	if "fast" in OS.get_cmdline_user_args():
+		FastRender.apply(main)   # 3D を粗く描いて速くする（進行だけの確認）
 	_run.call_deferred(main.get_node("SlotStage"))
 
 
@@ -106,8 +108,19 @@ func _run(stage: SlotStage3D) -> void:
 	await _key(KEY_L)
 	await _key(KEY_SPACE)
 	_check(m.state == SlotMachine.State.IDLE and game.spins_left == 0, "3 回使い切った直後の SPACE は破棄される")
+	# 攻撃の演出中（自分の攻撃が始まってから）の早送り。Enter は早送りだけで、レバーは引かれない
+	for i in 200:
+		if game.phase == SlotGame.Phase.PLAYER_BATTLE:
+			break
+		await get_tree().process_frame
+	_check(game.phase == SlotGame.Phase.PLAYER_BATTLE, "3 回転のあと 3D 戦闘へ移る")
+	var hp_now := [game.battle.enemy_hp, game.battle.player_hp]
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_check(get_child(0).presenter.director.rate > 1.0 and m.state == SlotMachine.State.IDLE, "Enter で早送り（レバーは引かれない）")
+	_check(hp_now[0] == game.battle.enemy_hp, "早送りを 2 度押しても敵の HP は変わらない")
 	# 敵の行動が始まるのを待ってからクリックする（秒数で待つと、描画の遅い環境では敵のターンが先に終わってしまう）
-	for i in 60:
+	for i in 400:
 		if game.phase == SlotGame.Phase.ENEMY_PREPARING or game.phase == SlotGame.Phase.ENEMY_ATTACK:
 			break
 		await get_tree().process_frame
@@ -126,6 +139,7 @@ func _run(stage: SlotStage3D) -> void:
 	await _wait_ready(game)
 	await get_tree().create_timer(0.3).timeout
 	_check(m.state == SlotMachine.State.IDLE and game.battle.spin_count == 3, "ためておいた入力で次のターンが勝手に始まらない")
+	_check(stage.battle_camera.is_player_view() and stage.cabinet.visible, "筐体の画面へ戻っている")
 	await _key(KEY_SPACE)
 	_check(m.state != SlotMachine.State.IDLE, "敵の行動が終わったあとの SPACE でレバーオン")
 	await _key(KEY_F1)

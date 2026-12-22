@@ -45,5 +45,8 @@ set_id = &""
 base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
+recipe = {
+&"ancient_shell": 3
+}
 unique_awaken_effects = Array[Resource]([SubResource("e5")])
 unique_awaken_text = "石の覚醒: 盾 +60%"

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/status_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"vulnerable"
+display_name = "脆弱"
+description = "受けるダメージが 1 につき 25% 増える。"
+timing = &"hit"
+stacking = &"refresh"
+max_stacks = 2
+decay = 0
+value = 25
+good = false
+icon = &"shield"
+color = Color(0.9, 0.62, 0.36, 1)

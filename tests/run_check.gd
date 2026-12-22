@@ -20,6 +20,8 @@ func _ready() -> void:
 	if FileAccess.file_exists(main.save_path):
 		DirAccess.remove_absolute(main.save_path)
 	add_child(main)
+	if "fast" in OS.get_cmdline_user_args():
+		FastRender.apply(main)   # 3D を粗く描いて速くする（進行だけの確認）
 	_run.call_deferred(main)
 
 

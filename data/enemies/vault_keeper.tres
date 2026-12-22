@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 11
+hits = 1
+label = "錠前打ち"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"guard"
+value = 16
+hits = 1
+label = "扉を閉ざす"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 26
+hits = 1
+label = "大扉落とし"
+
+[resource]
+script = ExtResource("1")
+id = &"vault_keeper"
+display_name = "宝物庫の番人"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 150
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 35
+gold_max = 50
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bar", &"skull"])
+break_max = 32
+trait_id = &""
+trait_params = {}
+trait_name = "守りの誓い"
+trait_text = "2 回守りを固めたあと、重い一撃を放つ。"
+counter_text = "重い一撃の前に盾を集めるか、ブレイクで止める。"
+parts = Array[Dictionary]([])
+tint = Color(0.92, 0.76, 0.42, 1)
+scale = 1.15
+glow = Color(1, 0.75, 0.3, 0.7)
+description = "宝物庫の扉を背負った石像。強いが、守っている物も良い。"
+material = &"moth_dust"
+material_percent = 100
+lore = "鍵をなくした宝物庫が、自分で歩いて鍵を探している。中身はまだ、誰も見たことがない。"
+rare = true
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {&"relic_choice": 1}
