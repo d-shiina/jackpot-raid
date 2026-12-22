@@ -20,7 +20,7 @@
   マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。以前の画面の枠やボタンは `UiSkin` 経由だが、見た目は新しい部品（`GameTheme`）に統一済み。
   **UI は全面リファクタリング中（2026-12-22 午後の指示、`docs/UI_DESIGN.md`）。** 新しい部品は `src/ui/kit/`、最初の 1 画面は野営地（`CampScreen`）。人間のデザイン確認後にほかの画面へ広げる。
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
-  敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
+  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
@@ -100,6 +100,8 @@ python3 tools/blender/build_altar.py          # 祭壇の部品 72 個を作り�
 python3 tools/audio/battle_sfx.py             # 3D 戦闘の音 14 種を合成して audio/sfx/ へ。その後 --import
 python3 tools/blender/build_weapons.py        # 戦闘で持つ武器（剣・大槌）を作り直す（要 bpy）。その後 --import
 $GODOT --headless --path . -s tests/test_enemies.gd   # 敵の固有能力・ブレイク・状態異常・複数の敵のテスト（必須・数秒）
+$GODOT --headless --path . res://tests/enemies_check.tscn   # 複数の敵の表示が計算と合うか（約 1 分）
+$GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.tscn -- <出力先> gear_rat,lamp_wisp sword,bolt,skull 6   # 敵の画面と 1 ターンの静止画（slot を付けると筐体の画面だけ）
 $GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）
@@ -183,6 +185,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |
+| `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |

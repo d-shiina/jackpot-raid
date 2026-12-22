@@ -77,7 +77,7 @@ func _run() -> void:
 	_check(not main.stage.cabinet.visible, "戦闘中は筐体が映らない")
 	await _phase(SlotGame.Phase.PLAYER_READY)
 	_check(_slot_view() and not presenter.active, "早送りしても筐体の画面へ戻る")
-	_check(presenter._enemy_hp == game.battle.enemy_hp and presenter._player_hp == game.battle.player_hp, "表示の HP と中身が一致する")
+	_check(presenter._hp[0] == game.battle.enemy_hp and presenter._player_hp == game.battle.player_hp, "表示の HP と中身が一致する")
 	# 戦闘中のやり直し
 	await _three()
 	await _phase(SlotGame.Phase.PLAYER_BATTLE)
@@ -141,7 +141,7 @@ func _check_rush_end(presenter: BattlePresenter) -> void:
 	_check(not main.stage.cabinet.pull_lever() or game.battle.spin_count == 0, "RUSH の締めの間はレバーで回転が始まらない")
 	_check(await _until(func() -> bool: return presenter.director.in_field()), "RUSH の終わりは全画面の戦場で見せる")
 	_check(await _until(func() -> bool: return done[0] == 1 and _slot_view()), "RUSH の締めのあと、筐体の画面へ戻る")
-	_check(game.battle.enemy_hp == hp and presenter._enemy_hp == hp, "RUSH の合計を見せても、敵の HP は二重に減らない")
+	_check(game.battle.enemy_hp == hp and presenter._hp[0] == hp, "RUSH の合計を見せても、敵の HP は二重に減らない")
 
 
 ## 演出の速さは、同じ攻撃の見せ方の長さだけを変える（戦闘の計算は test_battle_turn が演出なしと比べる）。
@@ -161,7 +161,7 @@ func _check_tempo() -> void:
 		main.presenter.director.jump_to_field(&"WIDE")
 		var ok: bool = await main.presenter._play_attacks({"events": [{"step": &"attack", "type": &"damage_enemy", "spin": 1, "amount": 30, "symbol": &"seven"}], "basic": false}, main.presenter._token)
 		times.append(Time.get_ticks_msec() - t)
-		seen.append("%s %d %d" % [ok, main.presenter._enemy_hp, game.battle.enemy_hp])
+		seen.append("%s %d %d" % [ok, main.presenter._hp[0], game.battle.enemy_hp])
 	FxSettings.battle_tempo = FxSettings.BattleTempo.STANDARD
 	main.presenter.reset()
 	_check(seen[0] == seen[1], "演出の速さを変えても、表示の結果は同じ（%s）" % seen[0])

@@ -20,7 +20,9 @@ var hud_fx: CanvasLayer
 var key_light: DirectionalLight3D
 var sky_fill: DirectionalLight3D
 var environment: Environment
-var boss: Boss3D
+## いま中心にしている敵（BattleField3D.focus）。
+var boss: Boss3D:
+	get: return field.enemy if field != null else null
 var battle_camera: BattleCameraController
 
 const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
@@ -97,7 +99,6 @@ func _ready() -> void:
 	field.position = field_position
 	add_child(field)
 	field.setup(BATTLE_CONFIG, env)
-	boss = field.enemy
 	_build_cabinet_front()
 	# 筐体を手前の左右から照らす灯り
 	for s: float in [-1.0, 1.0]:

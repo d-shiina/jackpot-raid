@@ -11,63 +11,78 @@
 
 | 打ち手 | ラン数 | クリア | 第 1 幕で終了 | 第 2 幕で終了 | 第 3 幕で終了 | 平均レリック | 平均の戦闘数 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ふつう（±1000mk） | 500 | 50.6% | 0.0% | 19.8% | 29.6% | 9.4 | 20.5 |
-| 狙わない | 500 | 0.8% | 96.2% | 2.8% | 0.2% | 0.6 | 4.0 |
-| 上手（±500mk） | 500 | 41.2% | 0.2% | 26.0% | 32.6% | 9.2 | 20.0 |
-
-## 敵ごと（ふつう（±1000mk））
-
-| 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 1014 | 100.0% | 2.7 | 5.0 | 11.0 |
-| moss_guardian | normal | 1 | 1051 | 100.0% | 3.3 | 6.9 | 10.4 |
-| rusty_counter | normal | 1 | 1038 | 100.0% | 3.8 | 5.5 | 10.8 |
-| vault_colossus | elite | 1 | 330 | 100.0% | 5.9 | 5.9 | 11.4 |
-| dusk_warden | boss | 1 | 500 | 100.0% | 6.6 | 10.4 | 14.5 |
-| iron_collector | normal | 2 | 956 | 99.9% | 5.7 | 6.8 | 18.5 |
-| poison_steward | normal | 2 | 953 | 95.0% | 4.1 | 8.4 | 20.4 |
-| twin_dealers | normal | 2 | 982 | 100.0% | 4.8 | 4.1 | 18.6 |
-| silver_tongue | elite | 2 | 284 | 92.3% | 5.8 | 4.6 | 22.0 |
-| scale_inquisitor | boss | 2 | 429 | 93.5% | 6.8 | 10.6 | 25.9 |
-| halo_sentinel | normal | 3 | 1063 | 99.4% | 5.3 | 3.3 | 36.4 |
-| time_eater | normal | 3 | 1080 | 94.2% | 4.7 | 8.1 | 40.2 |
-| seven_eyed_beast | elite | 3 | 266 | 82.0% | 5.6 | 8.0 | 50.3 |
-| moth_masked_lord | boss | 3 | 284 | 89.1% | 6.0 | 10.4 | 70.7 |
+| 狙わない | 300 | 0.3% | 95.7% | 4.0% | 0.0% | 0.7 | 4.4 |
+| ふつう（±1000mk） | 300 | 56.7% | 0.3% | 7.0% | 36.0% | 11.0 | 22.0 |
+| 上手（±500mk） | 300 | 70.0% | 0.0% | 2.7% | 27.3% | 11.9 | 23.0 |
 
 ## 敵ごと（狙わない）
 
 | 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 565 | 80.9% | 4.4 | 14.1 | 5.4 |
-| moss_guardian | normal | 1 | 598 | 74.6% | 5.4 | 19.5 | 5.1 |
-| rusty_counter | normal | 1 | 583 | 83.2% | 6.4 | 14.3 | 5.4 |
-| vault_colossus | elite | 1 | 117 | 30.8% | 4.8 | 22.3 | 7.7 |
-| dusk_warden | boss | 1 | 58 | 32.8% | 6.3 | 31.9 | 9.0 |
-| iron_collector | normal | 2 | 17 | 58.8% | 2.3 | 18.2 | 40.3 |
-| poison_steward | normal | 2 | 17 | 88.2% | 2.5 | 10.9 | 37.2 |
-| twin_dealers | normal | 2 | 20 | 75.0% | 3.4 | 17.1 | 28.2 |
-| silver_tongue | elite | 2 | 6 | 100.0% | 2.8 | 1.3 | 61.6 |
-| scale_inquisitor | boss | 2 | 5 | 100.0% | 1.8 | 0.2 | 172.5 |
-| halo_sentinel | normal | 3 | 16 | 100.0% | 1.8 | 8.9 | 137.9 |
-| time_eater | normal | 3 | 13 | 92.3% | 1.5 | 1.3 | 158.6 |
-| seven_eyed_beast | elite | 3 | 3 | 100.0% | 2.3 | 0.0 | 143.4 |
-| moth_masked_lord | boss | 3 | 4 | 100.0% | 2.0 | -1.0 | 347.0 |
+| float_eye | normal | 1 | 181 | 87.3% | 3.9 | 8.7 | 7.5 |
+| gear_rat | normal | 1 | 258 | 94.2% | 4.0 | 8.0 | 7.3 |
+| gear_rat+gear_rat | normal | 1 | 83 | 60.2% | 3.9 | 20.0 | 8.2 |
+| moss_crab | normal | 1 | 237 | 89.5% | 4.0 | 11.2 | 7.9 |
+| mosslim | normal | 1 | 292 | 81.8% | 4.4 | 19.7 | 7.0 |
+| fate_warden | elite | 1 | 97 | 32.0% | 6.4 | 27.7 | 7.5 |
+| dusk_warden | boss | 1 | 49 | 26.5% | 6.2 | 37.2 | 12.0 |
+| clock_bird | normal | 2 | 11 | 81.8% | 5.0 | 20.5 | 12.9 |
+| moss_crab+lamp_wisp | normal | 2 | 90 | 63.3% | 3.9 | 13.8 | 11.3 |
+| mosslim+float_eye | normal | 2 | 4 | 50.0% | 2.0 | 16.5 | 51.4 |
+| fate_warden+lamp_wisp | elite | 2 | 1 | 0.0% | 1.0 | 7.0 | 6.2 |
+| mol | boss | 2 | 1 | 100.0% | 1.0 | 0.0 | 500.0 |
+| clock_bird+moss_crab | normal | 3 | 3 | 100.0% | 1.7 | 9.7 | 426.9 |
+| mimic | normal | 3 | 5 | 40.0% | 3.8 | 32.8 | 53.3 |
+| scrap_golem | normal | 3 | 13 | 84.6% | 4.2 | 14.8 | 31.6 |
+| odds_eater | elite | 3 | 3 | 66.7% | 1.3 | 8.3 | 184.4 |
+| ordia | boss | 3 | 1 | 100.0% | 1.0 | -15.0 | 763.0 |
+
+## 敵ごと（ふつう（±1000mk））
+
+| 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| float_eye | normal | 1 | 330 | 100.0% | 2.4 | 1.5 | 15.0 |
+| gear_rat | normal | 1 | 377 | 100.0% | 2.2 | 1.0 | 14.1 |
+| gear_rat+gear_rat | normal | 1 | 355 | 99.7% | 3.0 | 2.3 | 28.3 |
+| moss_crab | normal | 1 | 373 | 100.0% | 2.4 | 3.1 | 15.7 |
+| moss_crab+lamp_wisp | normal | 1 | 389 | 100.0% | 3.1 | 2.5 | 29.7 |
+| mosslim | normal | 1 | 433 | 100.0% | 2.8 | 5.5 | 13.1 |
+| fate_warden | elite | 1 | 234 | 100.0% | 5.5 | 10.9 | 15.1 |
+| dusk_warden | boss | 1 | 300 | 99.7% | 7.1 | 12.5 | 17.9 |
+| mosslim+float_eye | normal | 2 | 260 | 100.0% | 3.9 | 5.0 | 30.4 |
+| scrap_golem+float_eye | normal | 2 | 272 | 95.6% | 4.0 | 2.8 | 56.1 |
+| fate_warden+lamp_wisp | elite | 2 | 107 | 100.0% | 7.0 | 2.5 | 32.8 |
+| mol | boss | 2 | 293 | 94.9% | 6.1 | 8.6 | 50.9 |
+| clock_bird | normal | 3 | 689 | 100.0% | 3.2 | 2.1 | 43.5 |
+| clock_bird+moss_crab | normal | 3 | 170 | 99.4% | 4.3 | 0.2 | 62.7 |
+| gear_rat+gear_rat+lamp_wisp | normal | 3 | 246 | 84.1% | 3.8 | 8.7 | 77.2 |
+| mimic | normal | 3 | 619 | 98.7% | 4.2 | 7.2 | 32.6 |
+| scrap_golem | normal | 3 | 670 | 97.9% | 3.7 | 4.9 | 46.0 |
+| odds_eater | elite | 3 | 200 | 98.5% | 4.9 | 4.8 | 60.7 |
+| time_executor | elite | 3 | 86 | 95.3% | 6.1 | 7.5 | 78.7 |
+| ordia | boss | 3 | 202 | 84.2% | 5.6 | 10.5 | 113.2 |
 
 ## 敵ごと（上手（±500mk））
 
 | 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 1040 | 100.0% | 2.5 | 4.8 | 12.2 |
-| moss_guardian | normal | 1 | 1043 | 100.0% | 2.9 | 6.0 | 12.1 |
-| rusty_counter | normal | 1 | 1037 | 100.0% | 3.4 | 4.9 | 11.9 |
-| vault_colossus | elite | 1 | 336 | 100.0% | 5.5 | 7.2 | 12.3 |
-| dusk_warden | boss | 1 | 500 | 99.8% | 6.0 | 11.1 | 16.0 |
-| iron_collector | normal | 2 | 928 | 98.1% | 5.9 | 8.4 | 17.6 |
-| poison_steward | normal | 2 | 921 | 94.0% | 3.7 | 7.4 | 22.3 |
-| twin_dealers | normal | 2 | 974 | 100.0% | 4.8 | 5.1 | 19.0 |
-| silver_tongue | elite | 2 | 270 | 91.5% | 5.4 | 6.8 | 23.4 |
-| scale_inquisitor | boss | 2 | 403 | 91.6% | 7.0 | 11.8 | 25.4 |
-| halo_sentinel | normal | 3 | 1005 | 99.2% | 5.7 | 4.2 | 31.6 |
-| time_eater | normal | 3 | 1003 | 95.2% | 4.5 | 7.9 | 40.7 |
-| seven_eyed_beast | elite | 3 | 251 | 84.1% | 6.0 | 9.1 | 42.9 |
-| moth_masked_lord | boss | 3 | 273 | 75.5% | 6.7 | 17.6 | 56.9 |
+| float_eye | normal | 1 | 325 | 100.0% | 1.9 | -0.7 | 18.6 |
+| gear_rat | normal | 1 | 380 | 100.0% | 1.8 | -0.3 | 20.2 |
+| gear_rat+gear_rat | normal | 1 | 358 | 99.7% | 2.4 | 1.3 | 43.8 |
+| moss_crab | normal | 1 | 368 | 100.0% | 2.0 | 1.3 | 19.2 |
+| moss_crab+lamp_wisp | normal | 1 | 399 | 100.0% | 2.7 | 3.0 | 36.1 |
+| mosslim | normal | 1 | 435 | 100.0% | 2.2 | 2.5 | 17.0 |
+| fate_warden | elite | 1 | 265 | 100.0% | 4.7 | 12.0 | 17.8 |
+| dusk_warden | boss | 1 | 300 | 100.0% | 6.6 | 14.2 | 19.5 |
+| clock_bird | normal | 2 | 690 | 100.0% | 3.0 | 1.5 | 53.5 |
+| mosslim+float_eye | normal | 2 | 269 | 100.0% | 3.5 | 4.8 | 35.4 |
+| fate_warden+lamp_wisp | elite | 2 | 95 | 100.0% | 6.2 | 3.2 | 44.7 |
+| mol | boss | 2 | 297 | 98.3% | 5.7 | 7.1 | 54.8 |
+| clock_bird+moss_crab | normal | 3 | 197 | 99.0% | 4.2 | 3.0 | 71.8 |
+| gear_rat+gear_rat+lamp_wisp | normal | 3 | 276 | 92.0% | 3.9 | 5.4 | 83.7 |
+| mimic | normal | 3 | 650 | 98.3% | 3.8 | 4.7 | 39.9 |
+| scrap_golem | normal | 3 | 709 | 99.4% | 3.4 | 3.2 | 53.1 |
+| scrap_golem+float_eye | normal | 3 | 304 | 98.7% | 3.7 | 1.2 | 69.0 |
+| odds_eater | elite | 3 | 244 | 98.8% | 4.4 | 6.6 | 71.5 |
+| time_executor | elite | 3 | 104 | 100.0% | 4.7 | -1.1 | 99.9 |
+| ordia | boss | 3 | 248 | 84.7% | 6.2 | 11.2 | 102.9 |

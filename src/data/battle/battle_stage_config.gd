@@ -12,6 +12,10 @@ extends Resource
 	2: [Vector3(-1.9, 0.35, -4.4), Vector3(3.1, 0.35, -3.6)],
 	3: [Vector3(-3.4, 0.35, -4.4), Vector3(0.6, 0.35, -5.4), Vector3(4.2, 0.35, -3.4)],
 }
+## 敵の数ごとの大きさ（1 体・2 体・3 体）。
+@export var crowd_scale: PackedFloat32Array = PackedFloat32Array([1.0, 0.86, 0.76])
+## 中心にしている敵に合わせて動かす構図。
+@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"BEHIND"]
 @export var ally_height: float = 1.75
 @export var enemy_height: float = 4.6
 

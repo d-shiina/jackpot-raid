@@ -123,10 +123,11 @@ func _ready() -> void:
 	hud = BattleHud.new()
 	layer.add_child(hud)
 	hud.restart_requested.connect(_restart)
+	hud.enemy_picked.connect(_pick_target)
 	_setup_marking()
 	_setup_release(layer)
 	var hint := Label.new()
-	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
+	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　A / D：狙う敵　E：敵の情報　R：やり直し　F1：デバッグ"
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88, 0.9))
 	hint.add_theme_color_override("font_outline_color", Color(0.2, 0.14, 0.1, 0.9))
@@ -168,7 +169,8 @@ func _ready() -> void:
 	# 演出用の時間制御（敵・背景・粒を個別に遅くする。リールと入力には触れない）
 	time_director = TimeDirector.new()
 	add_child(time_director)
-	time_director.register(TimeDirector.WORLD, stage.boss)
+	for e in stage.field.enemies:
+		time_director.register(TimeDirector.WORLD, e)
 	time_director.register(TimeDirector.WORLD, stage.backdrop)
 	time_director.register(TimeDirector.WORLD, stage.field)
 	time_director.register(TimeDirector.VFX, equip_vfx)
@@ -291,7 +293,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_R and run != null:
+		if (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
+			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
+		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
+			hud.toggle_info()
+		elif event.physical_keycode == KEY_R and run != null:
 			# ランの途中でのやり直しは、デバッグ表示中だけ（うっかり押してランを失わないように）
 			if _debug.visible:
 				_new_run()
@@ -329,6 +335,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_skip_intro()
 		else:
 			presenter.skip()
+
+
+## 狙う敵を、画面の並び（左から右）の順に替える。倒れた敵は飛ばす。
+func _cycle_target(step: int) -> void:
+	var n := game.battle.units.size()
+	for k in range(1, n):
+		if _pick_target(posmod(game.battle.target + step * k, n)):
+			return
+
+
+## 敵 i を狙う。貯めた攻撃はターンの終わりにこの敵へ向かう。リールの回転中・演出中は替えられない。
+func _pick_target(i: int) -> bool:
+	if not _can_operate() or i == game.battle.target or not game.set_target(i):
+		return false
+	AudioManager.play(&"mark_select")
+	hud.sync(game.battle)
+	presenter.sync()
+	return true
 
 
 ## デバッグ表示中だけ効く、演出の確認用のキー。結果には関与しない。
@@ -593,9 +617,6 @@ func _begin_run_battle() -> void:
 	run.begin_battle(game)
 	_shard_count = -1
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
-	var enemy: EnemyData = run.current_enemy()
-	if enemy != null:
-		stage.boss.set_look(enemy.tint, enemy.scale, enemy.glow)
 	hud.clear_log()
 	stage.cabinet.line_overlay.clear()
 	for v in stage.cabinet.reel_views:
@@ -650,7 +671,7 @@ func _finish_run_battle(won: bool) -> void:
 	if _run_seq and _run_seq.is_valid():
 		return
 	if won:
-		_show_notice("%s を撃破！" % game.battle.enemy_name, Color(1.0, 0.88, 0.45), 1.8)
+		_show_notice("%s を撃破！" % (game.battle.enemy_name if game.battle.units.size() == 1 else "敵の群れ"), Color(1.0, 0.88, 0.45), 1.8)
 	else:
 		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
 	_run_seq = create_tween().set_ignore_time_scale(true)
@@ -676,7 +697,6 @@ func _new_run(bring: StringName = &"") -> void:
 		_run_seq = null
 	marking.clear()
 	_restart()
-	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
 	run.start(0, game, bring)
 	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
 	if bring == &"":

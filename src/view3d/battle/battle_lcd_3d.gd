@@ -172,6 +172,11 @@ func dive_pose() -> Dictionary:
 	return {"pos": s.pos, "target": s.target, "fov": BattleCameraController.fit_fov(get_viewport(), s.fov)}
 
 
+## 戦場の点（ワールド座標）が、画面のどこに映っているか。
+func project(world: Vector3) -> Vector2:
+	return _cam.unproject_position(world) / Vector2(_view.size) * get_viewport().get_visible_rect().size
+
+
 ## 毎コマ更新するか（突入と復帰の間）。ふだんは lcd_update_every コマに 1 回。
 func set_live(on: bool) -> void:
 	_live = on

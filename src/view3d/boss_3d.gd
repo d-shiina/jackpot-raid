@@ -34,6 +34,10 @@ var _tint_mat: StandardMaterial3D
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _shake := 0.0
+## 敵ごとの大きさ（set_look）。
+var look_scale := 1.0
+## ブレイクして崩れているか（前のめりにうなだれ、目が暗くなる）。
+var slumped := false
 var _shake_left := 0.0
 
 
@@ -80,9 +84,12 @@ func _process(delta: float) -> void:
 	if _busy or _down:
 		return
 	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
-	position.y = _base_y + bob * sin(_time * 1.1)
-	arm_l.rotation.x = 0.05 * sin(_time * 0.9)
-	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3)
+	var ease_in := 1.0 - exp(-delta * 7.0)
+	rotation.x = lerpf(rotation.x, 0.30 if slumped else 0.0, ease_in)
+	_eye = lerpf(_eye, 0.12 if slumped else 1.0, ease_in)
+	position.y = lerpf(position.y, _base_y + (-0.35 if slumped else bob * sin(_time * 1.1)), ease_in)
+	arm_l.rotation.x = 0.05 * sin(_time * 0.9) - (0.25 if slumped else 0.0)
+	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3) - (0.25 if slumped else 0.0)
 	arm_l.rotation.z = -0.03 * (1.0 + sin(_time * 0.7))
 	arm_r.rotation.z = 0.03 * (1.0 + sin(_time * 0.7))
 
@@ -93,6 +100,7 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 		return
 	# データの大きさの差は半分に縮めて使う（1.6 倍をそのまま掛けると画面からはみ出して顔が HP バーに隠れる）
 	var k := clampf(1.0 + (size - 1.0) * 0.5, 0.7, 1.3)
+	look_scale = k
 	_model.scale = Vector3.ONE * height * k
 	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * k
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
@@ -255,6 +263,10 @@ func play_down() -> void:
 	tw.tween_property(arm_r, "rotation:x", -0.5, 1.2)
 
 
+func is_down() -> bool:
+	return _down
+
+
 ## 待機の姿に戻す（やり直し用）。
 func reset_pose() -> void:
 	if body == null:
@@ -263,6 +275,8 @@ func reset_pose() -> void:
 		_tween.kill()
 	_down = false
 	_busy = false
+	slumped = false
+	visible = true
 	_eye = 1.0
 	rotation = Vector3.ZERO
 	position.y = _base_y

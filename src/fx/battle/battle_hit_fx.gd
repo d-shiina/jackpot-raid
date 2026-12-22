@@ -225,7 +225,7 @@ func drop_slab(i: int, tex: Texture2D) -> float:
 	face.pixel_size = 1.05 / maxf(tex.get_width(), 1.0)
 	face.position = Vector3(0, 0, 0.60)
 	slab.add_child(face)
-	var top := field.enemy_center() + Vector3(0, field.config.enemy_height * 0.02 + 0.54 * i, 0) + Vector3([-0.18, 0.22, 0.0][i], 0, 0) - forward() * 0.75
+	var top := field.enemy_center() + Vector3(0, field.enemy_size() * 0.02 + 0.54 * i, 0) + Vector3([-0.18, 0.22, 0.0][i], 0, 0) - forward() * 0.75
 	var yaw: float = atan2(-forward().x, -forward().z) + [0.18, -0.24, 0.06][i]
 	slab.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, [0.5, -0.6, 0.3][i]), top + Vector3(0, 9.0, 0))
 	var tw := slab.create_tween().set_ignore_time_scale(true)

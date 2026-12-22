@@ -1,0 +1,76 @@
+class_name EnemyText
+extends RefCounted
+## 敵の予告と状態を、画面に出す短い言葉・説明にする。数字は Battle が計算したものを写すだけ。
+
+const ATTACK := Color(0.86, 0.30, 0.24)
+const GUARD := Color(0.30, 0.52, 0.86)
+const CHARGE := Color(0.88, 0.62, 0.22)
+const CURSE := Color(0.52, 0.36, 0.72)
+const HEAL := Color(0.30, 0.66, 0.46)
+const REST := Color(0.40, 0.46, 0.50)
+
+
+## 敵 1 体の表示用の写し。見せている演出の途中では、HP などをここだけ書き換えて進める。
+static func snapshot(b: Battle, u: EnemyUnit) -> Dictionary:
+	return {"index": u.index, "data": u.data, "name": u.data.display_name, "hp": u.hp, "max_hp": u.max_hp, "block": u.block, "strength": u.strength_percent,
+		"break": u.break_value, "break_max": u.break_max, "broken": u.broken > 0, "immune": u.break_immune > 0,
+		"intent": intent(b, u), "gauge": EnemyTraits.gauge(b, u), "stance": EnemyTraits.stance(b, u), "statuses": statuses(u.statuses)}
+
+
+static func statuses(set: StatusSet) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in StatusSet.IDS:
+		if set.has(id):
+			var d := StatusSet.def(id)
+			out.append({"name": d.display_name, "stacks": set.stacks(id), "turns": int(set.active[id].turns), "text": d.description, "color": d.color})
+	return out
+
+
+## 次の行動。{ icon, color, title（上の札）, short（頭の上）, detail（説明） }
+static func intent(b: Battle, u: EnemyUnit) -> Dictionary:
+	var i := b.enemy_intent(u.index)
+	var name: String = i.label
+	var hits: int = i.hits
+	var hurt := "%d" % i.damage if hits <= 1 else "%d × %d" % [i.damage, hits]
+	var out := {"icon": &"shield", "color": GUARD, "title": name, "short": name, "detail": name}
+	match i.kind:
+		&"attack", &"multi_attack", &"devour":
+			out = {"icon": &"sword", "color": ATTACK, "title": "%s　%s%s" % [name, hurt, " 回" if hits > 1 else ""], "short": hurt,
+				"detail": "%d ダメージの攻撃%s。ブロックで防げる。" % [i.damage, "を %d 回" % hits if hits > 1 else ""]}
+		&"charge":
+			var next: String = i.next_label if i.next_label != "" else "大技"
+			out = {"icon": &"bolt", "color": CHARGE, "title": "力をためている　次は%s" % next, "short": "溜め", "detail": "このターンは攻撃してこない。次の番に「%s」を使う。" % next}
+		&"guard":
+			out = {"icon": &"shield", "color": GUARD, "title": "%s　+%d" % [name, i.value], "short": "+%d" % i.value, "detail": "ブロックを %d 得る。" % i.value}
+		&"buff":
+			out = {"icon": &"gem", "color": CHARGE, "title": "%s　攻撃 +%d%%" % [name, i.value], "short": "+%d%%" % i.value, "detail": "以後の攻撃力が %d%% 上がる。" % i.value}
+		&"poison":
+			out = {"icon": &"skull", "color": CURSE, "title": "%s　毒 %d" % [name, i.value], "short": "毒 %d" % i.value, "detail": "毒を %d 与える。毎ターンの終わりに毒の量だけダメージを受け、1 ずつ減る。" % i.value}
+		&"jam", &"steal":
+			out = {"icon": &"skull", "color": CURSE, "title": "%s　回転 −%d" % [name, i.value], "short": "回転 −%d" % i.value, "detail": "次のターンの回転を %d 回減らす。" % i.value}
+		&"gaze":
+			out = {"icon": &"skull", "color": CURSE, "title": "%s　%s +%d%%" % [name, i.note, i.value], "short": str(i.note), "detail": "次のターン、%sが %d%% 速くなる。" % [i.note, i.value]}
+		&"shell":
+			out = {"icon": &"shield", "color": GUARD, "title": name, "short": "殻", "detail": "殻にこもり、次のターンに受けるダメージを大きく減らす。"}
+		&"heal_ally":
+			out = {"icon": &"heart", "color": HEAL, "title": "%s　仲間を回復 %d%%" % [name, i.value], "short": "回復", "detail": "いちばん傷ついた仲間を、最大 HP の %d%% 回復する。" % i.value}
+		&"mimic":
+			out = {"icon": &"wild", "color": CHARGE, "title": "%s　いまは%s" % [name, i.note], "short": str(i.note), "detail": "最後に成立した役をまねる。いまは「%s」。3 スピン目の役で変えられる。" % i.note}
+		&"counter":
+			out = {"icon": &"shield", "color": CHARGE, "title": "%s　%d%%" % [name, i.value], "short": "反撃", "detail": "次のターンに与えたダメージの %d%% を返してくる。" % i.value}
+		&"count":
+			out = {"icon": &"bolt", "color": CHARGE, "title": "%s　%d" % [name, i.damage] if int(i.damage) > 0 else name, "short": "刻限", "detail": "大技までの時を刻みながら攻撃してくる。" if int(i.damage) > 0 else "大技までの時を刻んでいる。"}
+		&"rest", &"broken":
+			out = stopped(name)
+	return out
+
+
+static func stopped(name: String) -> Dictionary:
+	return {"icon": &"blank", "color": REST, "title": name, "short": "行動不能", "detail": "このターンは何もしてこない。攻めどき。"}
+
+
+static func roles(list: Array[StringName]) -> String:
+	var names := PackedStringArray()
+	for r in list:
+		names.append(str(SpinAction.NAMES.get(r, r)))
+	return "・".join(names)

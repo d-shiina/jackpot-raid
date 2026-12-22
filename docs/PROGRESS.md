@@ -5,10 +5,12 @@
 ## 戦闘の攻撃の作り込みと、敵の計算側（2026-12-23、`docs/BATTLE_PHASE.md` 4 章）
 
 - 技ごとの体の動き 11 種、手に持つ武器 2 つ、VFX、当たった瞬間の止めとのけぞり、赤7・BAR・RUSH の締め、戦闘専用の音 14 種。
-- 敵 13 体の固有能力・編成 20 組・ブレイク・状態異常・複数の敵は**計算側だけ**。画面は 1 体ぶんしか出ない。
+- 敵 13 体の固有能力・編成 20 組・ブレイク・状態異常・複数の敵（1〜3 体）を、計算と画面の両方に実装（`docs/ENEMIES.md`、D-049）。狙う相手は A / D かクリック、説明は E。モデルはすべて石の番人の仮。
 - 確認済み（クラウド）: `test_fate` 52・`test_lottery` 56・`test_reelbuild` 51・`test_release` 4058・`test_marking` 91、`battle_flow_check`・`altar_check` 33・`release_check`・`sound_check`・`camera_check`、
   実画面の `input_check`・`rush_check`・`play_check` 10（最後まで通過）・`run_check` 25。`test_enemies` 167・`test_logic` 235・`test_battle_turn` 284・`test_run` 147・`test_rush` 69・`test_synergy` 171 は VFX を入れる前に通過。
-- 未確認: 音を耳で、Mac での速さ、人間の試遊、Compatibility。
+- 敵の画面を入れたあとに通過: `enemies_check` 84（10 編成）・`battle_flow_check`・`altar_check` 33・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`marking_check` 21・`rush_check` 15・`run_check` 25・`play_check` 10。計算側は変えていないのでロジックのテストは再実行していない。
+- シミュレーション（各 300 ラン、想定の打ち手）: クリア率 狙わない 0.3%・ふつう 56.7%・上手 70.0%（`docs/reports/RUN_SIM_REPORT.md`）。敵を替える前は ふつう 55.7%・上手 63.3%。ボスは 6〜7 ターンで、目標の 7〜12 より短い。
+- 未確認: 音を耳で、Mac での速さ（3 体並ぶと敵のモデルも 3 つ描く）、人間の試遊、ゲームパッド、Compatibility。
 
 ## 筐体を「運命機関の祭壇」に（2026-12-23、D-048、`docs/FATE_ENGINE.md`）
 

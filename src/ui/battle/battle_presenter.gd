@@ -14,6 +14,12 @@ const ROLE_COLOR := {&"sword": Color(0.70, 1.0, 0.82), &"bolt": Color(1.0, 0.92,
 const FX_COLOR := {&"sword": Color(0.12, 0.92, 0.74), &"bolt": Color(1.0, 0.78, 0.18), &"skull": Color(0.62, 0.26, 1.0), &"wild": Color(1.0, 0.66, 0.20),
 	&"bar": Color(1.0, 0.62, 0.16), &"seven": Color(1.0, 0.30, 0.14), &"rainbow_seven": Color(1.0, 0.42, 0.80), &"reflect": Color(0.28, 0.62, 1.0), &"basic": Color(0.42, 0.78, 0.86)}
 
+## 攻撃と一緒に見せる、敵の側の出来事。
+const EXTRAS: Array[StringName] = [&"break_gain", &"trait_gauge", &"enemy_break", &"trait", &"enemy_down", &"enemy_phase", &"part_break", &"enemy_status", &"enemy_heal"]
+## 攻撃の振りではなく、敵の能力の跳ね返りで入るダメージ。
+const SIDE_SOURCES: Array[StringName] = [&"gaze", &"backflow", &"poison", &"burn", &"bleed"]
+const BREAK_COLOR := Color(1.0, 0.66, 0.20)
+
 var game: SlotGame
 var stage: SlotStage3D
 var director: BattleCameraDirector
@@ -41,7 +47,9 @@ var _title_tween: Tween
 var _frozen := 0               # 当たった瞬間に敵と味方の動きを止めている数
 var _swing := 0                # このターンで何振り目か（動きを変える）
 var _skip_hint: Label
-var _enemy_hp := 0
+var _hp: Array[int] = []       # 敵ごとの、見せている HP
+var _downed: Array[bool] = []  # 崩れるところを見せ終えた敵
+var _pending: Array[Dictionary] = []   # 次の着弾と一緒に見せる出来事（ほかの敵への波及・ブレイク値）
 var _player_hp := 0
 var _block := 0
 
@@ -79,6 +87,7 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	_skip_hint.position += Vector2(-28, -24)
 	_skip_hint.visible = false
 	_layer.add_child(_skip_hint)
+	hud.plate_point = _plate_point
 	attack_fx.target = Vector3.ZERO
 	attack_fx.global_position = stage.field.enemy_center()
 	game.player_battle_resolved.connect(_play_player)
@@ -89,7 +98,19 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 
 ## 液晶・石板・HP の表示を、いまの戦闘の状態へ合わせる。
 func sync(hold_player: bool = false) -> void:
-	_enemy_hp = game.battle.enemy_hp
+	var units := game.battle.units
+	var fresh := _hp.size() != units.size()
+	_hp.clear()
+	_downed.resize(units.size())
+	for u in units:
+		_hp.append(u.hp)
+		if fresh:
+			_downed[u.index] = false
+		stage.field.enemies[u.index].slumped = u.broken > 0
+		if not active and u.hp <= 0 and not _downed[u.index] and units.size() > 1:
+			_fall(u.index)   # RUSH の回転で倒れた敵は、筐体の画面のまま崩れる
+	if not active:
+		stage.field.focus = game.battle.target
 	if not hold_player:
 		_player_hp = game.battle.player_hp
 		_block = game.battle.player_block
@@ -110,12 +131,44 @@ func reset() -> void:
 	_apply_rate()
 	energy.clear()
 	barrier.clear()
-	stage.boss.reset_pose()
+	_pending.clear()
+	_line_up()
 	stage.field.reset_ally()
 	_title.visible = false
 	director.jump_to_slot()
 	stage.stock_panel.clear(game.spins_left)
 	sync()
+
+
+## 戦場に、この戦闘の敵を並べる。
+func _line_up() -> void:
+	var units := game.battle.units
+	stage.field.set_enemy_count(units.size())
+	_downed.clear()
+	for u in units:
+		var e := stage.field.enemies[u.index]
+		e.reset_pose()
+		e.set_look(u.data.tint, u.data.scale, u.data.glow)
+		_downed.append(u.hp <= 0)
+		e.visible = u.hp > 0
+
+
+## 構図と演出の中心にする敵を替える。
+func _focus(i: int) -> void:
+	if i < 0 or i >= stage.field.count:
+		return
+	stage.field.focus = i
+	hud.focus_enemy(i)
+
+
+## 敵 i の頭の上が画面のどこに見えるか。筐体の画面では背景の映像の中の位置。
+func _plate_point(i: int) -> Vector2:
+	if i >= stage.field.count or _downed[i]:
+		return Vector2.INF
+	var head := stage.field.enemy_center(i) + Vector3(0, stage.field.enemy_size(i) * 0.50, 0)
+	if director.in_field():
+		return Vector2.INF if stage.camera.is_position_behind(head) else stage.camera.unproject_position(head)
+	return stage.lcd.project(head)
 
 
 ## 早送り（Enter・右クリック）。レバーとは別の操作。
@@ -389,10 +442,10 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	var groups := {}
 	var order: Array[int] = []
 	for e: Dictionary in plan.events:
-		if e.get("step", &"") != &"attack":
+		if e.get("step", &"attack") != &"attack":
 			continue
-		if e.type == &"damage_enemy" or e.type == &"damage_player":
-			var k: int = e.spin
+		if e.type == &"damage_enemy" or e.type == &"damage_player" or EXTRAS.has(e.type):
+			var k: int = e.get("spin", 0)
 			if not groups.has(k):
 				groups[k] = []
 				order.append(k)
@@ -411,14 +464,37 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 		var amounts: Array[int] = []
 		var self_damage := 0
 		var symbol: StringName = &"basic"
+		var unit := -1
+		var loud: Array[Dictionary] = []   # 攻撃のあとに見せる出来事
+		_pending.clear()
 		for e: Dictionary in hits:
-			if e.type == &"damage_enemy":
-				total += int(e.amount)
-				amounts.append(int(e.amount))
-				if symbol == &"basic":
-					symbol = e.symbol
-			else:
-				self_damage += int(e.amount)
+			match e.type:
+				&"damage_enemy":
+					var direct: bool = not SIDE_SOURCES.has(e.get("source", &""))
+					if unit < 0 and direct:
+						unit = int(e.get("unit", 0))
+					if direct and int(e.get("unit", 0)) == unit:
+						total += int(e.amount)
+						amounts.append(int(e.amount))
+						if symbol == &"basic":
+							symbol = e.symbol
+					else:
+						_pending.append(e)
+				&"damage_player": self_damage += int(e.amount)
+				&"break_gain", &"trait_gauge": _pending.append(e)
+				_: loud.append(e)
+		if amounts.is_empty():
+			_flush_pending()
+			if not await _play_loud(loud, token):
+				return false
+			continue
+		if unit != field.focus:
+			if closed:
+				field.reset_ally()
+				closed = false
+			_focus(unit)
+			ally.rotation.y = field.ally_yaw()
+		near = _near_point()
 		if symbol == &"":
 			symbol = &"basic"
 		var name_text := str(SpinAction.NAMES.get(symbol if not plan.basic else &"basic", "追撃"))
@@ -446,6 +522,9 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				closed = true
 			if not await _play_hit(p, symbol, amounts, name_text, n, n == order.size() - 1, token):
 				return false
+		_flush_pending()
+		if not await _play_loud(loud, token):
+			return false
 		if self_damage > 0:
 			_player_hp = maxi(_player_hp - self_damage, 0)
 			_number(field.to_global(ally.position) + Vector3(0, 1.8, 0), "-%d" % self_damage, 0.4, Color(1.0, 0.5, 0.45))
@@ -462,9 +541,145 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	return true
 
 
+## 着弾と同時に見せるもの: ほかの敵に届いたダメージ、ブレイク値、固有ゲージ。
+func _flush_pending() -> void:
+	var list := _pending.duplicate()
+	_pending.clear()
+	for e: Dictionary in list:
+		var i := int(e.get("unit", 0))
+		match e.type:
+			&"damage_enemy": _side_damage(i, int(e.amount), FX_COLOR.get(e.symbol, Color(0.85, 0.75, 1.0)))
+			&"break_gain": hud.show_break(int(e.value), int(e.max), i)
+			&"trait_gauge":
+				hud.show_gauge(int(e.value), int(e.max), i)
+				_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
+
+
+## 振りのないダメージ（波及・跳ね返り・状態異常）。
+func _side_damage(i: int, amount: int, color: Color) -> void:
+	if amount <= 0:
+		return
+	var boss := stage.field.enemies[i]
+	var at := stage.field.enemy_center(i)
+	_hp[i] = maxi(_hp[i] - amount, 0)
+	hud.show_enemy_hp(_hp[i], i)
+	boss.play_hit(0.35)
+	boss.flash(color, 0.8, 0.2)
+	BattleVfx.star(stage.field.fx_layer, at, 2.4, color, 0.24)
+	BattleVfx.sparks(stage.field.fx_layer, at, Vector3.UP, 20, 7.0, color, 80.0)
+	_number(at + Vector3(0, 0.7, 0), str(amount), 0.35, color.lerp(Color.WHITE, 0.4))
+
+
+## 敵の頭の横に出す短い言葉。
+func _note(i: int, text: String, color: Color, power: float = -0.55) -> void:
+	_number(stage.field.enemy_center(i) + Vector3(0, stage.field.enemy_size(i) * 0.34, 0), text, power, color, 0.75)
+
+
+## ブレイク・固有能力の反応・部位破壊・段階の変化・撃破を、起きた順に見せる。
+func _play_loud(list: Array[Dictionary], token: int) -> bool:
+	var last_down := -1
+	if game.battle.outcome == Battle.Outcome.WIN:
+		for i in _downed.size():
+			if not _downed[i]:
+				last_down = i   # 最後の 1 体は、決着の演出で崩れる
+	for e: Dictionary in list:
+		var i := int(e.get("unit", 0))
+		var at := stage.field.enemy_center(i)
+		var wait := 0.0
+		match e.type:
+			&"enemy_break":
+				_break(i, str(e.cancelled))
+				wait = 0.55
+			&"trait":
+				_note(i, str(e.text), GameTheme.GOOD if e.good else Color(1.0, 0.70, 0.55))
+				AudioManager.play(&"perfect" if e.good else &"glow", -7.0)
+				wait = 0.30
+			&"part_break":
+				_note(i, "%sを壊した" % e.name, GameTheme.HILITE)
+				BattleVfx.debris(stage.field.fx_layer, at, Vector3.UP, 40, 8.0, 0.3)
+				BattleVfx.star(stage.field.fx_layer, at, 4.0, BREAK_COLOR, 0.3)
+				stage.field.enemies[i].jolt(0.14, 0.4)
+				AudioManager.play(&"battle_smash", -6.0)
+				wait = 0.40
+			&"enemy_phase":
+				_show_title("%s の様子が変わった" % stage_name(i), 0.9, Color(1.0, 0.62, 0.52))
+				BattleVfx.column(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(i) * 0.48, 0), 2.0, 6.0, Color(1.0, 0.36, 0.30), 1.0)
+				AudioManager.play(&"battle_charge", -4.0)
+				stage.camera.shake(0.6, 0.5)
+				wait = 0.60
+			&"enemy_status":
+				if int(e.stacks) > 0:
+					var d := StatusSet.def(e.id)
+					_note(i, "%s %d" % [d.display_name, e.stacks], d.color.lightened(0.3))
+			&"enemy_heal": _heal_enemy(i, int(e.amount))
+			&"enemy_down":
+				if i != last_down and not _downed[i]:
+					_fall(i)
+					wait = 0.55
+		if wait > 0.0 and not await _wait(wait, token):
+			return false
+	return true
+
+
+func stage_name(i: int) -> String:
+	return game.battle.units[i].data.display_name
+
+
+## ブレイク: 体勢が崩れ、予告していた行動が消える。
+func _break(i: int, cancelled: String) -> void:
+	var boss := stage.field.enemies[i]
+	var at := stage.field.enemy_center(i)
+	var layer := stage.field.fx_layer
+	hud.show_break(1, 1, i, true)
+	boss.slumped = true
+	boss.jolt(0.16, 0.5)
+	boss.flash(BREAK_COLOR, 1.2, 0.4)
+	BattleVfx.star(layer, at, 6.0, BREAK_COLOR, 0.36)
+	BattleVfx.ring(layer, at, 8.0, BREAK_COLOR, 0.5)
+	BattleVfx.debris(layer, at, Vector3.UP, 46, 9.0, 0.28, 1.3, 80.0)
+	BattleVfx.crack(layer, at - Vector3(0, stage.field.enemy_size(i) * 0.48, 0), 3.4, BREAK_COLOR, 2.4)
+	stage.camera.shake(0.9, 0.4)
+	_freeze(0.12)
+	_number(at + Vector3(0, 0.5, 0), "BREAK!", 2.0, BREAK_COLOR.lightened(0.35), 0.40)
+	if cancelled != "":
+		_number(at - Vector3(0, stage.field.enemy_size(i) * 0.22, 0), "「%s」を止めた" % cancelled, -0.35, GameTheme.GOOD, 0.6)
+	AudioManager.play(&"battle_smash", -2.0)
+	AudioManager.play(&"battle_block", -3.0)
+
+
+func _heal_enemy(i: int, amount: int) -> void:
+	if amount <= 0 or _downed[i]:
+		return
+	_hp[i] = mini(_hp[i] + amount, game.battle.units[i].max_hp)
+	hud.show_enemy_hp(_hp[i], i)
+	BattleVfx.motes(stage.field.fx_layer, stage.field.enemy_center(i) - Vector3(0, 1.2, 0), 1.3, 40, Color(0.40, 1.0, 0.56), 1.1, 2.4)
+	_number(stage.field.enemy_center(i), "+%d" % amount, 0.4, Color(0.58, 1.0, 0.68))
+	AudioManager.play(&"rest_heal", -8.0)
+
+
+## 仲間が残っている敵が 1 体倒れる。崩れて、光になって消える。
+func _fall(i: int) -> void:
+	_downed[i] = true
+	_hp[i] = 0
+	var boss := stage.field.enemies[i]
+	var at := stage.field.enemy_center(i)
+	var glow := Color(0.45, 1.0, 0.88)
+	boss.slumped = false
+	boss.play_down()
+	BattleVfx.star(stage.field.fx_layer, at, 5.0, glow, 0.36)
+	BattleVfx.debris(stage.field.fx_layer, at, Vector3.UP, 40, 8.0, 0.32, 1.4, 90.0)
+	BattleVfx.dust(stage.field.fx_layer, at - Vector3(0, 1.0, 0), 2.4, 24)
+	BattleVfx.motes(stage.field.fx_layer, at - Vector3(0, 1.0, 0), 1.6, 50, glow, 1.8, 2.6)
+	AudioManager.play(&"battle_smash", -5.0)
+	var battle := game.battle
+	await get_tree().create_timer(0.75 / maxf(director.rate, 0.1), true, false, true).timeout
+	if battle == game.battle and _downed[i]:   # やり直していなければ
+		boss.visible = false
+
+
 ## 敵の手前の、斬りかかる位置。
 func _near_point() -> Vector3:
-	var near := stage.field.ally_markers[0].position.lerp(stage.field.enemy_markers[0].position, 0.70)
+	var near := stage.field.ally_markers[0].position.lerp(stage.field.enemy_markers[stage.field.focus].position, 0.70)
 	near.y = 0.0
 	return near
 
@@ -581,10 +796,12 @@ func _land(symbol: StringName, amount: int, power: float, heavy: bool, shake: fl
 	stage.boss.flash(color, 0.7 + 0.5 * power, 0.16 + 0.08 * power)
 	stage.boss.jolt(0.05 + 0.10 * power, 0.16 + 0.12 * power)
 	if amount > 0:
-		_enemy_hp = maxi(_enemy_hp - amount, 0)
-		hud.show_enemy_hp(_enemy_hp)
+		var i := stage.field.focus
+		_hp[i] = maxi(_hp[i] - amount, 0)
+		hud.show_enemy_hp(_hp[i], i)
 		var side := stage.camera.global_basis.x * (twist * 0.7 + FxSettings.rng.randf_range(-0.25, 0.25))
 		_number(at + Vector3(0, 0.9, 0) + side, str(amount), 2.4 if big else 0.6 + power + (0.3 if heavy else 0.0), (ROLE_COLOR.get(symbol, Color.WHITE) as Color).lerp(Color.WHITE, 0.35))
+	_flush_pending()
 	stage.camera.shake(minf((0.30 + 0.60 * power + (0.2 if heavy else 0.0)) * shake, 1.3), 0.26 + (0.14 if heavy else 0.0))
 	AudioManager.play(&"impact", -9.0 + 5.0 * power)
 	director.push(0.04 + 0.05 * power, 0.10)
@@ -743,6 +960,9 @@ func _play_down(token: int) -> bool:
 	_set_special(true)
 	AudioManager.stop_bgm(0.4)
 	AudioManager.play(&"boss_defeat")
+	for i in _hp.size():
+		if not _downed[i]:
+			_focus(i)
 	director.shot(&"IMPACT", 0.5)
 	var glow := Color(0.45, 1.0, 0.88)
 	stage.boss.jolt(0.09, 0.7)
@@ -753,6 +973,7 @@ func _play_down(token: int) -> bool:
 		if not await _wait(0.12, token):
 			return false
 	stage.boss.play_down()
+	_downed[stage.field.focus] = true
 	fx.burst_down(glow)
 	stage.camera.shake(1.0, 0.6)
 	AudioManager.play(&"battle_smash", -2.0)
@@ -851,81 +1072,16 @@ func _play_enemy(events: Array) -> void:
 	var token := _token
 	active = true
 	hud.show_player(_player_hp, _block)
-	hud.show_enemy_hp(_enemy_hp)
-	var attacks: Array[Dictionary] = []
-	var poison := 0
-	var reflect := 0
-	var label := ""
-	var note := ""
-	for e: Dictionary in events:
-		match e.type:
-			&"enemy_action": label = str(e.get("label", ""))
-			&"reflect": reflect += int(e.amount)
-			&"enemy_block": note = "守りを固めた"
-			&"enemy_buff": note = "攻撃力が上がった"
-			&"poisoned": note = "毒を受けた"
-			&"jammed": note = "次のターンの回転 −%d" % int(e.get("amount", 0))
-			&"enemy_charge": note = "力をためている…"
-			&"damage_player":
-				if e.get("source", &"") == &"poison":
-					poison += int(e.amount)
-				else:
-					attacks.append(e)
-	var heavy := false
-	var sum := 0
-	for a in attacks:
-		sum += int(a.amount) + int(a.blocked)
-	heavy = sum >= 14
 	stage.field.reset_ally()
-	director.shot(&"ENEMY_LOW" if heavy and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL else &"ENEMY", 0.24)
-	_show_title(label, 1.0, Color(1.0, 0.66, 0.54))
-	if not await _wait(0.34, token):
-		return
+	var split := split_turns(events)
+	var acts: Array = split.acts
+	for n in acts.size():
+		if not await _play_enemy_act(acts[n], n, token):
+			return
 	game.begin_enemy_attack()
-	if attacks.is_empty():
-		stage.boss.play_guard()
-		AudioManager.play(&"glow", -4.0)
-		if note != "":
-			_number(stage.field.enemy_center() + Vector3(0, 1.6, 0), note, 0.3, Color(1.0, 0.86, 0.60))
-		game.begin_enemy_resolving()
-		if not await _wait(0.62, token):
-			return
-	else:
-		if heavy:
-			# 大技: 足元に力がたまる
-			BattleRing3D.circle(stage.field.fx_layer, stage.field.enemy_center(), 2.8, Color(1.0, 0.42, 0.30), 0.9)
-			AudioManager.play(&"battle_charge", -6.0)
-		fx.enemy_windup(Color(1.0, 0.40, 0.28), heavy)
-		stage.boss.play_attack(&"heavy" if heavy else &"attack")
-		# 腕を振り上げきったら味方側の構図へ切り替え、当たる瞬間を見せる（間は Boss3D.play_attack の動きに合わせる）
-		if not await _wait(0.52 if heavy else 0.26, token):
-			return
-		director.shot(&"HIT", 0.0)
-		AudioManager.play(&"battle_swing_heavy", -5.0)
-		if not await _wait(0.29 if heavy else 0.23, token):
-			return
-		game.begin_enemy_resolving()
-		for i in attacks.size():
-			_take_hit(attacks[i], heavy)
-			if not await _wait(0.16 if i < attacks.size() - 1 else 0.42, token):
-				return
-	if reflect > 0:
-		director.shot(&"IMPACT", 0.0)
-		_show_title("反撃", 0.6)
-		var power := clampf(reflect / 30.0, 0.2, 1.0)
-		stage.field.ally.play_battle(&"slash_a")
-		fx.slash(&"slash_a", FX_COLOR[&"reflect"], power, false)
-		AudioManager.play(&"battle_slash", -3.0)
-		_land(&"reflect", reflect, power, false, 1.0, -1.0)
-		if not await _wait(0.5, token):
-			return
-	if poison > 0:
-		_player_hp = maxi(_player_hp - poison, 0)
-		stage.flash.flash(Color(0.55, 0.35, 0.80), FxSettings.flash_amount(0.22), 0.4)
-		_number(stage.field.ally_center() + Vector3(0, 0.5, 0), "毒 -%d" % poison, 0.4, Color(0.82, 0.62, 1.0))
-		hud.show_player(_player_hp, _block)
-		if not await _wait(0.35, token):
-			return
+	game.begin_enemy_resolving()
+	if not await _play_turn_end(split.tail, token):
+		return
 	hud.sync(game.battle)
 	sync()
 	if game.battle.outcome == Battle.Outcome.WIN:
@@ -946,7 +1102,144 @@ func _play_enemy(events: Array) -> void:
 		stage.field.reset_ally()
 	active = false
 	_set_fast(false)
+	sync()
 	game.finish_enemy_turn()
+
+
+## 敵の番の出来事を、敵 1 体の行動ごとと、ターンの終わり（状態異常など）に分ける。
+## enemy_action は、その敵の行動の最後に並んでいる。途中で決着が付いたときは付かないことがある。
+static func split_turns(events: Array) -> Dictionary:
+	var acts: Array = []
+	var cur: Array[Dictionary] = []
+	for e: Dictionary in events:
+		cur.append(e)
+		if e.type == &"enemy_action":
+			acts.append(cur)
+			cur = []
+		elif acts.size() > 0 and cur.size() == 1 and (e.type == &"reflect" or e.type == &"enemy_down") and int(e.get("unit", -1)) == int(acts[-1][-1].get("unit", -2)):
+			acts[-1].append(e)
+			cur = []
+	if cur.any(func(e: Dictionary) -> bool: return e.type == &"reflect" or (e.type == &"damage_player" and not e.has("source"))):
+		acts.append(cur)
+		cur = []
+	return {"acts": acts, "tail": cur}
+
+
+## 敵 1 体の行動。n: このターンで何体目か（2 体目からは少し短く）。
+func _play_enemy_act(events: Array, n: int, token: int) -> bool:
+	var attacks: Array[Dictionary] = []
+	var loud: Array[Dictionary] = []
+	var reflect := 0
+	var label := ""
+	var note := ""
+	var stopped := false
+	var unit := stage.field.focus
+	for e: Dictionary in events:
+		match e.type:
+			&"enemy_action":
+				label = str(e.get("label", ""))
+				stopped = e.get("kind", &"") == &"broken"
+				unit = int(e.get("unit", 0))
+			&"reflect":
+				reflect += int(e.amount)
+				unit = int(e.get("unit", unit))
+			&"enemy_block": note = "守りを固めた"
+			&"enemy_buff": note = "攻撃力が上がった"
+			&"poisoned": note = "毒を受けた"
+			&"jammed": note = "次のターンの回転 −%d" % int(e.get("amount", 0))
+			&"enemy_charge": note = "力をためている…"
+			&"player_status": note = "%s %d" % [StatusSet.def(e.id).display_name, e.stacks]
+			&"damage_player":
+				attacks.append(e)
+				unit = int(e.get("unit", unit))
+			&"damage_enemy", &"break_gain", &"trait_gauge": _pending.append(e)
+			_:
+				if EXTRAS.has(e.type):
+					loud.append(e)
+	_focus(unit)
+	stage.field.ally.rotation.y = stage.field.ally_yaw()
+	var sum := 0
+	for a in attacks:
+		sum += int(a.amount) + int(a.blocked)
+	var heavy := sum >= 14
+	director.shot(&"ENEMY_LOW" if heavy and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL else &"ENEMY", 0.24 if n == 0 else 0.18)
+	_show_title(label, 1.0, Color(1.0, 0.66, 0.54) if not stopped else GameTheme.GOOD)
+	if not await _wait(0.34 if n == 0 else 0.24, token):
+		return false
+	game.begin_enemy_attack()
+	var at := stage.field.enemy_center()
+	if attacks.is_empty():
+		if stopped:
+			stage.boss.jolt(0.05, 0.4)
+		else:
+			stage.boss.play_guard()
+			AudioManager.play(&"glow", -4.0)
+		if note != "":
+			_note(unit, note, Color(1.0, 0.86, 0.60), -0.2)
+		_flush_pending()
+		if not await _play_loud(loud, token):
+			return false
+		return await _wait(0.55 if n == 0 else 0.40, token)
+	if heavy:
+		# 大技: 足元に力がたまる
+		BattleRing3D.circle(stage.field.fx_layer, at, 2.8, Color(1.0, 0.42, 0.30), 0.9)
+		AudioManager.play(&"battle_charge", -6.0)
+	fx.enemy_windup(Color(1.0, 0.40, 0.28), heavy)
+	stage.boss.play_attack(&"heavy" if heavy else &"attack")
+	# 腕を振り上げきったら味方側の構図へ切り替え、当たる瞬間を見せる（間は Boss3D.play_attack の動きに合わせる）
+	if not await _wait(0.52 if heavy else 0.26, token):
+		return false
+	director.shot(&"HIT", 0.0)
+	AudioManager.play(&"battle_swing_heavy", -5.0)
+	if not await _wait(0.29 if heavy else 0.23, token):
+		return false
+	for i in attacks.size():
+		_take_hit(attacks[i], heavy)
+		if not await _wait(0.16 if i < attacks.size() - 1 else 0.42, token):
+			return false
+	if note != "":
+		_number(stage.field.ally_center() + Vector3(0, 0.9, 0), note, 0.1, Color(0.86, 0.68, 1.0))
+	if reflect > 0:
+		director.shot(&"IMPACT", 0.0)
+		_show_title("反撃", 0.6)
+		var power := clampf(reflect / 30.0, 0.2, 1.0)
+		stage.field.ally.play_battle(&"slash_a")
+		fx.slash(&"slash_a", FX_COLOR[&"reflect"], power, false)
+		AudioManager.play(&"battle_slash", -3.0)
+		_land(&"reflect", reflect, power, false, 1.0, -1.0)
+		if not await _wait(0.5, token):
+			return false
+	_flush_pending()
+	return await _play_loud(loud, token)
+
+
+## ターンの終わり: 敵と自分の状態異常、毒。
+func _play_turn_end(events: Array, token: int) -> bool:
+	if events.is_empty():
+		return true
+	director.shot(&"WIDE", 0.2)
+	var loud: Array[Dictionary] = []
+	for e: Dictionary in events:
+		match e.type:
+			&"damage_enemy": _side_damage(int(e.unit), int(e.amount), StatusSet.def(e.source).color if StatusSet.IDS.has(e.get("source", &"")) else Color(0.8, 0.6, 1.0))
+			&"heal":
+				_player_hp = mini(_player_hp + int(e.amount), game.battle.player_max_hp)
+				_number(stage.field.ally_center() + Vector3(0, 0.5, 0), "+%d" % e.amount, 0.4, Color(0.62, 1.0, 0.70))
+				hud.show_player(_player_hp, _block)
+			&"damage_player":
+				_player_hp = maxi(_player_hp - int(e.amount), 0)
+				var id: StringName = e.get("source", &"poison")
+				var tint := StatusSet.def(id).color if StatusSet.IDS.has(id) else Color(0.55, 0.35, 0.80)
+				stage.flash.flash(tint, FxSettings.flash_amount(0.22), 0.4)
+				_number(stage.field.ally_center() + Vector3(0, 0.5, 0), "%s -%d" % [StatusSet.def(id).display_name if StatusSet.IDS.has(id) else "毒", e.amount], 0.4, tint.lightened(0.4))
+				hud.show_player(_player_hp, _block)
+			_:
+				if EXTRAS.has(e.type):
+					loud.append(e)
+				continue
+		if not await _wait(0.30, token):
+			return false
+	return await _play_loud(loud, token)
 
 
 ## 味方の前に障壁を立てる。
@@ -991,8 +1284,12 @@ func play_intro(done: Callable) -> void:
 	_set_fast(false)
 	director.jump_to_field(&"ENEMY")
 	fx.warm_up()
-	stage.boss.play_intro(1.1)
-	_show_title(game.battle.enemy_name, 1.3)
+	var names := PackedStringArray()
+	for u in game.battle.units:
+		stage.field.enemies[u.index].play_intro(1.1 + 0.18 * u.index)
+		if not names.has(u.data.display_name):
+			names.append(u.data.display_name)
+	_show_title("・".join(names), 1.3)
 	director.shot(&"WIDE", 1.5)
 	if not await _wait(1.6, token):
 		return
@@ -1030,7 +1327,8 @@ func _apply_rate() -> void:
 	var motion := director.rate * config.speed if active else 1.0
 	if _frozen > 0:
 		motion = 0.0
-	stage.boss.time_scale = motion
+	for e in stage.field.enemies:
+		e.time_scale = motion
 	stage.field.ally.time_scale = motion
 
 
@@ -1091,7 +1389,7 @@ func _number(world: Vector3, text: String, power: float, color: Color, hold: flo
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", GameTheme.sans(true))
-	l.add_theme_font_size_override("font_size", int((60.0 + 50.0 * clampf(power, 0.0, 3.0)) * FxSettings.damage_number_scale))
+	l.add_theme_font_size_override("font_size", int((60.0 + 50.0 * clampf(power, -0.6, 3.0)) * FxSettings.damage_number_scale))
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0.07, 0.05, 0.05))
 	l.add_theme_constant_override("outline_size", 14)

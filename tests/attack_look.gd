@@ -46,7 +46,7 @@ func _play(clip: String) -> void:
 		"rush0", "rush2":
 			var before: int = main.game.battle.enemy_hp
 			await _wait_call(func(done: Callable) -> void: p.play_rush_end(1234, 0 if clip == "rush0" else 2, done))
-			print("%s RUSH の締めで敵の HP が動かない" % ("ok  " if before == main.game.battle.enemy_hp and p._enemy_hp == before else "FAIL"))
+			print("%s RUSH の締めで敵の HP が動かない" % ("ok  " if before == main.game.battle.enemy_hp and p._hp[0] == before else "FAIL"))
 		"dive7":
 			# 大当たりのターンだけの突入
 			for i in 3:

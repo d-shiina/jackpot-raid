@@ -433,8 +433,9 @@ func _fade_boss(amount: float) -> void:
 	if amount <= 0.0 and not _boss_faded:
 		return
 	_boss_faded = amount > 0.0
-	for n in stage.boss.find_children("*", "GeometryInstance3D", true, false):
-		(n as GeometryInstance3D).transparency = clampf(amount, 0.0, 1.0)
+	for e in stage.field.enemies:
+		for n in e.find_children("*", "GeometryInstance3D", true, false):
+			(n as GeometryInstance3D).transparency = clampf(amount, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------- 組み立て

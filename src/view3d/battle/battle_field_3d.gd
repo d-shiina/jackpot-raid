@@ -4,10 +4,16 @@ extends Node3D
 ## 見せ方だけで、戦闘の結果には関与しない。並びとカメラの構図は BattleStageConfig（data/battle_stage.tres）。
 
 const GROUND := preload("res://shaders/battle_ground.gdshader")
+const MAX_ENEMIES := 3
 const LEAF_TEX := "res://assets/art/relics/relic_ginkgo.png"
 
 var config: BattleStageConfig
-var enemy: Boss3D
+## 敵のモデル（最大 3 体。使わないものは隠す）。enemy は、いま構図と演出の中心にしている 1 体。
+var enemies: Array[Boss3D] = []
+var enemy: Boss3D:
+	get: return enemies[focus]
+var focus := 0
+var count := 1
 var ally: PlayerCharacter3D
 ## この戦場を映すカメラに付ける環境（空気遠近の霧を含む）。
 var environment: Environment
@@ -46,38 +52,55 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	_build_motes()
 	for p in config.ally_positions:
 		ally_markers.append(_marker("Ally", p))
-	for p: Vector3 in config.enemy_points(1):
-		enemy_markers.append(_marker("Enemy", p))
-	enemy = Boss3D.new()
-	enemy.name = "EnemyModel"
-	enemy.height = config.enemy_height
-	enemy.position = enemy_markers[0].position
-	var face := Node3D.new()   # 向きは親で持つ（Boss3D は自分の回転を動きに使う）
-	face.name = "EnemyFacing"
-	add_child(face)
-	face.position = enemy.position
-	enemy.position = Vector3.ZERO
-	face.rotation.y = atan2(ally_markers[0].position.x - face.position.x, ally_markers[0].position.z - face.position.z)
-	face.add_child(enemy)
+	for i in MAX_ENEMIES:
+		enemy_markers.append(_marker("Enemy", Vector3.ZERO))   # 向きと大きさは印で持つ（Boss3D は自分の回転を動きに使う）
+		var e := Boss3D.new()
+		e.name = "EnemyModel%d" % i
+		e.height = config.enemy_height
+		enemy_markers[i].add_child(e)
+		enemies.append(e)
+	set_enemy_count(1)
 	ally = PlayerCharacter3D.create(config.ally_height)
 	ally.name = "Ally"
 	add_child(ally)
 	ally.position = ally_markers[0].position
-	ally.rotation.y = _ally_yaw()
+	ally.rotation.y = ally_yaw()
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
 	reset_ally()
 
 
 ## 味方から敵を見る向き（PlayerCharacter3D は +Z が前）。
-func _ally_yaw() -> float:
-	var d := enemy_markers[0].position - ally_markers[0].position
+func ally_yaw() -> float:
+	var d := enemy_markers[focus].position - ally_markers[0].position
 	return atan2(d.x, d.z)
+
+
+## 敵の数に合わせて並べ直す。数が多いほど小さくする。
+func set_enemy_count(n: int) -> void:
+	count = clampi(n, 1, MAX_ENEMIES)
+	focus = 0
+	var points := config.enemy_points(count)
+	for i in MAX_ENEMIES:
+		var m := enemy_markers[i]
+		m.visible = i < count
+		enemies[i].set_process(m.visible)
+		if not m.visible:
+			continue
+		m.position = points[i]
+		m.scale = Vector3.ONE * config.crowd_scale[count - 1]
+		m.rotation.y = atan2(ally_markers[0].position.x - m.position.x, ally_markers[0].position.z - m.position.z)
+
+
+## 敵 i の全高（メートル）。
+func enemy_size(i: int = -1) -> float:
+	var k := focus if i < 0 else i
+	return config.enemy_height * enemy_markers[k].scale.y * enemies[k].look_scale
 
 
 func reset_ally() -> void:
 	ally.position = ally_markers[0].position
-	ally.rotation.y = _ally_yaw()
+	ally.rotation.y = ally_yaw()
 	arm("fate_sword")
 	ally.play_stance()
 
@@ -91,19 +114,28 @@ func arm(name: String) -> void:
 	ally.hold(weapon)
 
 
-## 敵の体の中心（ワールド座標）。
-func enemy_center() -> Vector3:
-	return to_global(enemy_markers[0].position + Vector3(0.0, config.enemy_height * 0.48, 0.0))
+## 敵の体の中心（ワールド座標）。番号を省くと、いま中心にしている敵。
+func enemy_center(i: int = -1) -> Vector3:
+	var k := focus if i < 0 else i
+	return to_global(enemy_markers[k].position + Vector3(0.0, enemy_size(k) * 0.48, 0.0))
 
 
 func ally_center() -> Vector3:
 	return to_global(ally_markers[0].position + Vector3(0.0, config.ally_height * 0.6, 0.0))
 
 
-## 構図をワールド座標で返す。
+## 構図をワールド座標で返す。敵を狙う構図は 1 体のときの立ち位置で決めてあるので、中心にしている敵のずれだけ動かす。
 func shot(name: StringName) -> Dictionary:
 	var s := config.shot(name)
-	return {"pos": to_global(s.pos), "target": to_global(s.target), "fov": s.fov}
+	var pos: Vector3 = s.pos
+	var target: Vector3 = s.target
+	if config.enemy_shots.has(name):
+		var off: Vector3 = enemy_markers[focus].position - config.enemy_points(1)[0]
+		off.y = (enemy_size() - config.enemy_height) * 0.30   # 小さい敵は少し見下ろす
+		target += off
+		off.y = 0.0
+		pos += off * clampf((5.0 - pos.z) / 5.0, 0.0, 0.8)   # 敵に近いカメラほど一緒に動く
+	return {"pos": to_global(pos), "target": to_global(target), "fov": s.fov}
 
 
 ## 必殺技の間、まわりの光を落とす。amount 0 で元へ戻す。
