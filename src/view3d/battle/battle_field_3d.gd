@@ -24,6 +24,8 @@ var _time := 0.0
 var _gear: Node3D
 var _grass: MultiMeshInstance3D
 var _motes: GPUParticles3D
+var _lamps: Array[OmniLight3D] = []
+var _flames: Array[ShaderMaterial] = []
 
 
 func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
@@ -31,14 +33,14 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	environment = base_env.duplicate()
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = Color(0.66, 0.80, 0.95)
+	environment.fog_light_color = config.fog_color
 	environment.fog_depth_begin = 14.0
 	environment.fog_depth_end = 58.0
 	environment.fog_density = 0.55
-	environment.ambient_light_energy = 0.78
 	_build_sky()
 	_build_ground()
 	_build_ruins()
+	_build_lights()
 	_build_motes()
 	for p in config.ally_positions:
 		ally_markers.append(_marker("Ally", p))
@@ -96,6 +98,10 @@ func _process(delta: float) -> void:
 	_gear.rotation.z = _time * 0.035
 	(_grass.material_override as ShaderMaterial).set_shader_parameter("clock", _time)
 	_motes.speed_scale = time_scale
+	for m in _flames:
+		m.set_shader_parameter("clock", _time)
+	for i in _lamps.size():
+		_lamps[i].light_energy = config.lamp_energy * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
 
 
 func _marker(prefix: String, at: Vector3) -> Marker3D:
@@ -138,6 +144,7 @@ func _build_sky() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = SKY
 	m.set_shader_parameter("tex", load(FAR_TEX))
+	m.set_shader_parameter("grade", config.backdrop_tint)
 	var mi := RuinProps.add(self, st.commit(), m, Vector3.ZERO)
 	mi.name = "Sky"
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -230,6 +237,30 @@ func _build_ruins() -> void:
 	add_child(_grass)
 
 
+## 灯火（暖色の点光源）と、結晶の照り返し。薄暗い広場の主役の光。
+func _build_lights() -> void:
+	for i in config.lamp_positions.size():
+		var lamp := RuinProps.make(&"lamp", i + 1)
+		lamp.name = "Lamp_%d" % i
+		lamp.position = config.lamp_positions[i]
+		add_child(lamp)
+		_flames.append((lamp.get_node("Flame") as MeshInstance3D).material_override)
+		var l := OmniLight3D.new()
+		l.light_color = config.lamp_color
+		l.light_energy = config.lamp_energy
+		l.omni_range = config.lamp_range
+		l.position = Vector3(0, 2.1, 0)
+		lamp.add_child(l)
+		_lamps.append(l)
+	for at: Vector3 in [Vector3(-4.4, 3.0, -5.8), Vector3(5.4, 2.8, -6.4)]:
+		var c := OmniLight3D.new()
+		c.light_color = config.crystal_color
+		c.light_energy = config.crystal_energy
+		c.omni_range = 6.0
+		c.position = at
+		add_child(c)
+
+
 func _build_motes() -> void:
 	_motes = GPUParticles3D.new()
 	_motes.amount = 40
@@ -259,6 +290,10 @@ func _build_motes() -> void:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.albedo_texture = load(LEAF_TEX)
 	m.disable_fog = true
+	# カメラのすぐ前を横切る葉は消す（敵や数字を隠さない）
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 2.0
+	m.distance_fade_max_distance = 5.0
 	quad.material = m
 	_motes.draw_pass_1 = quad
 	add_child(_motes)

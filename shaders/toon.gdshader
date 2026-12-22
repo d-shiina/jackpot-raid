@@ -22,6 +22,7 @@ uniform float tex_mix = 0.0;              // 0 で使わない
 uniform float tex_scale = 1.0;            // 1m あたりの繰り返し数
 uniform vec3 tex_tint : source_color = vec3(1.0);           // 光の当たる側の縁の明るさ
 
+uniform float smooth_falloff = 0.0;       // 1 で、点光源を距離でなめらかに暗くする（0 は段で切る）
 uniform float use_world = 0.0;            // 1 で、模様を物体ではなく世界の座標から作る（同じ形を並べても模様が揃わない）
 
 varying vec3 obj_pos;
@@ -112,13 +113,18 @@ void light() {
 	float lit = smoothstep(-band_soft, band_soft + 0.03, ndl);
 	// 距離による減衰と落ち影も2段に切る
 	float att = 0.55 * smoothstep(0.03, 0.07, ATTENUATION) + 0.45 * smoothstep(0.46, 0.54, ATTENUATION);
+	float fall = 1.0;
+	if (smooth_falloff > 0.5 && !LIGHT_IS_DIRECTIONAL) {
+		fall = ATTENUATION;
+		att = 1.0;
+	}
 	float bright = lit * att;
 	vec3 shade = shade_tint * (1.0 - shade_strength);
-	DIFFUSE_LIGHT += LIGHT_COLOR * mix(shade * (0.35 + 0.65 * att), vec3(1.0), bright) / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * fall * mix(shade * (0.35 + 0.65 * att), vec3(1.0), bright) / PI;
 	// 光の当たる側の縁に入る細い光の帯
 	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float edge = smoothstep(0.66, 0.70, fres) * smoothstep(0.15, 0.30, ndl) * att;
-	DIFFUSE_LIGHT += LIGHT_COLOR * edge * light_rim / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * fall * edge * light_rim / PI;
 	if (gloss > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
 		float s = smoothstep(0.984, 0.987, dot(NORMAL, h));

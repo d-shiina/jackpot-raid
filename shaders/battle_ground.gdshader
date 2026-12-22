@@ -70,5 +70,10 @@ void fragment() {
 void light() {
 	float lit = smoothstep(-0.2, 0.3, dot(NORMAL, LIGHT));
 	float att = 0.55 * smoothstep(0.03, 0.12, ATTENUATION) + 0.45 * smoothstep(0.40, 0.60, ATTENUATION);
+	if (!LIGHT_IS_DIRECTIONAL) {
+		// 灯火と結晶は、距離でなめらかに暗くなる
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * mix(0.35, 1.0, lit) / PI;
+	} else {
 	DIFFUSE_LIGHT += LIGHT_COLOR * mix(shade_tint * 0.52 * (0.35 + 0.65 * att), vec3(1.0), lit * att) / PI;
+	}
 }

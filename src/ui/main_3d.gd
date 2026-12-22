@@ -31,7 +31,7 @@ var game: SlotGame
 var rng: RngService
 var hud: BattleHud
 var win_fx: WinFx
-var barrier: BarrierOverlay
+var barrier: Barrier3D
 var equip_vfx: EquipVfx
 var attack_fx: AttackFx3D
 ## 1 戦だけのモードとデバッグ（F1 → E）のリール編集。ラン中の改造は RunOverlay が持つ。
@@ -149,8 +149,8 @@ func _ready() -> void:
 	_flag_label.position = Vector2(20, 100)
 	_flag_label.visible = false
 	layer.add_child(_flag_label)
-	barrier = BarrierOverlay.new()
-	layer.add_child(barrier)
+	barrier = Barrier3D.new()
+	stage.field.add_child(barrier)
 	equip_vfx = EquipVfx.new()
 	stage.add_child(equip_vfx)
 	equip_vfx.setup(stage.cabinet)

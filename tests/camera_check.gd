@@ -50,49 +50,29 @@ func _run(main: Node) -> void:
 
 func _run_states(main: Node, stage: SlotStage3D, cam: BattleCameraController, boss: Boss3D, vfx: EquipVfx) -> void:
 	for s: int in BattleCameraController.State.values():
+		if s == BattleCameraController.State.BATTLEFIELD:
+			continue   # 戦場の構図は BattleCameraDirector が決める
 		cam.go(s, 0.0)
 		await _wait(0.4)
 		await _shot("cam_%02d_%s" % [s, String(BattleCameraController.state_name(s)).to_lower()])
-	# 番人の姿勢。ソフトウェア描画は数 fps で動きの途中を狙って撮れないので、要所の姿勢を直接作って撮る
-	# （腕の付け根と切り口の見た目の確認。動きのタイミングは確認していない）
-	cam.go(BattleCameraController.State.ENEMY_ATTACK, 0.0)
-	boss.set_process(false)
-	boss.reset_pose()
-	boss.arm_r.rotation.x = 0.9
-	boss.rotation.x = -0.06
-	await _wait(0.3)
-	await _shot("boss_1_windup")
-	boss.arm_r.rotation.x = -1.25
-	boss.rotation.x = 0.10
-	main.barrier.play(&"partial")
-	main.barrier._tween.kill()
-	main.barrier._alpha = 0.6
-	await _wait(0.3)
-	await _shot("boss_2_strike_partial_guard")
-	boss.reset_pose()
-	main.barrier.play(&"perfect")
-	main.barrier._tween.kill()
-	main.barrier._alpha = 0.95
-	await _wait(0.3)
-	await _shot("boss_3_perfect_guard")
-	main.barrier._alpha = 0.0
-	for arm: Node3D in [boss.arm_l, boss.arm_r]:
-		arm.rotation.x = -0.9
-	boss.arm_r.rotation.z = -0.45
-	boss.arm_l.rotation.z = 0.45
-	await _wait(0.3)
-	await _shot("boss_4_guard")
-	boss.reset_pose()
-	boss.rotation.x = -0.26
-	await _wait(0.3)
-	await _shot("boss_5_hit")
-	boss.reset_pose()
-	boss.set_process(true)
+	# 戦場の構図と障壁（1 ターンの流れは battle_turn_look、戦場の構図の一覧は battle_field_look）
+	var presenter: BattlePresenter = main.presenter
+	presenter.director.jump_to_field(&"HIT")
+	for kind: StringName in [&"partial", &"perfect", &"guard"]:
+		presenter._barrier(kind)
+		main.barrier._tween.kill()
+		main.barrier.scale = Vector3.ONE
+		main.barrier._set_power(1.0)
+		main.barrier._mat.set_shader_parameter("wave", 0.4)
+		await _wait(0.3)
+		await _shot("barrier_%s" % kind)
+	main.barrier.clear()
 	boss.play_down()
 	await _wait(2.5)
-	await _shot("boss_6_down")
-	# 装備の発光（強化・覚醒・系統）
+	await _shot("boss_down")
 	boss.reset_pose()
+	presenter.director.jump_to_slot()
+	# 装備の発光（強化・覚醒・系統）
 	cam.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
 	for lv in [1, 2, 3]:
 		vfx.set_level(lv)
@@ -113,7 +93,7 @@ func _run_states(main: Node, stage: SlotStage3D, cam: BattleCameraController, bo
 func _run_attacks(main: Node, cam: BattleCameraController, vfx: EquipVfx) -> void:
 	# 攻撃の見た目（成立役 × 系統）。動きの途中は狙えないので、進み具合を固定して撮る
 	vfx.set_awaken(EquipVfx.Awaken.NONE)
-	cam.go(BattleCameraController.State.PLAYER_ATTACK, 0.0)
+	main.presenter.director.jump_to_field(&"IMPACT")
 	for pair: Array in [[&"sword", &"none"], [&"sword", &"flame"], [&"sword", &"time"], [&"bolt", &"thunder"], [&"sword", &"guard"], [&"heart", &"spirit"]]:
 		main.attack_fx.freeze_progress = 0.45
 		main.attack_fx.play(pair[0], pair[1], 0.8)
@@ -127,6 +107,7 @@ func _run_attacks(main: Node, cam: BattleCameraController, vfx: EquipVfx) -> voi
 func _run_fate(main: Node, cam: BattleCameraController) -> void:
 	# 予告と運命干渉・神域干渉。操作の構図で、リール窓の上に何も重なっていないことを見る
 	main.attack_fx.freeze_progress = -1.0
+	main.presenter.director.jump_to_slot()
 	cam.go(BattleCameraController.State.PLAYER_SPIN, 0.0)
 	var fate: FateFx = main.fate
 	for c: int in [FateFx.Cue.WEAK, FateFx.Cue.STRONG, FateFx.Cue.HOT, FateFx.Cue.PREMIUM]:

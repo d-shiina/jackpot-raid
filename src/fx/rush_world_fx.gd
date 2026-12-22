@@ -99,7 +99,7 @@ func setup(p_stage: SlotStage3D, p_equip: EquipVfx, p_time: TimeDirector) -> voi
 	time_director = p_time
 	var env := stage.environment
 	_base = {
-		"ambient": env.ambient_light_color, "ambient_energy": env.ambient_light_energy, "bg": env.background_color,
+		"ambient": env.ambient_light_color, "ambient_energy": env.ambient_light_energy, "bg": env.background_color, "pic": stage.backdrop.base_tint,
 		"key": stage.key_light.light_color, "key_rot": stage.key_light.rotation_degrees,
 		"fill": stage.sky_fill.light_color, "fill_energy": stage.sky_fill.light_energy,
 	}
@@ -403,6 +403,7 @@ func _apply() -> void:
 	stage.sky_fill.light_color = (_base.fill as Color).lerp(Color(0.78, 0.52, 0.92), g)
 	stage.sky_fill.light_energy = lerpf(_base.fill_energy, 0.42, g)
 	stage.backdrop.tint = Color.WHITE.lerp(Color(0.92, 0.66, 0.58), g)
+	stage.backdrop.base_tint = (_base.pic as Color).lerp(Color.WHITE, g)
 	_gold_light.light_energy = g * (0.9 + 0.25 * pulse) + _ember * 0.25
 	# 彩度の低下（STAGE 5）。黄金の光は加算なので相対的に強く残る
 	# 溜めの間は周囲を暗く・色を薄くし、解放の瞬間に明るさと彩度を押し上げる（溜めと解放の落差を作る）

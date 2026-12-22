@@ -14,7 +14,7 @@ var game: SlotGame
 var stage: SlotStage3D
 var director: BattleCameraDirector
 var hud: BattleHud
-var barrier: BarrierOverlay
+var barrier: Barrier3D
 var attack_fx: AttackFx3D
 var energy: StockEnergyFx
 ## 系統（装備）を返す関数。攻撃の見た目に使う。
@@ -33,7 +33,7 @@ var _player_hp := 0
 var _block := 0
 
 
-func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: BarrierOverlay, p_attack: AttackFx3D) -> void:
+func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: Barrier3D, p_attack: AttackFx3D) -> void:
 	game = p_game
 	stage = p_stage
 	hud = p_hud
@@ -87,6 +87,7 @@ func reset() -> void:
 	active = false
 	_set_fast(false)
 	energy.clear()
+	barrier.clear()
 	stage.boss.reset_pose()
 	stage.field.reset_ally()
 	_title.visible = false
@@ -204,7 +205,7 @@ func _play_support(events: Array, token: int) -> bool:
 	if s.block > 0:
 		_block += s.block
 		_number(at, "ブロック +%d" % s.block, 0.5, Color(0.64, 0.86, 1.0))
-		barrier.play(&"guard")
+		_barrier(&"guard")
 		AudioManager.play(&"glow", -2.0)
 	hud.show_player(_player_hp, _block)
 	if not await _wait(0.42, token):
@@ -417,6 +418,7 @@ func _play_enemy(events: Array) -> void:
 	else:
 		game.begin_return_to_slot()
 		stage.stock_panel.end_flash()
+		barrier.clear()
 		director.leave()
 		while token == _token and director.view != BattleCameraDirector.View.SLOT:
 			await get_tree().process_frame
@@ -426,6 +428,12 @@ func _play_enemy(events: Array) -> void:
 	active = false
 	_set_fast(false)
 	game.finish_enemy_turn()
+
+
+## 味方の前に障壁を立てる。
+func _barrier(kind: StringName) -> void:
+	barrier.place(stage.field.ally_center(), stage.field.enemy_center())
+	barrier.play(kind)
 
 
 func _take_hit(e: Dictionary) -> void:
@@ -443,10 +451,10 @@ func _take_hit(e: Dictionary) -> void:
 		AudioManager.play(&"impact")
 		_number(at + Vector3(0, 0.5, 0), "-%d" % amount, 0.7, Color(1.0, 0.46, 0.38))
 		if blocked > 0:
-			barrier.play(&"partial")
+			_barrier(&"partial")
 			_number(at + Vector3(0.9, 0.1, 0), "%d 防いだ" % blocked, 0.2, Color(0.66, 0.86, 1.0))
 	elif blocked > 0:
-		barrier.play(&"perfect")
+		_barrier(&"perfect")
 		AudioManager.play(&"glow")
 		AudioManager.play(&"perfect")
 		_number(at + Vector3(0, 0.5, 0), "ガード成功", 0.5, Color(0.70, 0.90, 1.0))

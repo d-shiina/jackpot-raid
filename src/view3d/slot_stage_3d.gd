@@ -43,10 +43,10 @@ func _ready() -> void:
 	var env := Environment.new()
 	environment = env
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.47, 0.67, 0.89)
+	env.background_color = BATTLE_CONFIG.fog_color
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.80, 0.95)
-	env.ambient_light_energy = 0.70
+	env.ambient_light_color = BATTLE_CONFIG.ambient_color
+	env.ambient_light_energy = BATTLE_CONFIG.ambient_energy
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
 	env.glow_intensity = 0.45
@@ -57,24 +57,25 @@ func _ready() -> void:
 	world.environment = env
 	add_child(world)
 
-	# 日差し: 左上手前からの暖かい光。木漏れ日のような影を落とす。
+	# 月明かり: 左上手前からの青緑の弱い光。主役は灯火と結晶（光の値は BattleStageConfig）。
 	key_light = DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
-	key_light.light_color = Color(1.0, 0.93, 0.78)
-	key_light.light_energy = 0.66
+	key_light.light_color = BATTLE_CONFIG.moon_color
+	key_light.light_energy = BATTLE_CONFIG.moon_energy
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 40.0
 	add_child(key_light)
 	# 空からの照り返し（影の側を青く持ち上げる）
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.rotation_degrees = Vector3(-30.0, -150.0, 0.0)
-	sky_fill.light_color = Color(0.62, 0.78, 1.0)
-	sky_fill.light_energy = 0.25
+	sky_fill.light_color = BATTLE_CONFIG.fill_color
+	sky_fill.light_energy = BATTLE_CONFIG.fill_energy
 	add_child(sky_fill)
 
 	backdrop = Backdrop3D.new()
 	backdrop.sun = key_light
 	backdrop.sun_energy = key_light.light_energy
+	backdrop.base_tint = BATTLE_CONFIG.backdrop_tint
 	add_child(backdrop)
 
 	cabinet = Cabinet3D.new()
@@ -91,6 +92,15 @@ func _ready() -> void:
 	field.setup(BATTLE_CONFIG, env)
 	boss = field.enemy
 	_build_cabinet_front()
+	# 筐体を手前の左右から照らす灯り
+	for s: float in [-1.0, 1.0]:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = BATTLE_CONFIG.lamp_color
+		lamp.light_energy = BATTLE_CONFIG.cabinet_lamp_energy
+		lamp.omni_range = 5.0
+		lamp.position = Vector3(2.0 * s, 2.7, 2.6)
+		add_child(lamp)
+		_front.append(lamp)
 
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
@@ -135,7 +145,7 @@ func _build_cabinet_front() -> void:
 	var core := RuinProps.glow(Color(0.30, 0.95, 0.85), 0.6)
 	for s: float in [-1.0, 1.0]:
 		for y: float in [2.36, 2.22]:
-			var from := Vector3((1.58 if s < 0.0 else 1.72) * s, y, 0.52)
+			var from := Vector3((1.52 if s < 0.0 else 1.60) * s, y, 0.52)
 			var to := Vector3(0.80 * s, y + 0.02, 0.96)
 			_pipe(from, to, 0.026, brass)
 			_pipe(from.lerp(to, 0.42), from.lerp(to, 0.58), 0.031, core)

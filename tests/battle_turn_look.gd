@@ -1,6 +1,6 @@
 extends Node
 ## 1 ターンの流れ（筐体 → 3 スピンのストック → 液晶から 3D 戦闘 → 復帰）の静止画を撮る。
-## 使い方: godot --path . --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先>
+## 使い方: godot --path . --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> [最大枚数] [間隔]
 
 var main: Node
 var out := "user://"
@@ -20,18 +20,19 @@ func _ready() -> void:
 	await wait(1.5)
 	await shot("01_idle")
 	for i in 3:
+		if i == 2:
+			await shot("02_stock2")
 		await spin()
 		while main.game.phase in [SlotGame.Phase.SPINNING, SlotGame.Phase.REEL_STOPPING, SlotGame.Phase.RESULT_RESOLVING, SlotGame.Phase.SPIN_RESULT]:
 			await get_tree().process_frame
-			if i == 2 and main.game.phase == SlotGame.Phase.SPIN_RESULT:
-				await wait(0.25)
-				await shot("02_stock3")
 	# 描画が遅い環境では実時間で進めると要所を飛ばすので、コマごとに撮って並べる（1 コマおきに撮る）
 	var n := 0
+	var every := maxi(1, int(args[2])) if args.size() > 2 else 1   # 何コマおきに撮るか
 	while main.game.phase != SlotGame.Phase.PLAYER_READY and n < int(args[1] if args.size() > 1 else "160"):
 		await shot("t%02d_%s" % [n, String(SlotGame.Phase.keys()[main.game.phase]).to_lower()])
 		n += 1
-		await get_tree().process_frame
+		for k in every:
+			await get_tree().process_frame
 	await wait(0.3)
 	await shot("09_next_turn")
 	print("ok   phase=%d turn=%d hp=%d/%d" % [main.game.phase, main.game.battle.turn, main.game.battle.player_hp, main.game.battle.enemy_hp])

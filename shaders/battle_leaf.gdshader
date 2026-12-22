@@ -28,6 +28,7 @@ void fragment() {
 }
 void light() {
 	float lit = smoothstep(-0.35, 0.35, dot(NORMAL, LIGHT));
-	float att = smoothstep(0.05, 0.6, ATTENUATION);
-	DIFFUSE_LIGHT += LIGHT_COLOR * mix(vec3(0.42, 0.55, 0.66), vec3(1.0), lit * att) / PI;
+	float att = LIGHT_IS_DIRECTIONAL ? smoothstep(0.05, 0.6, ATTENUATION) : 1.0;
+	float fall = LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR * fall * mix(vec3(0.42, 0.55, 0.66), vec3(1.0), lit * att) / PI;
 }

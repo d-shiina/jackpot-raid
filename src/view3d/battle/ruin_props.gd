@@ -17,6 +17,7 @@ static func toon(albedo: Color, params: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TOON
 	m.set_shader_parameter("albedo", albedo)
+	m.set_shader_parameter("smooth_falloff", 1.0)
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
 	return m
@@ -51,6 +52,7 @@ static func make(kind: StringName, seed: int = 0) -> Node3D:
 		&"tree": _tree(root, rng)
 		&"rock": _rock(root, rng)
 		&"wall": _wall(root, rng)
+		&"lamp": _lamp(root, seed)
 	return root
 
 
@@ -121,6 +123,27 @@ static func _arch(root: Node3D, rng: RandomNumberGenerator) -> void:
 
 
 ## 巨大な歯車（運命機関の残骸）。中心が原点、軸は Z。
+## 灯火台: 石の柱に真鍮の皿、その上に揺れる炎（光源は戦場側で付ける）。
+static func _lamp(root: Node3D, seed: int) -> void:
+	var s := stone(Color(0.72, 0.76, 0.74), 0.5)
+	add(root, bevel_box(Vector3(0.62, 0.26, 0.62), 0.05), s, Vector3(0, 0.13, 0))
+	add(root, _shaft(0.17, 1.15, false, seed), s, Vector3(0, 0.26, 0))
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.40
+	bowl.bottom_radius = 0.16
+	bowl.height = 0.26
+	bowl.radial_segments = 20
+	add(root, bowl, brass(Color(0.70, 0.60, 0.42)), Vector3(0, 1.54, 0))
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.25)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/battle_flame.gdshader")
+	m.set_shader_parameter("seed", float(seed))
+	var f := add(root, quad, m, Vector3(0, 2.14, 0))
+	f.name = "Flame"
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 static func _gear_wheel(root: Node3D) -> void:
 	var b := brass(Color(0.66, 0.66, 0.54))
 	var s := stone(Color(0.62, 0.70, 0.68), 0.22, false)
@@ -191,8 +214,8 @@ static func _tree(root: Node3D, rng: RandomNumberGenerator) -> void:
 	var leaf := ShaderMaterial.new()
 	leaf.shader = LEAF
 	if gold:
-		leaf.set_shader_parameter("light_col", Color(0.96, 0.74, 0.28))
-		leaf.set_shader_parameter("dark_col", Color(0.60, 0.36, 0.12))
+		leaf.set_shader_parameter("light_col", Color(0.70, 0.50, 0.20))
+		leaf.set_shader_parameter("dark_col", Color(0.32, 0.20, 0.11))
 	for i in 9:
 		var a := TAU * i / 8.0 + rng.randf() * 0.5
 		var r := 0.0 if i == 8 else rng.randf_range(0.7, 1.25)

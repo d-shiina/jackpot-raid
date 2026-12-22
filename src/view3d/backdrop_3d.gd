@@ -35,6 +35,8 @@ var time_scale: float = 1.0:
 			motes.speed_scale = v
 ## 背景の絵に掛ける色（時間干渉で色を沈める）。白で通常。
 var tint := Color.WHITE
+## 絵そのものの明るさと色調（薄暗い遺跡）。tint とは別に、いつも掛かる。
+var base_tint := Color.WHITE
 var _light_level := 1.0
 var _circle_energy := 0.0
 var _far_mat: StandardMaterial3D
@@ -93,9 +95,9 @@ func _process(delta: float) -> void:
 		sun.light_energy = sun_energy * lv
 	var shade := clampf(0.12 + 0.88 * lv, 0.0, 1.25)
 	if _far_mat:
-		_far_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b)
+		_far_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b) * base_tint
 	if _mid_mat:
-		_mid_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b)
+		_mid_mat.albedo_color = Color(shade * tint.r, shade * tint.g, shade * tint.b) * base_tint
 	if _dealer_mat:
 		_dealer_mat.albedo_color = Color(shade, shade, shade)
 		# ゆっくりした呼吸のような上下
