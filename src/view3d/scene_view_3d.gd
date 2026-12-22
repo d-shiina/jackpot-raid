@@ -1,0 +1,47 @@
+class_name SceneView3D
+extends Control
+## 画面に重ねる立体の情景の土台（野営地・マップ・ショップ）。
+## SubViewportContainer の stretch は UI の座標（1920×1080 相当）の大きさで描いて引き伸ばすので、
+## Retina など実際の画素が多い画面では輪郭が荒れる。ここでは実際の画素数で描き、縁のギザギザを抑える設定も揃える。
+## 画面の位置と 3D の位置の変換は size / _vp.size の比で行う（to_view）。
+
+## 描く画素数の上限（これを超える画面では縮めて描く。重くなりすぎないため）。
+const MAX_PIXELS := 5_200_000.0
+
+var _vp: SubViewport
+
+
+func setup_view() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.handle_input_locally = false
+	apply_quality(_vp)
+	add_child(_vp)
+	resized.connect(_fit_view)
+	get_viewport().size_changed.connect(_fit_view)
+	_fit_view()
+
+
+## 3D の輪郭をなめらかにする設定。メインの画面（project.godot）と同じ値にそろえる。
+static func apply_quality(vp: Viewport) -> void:
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	vp.use_debanding = true
+	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
+
+
+func _fit_view() -> void:
+	if not is_inside_tree() or size.x < 1.0 or size.y < 1.0:
+		return
+	var px := size * get_viewport().get_screen_transform().get_scale().abs()
+	var over := px.x * px.y / MAX_PIXELS
+	if over > 1.0:
+		px /= sqrt(over)
+	_vp.size = Vector2i(maxi(roundi(px.x), 2), maxi(roundi(px.y), 2))
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _vp != null:
+		draw_texture_rect(_vp.get_texture(), Rect2(Vector2.ZERO, size), false)
