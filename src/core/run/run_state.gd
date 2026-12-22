@@ -313,7 +313,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	if tier == &"boss":
 		stats.bosses += 1
 	var g := rng.randi_range(enemy.gold_min, maxi(enemy.gold_min, enemy.gold_max))
-	g = g * (100 + game.battle_mods.gold_percent + int(log.get("gold_percent", 0))) / 100
+	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
 	if g > 0:
 		_rewards.append({"kind": &"gold", "amount": g, "label": "%d ゴールド" % g, "description": "", "taken": false})
@@ -442,6 +442,11 @@ func _reel_reward() -> Dictionary:
 	return {"kind": &"reel", "label": "リールを改造する", "description": "1 つ選んで、リールのどこに施すかを決める", "choices": choices, "taken": false}
 
 
+## その絵柄を置けるリールがあるか（上限で置けない品は出さない・売らない）。
+func _can_add(symbol: StringName) -> bool:
+	return game == null or ReelBuildEditor.can_add(game.build, game.build_rules, game.rules, symbol)
+
+
 ## リール改造の品 1 つ。{ op, arg, kind, label, description }
 func _reel_offer(kind: StringName = &"") -> Dictionary:
 	if kind == &"":
@@ -452,7 +457,7 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var specials: Array = []
 			for id: StringName in cat.symbols:
 				var s: SymbolData = cat.symbols[id]
-				if s.base_symbol != &"" and s.base_symbol != id:
+				if s.base_symbol != &"" and s.base_symbol != id and _can_add(id):
 					specials.append(id)
 			specials.sort()
 			if specials.is_empty():
@@ -461,7 +466,10 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var sd: SymbolData = cat.symbols[sid]
 			return {"op": &"add", "arg": sid, "kind": kind, "label": "%s を足す" % sd.display_name, "description": sd.description}
 		&"add_symbol":
-			var sym: StringName = rules.add_symbols[rng.randi_range(0, rules.add_symbols.size() - 1)]
+			var syms := rules.add_symbols.filter(_can_add)
+			if syms.is_empty():
+				return _reel_offer(&"upgrade")
+			var sym: StringName = syms[rng.randi_range(0, syms.size() - 1)]
 			var nd: SymbolData = cat.get_symbol(sym)
 			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "リールにコマを 1 つ足す"}
 		&"remove":
@@ -545,6 +553,8 @@ func buy(index: int) -> Dictionary:
 		return {"ok": false, "error": "売り切れ"}
 	if gold < int(it.price):
 		return {"ok": false, "error": "ゴールドが足りない"}
+	if it.kind == &"reel" and it.op == &"add" and not _can_add(it.arg):
+		return {"ok": false, "error": "どのリールも上限で、もう置けない"}
 	var res := {"ok": true}
 	match it.kind:
 		&"relic":
@@ -712,27 +722,22 @@ func apply_reel_edit(p_game: SlotGame, target: Dictionary) -> Dictionary:
 	var ed := game.begin_reel_edit(StringName(_pending_edit.get("source", &"event")))
 	if ed == null:
 		return {"ok": false, "error": "いまは改造できない"}
-	var reel := int(target.get("reel", 0))
-	var r: Dictionary
-	match StringName(_pending_edit.op):
-		&"add":
-			r = ed.add(reel, int(target.get("at", target.get("index", 0))), StringName(_pending_edit.arg))
-		&"remove":
-			r = ed.remove(reel, int(target.get("index", 0)))
-		&"upgrade":
-			r = ed.upgrade(reel, int(target.get("index", 0)))
-		&"enchant":
-			r = ed.enchant(reel, int(target.get("index", 0)), StringName(_pending_edit.arg))
-		&"convert":
-			r = ed.convert_cell(reel, int(target.get("index", 0)), StringName(_pending_edit.arg))
-		&"duplicate":
-			var i := int(target.get("index", 0))
-			r = ed.duplicate_cell(reel, i, reel, i + 1)
-		_:
-			r = {"ok": false, "error": "知らない操作"}
+	var r := ReelEditSession.apply_op(ed, StringName(_pending_edit.op), StringName(_pending_edit.get("arg", &"")), target)
 	if not r.ok:
 		ed.cancel()
 		return r
+	return commit_reel_editor(game, ed)
+
+
+## リール編集画面で組んだ下書きを確定する。改造待ちの操作と同じ種類・同じ品を 1 回だけ施したものしか受け付けない。
+func commit_reel_editor(p_game: SlotGame, ed: ReelBuildEditor) -> Dictionary:
+	if _pending_edit.is_empty() or p_game == null or not ed.is_open():
+		return {"ok": false, "error": "改造待ちの操作がない"}
+	var h: Dictionary = ed.history[0] if ed.history.size() == 1 else {}
+	if h.is_empty() or h.op != StringName(_pending_edit.op) \
+			or StringName(h.get("symbol", h.get("enchant", &""))) != StringName(_pending_edit.get("arg", &"")):
+		return {"ok": false, "error": "改造の内容が、選んだ品と違う"}
+	game = p_game
 	var c := game.commit_reel_edit(ed)
 	if not c.ok:
 		return c

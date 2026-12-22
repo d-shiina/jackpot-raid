@@ -33,6 +33,11 @@ const SOUND_BUS := {
 	&"mana_full": &"Announcement",
 	&"release_start": &"Announcement",
 	&"release_end": &"Battle",
+	&"reel_set": &"UI",         # リールカスタマイズ（tools/audio/synergy_sfx.py → audio/sfx/）
+	&"synergy_tick_1": &"UI",
+	&"synergy_tick_2": &"UI",
+	&"synergy_tick_3": &"UI",
+	&"synergy_on": &"UI",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

@@ -39,7 +39,7 @@ const LAYOUTS := {
 	&"shrine": {
 		"model": "res://assets/models/slot_cabinet_shrine.glb",
 		"reel_r": 0.4108, "reel_w": 0.410, "reel_gap": 0.012, "reel_y": 1.111, "win_margin": 0.0, "drum_koma": 11,
-		"label_y": 0.152, "label_z": 0.108, "label_rot": -0.85,
+		"label_y": 0.202, "label_z": 0.0, "label_rot": -PI * 0.5,
 	},
 }
 
@@ -236,7 +236,7 @@ func _click(screen_pos: Vector2) -> bool:
 	var best := -1
 	var best_t := INF
 	for i in _button_caps.size():
-		var t := _ray_sphere(from, dir, _button_caps[i].global_position, 0.14 * global_basis.get_scale().x)
+		var t := _ray_sphere(from, dir, _button_center(i), 0.14 * global_basis.get_scale().x)
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			best = i
@@ -264,7 +264,11 @@ func lever_world_position() -> Vector3:
 
 ## 停止ボタンのワールド座標（テスト・演出用）。
 func button_world_position(reel: int) -> Vector3:
-	return _button_caps[reel].global_position
+	return _button_center(reel)
+
+
+func _button_center(i: int) -> Vector3:
+	return _button_caps[i].to_global(Vector3.UP * 0.17) if style == &"shrine" else _button_caps[i].global_position
 
 
 func _ray_sphere(from: Vector3, dir: Vector3, center: Vector3, radius: float) -> float:
@@ -399,8 +403,62 @@ func _build_lines() -> void:
 	line_overlay.build(all)
 
 
+## 石の祠と雷神はリールと取り付け位置を共有する。装備ごとにルート部品を選ぶ。
+signal model_changed
+const THUNDER_MODEL := "res://assets/models/slot_cabinet_thunder.glb"
+const BUTTON_SLOTS := [&"button_left", &"button_center", &"button_right"]
+var _thunder_slots: Array[StringName] = []
+
+
+func apply_equipment(loadout: Loadout) -> void:
+	if style != &"shrine" or loadout == null:
+		return
+	var selected: Array[StringName] = []
+	for slot: StringName in [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]:
+		var item := loadout.equipped(slot)
+		if item != null and item.id in [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button"]:
+			selected.append(slot)
+	if selected == _thunder_slots:
+		return
+	_thunder_slots = selected
+	remove_child(_model)
+	_model.queue_free()
+	parts.clear()
+	gems.clear()
+	_button_caps.clear()
+	_button_rest_y.clear()
+	_button_mats.clear()
+	_button_std.clear()
+	_knob_std = null
+	_build_model()
+	model_changed.emit()
+
+
+func _mix_thunder() -> void:
+	var other := (load(THUNDER_MODEL) as PackedScene).instantiate()
+	for source: Node in [_model, other]:
+		for child in source.get_children():
+			var key := String(child.name)
+			var slot := &"cabinet"
+			if key.begins_with("Button_Base_"):
+				slot = BUTTON_SLOTS[int(key.get_slice("_", 2))]
+			elif key.begins_with("Lever_") or key.begins_with("Pivot"):
+				slot = &"lever"
+			if (slot in _thunder_slots) != (source == other):
+				child.free()
+			elif source == other:
+				child.owner = null
+				for part in child.find_children("*", "", true, false):
+					part.owner = null
+				other.remove_child(child)
+				_model.add_child(child)
+	other.free()
+
+
 func _build_model() -> void:
 	_model = (load(LAYOUTS[style].model) as PackedScene).instantiate()
+	if not _thunder_slots.is_empty():
+		_mix_thunder()
 	_model.name = "Model"
 	add_child(_model)
 	_define_materials()
@@ -435,6 +493,10 @@ func _build_model() -> void:
 		label.pixel_size = 0.0014
 		label.modulate = Color(0.16, 0.36, 0.36)
 		label.outline_size = 0
+		if BUTTON_SLOTS[i] in _thunder_slots:
+			label.modulate = Color.WHITE
+			label.outline_size = 7
+			label.font_size = 80
 		label.shaded = false
 		label.double_sided = false
 		label.alpha_cut = Label3D.ALPHA_CUT_DISCARD

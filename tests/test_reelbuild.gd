@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_test_editor_ops()
 	_test_limits()
 	_test_commit_validation()
+	_test_same_symbol_cap()
 	_test_lengths()
 	_test_effects_battle()
 	_test_duplicate_trigger_rule()
@@ -84,15 +85,15 @@ func _test_editor_ops() -> void:
 	_check(ed != null, "戦闘の決着後は改造できる")
 	var b := g.build
 	var before := b.to_dict()
-	_check(ed.add(0, 2, &"vampire_sword").ok and ed.draft.length(0) == 22 and b.length(0) == 21, "追加（下書きだけ変わる）")
+	_check(ed.add(0, 2, &"charged_bolt").ok and ed.draft.length(0) == 22 and b.length(0) == 21, "追加（下書きだけ変わる）")
 	_check(ed.remove(1, 2).ok and ed.draft.length(1) == 20, "削除")
 	var c1: ReelCell = ed.draft.reels[2][3]
 	var old_id := c1.instance_id
 	_check(ed.convert_cell(2, 3, &"twin_blade").ok and c1.symbol_id == &"twin_blade" and c1.instance_id == old_id, "変換（個体は同じ）")
 	_check(ed.upgrade(2, 3).ok and ed.upgrade(2, 3).ok and c1.upgrade_level == 2, "強化")
 	_check(ed.enchant(2, 3, &"flame").ok and c1.enchantment_id == &"flame" and c1.element == &"fire", "エンチャント（属性も付く）")
-	_check(ed.duplicate_cell(2, 3, 0, 0).ok, "複製")
-	var dup: ReelCell = ed.draft.reels[0][0]
+	_check(ed.duplicate_cell(2, 3, 1, 0).ok, "複製")
+	var dup: ReelCell = ed.draft.reels[1][0]
 	_check(dup.symbol_id == &"twin_blade" and dup.upgrade_level == 2 and dup.enchantment_id == &"flame" and dup.instance_id != old_id, "複製は強化値・エンチャントを写し、別の個体になる")
 	var a: ReelCell = ed.draft.reels[0][4]
 	var z: ReelCell = ed.draft.reels[2][9]
@@ -100,10 +101,10 @@ func _test_editor_ops() -> void:
 	ed.cancel()
 	_check(b.to_dict() == before, "キャンセルすると何も変わらない")
 	var ed2 := g.begin_reel_edit(&"debug")
-	ed2.add(0, 0, &"vampire_sword")
+	ed2.add(0, 0, &"charged_bolt")
 	ed2.undo_last()
 	_check(ed2.draft.length(0) == 21, "直前の操作を取り消せる")
-	ed2.add(0, 0, &"vampire_sword")
+	ed2.add(0, 0, &"charged_bolt")
 	var changed := []
 	g.reel_build_changed.connect(func(nb: ReelBuild) -> void: changed.append(nb))
 	var r := g.commit_reel_edit(ed2)
@@ -135,7 +136,7 @@ func _test_limits() -> void:
 	var adds := 0
 	while ed.add(0, 0, &"vampire_sword").ok:
 		adds += 1
-	_check(swords + adds == 6, "同じ役（特殊絵柄を含む）は 1 本に 6 個まで（%d + %d）" % [swords, adds])
+	_check(swords + adds == 4, "同じ役（特殊絵柄を含む）は 1 本に 4 個まで（%d + %d）" % [swords, adds])
 	ed.cancel()
 	ed = _editor(b)
 	var w := 0
@@ -155,7 +156,7 @@ func _test_limits() -> void:
 	_check(not ed.upgrade(0, 2).ok, "強化は +3 まで")
 	ed.cancel()
 	var ed3 := _editor(b, false, &"battle_reward")
-	_check(ed3.add(0, 0, &"sword").ok and not ed3.add(0, 0, &"sword").ok, "通常の戦闘報酬は 1 コマだけ改造できる")
+	_check(ed3.add(0, 0, &"heart").ok and not ed3.add(0, 0, &"heart").ok, "通常の戦闘報酬は 1 コマだけ改造できる")
 
 
 func _test_commit_validation() -> void:
@@ -335,7 +336,7 @@ func _test_save_load() -> void:
 	var g := _game()
 	g.battle.outcome = Battle.Outcome.WIN
 	var ed := g.begin_reel_edit(&"debug")
-	ed.add(0, 3, &"vampire_sword")
+	ed.add(0, 3, &"charged_bolt")
 	ed.upgrade(0, 3)
 	ed.enchant(0, 3, &"blood")
 	(ed.draft.reels[1][4] as ReelCell).is_locked = true
@@ -345,7 +346,7 @@ func _test_save_load() -> void:
 	var loaded := ReelBuild.from_dict(parsed, g.catalog)
 	_check(JSON.stringify(loaded.to_dict()) == text, "セーブ（JSON）とロードで構成が一致")
 	var c := loaded.cell_at(0, 3)
-	_check(c.symbol_id == &"vampire_sword" and c.upgrade_level == 1 and c.enchantment_id == &"blood" and loaded.cell_at(1, 4).is_locked and loaded.next_id == g.build.next_id, "強化値・エンチャント・固定・通し番号も戻る")
+	_check(c.symbol_id == &"charged_bolt" and c.upgrade_level == 1 and c.enchantment_id == &"blood" and loaded.cell_at(1, 4).is_locked and loaded.next_id == g.build.next_id, "強化値・エンチャント・固定・通し番号も戻る")
 
 
 func _test_stats() -> void:
@@ -355,3 +356,20 @@ func _test_stats() -> void:
 	_check(comp[0][&"sword"].count == 4 and comp[0][&"sword"].percent_x10 == 190, "構成比（剣 4/21 = 19.0%）")
 	var rates := ReelStats.line_hit_rates(_config(), _rules())
 	_check(rates.spins == 9261 and rates.any > 0 and not rates.lines.has(&"seven"), "実際の成立確率（無作為押し、内部成立なしでボーナスは 0）")
+
+
+func _test_same_symbol_cap() -> void:
+	var r := _brules()
+	_check(r.max_same_symbol == 4, "同じ絵柄は 1 リール 4 枚まで（人間の決定、U-805）")
+	var g := _game()
+	g.build_rules = r
+	# 上限を下げる前のセーブ: 左リールに剣が 6 枚
+	for i in 2:
+		(g.build.reels[0] as Array).insert(0, g.build.new_cell(&"sword"))
+	var ed := g.begin_reel_edit(&"debug")
+	_check(not ed.add(0, 0, &"sword").ok, "超えているリールには、もう足せない")
+	_check(ed.upgrade(0, 0).ok, "超えているリールでも強化できる")
+	_check(ed.remove(0, 0).ok and ed.problems().is_empty(), "超えているリールでも減らせて、確定できる")
+	_check(ReelBuildEditor.can_add(g.build, r, g.rules, &"sword"), "中央リールに空きがある")
+	(g.build.reels[1] as Array).insert(0, g.build.new_cell(&"vampire_sword"))
+	_check(not ReelBuildEditor.can_add(g.build, r, g.rules, &"sword") and not ReelBuildEditor.can_add(g.build, r, g.rules, &"twin_blade"), "3 本とも上限なら、特殊な剣も置けない")

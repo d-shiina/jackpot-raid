@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"capacitor"
+display_name = "蓄電回路"
+effect_template = "雷攻撃時に {chance}% で追加攻撃（威力 {power}%）"
+order = 20
+color = Color(0.45, 0.95, 1.0, 1)
+pattern = Array[StringName]([&"bolt", &"gem", &"bolt"])
+allow_reverse = true
+max_stacks = 2
+follow_role = &"bolt"
+follow_chance_bp = 2000
+follow_power_percent = 100
+follow_symbol = &"bolt"

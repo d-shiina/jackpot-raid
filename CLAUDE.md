@@ -30,7 +30,9 @@
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・判定からは参照しない。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
-- **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
+- **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
+  画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
+- **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。**
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
 
@@ -69,9 +71,15 @@ python3 tools/art/build_ui_skin.py            # UI の枠・ボタン・刻印�
 $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マーキングの操作の確認（マウス・キー・十字キー。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
 $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
+$GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
+$GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
+python3 tools/data/gen_synergies.py           # シナジーのデータを表から生成（数値はこの表で直す）
+$GODOT --headless --path . -s tools/sim/reel_layout_sim.gd -- 3000 /tmp/lay0.json 0/3   # リール配列の比較（3 並列で数分。上書き off / line= / same= はスクリプトの冒頭）
+python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "いまの値=/tmp/lay0.json,/tmp/lay1.json,/tmp/lay2.json"   # → 比較表
+python3 tools/audio/synergy_sfx.py            # リール編集とシナジー成立の音を合成して audio/sfx/ へ
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
+# 注意: build_cabinet_shrine.py は旧版。現行の石の祠と雷神は assets/models/slot_cabinet_{shrine,thunder}.glb が正本。
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
@@ -108,7 +116,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
 8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
-   ボタン・レバーの形や位置は `tools/blender/build_cabinet_shrine.py` を直して再生成する。GLB を手で編集しない。
+   祠と雷神の共通取り付け位置と部品名を維持する。装備ごとの切り替えは `Cabinet3D.apply_equipment()`。旧版の生成スクリプトで上書きしない。
    （Tripo の本体はまだ 1 メッシュ。光らせたい部品から切り分ける。）
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 停止ボタンの入力はアニメーションの完了を待たない。
    レバーは別で、`SlotGame.phase` が PLAYER_READY のときだけ引ける（結果の演出中・敵のターン中は破棄。先行入力なし、D-031）。
@@ -137,6 +145,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/SLOT_SPEC.md` | スロットの仕様（リール・抽選・滑り・目押し） |
 | `docs/RUSH_SYSTEM.md` | RUSH・設定・SECOND WIND・専用レリック・演出の合図・HUD・フェーズ（実装済み） |
 | `docs/REEL_BUILD.md` | リール構築（個体データ・改造・制限・特殊絵柄・エンチャント。ロジック実装済み） |
+| `docs/REEL_CUSTOMIZATION.md` | リールカスタマイズ（隣接シナジー・おすすめ配置・プレビュー・図鑑・試し打ち・バランス実測） |
 | `docs/FATE_SYSTEM.md` | 予告・期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉・時間系レリック（ロジック実装済み） |
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |

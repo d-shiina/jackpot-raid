@@ -115,6 +115,11 @@ var base_config: SlotConfig
 var run_max_hp_bonus: int = 0
 ## 戦闘・役の判定に効くレリックの効果（ランごと、BattleRelicData）。
 var battle_mods: BattleModifiers = BattleModifiers.new()
+## 隣接シナジー（docs/REEL_CUSTOMIZATION.md）。リール構成が変わるたびに判定し直す。停止結果には関係なく常に効く。
+var synergies: SynergyCatalog
+## いまの判定結果（SynergyDetector.detect の戻り値）と、効果の合計。
+var synergy_state: Dictionary = {}
+var synergy_mods: SynergyModifiers = SynergyModifiers.new()
 ## 得たレリック（得た順）。装備を付け替えたときに修正値を作り直すために持つ。
 var _rush_relics: Array[RushRelicData] = []
 var _time_relics: Array[TimeRelicData] = []
@@ -201,7 +206,9 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	gauge = FateGauge.new(load("res://data/fate_release.tres"))
 	catalog = ReelCatalog.load_default()
 	build_rules = load("res://data/reel_build_rules.tres")
+	synergies = SynergyCatalog.load_default()
 	base_config = machine.config
+	reel_build_changed.connect(_refresh_synergies)   # 表示側より先に判定し直す
 	machine.lever_pulled.connect(_on_lever)
 	machine.reel_started.connect(_on_reel_started)
 	machine.reel_stop_accepted.connect(_on_stop_accepted)
@@ -255,9 +262,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	outside_battle = false
 	if run != null and int(run.get("hp")) > 0:
 		battle.player_hp = clampi(int(run.get("hp")), 1, battle.player_max_hp)
-	battle.gem_bonus_add = battle_mods.gem_bonus_add
-	battle.skull_self_add = battle_mods.skull_self_damage_add
-	battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+	_push_battle_mods()
 	if battle_mods.start_block > 0:
 		battle.add_block(battle_mods.start_block, &"relic")
 	battle_log = {"spins": 0, "dealt": 0, "taken": 0, "blocked": 0, "healed": 0, "max_hit": 0, "bonuses": 0,
@@ -466,7 +471,67 @@ func add_battle_relic(relic: BattleRelicData) -> void:
 func _push_battle_mods() -> void:
 	battle.gem_bonus_add = battle_mods.gem_bonus_add
 	battle.skull_self_add = battle_mods.skull_self_damage_add
-	battle.role_power_bonus = battle_mods.role_power_bonus.duplicate()
+	battle.role_power_bonus = role_power_total()
+	battle.counter_percent = synergy_mods.counter_percent
+
+
+## 役ごとの効果 +%（レリック・装備 ＋ シナジー。同じ段で足す）。
+func role_power_total() -> Dictionary:
+	var out := battle_mods.role_power_bonus.duplicate()
+	for role: StringName in synergy_mods.role_power:
+		out[role] = int(out.get(role, 0)) + int(synergy_mods.role_power[role])
+	return out
+
+
+## リール構成が変わった: シナジーを判定し直して、効果を入れ替える。
+func _refresh_synergies(p_build: ReelBuild) -> void:
+	synergy_state = SynergyDetector.detect(p_build.role_strips(), synergies, rules.wild_symbol)
+	synergy_mods = SynergyModifiers.from_state(synergy_state, synergies)
+	if battle != null:
+		_push_battle_mods()
+
+
+## 戦闘で得るゴールドの増加（%）。レリック・装備 ＋ シナジー。
+func gold_bonus_percent() -> int:
+	return battle_mods.gold_percent + synergy_mods.gold_percent
+
+
+## 成立中のシナジーのうち、効果 key を持つもの（演出で名前を出すため）。
+func _synergy_with(key: StringName) -> StringName:
+	for s in synergies.list:
+		if synergy_state.stacks.has(s.id) and int(s.get(key)) > 0:
+			return s.id
+	return &""
+
+
+## シナジーの発動（追加攻撃、回復に応じたブロック）。1 回転につき、シナジーごとに 1 回。
+func _synergy_effects(player_events: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in synergy_mods.follows:
+		var base := 0
+		for e: Dictionary in player_events:
+			if e.type == &"damage_enemy" and e.symbol == f.role and int(e.line) >= 0:
+				base += int(e.amount) + int(e.blocked)
+		if base <= 0 or battle.outcome != Battle.Outcome.ONGOING:
+			continue
+		# 確率のものだけ乱数を引く（ゲーム効果の系列）
+		if int(f.chance_bp) < 10000 and rng.effect.randi_range(0, 9999) >= int(f.chance_bp):
+			continue
+		for e in battle.strike(base * int(f.power_percent) / 100, f.symbol):
+			if e.type == &"damage_enemy":
+				e["synergy"] = f.id
+			out.append(e)
+	if synergy_mods.heal_to_block_percent > 0 and battle.outcome == Battle.Outcome.ONGOING:
+		var healed := 0
+		for e: Dictionary in player_events:
+			if e.type == &"heal":
+				healed += int(e.amount)
+		var gain := healed * synergy_mods.heal_to_block_percent / 100
+		if gain > 0:
+			var ev := battle.add_block(gain, &"synergy")
+			ev["synergy"] = _synergy_with(&"heal_to_block_percent")
+			out.append(ev)
+	return out
 
 
 ## 装備の効果を入れ替える（ラン開始・付け替え・部位強化のあと。RunState が呼ぶ）。
@@ -871,6 +936,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			"add": gr.combine == &"add"} if _released_spin else {}
 		result.player_events.append_array(battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, attack, cell_info.line_mods))
 		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
+		result.player_events.append_array(_synergy_effects(result.player_events))
 		result.player_events.append_array(_slow_success_effects())
 		for e in result.player_events:
 			if e.type == &"max_hp_gain":
