@@ -17,6 +17,8 @@ var _edge: ReleaseEdge
 var _flight: ManaFlight
 var _wait := -1.0
 var _pending: Dictionary = {}
+## 魔法陣の解放を待っている間は true を返す。その間は、合図なしで飛ばす時計を進めない。
+var is_waiting: Callable
 var _active := false
 
 
@@ -90,7 +92,7 @@ func _set_active(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if _wait >= 0.0:
+	if _wait >= 0.0 and not (is_waiting.is_valid() and is_waiting.call()):
 		_wait -= delta / maxf(Engine.time_scale, 0.01)
 		if _wait < 0.0:
 			_launch(stage.camera.unproject_position(stage.cabinet.cell_position(1, 0)))

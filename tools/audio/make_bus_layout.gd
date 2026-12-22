@@ -10,6 +10,7 @@ extends SceneTree
 ## UI          … 設定画面などの音（演出中も下げない）
 ## Celebration … 祝福演出の親（設定の「演出音量」）。リミッター付き
 ##   CelImpact / CelLow / CelHigh / CelTone / CelReverb … 衝撃・低音・高音・和音・残響を個別に
+##   Sigil … PERFECT 魔法陣（PerfectSigil）。静止の間も世界の音と別に鳴らすため World の外に置く
 ## 送り先のバスは、自分より前（番号が小さい）になければならない。
 
 const LAYOUT := [
@@ -30,6 +31,7 @@ const LAYOUT := [
 	["CelHigh", 0.0, "Celebration"],
 	["CelTone", 0.0, "Celebration"],
 	["CelReverb", 0.0, "Celebration"],
+	["Sigil", 0.0, "Celebration"],
 ]
 
 

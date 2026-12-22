@@ -42,13 +42,14 @@
 
 | 場面 | 見え方と音 |
 | --- | --- |
-| ALL PERFECT | 魔法陣の解放の瞬間に `ReleaseFx.burst_from(ワールド座標)` → 粒がゲージへ飛ぶ（`mana_absorb`）。呼ばれなければ 0.3 秒後に筐体中央から |
+| ALL PERFECT | 魔法陣の解放の瞬間に `ReleaseFx.burst_from(ワールド座標)` → 粒がゲージへ飛ぶ（`mana_absorb`）。魔法陣が完成しない回は 0.3 秒後に筐体中央から |
 | 最大 | 円環が光る、`mana_full` |
 | 発動 / 終了 | 「運命解放」の文字、短い光と揺れ、画面の縁の光、`release_start` / `release_end` |
 | 解放中 | BGM に追加レイヤー（`layer_release_<BGM の ID>`、元の曲と同じ長さ・和音で、再生位置を合わせる） |
 
 魔法陣の段階は `reel_aimed` の `circle_perfect` で進める（刻印ありなら魔力の条件、なしなら画面の PERFECT）。
-音は `python3 tools/audio/release_sfx.py` で作り直す。演出はレバーも停止も待たせない。確認は F1 → G（魔力を最大に）。
+刻印した絵柄に 3 つとも合わせれば、滑りで画面の判定が GREAT に下がっていても魔法陣は完成し、「ALL PERFECT」と出る。
+音は `python3 tools/audio/release_sfx.py` で作り直す。演出はレバーも停止も待たせない。確認は F1 → G（魔力を最大に）。魔法陣とのつなぎ目は `tests/release_check.tscn`。
 
 ## 6. マルチプレイ
 

@@ -29,6 +29,7 @@
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・判定からは参照しない。
+- **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
@@ -78,11 +79,15 @@ python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/b
 $GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）
 $GODOT --headless --path . res://tests/sound_check.tscn   # 効果音の組み込み確認
 for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/release_sim.gd -- 10000 /tmp/rel$p.json $p/4 & done; wait   # 運命解放の検証（約 5 分）→ python3 tools/sim/release_report.py docs/reports/RELEASE_REPORT.md /tmp/rel?.json
+$GODOT --headless --path . res://tests/release_check.tscn   # 魔力ゲージと魔法陣のつなぎ目の自動確認
 $GODOT --path . --resolution 1920x1080 res://tests/release_look.tscn -- <出力先>   # 照準・魔力ゲージ・運命解放の静止画
 python3 tools/audio/release_sfx.py            # 運命解放の効果音と BGM レイヤーを合成。その後 --import
 python3 tools/audio/celebration.py            # 祝福演出の音素材と時刻表を合成（assets/audio/celebration/）。その後 --import と set_import_flags.py
 $GODOT --headless --path . res://tests/celebration_check.tscn   # 祝福演出の自動確認（無音・同期・組み込み。約 10 秒）
 $GODOT --path . res://scenes/celebration_preview.tscn   # 祝福演出のプレビュー（ゲーム中は F4）
+python3 tools/audio/sigil.py                  # PERFECT 魔法陣の音素材を合成（assets/audio/sigil/）。その後 --import と set_import_flags.py
+$GODOT --headless --path . res://tests/sigil_check.tscn   # PERFECT 魔法陣の自動確認（約 20 秒）
+$GODOT --path . --resolution 1280x720 res://tests/sigil_look.tscn -- <出力先>   # PERFECT 魔法陣の段階ごとの静止画（動画は docs/PERFECT_SIGIL.md）
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -97,8 +102,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 3. **乱数は系列を分ける。** ゲーム進行用（`RngService.game`）、ゲーム効果用（`RngService.effect`、時間干渉・運命逆転）、演出用（`FxSettings.rng` / `RngService.fx`）、告知・予告用（`RngService.announce`）を混ぜない。
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
-   `data/reel_build_rules.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`。コードに直書きしない。
+   `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
@@ -141,6 +146,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
+| `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |

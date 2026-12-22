@@ -172,6 +172,17 @@ func _build_motes(cabinet: Node3D) -> void:
 	_mote_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_mote_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_mote_mat.billboard_keep_scale = true
+	# 丸くにじむ光にする（板のままだと、近くの粒が白い四角に見える）
+	var soft := Gradient.new()
+	soft.set_color(0, Color.WHITE)
+	soft.set_color(1, Color(1, 1, 1, 0))
+	var dot := GradientTexture2D.new()
+	dot.gradient = soft
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	_mote_mat.albedo_texture = dot
+	_mote_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	quad.material = _mote_mat
 	_motes.draw_pass_1 = quad
 	cabinet.add_child(_motes)
