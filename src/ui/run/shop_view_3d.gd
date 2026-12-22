@@ -1,5 +1,5 @@
 class_name ShopView3D
-extends SubViewportContainer
+extends SceneView3D
 ## ショップ（遺跡の行商人）。左に行商人、右に石の棚（2 段）。商品は立体で並べ、値札・選択枠・詳細は上に重ねる。
 ## 商品・価格・説明・売り切れは RunState.shop_items() から毎回読む（画像に焼き込まない）。
 ## ここでは結果を決めない。買う・出るは signal で外へ渡す。
@@ -9,6 +9,7 @@ signal leave_requested
 signal equipment_requested
 
 const GOLD := Color(1.0, 0.80, 0.30)
+const FLOOR := 0.3           # 床の高さ（棚の面と商品の位置の基準）
 const RARITY_NAMES := {&"common": "コモン", &"uncommon": "アンコモン", &"rare": "レア", &"epic": "エピック", &"legendary": "レジェンダリー", &"cursed": "呪い"}
 const RARITY_COLORS := {&"common": Color(0.85, 0.85, 0.80), &"uncommon": Color(0.45, 0.90, 0.60), &"rare": Color(0.40, 0.70, 1.0),
 	&"epic": Color(0.75, 0.45, 1.0), &"legendary": Color(1.0, 0.78, 0.25), &"cursed": Color(0.90, 0.25, 0.35)}
@@ -19,7 +20,6 @@ var run: RunState
 var items: Array = []
 var selected := 0
 
-var _vp: SubViewport
 var _world: Node3D
 var _cam: Camera3D
 var _time := 0.0
@@ -35,8 +35,6 @@ var _lantern: OmniLight3D
 var _blink := 2.0
 var _mood := 0.0             # >0 のあいだ目を細める（にっこり）
 var _hover := -1
-var _stone: StandardMaterial3D
-var _brass: StandardMaterial3D
 var _overlay: Control
 var _brackets: Control
 var _name: Label
@@ -52,29 +50,10 @@ var _react: Tween
 
 
 func _ready() -> void:
-	stretch = true
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_2X
-	add_child(_vp)
+	setup_view()
 	_world = Node3D.new()
 	_vp.add_child(_world)
-	_stone = StandardMaterial3D.new()
-	_stone.albedo_texture = load("res://assets/art/textures/stone_mossy.png")
-	_stone.albedo_color = Color(0.95, 0.95, 0.92)
-	_stone.roughness = 0.92
-	_stone.uv1_triplanar = true
-	_stone.uv1_world_triplanar = true
-	_stone.uv1_scale = Vector3(0.3, 0.3, 0.3)
-	_brass = StandardMaterial3D.new()
-	_brass.albedo_texture = load("res://assets/art/textures/brass_engraved.png")
-	_brass.albedo_color = Color(1.0, 0.86, 0.55)
-	_brass.metallic = 0.6
-	_brass.roughness = 0.4
-	_brass.uv1_triplanar = true
-	_brass.uv1_scale = Vector3(0.5, 0.5, 0.5)
 	_build_scene()
 	_build_merchant()
 	_build_overlay()
@@ -167,22 +146,6 @@ func say(text: String) -> void:
 
 # ---- 3D ----
 
-func _flat(color: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = rough
-	m.metallic = metal
-	return m
-
-
-func _glow(color: Color, energy: float) -> StandardMaterial3D:
-	var m := _flat(color)
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	return m
-
-
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -194,54 +157,24 @@ func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vec
 	return mi
 
 
-func _box(parent: Node3D, size: Vector3, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = size
-	return _mesh(parent, b, mat, pos, rot_deg)
-
-
-func _cyl(parent: Node3D, top: float, bottom: float, height: float, mat: Material, pos: Vector3, sides: int = 14, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = height
-	c.radial_segments = sides
-	return _mesh(parent, c, mat, pos, rot_deg)
-
-
-func _ball(parent: Node3D, radius: float, mat: Material, pos: Vector3, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	return _mesh(parent, s, mat, pos, Vector3.ZERO, scl)
-
-
 func _build_scene() -> void:
 	var env := Environment.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.40, 0.66, 0.92)
-	sky_mat.sky_horizon_color = Color(1.0, 0.92, 0.74)
-	sky_mat.ground_horizon_color = Color(0.86, 0.90, 0.82)
-	sky_mat.ground_bottom_color = Color(0.40, 0.62, 0.62)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.80, 0.86, 0.95)
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_hdr_threshold = 1.1
+	PropLib.gloom(env, Color(0.46, 0.56, 0.84), Color(0.10, 0.12, 0.20))
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 15.0
+	env.fog_depth_end = 42.0
+	env.fog_density = 0.85
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_world.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42.0, -34.0, 0.0)
-	sun.light_color = Color(1.0, 0.90, 0.72)
-	sun.light_energy = 1.0
+	sun.light_color = Color(0.56, 0.74, 1.0)
+	sun.light_energy = 0.30
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 30.0
+	sun.shadow_blur = 1.5
 	_world.add_child(sun)
 	_cam = Camera3D.new()
 	_cam.fov = 38.0
@@ -255,139 +188,89 @@ func _build_scene() -> void:
 	var fm := StandardMaterial3D.new()
 	fm.albedo_texture = load("res://assets/art/backgrounds/ruins_hall_far.png")
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.disable_fog = true
+	fm.albedo_color = Color(0.26, 0.26, 0.42)
 	_mesh(_world, far, fm, Vector3(0.6, 6.0, -22.0))
-	# 床と棚の壁
-	_box(_world, Vector3(30, 1.0, 12), _stone, Vector3(0, -0.2, 0))
-	_box(_world, Vector3(8.6, 4.6, 1.0), _stone, Vector3(2.6, 2.4, -1.2))
-	for y: float in [0.95, 2.85]:
-		_box(_world, Vector3(8.2, 0.34, 1.5), _stone, Vector3(2.6, y - 0.17, -0.1))
-		_box(_world, Vector3(7.6, 0.05, 0.03), _glow(Color(0.30, 0.95, 0.85), 2.0), Vector3(2.6, y - 0.36, 0.66))
-	_box(_world, Vector3(8.2, 0.9, 1.5), _stone, Vector3(2.6, 0.35, -0.1))
-	for sx: float in [-1.0, 1.0]:
-		_box(_world, Vector3(0.7, 5.6, 1.6), _stone, Vector3(2.6 + 4.4 * sx, 2.8, -0.3))
-		_box(_world, Vector3(0.95, 0.3, 1.8), _stone, Vector3(2.6 + 4.4 * sx, 5.7, -0.3))
+	# 石畳と、向こうに霞む回廊（床の高さは y=0.3）
+	var tiles: Array[Transform3D] = []
+	for i in 4:
+		tiles.append(PropLib.at(Vector3(-11.6 + 8.0 * i, FLOOR, 2.0)))
+	PropLib.scatter(_world, &"floor_tile", tiles)
+	for i in 4:
+		PropLib.place(_world, &"wall_arch", Vector3(-15.0 + 9.0 * i, -1.0, -13.0 - 1.5 * (i % 2)), 0.0, 1.5)
+	# 石の棚
+	PropLib.place(_world, &"shop_shelf", Vector3(2.6, FLOOR, -0.1))
+	PropLib.place(_world, &"ginkgo_tree", Vector3(9.4, FLOOR, -3.4), 40.0, 1.4)
+	PropLib.place(_world, &"ginkgo_tree", Vector3(-1.4, FLOOR, -4.6), 160.0, 1.5)
+	PropLib.place(_world, &"wall_ruin", Vector3(-6.2, FLOOR, -3.0), 0.0, 1.2)
+	PropLib.place(_world, &"pillar_broken", Vector3(-9.6, FLOOR, -1.2), 60.0, 1.1)
 	# 行商人の天幕
 	_canopy = Node3D.new()
-	_canopy.position = Vector3(-4.4, 4.9, -0.2)
+	_canopy.position = Vector3(-4.6, 4.95, 0.1)
 	_world.add_child(_canopy)
-	_box(_canopy, Vector3(4.6, 0.08, 3.2), _flat(Color(0.20, 0.22, 0.52), 0.9), Vector3.ZERO, Vector3(-22, 0, -6))
-	_box(_canopy, Vector3(4.6, 0.3, 0.05), _flat(Color(0.86, 0.66, 0.26), 0.6, 0.4), Vector3(0.05, -0.55, 1.5), Vector3(0, 0, -6))
-	for sx: float in [-1.0, 1.0]:
-		_cyl(_world, 0.07, 0.07, 5.0, _flat(Color(0.40, 0.25, 0.12)), Vector3(-4.4 + 2.15 * sx, 2.5, 1.0), 8)
+	PropLib.place(_canopy, &"shop_awning", Vector3.ZERO, 3.0)
 	# 歯車
-	_gear = Node3D.new()
-	_gear.position = Vector3(-2.0, 3.0, -1.2)
-	_world.add_child(_gear)
-	var t := TorusMesh.new()
-	t.inner_radius = 0.85
-	t.outer_radius = 1.15
-	_mesh(_gear, t, _brass, Vector3.ZERO, Vector3(90, 0, 0))
-	for i in 12:
-		var a := TAU * float(i) / 12.0
-		_box(_gear, Vector3(0.24, 0.28, 0.2), _brass, Vector3(cos(a) * 1.22, sin(a) * 1.22, 0), Vector3(0, 0, rad_to_deg(a) + 90.0))
-	for i in 3:
-		_box(_gear, Vector3(1.9, 0.12, 0.1), _brass, Vector3.ZERO, Vector3(0, 0, 60.0 * i))
-	# ランタン
-	var lan := Node3D.new()
-	lan.position = Vector3(-6.0, 0.3, 1.8)
-	_world.add_child(lan)
-	_box(lan, Vector3(0.42, 0.08, 0.42), _brass, Vector3(0, 0.04, 0))
-	_box(lan, Vector3(0.3, 0.42, 0.3), _glow(Color(1.0, 0.75, 0.3), 3.0), Vector3(0, 0.3, 0))
-	_cyl(lan, 0.0, 0.28, 0.2, _brass, Vector3(0, 0.62, 0), 4, Vector3(0, 45, 0))
-	_lantern = OmniLight3D.new()
-	_lantern.light_color = Color(1.0, 0.72, 0.35)
-	_lantern.omni_range = 5.0
-	_lantern.position = Vector3(0, 0.5, 0.3)
-	lan.add_child(_lantern)
-	# 壺
-	for p: Vector3 in [Vector3(-2.3, 0.3, 1.6), Vector3(7.3, 0.3, 1.2)]:
-		_ball(_world, 0.42, _flat(Color(0.30, 0.62, 0.66), 0.5), p + Vector3(0, 0.38, 0), Vector3(1, 0.9, 1))
-		_cyl(_world, 0.22, 0.16, 0.2, _flat(Color(0.86, 0.80, 0.66), 0.6), p + Vector3(0, 0.8, 0))
-	# 落ち葉と光の粒
-	for def: Array in [[Color(1.0, 0.80, 0.22), 26, Vector3(0.3, -0.6, 0), Vector2(0.11, 0.08), 6.0], [Color(1.0, 0.95, 0.7, 0.8), 30, Vector3(0, 0.08, 0), Vector2(0.05, 0.05), 5.0]]:
-		var ps := CPUParticles3D.new()
-		ps.amount = def[1]
-		ps.lifetime = def[4]
-		ps.preprocess = def[4]
-		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		ps.emission_box_extents = Vector3(8, 2.5, 1.0)
-		ps.position = Vector3(0.6, 4.0, 0.8)
-		ps.gravity = def[2]
-		ps.direction = Vector3(0.3, -0.2, 0)
-		ps.spread = 60.0
-		ps.initial_velocity_min = 0.1
-		ps.initial_velocity_max = 0.4
-		var q := QuadMesh.new()
-		q.size = def[3]
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = def[0]
-		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		q.material = pm
-		ps.mesh = q
-		_world.add_child(ps)
+	_gear = PropLib.place(_world, &"gear_a", Vector3(-1.95, 3.2, -1.5), 0.0, 1.35)
+	# 荷物とランタン
+	PropLib.place(_world, &"lantern", Vector3(-5.9, FLOOR, 2.3), 20.0, 1.5)
+	_lantern = PropLib.omni(_world, PropLib.WARM, 1.6, Vector3(-5.6, FLOOR + 1.4, 3.2), 7.0)
+	# 棚を照らす吊りランタン（商品が見やすいよう、棚だけは明るめに保つ）
+	for x: float in [-0.9, 6.1]:
+		PropLib.place(_world, &"lantern", Vector3(x, 4.35, 0.5), 0.0, 0.8)
+		PropLib.omni(_world, Color(1.0, 0.76, 0.46), 2.6, Vector3(x + (0.9 if x < 0.0 else -0.9), 4.3, 2.0), 7.5)
+	PropLib.omni(_world, Color(1.0, 0.80, 0.54), 1.6, Vector3(2.6, 1.6, 3.4), 6.0)
+	PropLib.place(_world, &"crate", Vector3(-6.9, FLOOR, 0.2), 16.0, 1.15)
+	PropLib.place(_world, &"barrel", Vector3(-7.9, FLOOR, 0.9), 0.0, 1.1)
+	PropLib.place(_world, &"vase_a", Vector3(-2.35, FLOOR, 1.5), 0.0, 1.05)
+	PropLib.place(_world, &"vase_b", Vector3(-6.9, FLOOR, 1.7), 30.0, 1.2)
+	PropLib.place(_world, &"vase_b", Vector3(7.75, FLOOR, 1.1), -20.0, 1.25)
+	PropLib.place(_world, &"crystal_teal", Vector3(8.7, FLOOR, 0.6), 0.0, 0.8)
+	var vines: Array[Transform3D] = []
+	for v: Vector3 in [Vector3(-1.7, 5.5, -0.7), Vector3(1.2, 5.6, -0.7), Vector3(4.6, 5.6, -0.7), Vector3(6.9, 5.7, 0.55), Vector3(-1.0, 2.7, 0.62), Vector3(6.3, 2.75, 0.62)]:
+		vines.append(PropLib.at(v, 0.0, 0.7 if v.y < 3.0 else 1.1))
+	PropLib.scatter(_world, &"ivy", vines)
+	var tufts: Array[Transform3D] = []
+	for i in 16:
+		tufts.append(PropLib.at(Vector3(-2.0 + 0.66 * i, FLOOR, 1.05 + 0.25 * sin(i * 2.4)), i * 67.0, 0.45 + 0.2 * (i % 3)))
+	PropLib.scatter(_world, &"grass_tuft", tufts)
+	PropLib.place(_world, &"bush", Vector3(8.4, FLOOR, -0.3), 0.0, 1.0)
+	PropLib.place(_world, &"fallen_leaves", Vector3(-0.8, FLOOR + 0.02, 2.0), 0.0, 1.2)
+	PropLib.place(_world, &"fallen_leaves", Vector3(5.6, FLOOR + 0.02, 2.0), 90.0, 1.2)
+	PropLib.leaves(_world, 24, Vector3(0.6, 5.0, 0.8), Vector3(8, 2.0, 1.0))
+	PropLib.motes(_world, 40, Vector3(0.6, 3.0, 1.0), Vector3(8, 2.5, 1.0), Color(1.0, 0.80, 0.50, 0.45), 0.045)
+	for i in 2:
+		PropLib.sun_shaft(_world, Vector3(-0.6 + 6.0 * i, 4.2, -0.4), Vector2(1.6 + 0.6 * i, 10.0), -24.0, Color(0.42, 0.66, 0.86, 0.10))
 
 
 ## 行商人: フクロウの真鍮の仮面、紺のフード、金の目。小柄で丸い。
 func _build_merchant() -> void:
 	_merchant = Node3D.new()
-	_merchant.position = Vector3(-4.3, 0.3, 0.9)
+	_merchant.position = Vector3(-4.3, FLOOR, 0.9)
 	_merchant.rotation_degrees.y = 14.0
 	_world.add_child(_merchant)
-	var navy := _flat(Color(0.16, 0.19, 0.46), 0.85)
-	var trim := _flat(Color(0.92, 0.72, 0.28), 0.5, 0.5)
-	_ball(_merchant, 1.0, navy, Vector3(0, 1.0, 0), Vector3(1.05, 1.1, 0.95))
-	var hem := TorusMesh.new()
-	hem.inner_radius = 0.86
-	hem.outer_radius = 0.98
-	_mesh(_merchant, hem, trim, Vector3(0, 0.34, 0))
-	# 鞄と巻物
-	_box(_merchant, Vector3(1.1, 1.2, 0.6), _flat(Color(0.38, 0.24, 0.13)), Vector3(-0.25, 1.3, -0.85))
-	_cyl(_merchant, 0.3, 0.3, 1.3, _flat(Color(0.62, 0.50, 0.34)), Vector3(-0.25, 2.1, -0.85), 12, Vector3(0, 0, 90))
-	# 襟巻き
-	var scarf := TorusMesh.new()
-	scarf.inner_radius = 0.42
-	scarf.outer_radius = 0.72
-	_mesh(_merchant, scarf, _flat(Color(0.95, 0.62, 0.16), 0.9), Vector3(0, 1.82, 0.05), Vector3.ZERO, Vector3(1, 0.8, 1))
-	# 頭
+	PropLib.place(_merchant, &"merchant_body", Vector3.ZERO)
 	_head = Node3D.new()
 	_head.position = Vector3(0, 2.3, 0.05)
 	_merchant.add_child(_head)
-	_ball(_head, 0.78, navy, Vector3(0, 0.05, -0.05), Vector3(1.0, 1.0, 0.95))
-	_cyl(_head, 0.0, 0.3, 0.5, navy, Vector3(0, 0.85, -0.15), 8, Vector3(-18, 0, 0))
-	_ball(_head, 0.6, _flat(Color(0.05, 0.05, 0.07), 1.0), Vector3(0, 0.0, 0.22))
-	# 仮面（額・くちばし・羽の眉）
-	_box(_head, Vector3(0.98, 0.3, 0.1), _brass, Vector3(0, 0.2, 0.76))
+	PropLib.place(_head, &"merchant_head", Vector3.ZERO)
+	var gold := PropLib.material("glow_warm").duplicate() as ShaderMaterial
+	gold.set_shader_parameter("tint", Vector3(1.0, 0.82, 0.25))
 	for sx: float in [-1.0, 1.0]:
-		_box(_head, Vector3(0.6, 0.16, 0.1), _brass, Vector3(0.34 * sx, 0.42, 0.72), Vector3(0, 0, 24.0 * sx))
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.17
-		ring.outer_radius = 0.25
-		_mesh(_head, ring, _brass, Vector3(0.27 * sx, 0.02, 0.76), Vector3(90, 0, 0))
 		var eye := Node3D.new()
-		eye.position = Vector3(0.27 * sx, 0.02, 0.76)
+		eye.position = Vector3(0.27 * sx, 0.02, 0.70)
 		_head.add_child(eye)
-		_ball(eye, 0.16, _glow(Color(1.0, 0.82, 0.25), 3.5), Vector3.ZERO, Vector3(1, 1, 0.5))
+		var ball := SphereMesh.new()
+		ball.radius = 0.125
+		ball.height = 0.25
+		_mesh(eye, ball, gold, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1, 0.5))
 		_eyes.append(eye)
-	_cyl(_head, 0.13, 0.0, 0.36, _brass, Vector3(0, -0.16, 0.86), 4, Vector3(20, 45, 0))
-	_box(_head, Vector3(0.1, 0.1, 0.04), _glow(Color(0.30, 0.95, 0.85), 2.5), Vector3(0, 0.34, 0.82), Vector3(0, 0, 45))
 	# 腕（棚を示す）
 	_arm = Node3D.new()
-	_arm.position = Vector3(0.75, 1.55, 0.3)
+	_arm.position = Vector3(0.70, 1.50, 0.3)
 	_arm.rotation.z = -0.9
 	_merchant.add_child(_arm)
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.17
-	cap.height = 0.95
-	_mesh(_arm, cap, navy, Vector3(0, 0.45, 0))
-	_ball(_arm, 0.2, _flat(Color(0.10, 0.09, 0.10)), Vector3(0, 0.98, 0))
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.85, 0.5)
-	light.light_energy = 0.7
-	light.omni_range = 3.0
-	light.position = Vector3(0.3, 2.4, 1.6)
-	_merchant.add_child(light)
+	PropLib.place(_arm, &"merchant_arm", Vector3.ZERO)
+	PropLib.omni(_merchant, Color(1.0, 0.85, 0.5), 0.6, Vector3(0.3, 2.4, 1.6), 3.0)
 
 
 func _cols() -> int:
@@ -461,10 +344,7 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 				_fit(holder, model, size)
 			else:
 				# 魔導基板
-				_box(holder, Vector3(size * 0.9, size * 0.62, 0.08), _flat(Color(0.10, 0.34, 0.32), 0.4, 0.4), Vector3(0, size * 0.42, 0), Vector3(-12, 0, 0))
-				for k in 4:
-					_box(holder, Vector3(size * 0.7, 0.03, 0.03), _glow(Color(0.30, 0.95, 0.85), 2.5), Vector3(0, size * (0.22 + 0.13 * k), 0.06), Vector3(-12, 0, 0))
-				_ball(holder, size * 0.1, _glow(GOLD, 2.5), Vector3(0, size * 0.42, 0.09))
+				PropLib.place(holder, &"item_board", Vector3.ZERO, 0.0, size * 0.95)
 			var glow: Color = d.get("glow", Color(0, 0, 0, 0))
 			if glow.a > 0.0:
 				var l := OmniLight3D.new()
@@ -482,14 +362,11 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 			sp.shaded = false
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			holder.add_child(sp)
-			_cyl(holder, size * 0.34, size * 0.4, 0.1, _brass, Vector3(0, 0.05, 0))
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			PropLib.place(holder, &"item_stand", Vector3.ZERO, 0.0, size)
 		&"reel":
 			# リールの筒と、対象の絵柄
-			var paper := StandardMaterial3D.new()
-			paper.albedo_texture = load("res://assets/art/textures/reel_paper.png")
-			_cyl(holder, size * 0.4, size * 0.4, size * 0.8, paper, Vector3(0, size * 0.45, 0), 20, Vector3(0, 0, 90))
-			for sx: float in [-1.0, 1.0]:
-				_cyl(holder, size * 0.45, size * 0.45, 0.08, _brass, Vector3(size * 0.42 * sx, size * 0.45, 0), 20, Vector3(0, 0, 90))
+			PropLib.place(holder, &"item_reel", Vector3.ZERO, 0.0, size)
 			var sym := str(it.get("arg", ""))
 			var tex_path := "res://assets/art/symbols/%s.png" % sym
 			if not ResourceLoader.exists(tex_path):
@@ -497,15 +374,13 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 			var sp := Sprite3D.new()
 			sp.texture = load(tex_path)
 			sp.pixel_size = size * 0.5 / float(sp.texture.get_height())
-			sp.position = Vector3(0, size * 0.45, size * 0.42)
+			sp.position = Vector3(0, size * 0.46, size * 0.40)
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			sp.shaded = false
 			holder.add_child(sp)
 		_:
 			# 霊薬
-			_ball(holder, size * 0.34, _glow(Color(0.35, 0.90, 0.40), 0.9), Vector3(0, size * 0.36, 0))
-			_cyl(holder, size * 0.1, size * 0.14, size * 0.3, _flat(Color(0.80, 0.95, 0.85), 0.2), Vector3(0, size * 0.75, 0))
-			_cyl(holder, size * 0.12, size * 0.1, size * 0.12, _flat(Color(0.55, 0.38, 0.20)), Vector3(0, size * 0.95, 0))
-			_cyl(holder, size * 0.3, size * 0.34, 0.08, _brass, Vector3(0, 0.04, 0))
+			PropLib.place(holder, &"item_potion", Vector3.ZERO, 0.0, size)
 	# レアリティの光の粒
 	if rarity != &"common":
 		var ps := CPUParticles3D.new()
@@ -517,11 +392,8 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 		ps.gravity = Vector3(0, 0.5, 0)
 		ps.initial_velocity_max = 0.15
 		var q := QuadMesh.new()
-		q.size = Vector2(0.07, 0.07)
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = RARITY_COLORS.get(rarity, Color.WHITE)
-		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		q.size = Vector2(0.10, 0.10)
+		var pm := PropLib.dot_material(RARITY_COLORS.get(rarity, Color.WHITE))
 		q.material = pm
 		ps.mesh = q
 		root.add_child(ps)
@@ -733,7 +605,7 @@ func _process(delta: float) -> void:
 	_canopy.rotation.x = 0.03 * sin(_time * 1.3)
 	_canopy.rotation.z = 0.02 * sin(_time * 0.9 + 1.0)
 	_gear.rotation.z += delta * 0.25
-	_lantern.light_energy = 1.6 + 0.3 * sin(_time * 11.0) + 0.2 * sin(_time * 17.3)
+	_lantern.light_energy = 2.8 + 0.3 * sin(_time * 11.0) + 0.2 * sin(_time * 17.3)
 	# 商品: 選択・ホバーで少し浮く。値札は棚の下へ
 	for s: Dictionary in _slots:
 		var i := int(s.index)

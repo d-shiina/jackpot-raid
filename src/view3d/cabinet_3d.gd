@@ -56,6 +56,8 @@ var _drum_koma := 0
 const TEAL := Color(0.35, 1.0, 0.82)
 ## 輪郭線（裏面押し出し）。人間の指示で一旦無効（2026-12-21）。
 const OUTLINE_ENABLED := false
+## GLB の光る部品の発光の上限
+const MAX_GLOW := 0.75
 const TEX_DIR := "res://assets/art/textures/"
 const BUTTON_LETTERS: Array[String] = ["J", "K", "L"]
 const GOLD := Color(1.0, 0.72, 0.25)
@@ -111,6 +113,7 @@ var _lever_knob: Node3D
 var _lever_travel := 0.0
 var _lever_tween: Tween
 var _knob_mat: ShaderMaterial
+var _knob_gem: ShaderMaterial           # 作り直した玉の宝石の材質（石の祠・雷神）
 var _light_boost := 0.0
 var _gem_flash := 0.0
 var _movie := OS.has_feature("movie")
@@ -302,7 +305,9 @@ func _process(delta: float) -> void:
 	var ready: bool = machine.can_lever(_logic_time) and (not lever_gate.is_valid() or lever_gate.call())
 	var knob_energy := (0.55 + 0.25 * sin(_time * 4.0)) if ready else 0.12
 	knob_energy *= 1.0 - 0.75 * controls_dim
-	if _knob_mat != null:
+	if _knob_gem != null:
+		_knob_gem.set_shader_parameter("glow", knob_energy * 0.45)
+	elif _knob_mat != null:
 		_knob_mat.set_shader_parameter("emission_energy", knob_energy)
 	else:
 		_knob_std.emission_energy_multiplier = knob_energy
@@ -333,7 +338,7 @@ func _update_button(i: int, delta: float) -> void:
 	var energy := 0.22
 	match _button_mode[i]:
 		1:
-			energy = 0.85 + 0.25 * sin(_time * 5.0)
+			energy = 0.50 + 0.18 * sin(_time * 5.0)
 		2:
 			col = GOLD
 			energy = 0.35
@@ -348,7 +353,7 @@ func _update_button(i: int, delta: float) -> void:
 		return
 	mat.set_shader_parameter("emission", col)
 	mat.set_shader_parameter("emission_energy", energy)
-	mat.set_shader_parameter("albedo", Color(0.42, 0.66, 0.60).lerp(Color(0.62, 0.92, 0.84), clampf(energy, 0.0, 1.0)))
+	mat.set_shader_parameter("albedo", Color(0.26, 0.50, 0.47).lerp(Color(0.40, 0.72, 0.66), clampf(energy, 0.0, 1.0)))
 
 
 func _play_lever(accepted: bool) -> void:
@@ -430,6 +435,7 @@ func apply_equipment(loadout: Loadout) -> void:
 	_button_mats.clear()
 	_button_std.clear()
 	_knob_std = null
+	_knob_gem = null
 	_build_model()
 	model_changed.emit()
 
@@ -469,6 +475,7 @@ func _build_model() -> void:
 			var src := mi.mesh.surface_get_material(s)
 			var key := src.resource_name if src else ""
 			if not _materials.has(key):
+				_soften_glow(src as StandardMaterial3D)
 				continue
 			var mat: ShaderMaterial = _materials[key]
 			var mesh_name := String(mi.name)
@@ -507,12 +514,31 @@ func _build_model() -> void:
 		(parts["Moss"] as Node3D).visible = false   # 不自然な苔は撤去（人間の指示）
 	_lever_arm = parts["Lever_Arm"]
 	_lever_knob = parts["Lever_Knob"]
-	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
-	if _knob_mat == null:
+	if style == &"shrine":
+		_refine_knob(_lever_knob as MeshInstance3D, &"lever" in _thunder_slots)
+	_knob_mat = (_lever_knob as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial if _knob_gem == null else null
+	if _knob_mat == null and _knob_gem == null:
 		_knob_std = _glow_copy(_lever_knob as MeshInstance3D)
 	_lever_rest = float(LAYOUTS[style].get("lever_rest", LEVER_REST))
 	_lever_pulled = float(LAYOUTS[style].get("lever_pulled", LEVER_PULLED))
 	_lever_arm.rotation.x = _lever_rest
+
+
+## レバーの玉を、面の細かい宝石と受けの金具に差し替える（元の玉は面が粗く、受けの切り口もぎざぎざだった）。
+func _refine_knob(knob: MeshInstance3D, cut: bool) -> void:
+	knob.mesh = PropLib.mesh_of(&"knob_cut" if cut else &"knob_round")
+	knob.material_override = null
+	for i in knob.mesh.get_surface_count():
+		knob.set_surface_override_material(i, null)
+	_knob_gem = PropLib.own_material(knob, "crystal_teal")
+	_knob_gem.set_shader_parameter("tint", Vector3(0.74, 0.74, 0.78))
+	_knob_gem.set_shader_parameter("inner", 0.12)
+
+
+## 1 を大きく超える発光は、輪郭のギザギザが消えず白く飛ぶ。光る部品の強さを抑える。
+func _soften_glow(mat: StandardMaterial3D) -> void:
+	if mat != null and mat.emission_enabled:
+		mat.emission_energy_multiplier = minf(mat.emission_energy_multiplier, MAX_GLOW)
 
 
 ## GLB のマテリアルを複製して発光できるようにし、その部品だけに割り当てる。
