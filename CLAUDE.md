@@ -96,6 +96,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出�
 python3 tools/art/build_prop_textures.py && python3 tools/blender/build_props.py   # 小物の質感と部品を作り直す（要 bpy numpy pillow scipy、数秒）。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/prop_look.tscn -- <出力先> [部品名,…]     # 小物の一覧の静止画
 $GODOT --path . --resolution 1920x1080 res://tests/scene_look.tscn -- <出力先> [camp,vault,altar,gate,bench,forge]   # 情景だけの静止画
+$GODOT --path . --resolution 1920x1080 res://tests/battle_perf.tscn -- 240   # 戦闘画面の 1 コマの描画時間を画質の設定ごとに測る（実機で使う）
 $GODOT --path . --resolution 1920x1080 res://tests/cabinet_look.tscn -- <出力先> [shrine|thunder|both] [raw]   # 筐体のレバーとボタンの拡大（raw は輪郭をなめらかにしない比較用）
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
 python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
