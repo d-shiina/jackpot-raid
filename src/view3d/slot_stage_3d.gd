@@ -113,6 +113,7 @@ func _ready() -> void:
 	add_child(fx_layer)
 
 	camera = CameraRig3D.new()
+	camera.cull_mask &= ~BattleLcd3D.INSIDE_LAYER
 	add_child(camera)
 	camera.setup(camera_position, camera_target, camera_fov)
 	camera.make_current()
@@ -142,6 +143,7 @@ func _build_cabinet_front() -> void:
 	lcd.blend_changed.connect(_on_dive)
 	lcd.setup(field, BATTLE_CONFIG)
 	lcd.add_window(cabinet)
+	lcd.show_inside(cabinet.engine.halo())
 	_front_ui = CanvasLayer.new()
 	_front_ui.name = "FrontUi"
 	_front_ui.layer = 3

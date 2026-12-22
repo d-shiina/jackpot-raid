@@ -36,6 +36,8 @@ var _word_fit: PackedFloat32Array = [1.0, 1.0]
 var _light: OmniLight3D
 var _sky: MeshInstance3D
 var _sky_mat: ShaderMaterial
+## 上位 RUSH の間に出し続ける空の濃さ。後ろの戦闘が見えるように薄く重ねる。
+const HELD_SKY := 0.5
 var _held_sky := 0                              # 演出の外で出し続けている空（上位 RUSH の間）
 var _sky_time := 0.0
 var _layer: CanvasLayer
@@ -75,7 +77,7 @@ func _process(delta: float) -> void:
 	if _busy:
 		return
 	_held_sky = world.domain
-	var level := world.domain_level() if _held_sky > 0 else 0.0
+	var level := world.domain_level() * HELD_SKY if _held_sky > 0 else 0.0
 	_sky.visible = level > 0.004
 	if _sky.visible:
 		_sky_time += delta * maxf(world.time_scale, 0.0)
@@ -328,11 +330,12 @@ func _words_at(t: float, after: float) -> void:
 
 func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 	var mode := _held_sky
-	var amount := world.domain_level() if _held_sky > 0 else 0.0
+	var amount := world.domain_level() * HELD_SKY if _held_sky > 0 else 0.0
 	var opened := 1.0
 	if r >= 0.0 and int(_look.sky) > 0:
 		mode = int(_look.sky)
-		amount = 1.0
+		# 祝福の間は空だけになり、終わりに近づくと後ろの戦場が透けて戻る
+		amount = lerpf(1.0, HELD_SKY, after)
 		# 門は祝福の間に押し開かれ、神は着地のたびに翼を広げていく
 		opened = smoothstep(0.0, 1.0, clampf((r - 0.10) / maxf(_score.after_at - _score.release - 0.5, 0.2), 0.0, 1.0))
 	_sky.visible = amount > 0.004 and mode > 0
@@ -569,6 +572,7 @@ func _build_sky() -> void:
 	_sky.material_override = _sky_mat
 	_sky.visible = false
 	add_child(_sky)
+	stage.lcd.show_inside(_sky)
 
 
 func _build_screen() -> void:

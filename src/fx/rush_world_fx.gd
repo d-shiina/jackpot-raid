@@ -569,6 +569,7 @@ func _build_sky() -> void:
 	_sky_quad.material_override = _sky_mat
 	_sky_quad.visible = false
 	add_child(_sky_quad)
+	stage.lcd.show_inside(_sky_quad)
 
 
 func _build_wings() -> void:
@@ -599,6 +600,7 @@ func _build_wings() -> void:
 		pivot.visible = false
 		_wing_pivots.append(pivot)
 		_wing_mats.append(m)
+		stage.lcd.show_inside(pivot)
 
 
 func _ring(size: float, params: Dictionary) -> MeshInstance3D:

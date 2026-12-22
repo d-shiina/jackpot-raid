@@ -174,6 +174,11 @@ func reel_assembly() -> MeshInstance3D:
 	return _reels
 
 
+## 真覚醒でリールの後ろに広がる光輪。
+func halo() -> MeshInstance3D:
+	return _halo
+
+
 func skin_of(slot: StringName) -> Dictionary:
 	return SKINS.series[looks[slot].series]
 

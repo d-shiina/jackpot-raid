@@ -75,9 +75,13 @@ func _ready() -> void:
 				main.rush_world.reset()
 				main.rush_fx.reset()
 			"cel":
-				main.celebration.play(CelebrationScore.TIERS[3])
+				var tier: StringName = CelebrationScore.TIERS[int(args[2]) if args.size() > 2 else 3]
+				main.celebration.play(tier)
+				main.celebration.set_paused(true)
+				var s: CelebrationScore = main.celebration.score
 				for i in 6:
-					await frames(14)
+					main.celebration.seek([s.release * 0.5, s.release * 0.95, s.release + 0.12, s.release + 0.7, lerpf(s.release, s.end, 0.5), lerpf(s.release, s.end, 0.9)][i])
+					await frames(3)
 					await shot("cel_%d" % i)
 			_:
 				var looks := {}

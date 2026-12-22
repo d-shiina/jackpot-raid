@@ -1,14 +1,14 @@
 extends Node
-## 戦闘画面の描画の重さを、画質の設定ごとに測る（1 フレームの平均ミリ秒）。目押しは 60fps を割ると不利になるため。
+## 戦闘画面の描画の重さを、画質の設定ごとに測る（1 フレームのミリ秒の中央値と、遅いほうから 5% の値）。目押しは 60fps を割ると不利になるため。
 ## 使い方: godot --path . --resolution 1920x1080 res://tests/battle_perf.tscn -- [1 設定あたりのフレーム数]
+## 1 設定は最長 20 秒で打ち切り、ウィンドウが隠れたときの外れ値は中央値で除く。
 ## 実機では垂直同期を切って測る。クラウドのソフトウェア描画では、設定どうしの比だけを見る。
 
 const CASES: Array[Array] = [
-	["いまの設定", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_SMAA, 3],
-	["SMAA なし", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_DISABLED, 3],
-	["MSAA なし", Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_SMAA, 3],
-	["影だけ標準", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_SMAA, 2],
-	["MSAA だけ・影は標準", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_DISABLED, 2],
+	["いまの設定", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_SMAA, 2],
+	["SMAA なし", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_DISABLED, 2],
+	["MSAA なし", Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_SMAA, 2],
+	["影のぼかしを高く", Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_SMAA, 3],
 	["以前の設定", Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED, 2],
 ]
 
@@ -26,7 +26,8 @@ func _ready() -> void:
 	var vp := get_viewport()
 	for i in 10:
 		await get_tree().process_frame
-	print("perf 画素数 ", vp.get_texture().get_size(), " / ", RenderingServer.get_video_adapter_name())
+	print("perf 画素数 ", get_window().size, " / ", RenderingServer.get_video_adapter_name())
+	print("perf 3D を縮める比率 %.2f" % vp.scaling_3d_scale)
 	for c in CASES:
 		vp.msaa_3d = c[1]
 		vp.screen_space_aa = c[2]
@@ -34,9 +35,15 @@ func _ready() -> void:
 		RenderingServer.positional_soft_shadow_filter_set_quality(c[3])
 		for i in 4:
 			await get_tree().process_frame
-		var t := Time.get_ticks_usec()
-		for i in frames:
+		var times: Array[float] = []
+		var began := Time.get_ticks_usec()
+		var last := began
+		while times.size() < frames and last - began < 20_000_000:
 			await get_tree().process_frame
-		var ms := (Time.get_ticks_usec() - t) / 1000.0 / frames
-		print("perf %s: %.2f ms (%.0f fps)" % [c[0], ms, 1000.0 / ms])
+			var now := Time.get_ticks_usec()
+			times.append((now - last) / 1000.0)
+			last = now
+		times.sort()
+		var mid := times[times.size() / 2]
+		print("perf %s: 中央 %.2f ms (%.0f fps)、遅い 5%% は %.2f ms、%d コマ" % [c[0], mid, 1000.0 / mid, times[mini(times.size() * 95 / 100, times.size() - 1)], times.size()])
 	get_tree().quit()

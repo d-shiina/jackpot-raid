@@ -33,14 +33,14 @@ extends Resource
 ## 光の集まる点（ワールド）。リールの中心の手前。
 @export var focus: Vector3 = Vector3(0.0, 1.62, 1.05)
 ## 古代文字の並び（筐体の前面の左右の柱と、梁の上）。x の半幅、柱の下端と上端、梁の高さ、手前への距離。
-@export var glyph_side_x: float = 1.28
-@export var glyph_low: float = 0.78
-@export var glyph_high: float = 1.98
-@export var glyph_top: float = 2.32
+@export var glyph_side_x: float = 1.08
+@export var glyph_low: float = 1.10
+@export var glyph_high: float = 1.84
+@export var glyph_top: float = 1.99
 @export var glyph_z: float = 1.16
 @export var glyph_size: float = 0.21
 ## 題字の 1 行目・2 行目の高さと、手前への距離。
-@export var word_y: PackedFloat32Array = PackedFloat32Array([2.42, 1.90])
+@export var word_y: PackedFloat32Array = PackedFloat32Array([2.60, 2.19])
 @export var word_z: float = 1.55
 ## 粒の数（品質 高のとき。中は 65%、低は 30%）
 @export var gather_count: int = 320

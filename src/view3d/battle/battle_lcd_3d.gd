@@ -7,6 +7,8 @@ extends Node3D
 
 const SHADER := preload("res://shaders/battle_lcd.gdshader")
 const WINDOW_SHADER := preload("res://shaders/battle_lcd_window.gdshader")
+## 液晶の映像の中にだけ映る物（空・羽・光輪）の層。筐体のカメラには直接は写らない（show_inside）。
+const INSIDE_LAYER := 1 << 18
 ## 画質の設定ごとの、映像の高さの上限（画素）。
 const HEIGHTS := [720, 900, 1080]
 
@@ -23,6 +25,9 @@ var _mat: ShaderMaterial
 ## 同じ映像を出す材質すべて（背景と、リールの窓のまわり）。
 var _mats: Array[ShaderMaterial] = []
 var _clock := 0.0
+var _inside: Array[Node3D] = []
+var _inside_view: SubViewport
+var _inside_cam: Camera3D
 var _live := false
 var _frames := 0
 var _pulse := 0.0
@@ -43,6 +48,17 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_cam.environment = field.environment
 	_view.add_child(_cam)
 	_cam.make_current()
+	_inside_view = SubViewport.new()
+	_inside_view.name = "InsideView"
+	_inside_view.transparent_bg = true
+	_inside_view.positional_shadow_atlas_size = 0
+	_inside_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_inside_view)
+	_inside_cam = Camera3D.new()
+	_inside_cam.environment = Environment.new()
+	_inside_cam.cull_mask = INSIDE_LAYER
+	_inside_view.add_child(_inside_cam)
+	_inside_cam.make_current()
 	_mat = _material(SHADER)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -63,6 +79,7 @@ func _material(shader: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("screen", _view.get_texture())
+	m.set_shader_parameter("inside", _inside_view.get_texture())
 	m.set_shader_parameter("scanline", _config.lcd_scanline)
 	m.set_shader_parameter("grid", _config.lcd_grid)
 	m.set_shader_parameter("fringe", _config.lcd_fringe)
@@ -92,6 +109,31 @@ func add_window(cabinet: Cabinet3D) -> void:
 	_set_blend(_blend)
 
 
+## その物（と子）を、液晶の映像の中に映す。リールの後ろに広がる空や羽が、窓のふちで途切れず、走査線も一緒に掛かる。
+func show_inside(node: Node3D) -> void:
+	_inside.append(node)
+	var all: Array[Node] = node.find_children("*", "VisualInstance3D", true, false)
+	all.append(node)
+	for n in all:
+		if n is VisualInstance3D:
+			(n as VisualInstance3D).layers = INSIDE_LAYER
+
+
+## 映す物があるときだけ、筐体のカメラと同じ位置から撮って重ねる。
+func _update_inside() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var on := cam != null and _inside.any(func(n: Node3D) -> bool: return is_instance_valid(n) and n.is_visible_in_tree())
+	_put("inside_amount", 1.0 if on else 0.0)
+	_inside_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		_inside_cam.global_transform = cam.global_transform
+		_inside_cam.fov = cam.fov
+		_inside_cam.near = cam.near
+		_inside_cam.far = cam.far
+		_inside_cam.h_offset = cam.h_offset
+		_inside_cam.v_offset = cam.v_offset
+
+
 func _put(key: String, value: Variant) -> void:
 	for m in _mats:
 		m.set_shader_parameter(key, value)
@@ -102,6 +144,7 @@ func _fit() -> void:
 	var win := Vector2(get_viewport().get_visible_rect().size)
 	var h := mini(HEIGHTS[clampi(FxSettings.vfx_quality, 0, 2)], maxi(int(win.y), 360))
 	_view.size = Vector2i(roundi(h * win.x / maxf(win.y, 1.0)), h)
+	_inside_view.size = _view.size
 
 
 ## 光が飛んでいく先（画面の中の敵のあたり、ワールド座標）。
@@ -125,6 +168,8 @@ func set_live(on: bool) -> void:
 ## 戦闘中（全画面）は映す必要がないので止める。
 func set_running(on: bool) -> void:
 	set_process(on)
+	if not on:
+		_inside_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 
 
@@ -158,6 +203,7 @@ func pulse(amount: float) -> void:
 
 func _process(delta: float) -> void:
 	_pulse = move_toward(_pulse, 0.0, delta * 2.2)
+	_update_inside()
 	_clock = fmod(_clock + delta, 600.0)
 	_put("clock", _clock)
 	_put("pulse", FxSettings.flash_amount(_pulse))
