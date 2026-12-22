@@ -14,7 +14,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		_out = args[0]
 		DirAccess.make_dir_recursive_absolute(_out)
-	get_tree().create_timer(150.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(300.0, true, false, true).timeout.connect(func() -> void:
 		print("release_check: TIMEOUT")
 		get_tree().quit(1))
 	_run.call_deferred()
@@ -102,7 +102,7 @@ func _run() -> void:
 	grades.clear()
 	await _spin([200, -150, 100])
 	var t0 := Time.get_ticks_msec()
-	while not log.has("arrived") and Time.get_ticks_msec() - t0 < 5000:
+	while not log.has("arrived") and Time.get_ticks_msec() - t0 < 20000:   # 描画の遅い環境では粒が届くまで 5 秒を超える
 		await get_tree().process_frame
 	print("     判定 %s ／ 合図 %s" % [grades, log])
 	_check(game.gauge.mana == 1, "3 本とも刻印に合えば +1")

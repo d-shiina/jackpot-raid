@@ -29,7 +29,7 @@ extends Resource
 ## 判定は評価だけで、絵柄が揃うかどうか（滑り制御・役判定）とは分けたまま。
 @export var aim_window_mk: PackedInt32Array = PackedInt32Array([500, 1000, 1500])
 ## 狙いが決まっていない回転の幅。いちばん近いコマの中心との距離で決める。どのコマでもよいので距離は最大 500mk しかなく、
-## 上の幅を使うと全部 PERFECT になる。適当に押したときの割合と通常役の倍率が、修正前と同じくらいになる値（docs/DECISIONS.md D-045）。
+## 上の幅を使うと全部 PERFECT になる。適当に押したときの割合と通常役の倍率が、修正前と同じくらいになる値（docs/DECISIONS.md D-046）。
 @export var aim_window_free_mk: PackedInt32Array = PackedInt32Array([135, 270, 400])
 @export var aim_grade_names: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "MISS"])
 ## 通常役の効果（%）。[PERFECT, GREAT, GOOD, MISS]。
