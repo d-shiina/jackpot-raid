@@ -4,20 +4,21 @@ extends Resource
 ## 長さの単位はコマの高さに対する比。
 
 @export_group("指定した絵柄")
-## 輪郭の色と明るさ。1.0 を大きく超えると画面のグロー（しきい値 1.25）に掛かるので上げすぎない。
+## 枠と輪郭の色と明るさ。1.0 を大きく超えると画面のグロー（しきい値 1.25）に掛かるので上げすぎない。
 @export var outline_color: Color = Color(1.0, 0.76, 0.22)
 @export_range(0.0, 1.5, 0.01) var glow_strength: float = 1.0
-## 輪郭の太さ。
-@export_range(0.0, 0.12, 0.001) var outline_width: float = 0.030
-## 輪郭の外側の締め色（明るい石板の上でも金の輪郭が沈まないようにする）と、その太さ。
+## コマを囲む発光枠の太さと、コマの端から枠までの隙間。
+@export_range(0.0, 0.12, 0.001) var frame_width: float = 0.040
+@export_range(0.0, 0.10, 0.001) var frame_gap: float = 0.016
+## 枠の内側へ広がる光の強さ（外側へは出さない）。
+@export_range(0.0, 1.0, 0.01) var frame_glow: float = 0.40
+## コマの背景を薄い金色に染める量。
+@export_range(0.0, 1.0, 0.01) var background_tint: float = 0.27
+## 絵柄の輪郭の太さ。
+@export_range(0.0, 0.12, 0.001) var outline_width: float = 0.016
+## 輪郭と枠のきわの締め色（明るい石板の上でも金色が沈まないようにする）と、その太さ。
 @export var ink_color: Color = Color(0.30, 0.17, 0.04)
 @export_range(0.0, 0.05, 0.001) var ink_width: float = 0.010
-## 輪郭の外を囲む、途切れた細い線（魔力の縁取り）。輪郭からの距離・太さ・濃さ。
-@export_range(0.0, 0.15, 0.001) var rim_gap: float = 0.036
-@export_range(0.0, 0.03, 0.001) var rim_width: float = 0.006
-@export_range(0.0, 1.0, 0.01) var rim_strength: float = 0.75
-## 輪郭の周りの石板を金色に染める量。
-@export_range(0.0, 1.0, 0.01) var halo_strength: float = 0.45
 ## 絵柄そのものの明るさ（1 = 通常）。
 @export_range(1.0, 1.6, 0.01) var symbol_brightness: float = 1.12
 ## 四隅の飾り（色に頼らない目印）の濃さ。0 で無し。
@@ -34,7 +35,7 @@ extends Resource
 ## 指定・解除のときに強調が現れる時間（秒）。
 @export_range(0.0, 1.0, 0.01) var fade_time: float = 0.16
 ## 回転中、指定した絵柄に掛けるモーションブラーの割合（1 = ほかの絵柄と同じ）。光が帯状に伸びるのを防ぐ。
-@export_range(0.0, 1.0, 0.01) var spin_blur: float = 0.35
+@export_range(0.0, 1.0, 0.01) var spin_blur: float = 0.20
 
 @export_group("絵柄の一覧（UI）")
 @export_range(1.0, 1.4, 0.01) var icon_selected_scale: float = 1.15
