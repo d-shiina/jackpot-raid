@@ -494,7 +494,7 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
 | 項目 | 状態 | 方法 |
 | --- | --- | --- |
 | 段階・時刻・無音・途切れ・短縮・フラッシュ軽減・観戦・乱数を使わない・結果の待たせ方・祝福演出への引き継ぎ | ✅ 確認済み | `tests/sigil_check.tscn` |
-| ロジックへの影響なし | ✅ 確認済み | `test_logic`・`test_rush`・`test_lottery`・`test_reelbuild`・`test_fate`・`test_run` すべて成功 |
+| ロジックへの影響なし | ✅ 確認済み | `test_logic`・`test_rush`・`test_lottery`・`test_reelbuild`・`test_fate`・`test_run`・`test_marking` すべて成功。`input_check`・`play_check`（1920×1080）・`rush_check`・`celebration_check`・`sound_check` も失敗 0 |
 | 各段階の見た目（Forward+、ソフトウェア描画） | ✅ 確認済み | `tests/sigil_look.tscn` の静止画と、書き出した動画のコマを目視 |
 | 映像と音の同期 | ✅ 確認済み（書き出した動画の波形） | `tests/sigil_movie.tscn` |
 | **音の良し悪し・動きの気持ちよさ・実機 GPU の速さ** | ❌ 未確認 | 音声出力と GPU がない環境 |
