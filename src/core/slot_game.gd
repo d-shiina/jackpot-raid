@@ -26,7 +26,8 @@ signal lottery_drawn(jackpot_flag: bool)
 signal bonus_drawn(flag: StringName, new_flag: bool)
 ## 1 リールの目押し判定（全リールで毎回行う）。slip: 滑りコマ数。grade: 判定名。
 signal reel_graded(reel: int, slip: int, grade: String)
-## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip }
+## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip, press_pos_mk, cruise_speed, manual,
+##   mana_perfect（魔力ゲージの条件としての PERFECT。既定では grade == 0 と同じ） }
 signal reel_aimed(info: Dictionary)
 ## 告知・予告の合図。timing になった瞬間に届く。
 ## { timing, cue, kind }。kind: &"confirm" = 確定（成立時だけ）/ &"omen" = 予告（tier: oddity・weak・strong・hot、期待度つき）
@@ -59,6 +60,13 @@ signal rush_event(event: Dictionary)
 signal rush_changed(snapshot: Dictionary)
 ## リール構成が変わった（改造の確定・ラン開始）。表示側はリールを作り直す。build: ReelBuild
 signal reel_build_changed(build: ReelBuild)
+## 魔力ゲージ・運命解放の状態が変わった（FateGauge.snapshot()）。
+signal mana_changed(snapshot: Dictionary)
+## ALL PERFECT で魔力を得た。turn_resolved より先に届く。{ gained, streak, became_full }
+signal mana_gained(info: Dictionary)
+## 運命解放を発動した / 効果が終わった。
+signal release_started(snapshot: Dictionary)
+signal release_ended
 
 var machine: SlotMachine
 var rules: GameRules
@@ -73,6 +81,11 @@ var rush_mods: RushModifiers
 var rush: RushController
 ## RUSH フェーズ（1 フェーズの消化上限と繰り越し）。ソロはプレイヤー 0 の 1 人。
 var rush_phase: RushPhase
+## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。このプレイヤー 1 人ぶん。
+var gauge: FateGauge
+## プレイヤーが狙うと決めた絵柄（マーキング。&"" なら未指定）。レバーオンの前に表示側が入れる。
+## 魔力ゲージの条件が &"target" のときだけ使う。抽選・滑り・目押しの判定・役の効果には使わない。
+var aim_target: StringName = &""
 ## ボーナスの内部抽選。
 var lottery: BonusLottery
 ## 内部抽選の確率補正（筐体・レバー・魔導基板・レリック・セットボーナス・覚醒・特殊イベント）。BonusLottery の形式。
@@ -166,6 +179,12 @@ var _reversal_left: int = 0
 ## この回転が RUSH の回転（通常の残りスピンを使っていない）か。
 var _rush_spin: bool = false
 var _guard_this_spin: bool = false
+## この回転が運命解放中か（レバーオンで決まる）。
+var _released_spin: bool = false
+## この回転の aim_target（レバーオンで固定する）。
+var _spin_target: StringName = &""
+## この回転で、プレイヤー自身の操作が PERFECT だったリールの数。
+var _own_perfects: int = 0
 
 
 func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
@@ -179,6 +198,7 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	announcer = AnnouncePlanner.new(p_announce if p_announce != null else AnnounceConfig.new())
 	omen = OmenPlanner.new(p_omen if p_omen != null else load("res://data/omen_config.tres"))
 	time_rules = p_time if p_time != null else load("res://data/time_rules.tres")
+	gauge = FateGauge.new(load("res://data/fate_release.tres"))
 	catalog = ReelCatalog.load_default()
 	build_rules = load("res://data/reel_build_rules.tres")
 	base_config = machine.config
@@ -245,8 +265,11 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	guard_spin = false
 	_reversal_left = time_mods.reversal_charges
 	free_spins = 0
+	gauge.reset()
+	_released_spin = false
 	_prepare_next_spin()
 	battle_started.emit()
+	mana_changed.emit(gauge.snapshot())
 	rush_changed.emit(rush.hud_snapshot())
 	_begin_turn()
 
@@ -268,6 +291,32 @@ func _has_spin() -> bool:
 	if rush.is_active():
 		return rush_spin_available()
 	return spins_left > 0 or free_spins > 0
+
+
+## 運命解放を発動できるか。自分のターンのレバーオン前（PLAYER_READY）で、魔力が最大のときだけ。RUSH 中も使える。
+func can_release_fate() -> bool:
+	return can_play() and gauge.can_release()
+
+
+## 運命解放を発動する（プレイヤーの操作。自動では発動しない）。次の回転から効く。
+func release_fate() -> bool:
+	if not can_release_fate() or not gauge.release():
+		return false
+	_apply_release_speed()
+	mana_changed.emit(gauge.snapshot())
+	release_started.emit(gauge.snapshot())
+	return true
+
+
+## 次の回転のリール速度へ運命解放の減速を重ねる。ASSIST_SLOW とは掛け合わせず、遅いほうだけを使う。
+func _apply_release_speed() -> void:
+	if not gauge.is_active():
+		return
+	var cap := gauge.rules.speed_percent()
+	var speeds := machine.next_speed_percent
+	for i in speeds.size():
+		speeds[i] = mini(speeds[i], cap)
+	machine.next_speed_percent = speeds
 
 
 ## 表示側: スピンの結果（当たりの演出・攻撃・RUSH の演出）を見せ終わった。
@@ -323,7 +372,18 @@ func _set_phase(p: Phase) -> void:
 	if phase == p:
 		return
 	phase = p
+	if p == Phase.VICTORY or p == Phase.DEFEAT:
+		_end_gauge()
 	phase_changed.emit(p)
+
+
+## 戦闘の終わり: 魔力も運命解放も残さない。
+func _end_gauge() -> void:
+	var was_active := gauge.is_active()
+	gauge.reset()
+	mana_changed.emit(gauge.snapshot())
+	if was_active:
+		release_ended.emit()
 
 
 func _begin_turn() -> void:
@@ -506,6 +566,9 @@ func _on_lever(_t: int, _lock: int) -> void:
 			spins_left = maxi(spins_left - 1, 0)
 	_guard_this_spin = guard_spin and not _rush_spin
 	guard_spin = false
+	_released_spin = gauge.is_active()
+	_own_perfects = 0
+	_spin_target = aim_target
 	_set_phase(Phase.SPINNING)
 	_stopped.clear()
 	_aims.clear()
@@ -565,12 +628,15 @@ func _on_lever(_t: int, _lock: int) -> void:
 	# ASSIST_SLOW（前の回転の終わりに決めて、このレバーオンで反映済み）
 	var slowed_reels := PackedInt32Array()
 	for i in SlotMachine.REEL_COUNT:
-		if machine.reel_speed_percent(i) < time_mods.base_speed_percent:
+		# 運命解放だけの減速は ASSIST_SLOW として数えない（減速中の成功で発動する装備を誘発しない）
+		if (not _released_spin or not _assist_next.is_empty()) and machine.reel_speed_percent(i) < time_mods.base_speed_percent:
 			_slowed[i] = machine.reel_speed_percent(i)
 			slowed_reels.append(i)
 	if not slowed_reels.is_empty() and not _assist_next.is_empty():
 		var info := _assist_next.duplicate()
 		info["reels"] = slowed_reels
+		if _released_spin:
+			info["percent"] = machine.reel_speed_percent(slowed_reels[0])
 		assist_slow.emit(info)
 	_assist_next = {}
 	_fire_announce(&"lever")
@@ -592,10 +658,25 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 	var grade := rules.aim_grade(d)
 	var aim := {"reel": reel, "order": info.get("order", _aims.size()), "distance_mk": d, "grade": grade,
 		"grade_name": rules.aim_grade_name(grade), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
-		"slowed": _slowed.has(reel), "press_pos_mk": int(info.press_pos_mk)}
+		"slowed": _slowed.has(reel), "press_pos_mk": int(info.press_pos_mk),
+		"manual": bool(info.get("manual", true)), "cruise_speed": machine.reels[reel].cruise_speed()}
+	aim["mana_perfect"] = aim.manual and _is_mana_perfect(reel, aim)
+	if aim.mana_perfect:
+		_own_perfects += 1
 	_aims[reel] = aim
 	reel_aimed.emit(aim)
 	reel_graded.emit(reel, info.slip, aim.grade_name)
+
+
+## 魔力ゲージの条件としての PERFECT か（FateReleaseRules.perfect_basis）。役の倍率やボーナスの判定には使わない。
+func _is_mana_perfect(reel: int, aim: Dictionary) -> bool:
+	match gauge.rules.perfect_basis:
+		&"press":
+			return rules.aim_grade(int(aim.distance_mk) - int(aim.slip) * ReelModel.MK) == 0
+		&"target":
+			return _spin_target != &"" and rules.aim_grade(absi(AimFeedback.nearest_error_mk(
+				machine.config.strips[reel], _spin_target, int(aim.press_pos_mk)))) == 0
+	return int(aim.grade) == 0
 
 
 func _on_reel_stopped(reel: int, _index: int) -> void:
@@ -637,7 +718,10 @@ func _on_second_stop(reel: int) -> void:
 					pct = p2
 					level = rs.level
 					source = rs.source
-	if pct < 100 and machine.set_reel_speed_percent(remaining, t, pct * time_mods.base_speed_percent / 100):
+	var slow_to := pct * time_mods.base_speed_percent / 100
+	# 運命解放中は、いまより遅くなるときだけ変える（重ねがけせず、強い減速だけを使う）
+	if pct < 100 and (not _released_spin or slow_to < machine.reel_speed_percent(remaining)) \
+			and machine.set_reel_speed_percent(remaining, t, slow_to):
 		_slowed[remaining] = machine.reel_speed_percent(remaining)
 		assist_slow.emit({"reels": PackedInt32Array([remaining]), "percent": _slowed[remaining], "level": level,
 			"trigger": &"reach", "source": source})
@@ -746,6 +830,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"spins_left": spins_left,
 		"rush_spin": _rush_spin,
 		"guard_spin": _guard_this_spin,
+		"released": _released_spin,
+		"all_perfect": _own_perfects == SlotMachine.REEL_COUNT,
 	}
 	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
 	var cell_info := _cell_effects(wins, indices)
@@ -771,6 +857,9 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		if _guard_this_spin:
 			result.player_events.append(battle.add_block(rules.guard_spin_block + battle_mods.guard_block_add, &"guard_spin"))
 		# 1. 成立役の戦闘効果（RUSH 中はランクの攻撃倍率、SECOND WIND と通常時は 100%）
+		var gr := gauge.rules
+		battle.release_effect = {"attack": gr.attack_percent, "guard": gr.guard_percent, "heal": gr.heal_percent,
+			"add": gr.combine == &"add"} if _released_spin else {}
 		result.player_events.append_array(battle.resolve_player(wins, grade_percent, bonus_line, mults, bolt_count, attack, cell_info.line_mods))
 		result.player_events.append_array(battle.apply_triggers(_triggers(cell_info, wins, result.player_events)))
 		result.player_events.append_array(_slow_success_effects())
@@ -785,9 +874,16 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	_log_spin(result)
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
+	var mana := gauge.on_spin_end(result.all_perfect, _released_spin)
+	result["mana"] = mana
 	_prepare_next_spin()
 	if not reversal.is_empty():
 		fate_reversal.emit(reversal)
+	mana_changed.emit(gauge.snapshot())
+	if int(mana.gained) > 0 or mana.became_full:
+		mana_gained.emit(mana)
+	if mana.release_ended:
+		release_ended.emit()
 	_set_phase(Phase.PLAYER_ATTACK)
 	turn_resolved.emit(result)
 	if auto_advance:
@@ -963,6 +1059,7 @@ func _prepare_next_spin() -> void:
 			_assist_next = {"percent": pct, "level": level, "trigger": &"prompt", "source": &"assist"}
 	var total := pct * time_mods.base_speed_percent / 100
 	machine.next_speed_percent = PackedInt32Array([total, total, total])
+	_apply_release_speed()
 
 
 ## 運命逆転を試す。起きたら最後のリールの停止位置を変えて情報を返す。起きなければ {}。

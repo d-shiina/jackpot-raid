@@ -36,6 +36,8 @@ var spin_penalty: int = 0
 var gem_bonus_add: int = 0
 var skull_self_add: int = 0
 var role_power_bonus: Dictionary = {}
+## 運命解放中の通常役の効果。{} なら無し。{ attack, guard, heal（%）, add（真なら目押し倍率へ増加分を足す。偽なら掛ける） }
+var release_effect: Dictionary = {}
 
 var _intent_index: int = 0
 
@@ -135,7 +137,13 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		# 整数のまま: 基本値 × ライン倍率 × 同時成立ボーナス × 目押し% ÷ 100
 		# 目押しの効果は通常役だけ。ボーナス役の恩恵は RUSH 側（ストック・昇格）で与える。
 		var aim := 100 if rules.is_bonus(sym) else grade_percent
+		var rel := _release_percent(sym)
+		if rel != 100 and release_effect.get("add", false):
+			aim += rel - 100
+			rel = 100
 		var amount := base * mult * line_bonus * aim / 100
+		if rel != 100:
+			amount = amount * rel / 100
 		if role_power_bonus.has(sym):
 			amount = amount * (100 + int(role_power_bonus[sym])) / 100
 		# 特殊絵柄・強化・エンチャントによるラインの威力（mod %）と攻撃回数。蓄電は同じ役の次の成立に足す。
@@ -177,6 +185,20 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 	for sym in used_charge:
 		charge_percent.erase(sym)
 	return events
+
+
+## 運命解放による通常役の効果（%）。ボーナス役と宝石（倍率の段階）には掛けない。
+func _release_percent(sym: StringName) -> int:
+	if release_effect.is_empty() or rules.is_bonus(sym):
+		return 100
+	match sym:
+		&"shield":
+			return int(release_effect.get("guard", 100))
+		&"heart":
+			return int(release_effect.get("heal", 100))
+		&"gem":
+			return 100
+	return int(release_effect.get("attack", 100))
 
 
 ## 特殊絵柄の発動系の効果（コマごと 1 回）を解決する。triggers: [{ "cell": instance_id, "effect": {...}, "symbol": 役, "line_damage": そのコマを含むラインの与ダメージ }]
