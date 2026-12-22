@@ -11,7 +11,7 @@ extends Node
 ## ・Engine.time_scale の影響を受けない（スローモーション中も入力音は即座に鳴る）。
 
 const BUSES: Array[StringName] = [&"Master", &"World", &"BGM", &"Ambient", &"Mechanical", &"Reel", &"Battle",
-	&"Announcement", &"Jackpot", &"Rush", &"UI", &"Celebration", &"CelImpact", &"CelLow", &"CelHigh", &"CelTone", &"CelReverb"]
+	&"Announcement", &"Jackpot", &"Rush", &"UI", &"Celebration", &"CelImpact", &"CelLow", &"CelHigh", &"CelTone", &"CelReverb", &"Sigil"]
 const DEFAULT_BUS := &"Battle"
 
 ## 合成音源のない（仮音源の）音ID → 再生するバス。合成音源のバスは manifest に書いてある。

@@ -19,4 +19,10 @@ for imp in sorted(SFX.glob("*.wav.import")):
 for imp in sorted((ROOT / "assets/audio/celebration").glob("*.wav.import")):
     s = imp.read_text(encoding="utf-8")
     imp.write_text(re.sub(r"compress/mode=\d+", "compress/mode=0", s), encoding="utf-8")
+# 魔法陣（PerfectSigil）の素材。充填の低音だけをループさせる
+for imp in sorted((ROOT / "assets/audio/sigil").glob("*.wav.import")):
+    s = imp.read_text(encoding="utf-8")
+    s = re.sub(r"compress/mode=\d+", "compress/mode=0", s)
+    s = re.sub(r"edit/loop_mode=\d+", f"edit/loop_mode={2 if '_loop' in imp.name else 0}", s)
+    imp.write_text(s, encoding="utf-8")
 print("ok", len(list(SFX.glob('*.wav.import'))), "loops:", sorted(loops))

@@ -108,6 +108,7 @@ var _lever_tween: Tween
 var _knob_mat: ShaderMaterial
 var _light_boost := 0.0
 var _gem_flash := 0.0
+var _movie := OS.has_feature("movie")
 var _time := 0.0
 var _materials: Dictionary = {}
 
@@ -140,7 +141,7 @@ func _ready() -> void:
 
 
 func now_usec() -> int:
-	return _logic_time + (Time.get_ticks_usec() - _last_real)
+	return _logic_time if _movie else _logic_time + (Time.get_ticks_usec() - _last_real)
 
 
 ## レバーオン。start_fx を指定すると、fx_duration 秒の始動演出のあとに回り出す。
@@ -162,8 +163,9 @@ func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
 	return ok
 
 
-func press_stop(reel: int) -> bool:
-	var ok := machine.stop_reel(reel, now_usec())
+## at は押した時刻（自動再生用。省略すると今）。
+func press_stop(reel: int, at: int = -1) -> bool:
+	var ok := machine.stop_reel(reel, now_usec() if at < 0 else at)
 	_button_press[reel] = 1.0
 	_button_flash[reel] = 1.0 if ok else 0.0
 	stop_feedback.emit(reel, ok)
@@ -262,7 +264,8 @@ func _ray_sphere(from: Vector3, dir: Vector3, center: Vector3, radius: float) ->
 
 func _process(delta: float) -> void:
 	var real := Time.get_ticks_usec()
-	_logic_time += real - _last_real
+	# 動画の書き出し中（--write-movie）は、描画にかかった実時間ではなくコマの長さで進める（映像と音をそろえるため）
+	_logic_time += roundi(delta / maxf(Engine.time_scale, 0.01) * 1000000.0) if _movie else real - _last_real
 	_last_real = real
 	machine.advance(_logic_time)
 	_time += delta
