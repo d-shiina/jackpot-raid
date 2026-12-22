@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_map()
 	_test_run_flow()
 	_test_shop_rest_event()
+	_test_offers_fit()
 	_test_save_load()
 	_test_determinism()
 	_test_equipment()
@@ -666,3 +667,23 @@ func _test_lottery_boards() -> void:
 	eff.clear()
 	gc.set_equipment_effects(eff)
 	_check(gc.pity_count == 0, "天井基板を外すと数が消える")
+
+
+func _test_offers_fit() -> void:
+	var g := _game()
+	var run := RunState.new()
+	run.start(5, g)
+	# 剣と盾を 3 本とも上限まで
+	for r in g.build.reel_count():
+		for sym: StringName in [&"sword", &"shield"]:
+			while int(g.build.role_counts(r).get(sym, 0)) < g.build_rules.max_same_symbol:
+				(g.build.reels[r] as Array).append(g.build.new_cell(sym))
+	var adds := 0
+	var bad := 0
+	for i in 600:
+		var o := run._reel_offer()
+		if o.op == &"add":
+			adds += 1
+			if g.catalog.role_of(o.arg) in [&"sword", &"shield"]:
+				bad += 1
+	_check(adds > 0 and bad == 0, "どのリールにも置けない絵柄は報酬・店に出ない（追加 %d 件中 %d 件）" % [adds, bad])

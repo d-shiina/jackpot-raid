@@ -77,7 +77,10 @@ func on_grade(reel: int, grade: String) -> void:
 	if grade != "PERFECT":
 		return
 	var cab := stage.cabinet
-	AudioManager.play(&"aim_perfect", -2.0)
+	var p := AudioManager.play(&"aim_perfect", -2.0)
+	if p:
+		# 世界の音の側から鳴らす（3 本目の PERFECT のあと、魔法陣と祝福演出の無音にこの音の余韻が残らないように）
+		p.bus = &"Mechanical"
 	cab.flash_gems(0.8)
 	SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(reel, 0) + Vector3(0, 0, 0.12), 0.7, 0.5, Color(1.0, 0.9, 0.45))
 
@@ -121,7 +124,7 @@ func tier_of(result: Dictionary) -> Tier:
 
 
 ## 回転の結果。大当たりのときは、祝福演出の解放の瞬間に呼ばれる。result は SlotGame.turn_resolved のもの（確定済み）。
-func on_result(result: Dictionary) -> Tier:
+func on_result(result: Dictionary, headline: bool = true) -> Tier:
 	set_reach(false)
 	var wins: Array = result.wins
 	var dealt := 0
@@ -160,7 +163,8 @@ func on_result(result: Dictionary) -> Tier:
 			stage.camera.shake(0.55, 0.35)
 			cab.flash_gems(1.6)
 			var text := "%d LINES!" % wins.size() if wins.size() >= 2 else ("PERFECT HIT!" if result.grade_name == "PERFECT" else "BIG HIT!")
-			_show_banner(text, color.lerp(Color.WHITE, 0.25), 92, 1.1)
+			if headline:
+				_show_banner(text, color.lerp(Color.WHITE, 0.25), 92, 1.1)
 	# 数字: 与ダメージは数え上げ、それ以外は短く出す
 	if dealt > 0:
 		_count_up(dealt, tier, color)

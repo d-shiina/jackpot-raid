@@ -112,9 +112,9 @@ func _run(main: Node) -> void:
 	for s in cab.config.strips:
 		strips.append(s.symbols.map(func(x: StringName) -> StringName: return &"sword" if x == &"skull" else x))
 	var before := cab.config.strips.map(func(s: ReelStrip) -> Array: return s.symbols.duplicate())
-	main._on_reels_edited(strips)
+	_set_strips(main, strips)
 	_check(marking.is_empty() and bar.icons.size() == 10, "対象が消えたら自動で解除し、一覧からも消える")
-	main._on_reels_edited(before)
+	_set_strips(main, before)
 	_check(bar.icons.size() == 11, "戻すと一覧にも戻る")
 	await get_tree().process_frame
 	# 回転中
@@ -141,3 +141,14 @@ func _run(main: Node) -> void:
 	await _click(at[&"heart"])
 	_check(marking.has_mark(&"heart"), "全停止のあとは変更できる")
 	get_tree().quit(_fail)
+
+
+## リール構成を差し替えて、画面に知らせる（改造の確定と同じ経路）。
+func _set_strips(main: Node, strips: Array) -> void:
+	var g: SlotGame = main.game
+	for r in 3:
+		for i in g.build.length(r):
+			(g.build.reels[r][i] as ReelCell).symbol_id = strips[r][i]
+	g.machine.config = ReelBuildEditor.new(g.build_rules, g.rules, g.base_config).config_of(g.build)
+	g.machine.rebuild_reels()
+	g.reel_build_changed.emit(g.build)
