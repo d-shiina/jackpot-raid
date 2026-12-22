@@ -27,6 +27,8 @@
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
+- **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
+  描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・判定からは参照しない。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
@@ -45,6 +47,7 @@ $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテス
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
 $GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
+$GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングのテスト（必須・約 10 秒。有無で結果が変わらないことの比較を含む）
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
 python3 tools/sim/run_report.py docs/reports/RUN_SIM_REPORT.md /tmp/run_*.json         # → クリア率・敵ごとの勝率
@@ -62,6 +65,10 @@ $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力�
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
 python3 tools/art/build_ui_skin.py            # UI の枠・ボタン・刻印の帯を質感から作り直す（assets/art/ui/）。その後 --import
+$GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マーキングの操作の確認（マウス・キー・十字キー。要ディスプレイ）
+$GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
+$GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
+python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
@@ -91,7 +98,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/celebration_config.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
@@ -133,6 +140,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
+| `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |
