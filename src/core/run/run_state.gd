@@ -313,7 +313,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	if tier == &"boss":
 		stats.bosses += 1
 	var g := rng.randi_range(enemy.gold_min, maxi(enemy.gold_min, enemy.gold_max))
-	g = g * (100 + game.battle_mods.gold_percent + int(log.get("gold_percent", 0))) / 100
+	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
 	if g > 0:
 		_rewards.append({"kind": &"gold", "amount": g, "label": "%d ゴールド" % g, "description": "", "taken": false})
@@ -712,27 +712,22 @@ func apply_reel_edit(p_game: SlotGame, target: Dictionary) -> Dictionary:
 	var ed := game.begin_reel_edit(StringName(_pending_edit.get("source", &"event")))
 	if ed == null:
 		return {"ok": false, "error": "いまは改造できない"}
-	var reel := int(target.get("reel", 0))
-	var r: Dictionary
-	match StringName(_pending_edit.op):
-		&"add":
-			r = ed.add(reel, int(target.get("at", target.get("index", 0))), StringName(_pending_edit.arg))
-		&"remove":
-			r = ed.remove(reel, int(target.get("index", 0)))
-		&"upgrade":
-			r = ed.upgrade(reel, int(target.get("index", 0)))
-		&"enchant":
-			r = ed.enchant(reel, int(target.get("index", 0)), StringName(_pending_edit.arg))
-		&"convert":
-			r = ed.convert_cell(reel, int(target.get("index", 0)), StringName(_pending_edit.arg))
-		&"duplicate":
-			var i := int(target.get("index", 0))
-			r = ed.duplicate_cell(reel, i, reel, i + 1)
-		_:
-			r = {"ok": false, "error": "知らない操作"}
+	var r := ReelEditSession.apply_op(ed, StringName(_pending_edit.op), StringName(_pending_edit.get("arg", &"")), target)
 	if not r.ok:
 		ed.cancel()
 		return r
+	return commit_reel_editor(game, ed)
+
+
+## リール編集画面で組んだ下書きを確定する。改造待ちの操作と同じ種類・同じ品を 1 回だけ施したものしか受け付けない。
+func commit_reel_editor(p_game: SlotGame, ed: ReelBuildEditor) -> Dictionary:
+	if _pending_edit.is_empty() or p_game == null or not ed.is_open():
+		return {"ok": false, "error": "改造待ちの操作がない"}
+	var h: Dictionary = ed.history[0] if ed.history.size() == 1 else {}
+	if h.is_empty() or h.op != StringName(_pending_edit.op) \
+			or StringName(h.get("symbol", h.get("enchant", &""))) != StringName(_pending_edit.get("arg", &"")):
+		return {"ok": false, "error": "改造の内容が、選んだ品と違う"}
+	game = p_game
 	var c := game.commit_reel_edit(ed)
 	if not c.ok:
 		return c

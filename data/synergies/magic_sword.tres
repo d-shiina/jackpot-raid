@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"magic_sword"
+display_name = "魔剣"
+effect_template = "剣攻撃時に {power}% の雷属性の追加ダメージ"
+order = 40
+color = Color(0.75, 0.6, 1.0, 1)
+pattern = Array[StringName]([&"sword", &"bolt", &"sword"])
+allow_reverse = true
+max_stacks = 2
+follow_role = &"sword"
+follow_chance_bp = 10000
+follow_power_percent = 20
+follow_symbol = &"bolt"

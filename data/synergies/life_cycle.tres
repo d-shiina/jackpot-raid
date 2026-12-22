@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"life_cycle"
+display_name = "生命循環"
+effect_template = "ハートの回復 +{role}%"
+order = 80
+color = Color(1.0, 0.45, 0.5, 1)
+pattern = Array[StringName]([&"heart", &"heart", &"heart"])
+allow_reverse = true
+max_stacks = 2
+role_power = {&"heart": 30}

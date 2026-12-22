@@ -14,6 +14,8 @@ var target: ReelBuild
 var draft: ReelBuild
 var source: StringName = &""
 var ops_left: int = -1
+## 蹴飛ばし検査（重い）を、いまの下書きについて済ませてあるか。ReelEditSession が別スレッドで検査したときだけ立てる。
+var kick_checked: bool = false
 ## 行った操作の記録。[{ "op", ... }]
 var history: Array[Dictionary] = []
 
@@ -173,7 +175,7 @@ func problems() -> PackedStringArray:
 			out.append(lim.error)
 	# 絵柄の並び（役の配列）が変わっていなければ（強化・エンチャントだけ）、配列の検査は要らない
 	if out.is_empty() and _roles_changed():
-		out.append_array(ReelValidator.problems(config_of(draft), game_rules, rules.check_kick_on_commit))
+		out.append_array(ReelValidator.problems(config_of(draft), game_rules, rules.check_kick_on_commit and not kick_checked))
 	return out
 
 
@@ -240,6 +242,7 @@ func _check_cell(reel: int, index: int) -> Dictionary:
 
 ## 操作のあと: 上限の検査（違反なら取り消す）、回数を減らし、記録する。
 func _after(reel: int, h: Dictionary) -> Dictionary:
+	kick_checked = false
 	var lim := _limits(reel)
 	history.append(h)
 	if not lim.ok:

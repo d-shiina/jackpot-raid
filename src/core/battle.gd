@@ -21,6 +21,8 @@ var spin_count: int = 0
 var charge_percent: Dictionary = {}
 ## このターン、ブロックで防いだダメージの何 % を反撃するか（反射の盾など）。ターンの終わりに 0。
 var reflect_percent: int = 0
+## 常に効く反撃（%。シナジー「反撃の構え」など）。reflect_percent に足して使い、ターンの終わりにも消えない。
+var counter_percent: int = 0
 var outcome: Outcome = Outcome.ONGOING
 ## 敵の定義（EnemyData）。null で作ると GameRules の旧形式から作る。
 var enemy: EnemyData
@@ -242,8 +244,9 @@ func resolve_enemy() -> Array[Dictionary]:
 					var hit := _hit_player(_attack_damage(a.value), false)
 					hit["hit"] = h
 					events.append(hit)
-					if reflect_percent > 0 and int(hit.blocked) > 0:
-						var counter := _hit_enemy(int(hit.blocked) * reflect_percent / 100, &"reflect", -1)
+					var back := reflect_percent + counter_percent
+					if back > 0 and int(hit.blocked) > 0:
+						var counter := _hit_enemy(int(hit.blocked) * back / 100, &"reflect", -1)
 						counter["type"] = &"reflect"
 						events.append(counter)
 					if _check_outcome(events):

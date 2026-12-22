@@ -1,0 +1,273 @@
+class_name PlacementAdvisor
+extends RefCounted
+## 配置候補の評価。選べる場所をすべて試し、シナジー・成立率・並び方の変化を調べて、おすすめ・集中・均等の候補を理由つきで返す。
+## 乱数は使わない。調べるのは下書きの複製だけで、下書きも本物のリールも変えない。
+##
+## 使い方: scan() で全候補（すぐ終わる）→ simulate() を結果がそろうまで毎フレーム呼ぶ → suggest(mode)。
+
+const REEL_NAMES: Array[String] = ["左リール", "中央リール", "右リール"]
+
+var session: ReelEditSession
+var service: HitRateService
+var rules: PlacementRules
+var ctx: Dictionary
+## 操作と品（自由編集では外から変える）。
+var op: StringName
+var arg: StringName
+## 全候補 [{ target, reel, slot, ok, error, status, status2, role, build, diff, metrics, progress, sim, score, reasons }]
+var candidates: Array[Dictionary] = []
+var base_sim: Array = []
+var ready: bool = false
+var _base_state: Dictionary
+var _base_input: Dictionary
+
+
+func _init(p_session: ReelEditSession, p_service: HitRateService, p_rules: PlacementRules = null) -> void:
+	session = p_session
+	service = p_service
+	rules = p_rules if p_rules != null else load("res://data/placement_rules.tres")
+	op = session.op()
+	arg = session.arg()
+	ctx = make_context(session.game)
+
+
+## 試算に渡す、いまのラン（レリック・装備）の条件。
+static func make_context(game: SlotGame) -> Dictionary:
+	return {"rules": game.rules, "template": game.base_config, "battle_mods": game.battle_mods, "gear_power": game.battle_mods.role_power_bonus,
+		"attack_percent": (100 + game.battle_mods.attack_bonus_percent) * game.lot_mods.normal_power_percent / 100,
+		"synergies": game.synergies, "upgrade_percent": game.build_rules.upgrade_power_percent}
+
+
+## 試算の押し方: [無作為, role を狙う]
+func profiles(role: StringName) -> Array:
+	return [HitRateSim.profile(), HitRateSim.profile(role, rules.aim_error_mk)]
+
+
+func scan() -> void:
+	candidates.clear()
+	ready = false
+	base_sim = []
+	var draft := session.draft()
+	_base_state = SynergyDetector.detect(draft.role_strips(), ctx.synergies, ctx.rules.wild_symbol)
+	_base_input = HitRateSim.make_input(draft, ctx)
+	for r in draft.reel_count():
+		for i in draft.length(r):
+			candidates.append(evaluate({"reel": r, "at": i} if op == &"add" else {"reel": r, "index": i}))
+
+
+## 候補 1 つの、すぐ分かる評価（成立率の試算を除く）。
+func evaluate(target: Dictionary) -> Dictionary:
+	var draft := session.draft()
+	var reel: int = target.reel
+	var slot: int = target.get("at", target.get("index", 0))
+	var role := draft.catalog.role_of(arg if op in [&"add", &"convert"] else draft.cell_at(reel, slot).symbol_id)
+	var p := session.preview(target, op, arg)
+	var c := {"target": target, "reel": reel, "slot": slot, "ok": p.ok, "error": p.error, "role": role, "status": &"blocked", "status2": &"",
+		"build": p.build, "diff": {}, "progress": [], "score": -INF, "reasons": [], "sim": []}
+	if not p.ok:
+		return c
+	var strips: Array[ReelStrip] = (p.build as ReelBuild).role_strips()
+	var state := SynergyDetector.detect(strips, ctx.synergies, ctx.rules.wild_symbol)
+	var diff := ReelCompare.synergy_diff(_base_state, state)
+	var speed: float = session.game.base_config.reel_speed
+	c["state"] = state
+	c.diff = diff
+	c["before"] = ReelCompare.reel_metrics(draft.role_strips()[reel].symbols, role, speed)
+	c["after"] = ReelCompare.reel_metrics(strips[reel].symbols, role, speed)
+	# 色分け: 新規成立 → 金、強化 → 青、消失 → 赤、それ以外 → 白。成立と消失が同時なら両方（status2）
+	var bad: bool = not diff.lost.is_empty() or not diff.lowered.is_empty()
+	if not diff.gained.is_empty():
+		c.status = &"new"
+	elif not diff.raised.is_empty() or op in [&"upgrade", &"enchant"]:
+		c.status = &"boost"
+	elif bad:
+		c.status = &"lost"
+	else:
+		c.status = &"plain"
+	if bad and c.status != &"lost":
+		c.status2 = &"lost"
+	# 「あと 1 枚」に近づいたか（この操作の前は 2 枚以上足りなかった）
+	if op in [&"add", &"convert", &"remove"]:
+		for s: SynergyData in (ctx.synergies as SynergyCatalog).list:
+			if int(_base_state.stacks.get(s.id, 0)) > 0 or int(state.stacks.get(s.id, 0)) > 0:
+				continue
+			if SynergyDetector.nearest(strips[reel].symbols, s).missing.size() == 1 and SynergyDetector.nearest(draft.role_strips()[reel].symbols, s).missing.size() > 1:
+				c.progress.append(s.id)
+	return c
+
+
+## 成立率の試算を頼み、そろったら点と理由を付ける。そろっていれば true。
+func simulate(wait: bool = false) -> bool:
+	if ready:
+		return true
+	var roles := {}
+	var done := true
+	for c in candidates:
+		if not c.ok:
+			continue
+		var prof := profiles(c.role)
+		if not roles.has(c.role):
+			roles[c.role] = service.compute(_base_input, prof) if wait else service.request(_base_input, prof)
+		if (c.sim as Array).is_empty():
+			if not c.has("input"):
+				c["input"] = HitRateSim.make_input(c.build, ctx)
+			c.sim = service.compute(c.input, prof) if wait else service.request(c.input, prof)
+		if (c.sim as Array).is_empty() or (roles[c.role] as Array).is_empty():
+			done = false
+	if not done:
+		return false
+	for c in candidates:
+		if c.ok:
+			c["base_sim"] = roles[c.role]
+			_score(c)
+	ready = true
+	return true
+
+
+func find(reel: int, slot: int) -> Dictionary:
+	for c in candidates:
+		if c.reel == reel and c.slot == slot:
+			return c
+	return {}
+
+
+## mode: &"best"（おすすめ）/ &"cluster"（集中）/ &"even"（均等）。候補を良い順に最大 suggestions 個。
+func suggest(mode: StringName = &"best") -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for c in candidates:
+		if c.ok:
+			pool.append(c)
+	if mode == &"best":
+		return _pick_best(pool)
+	# 集中・均等は、リールごとにいちばん良い場所を 1 つずつ
+	var out: Array[Dictionary] = []
+	for r in 3:
+		var best := {}
+		for c in pool:
+			if c.reel == r and (best.is_empty() or _better(c, best, mode)):
+				best = c
+		if not best.is_empty():
+			out.append(best)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _better(a, b, mode))
+	return out.slice(0, rules.suggestions)
+
+
+func _better(a: Dictionary, b: Dictionary, mode: StringName) -> bool:
+	var ka: int = a.after.max_run if mode == &"cluster" else -a.after.max_gap
+	var kb: int = b.after.max_run if mode == &"cluster" else -b.after.max_gap
+	if ka != kb:
+		return ka > kb
+	return a.score > b.score or (a.score == b.score and [a.reel, a.slot] < [b.reel, b.slot])
+
+
+func _pick_best(pool: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var used := {}
+	while out.size() < rules.suggestions and out.size() < pool.size():
+		var best := {}
+		var best_score := -INF
+		for c in pool:
+			if out.has(c):
+				continue
+			var s: float = c.score - rules.same_reason_penalty * int(used.get(_signature(c), 0))
+			if s > best_score:
+				best_score = s
+				best = c
+		if best.is_empty():
+			break
+		out.append(best)
+		used[_signature(best)] = int(used.get(_signature(best), 0)) + 1
+	return out
+
+
+## 何を理由にすすめるか（同じものばかり並べないための目印）。
+func _signature(c: Dictionary) -> String:
+	var d: Dictionary = c.diff
+	var why: Array = d.gained + d.raised
+	if why.is_empty():
+		why = c.progress
+	return str(why) if not why.is_empty() else "reel%d" % c.reel
+
+
+func power_of(sim: Dictionary) -> float:
+	return sim.damage + sim.block * rules.block_value + sim.heal * rules.heal_value
+
+
+func _score(c: Dictionary) -> void:
+	var d: Dictionary = c.diff
+	var b: Array = c.base_sim
+	var a: Array = c.sim
+	var p0 := maxf(power_of(b[1]), 0.001)
+	var power := (power_of(a[1]) - p0) / p0 * 100.0
+	var hit := (float(a[1].roles.get(c.role, 0.0)) - float(b[1].roles.get(c.role, 0.0))) * 100.0
+	var any := (float(a[0].any) - float(b[0].any)) * 100.0
+	var gap: int = (int(c.before.max_gap) - int(c.after.max_gap)) if c.before.max_gap > 0 else 0
+	c["power_delta"] = power
+	c["hit_delta"] = hit
+	c.score = power * rules.weight_power + d.gained.size() * rules.weight_new + d.raised.size() * rules.weight_stack \
+		+ (d.lost.size() + d.lowered.size()) * rules.weight_lost + c.progress.size() * rules.weight_progress \
+		+ hit * rules.weight_hit + any * rules.weight_any + gap * rules.weight_gap
+	c.reasons = _reasons(c, power, hit, any)
+
+
+## 理由の文。[{ kind: &"new" / &"boost" / &"lost" / &"good" / &"plain" / &"bad", text }]。数値はすべて上の計算から出す。
+func _reasons(c: Dictionary, power: float, hit: float, any: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var cat: SynergyCatalog = ctx.synergies
+	var d: Dictionary = c.diff
+	var name := role_name(c.role)
+	for id: StringName in d.gained:
+		out.append({"kind": &"new", "text": "「%s」が新たに発動　%s" % [cat.get_synergy(id).display_name, cat.get_synergy(id).effect_text(c.state.stacks[id])]})
+	for id: StringName in d.raised:
+		out.append({"kind": &"boost", "text": "「%s」が %d つに重なる　%s" % [cat.get_synergy(id).display_name, c.state.stacks[id], cat.get_synergy(id).effect_text(c.state.stacks[id])]})
+	for id: StringName in d.lost + d.lowered:
+		out.append({"kind": &"lost", "text": "「%s」が%s" % [cat.get_synergy(id).display_name, "消える" if d.lost.has(id) else "弱まる"]})
+	for id: StringName in d.capped:
+		out.append({"kind": &"plain", "text": "「%s」は重複の上限で、効果は増えない" % cat.get_synergy(id).display_name})
+	if d.lost.is_empty() and d.lowered.is_empty() and not (_base_state.counts as Dictionary).is_empty():
+		out.append({"kind": &"good", "text": "既存シナジーの消失なし"})
+	for id: StringName in c.progress:
+		out.append({"kind": &"good", "text": "「%s」まで、あと 1 枚" % cat.get_synergy(id).display_name})
+	if op == &"add" and c.before.max_gap > 0 and c.after.max_gap < c.before.max_gap:
+		out.append({"kind": &"good", "text": "%sの最大出現間隔が %d → %d コマ。待ちが短くなる" % [name, c.before.max_gap, c.after.max_gap]})
+	if absf(hit) >= 0.5:
+		out.append({"kind": &"good" if hit > 0 else &"bad", "text": "%sを狙ったときの成立率 %.1f%% → %.1f%%" % [name, c.base_sim[1].roles.get(c.role, 0.0) * 100.0, c.sim[1].roles.get(c.role, 0.0) * 100.0]})
+	var gear := int(ctx.gear_power.get(c.role, 0))
+	if gear > 0:
+		out.append({"kind": &"good", "text": "装備・レリックの%s +%d%% が乗る" % [name, gear]})
+	var strong := _strengthened(c.build, c.reel, c.role)
+	if strong > 0 and op == &"add":
+		out.append({"kind": &"good", "text": "このリールには強化・刻印済みの%sが %d 枚ある" % [name, strong]})
+	if any <= -0.5:
+		out.append({"kind": &"bad", "text": "適当に押したときに何か揃う割合が %.1f ポイント下がる" % -any})
+	if absf(power) >= 0.5:
+		out.append({"kind": &"good" if power > 0 else &"bad", "text": "%sを狙ったときの 1 回転の効果 %+.1f%%" % [name, power]})
+	if out.is_empty():
+		out.append({"kind": &"plain", "text": "大きな変化はない"})
+	return out
+
+
+## そのリールの、強化かエンチャントの付いた role のコマの数。
+func _strengthened(build: ReelBuild, reel: int, role: StringName) -> int:
+	var n := 0
+	for cell: ReelCell in build.reels[reel]:
+		if build.catalog.role_of(cell.symbol_id) == role and (cell.upgrade_level > 0 or cell.enchantment_id != &""):
+			n += 1
+	return n
+
+
+func role_name(role: StringName) -> String:
+	var s := session.draft().catalog.get_symbol(role)
+	return s.display_name if s != null else String(role)
+
+
+## 場所の名前（番号は 1 から）。「左リール 7番と8番の間」
+func place_text(c: Dictionary) -> String:
+	return describe(session.draft(), op, c.reel, c.slot)
+
+
+static func describe(build: ReelBuild, p_op: StringName, reel: int, slot: int) -> String:
+	if p_op != &"add":
+		return "%s %d番" % [REEL_NAMES[reel], slot + 1]
+	var n := build.length(reel)
+	return "%s %d番と%d番の間" % [REEL_NAMES[reel], n if slot % n == 0 else slot, slot % n + 1]

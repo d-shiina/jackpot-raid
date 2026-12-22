@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SynergyRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enabled = true
+wild_counts_as_any = false
+role_power_cap = 60
+follow_chance_cap_bp = 10000
+follow_power_cap = 50
+heal_to_block_cap = 100
+counter_cap = 100
+gold_cap = 50

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"greed"
+display_name = "強欲"
+effect_template = "戦闘で得るゴールド +{gold}%"
+order = 90
+color = Color(0.35, 1.0, 0.8, 1)
+pattern = Array[StringName]([&"gem", &"gem", &"gem"])
+allow_reverse = true
+max_stacks = 2
+gold_percent = 25
