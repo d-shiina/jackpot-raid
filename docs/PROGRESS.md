@@ -1,6 +1,17 @@
 # 進捗
 
-最終更新: 2026-12-22
+最終更新: 2026-12-23
+
+## 大規模アップデートの仕上げ（2026-12-23、D-052、`docs/BATTLE_UPDATE.md`）
+
+- デバッグルーム（F7、`docs/DEBUG_ROOM.md`）。F1〜F7 は開発用の起動だけで効くようにした。
+- ボスの登場、段階の変化、部位が壊れたときの構図。設定に「ボスの登場演出」。
+- 直したもの: RUSH 中に停止ボタンが黄金で塗りつぶされ、J / K / L が読めなかった。
+- ラン全体のシミュレーションに、被ダメージ・ブレイク・妨害・RUSH・オーバーキル・報酬の集計を追加し、8 種類の打ち手で各 300 ランを計測。数値は変えていない（`docs/BATTLE_PHASE.md` 5 章）。
+- 確認済み（クラウド）: ロジックのテスト 13 種すべて。画面なしの `debug_room` 61・`party` 34・`enemies` 84・`battle_flow` 22・`altar` 33・`hunt` 35・`sound` 44・`release` 11・`celebration` 117・`sigil` 56。
+  実画面の `run_check` 25・`play_check` 10・`input_check` 16・`marking_check` 21・`rush_check` 15・`bestiary_check` 10・`menu_look`。最後の J / K / L の修正（シェーダーだけ）は静止画で確認し、テストは再実行していない。
+- 未確認: 書き出した正式版でデバッグの操作が効かないこと（デバッグ無効の状態を作って確認しただけ）、人間の試遊、Mac での速さ、音を耳で、ゲームパッド、Compatibility。
+- 次の作業の始め方: 必要な素材・未実装・既知の問題は `docs/BATTLE_UPDATE.md` 3〜5 章。敵のモデルが届いたら `assets/models/enemies/<id>.glb` に置いてつなぐ。
 
 ## 協力: 仲間 3 人はコンピューター（2026-12-23、D-051、`docs/MULTIPLAYER.md` 0 章）
 

@@ -544,6 +544,7 @@ func _build_awaken() -> void:
 			continue
 		var m := ShaderMaterial.new()
 		m.shader = GEM
+		m.set_shader_parameter("clear", 1.0 if key.begins_with("Button_Cap") else 0.0)   # RUSH 中も J / K / L を読めるように
 		(cab.parts[key] as MeshInstance3D).material_overlay = m
 		_gem_mats.append(m)
 	# 蝶の紋章の光（紋章の前に置く、ふちの柔らかい光の板）

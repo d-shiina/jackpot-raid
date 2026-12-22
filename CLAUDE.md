@@ -29,6 +29,7 @@
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
+- **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、通信による協力プレイ。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
@@ -105,6 +106,7 @@ python3 tools/blender/build_weapons.py        # 戦闘で持つ武器（剣・�
 $GODOT --headless --path . -s tests/test_enemies.gd   # 敵の固有能力・ブレイク・状態異常・複数の敵のテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_hunt.gd      # 変異・レア敵・オーバーキル・素材・図鑑の記録のテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_party.gd     # 協力（仲間はコンピューター）のテスト（必須・約 20 秒）
+$GODOT --headless --path . res://tests/debug_room_check.tscn   # デバッグルームとボスの登場（約 1 分。出力先を渡すと静止画、続けて boss mol でボスの登場）
 $GODOT --headless --path . res://tests/party_check.tscn -- flow   # 協力の表示が計算と合うか（wait / flow / down / lose。省くと全部）
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/party_look.tscn -- <出力先> fate_warden sword,bolt "bolt,shield;shield,sword;seven,bolt" 2   # 4 人の 1 ターンの静止画（slot を付けると筐体の画面だけ）
 python3 tools/data/gen_party.py   # 協力の調整値（人数倍率・仲間・連携）を表から生成
@@ -196,6 +198,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |
 | `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
+| `docs/BATTLE_UPDATE.md` | 大規模アップデートのまとめ（資料の場所・回帰テスト・必要な素材・未実装・既知の問題） |
+| `docs/DEBUG_ROOM.md` | デバッグルームの使い方 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイ。0 章が実装済み（仲間はコンピューター）、1 章からは将来の仕様（通信は未実装） |
