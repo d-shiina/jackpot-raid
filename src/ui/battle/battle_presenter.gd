@@ -259,8 +259,9 @@ func _play_player(plan: Dictionary) -> void:
 			return
 	hud.sync(game.battle)
 	sync()
+	var over := game.battle.outcome != Battle.Outcome.ONGOING   # このあとの呼び出しで敵の番まで計算が進むので、先に見ておく
 	game.finish_player_battle()
-	if game.battle.outcome != Battle.Outcome.ONGOING:
+	if over:
 		active = false
 		_set_fast(false)
 

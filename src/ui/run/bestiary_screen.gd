@@ -65,6 +65,7 @@ func close() -> void:
 	visible = false
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
+	AudioManager.play(&"ui_cancel", -4.0)
 	closed.emit()
 
 
@@ -293,7 +294,7 @@ func _fill_list() -> void:
 		b.add_theme_stylebox_override("hover_pressed", _row_box(Color(0.10, 0.27, 0.30, 0.92), 1.0))
 		b.focus_entered.connect(func() -> void:
 			if selected != i:
-				AudioManager.play(&"ui_hover", -8.0)
+				AudioManager.play(&"ui_select", -12.0)
 				select(i))
 		b.pressed.connect(select.bind(i))
 		_list.add_child(b)

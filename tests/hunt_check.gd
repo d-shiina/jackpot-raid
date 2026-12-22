@@ -133,7 +133,7 @@ func _turn(roles: Array, tag: String) -> void:
 			await shot("%s_%03d" % [tag, n])
 		await frames(1)
 		n += 1
-	await frames(30)
+	await get_tree().create_timer(0.8, true, false, true).timeout   # 消えていく動きを待つ
 	_check(n < 3000, "ターンが最後まで進む（%s）" % tag)
 
 
