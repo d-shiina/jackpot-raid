@@ -126,7 +126,7 @@ func _test_release_timing() -> void:
 	_check(not g.gauge.is_active() and g.gauge.mana == 10, "自動では発動しない")
 	g.auto_advance = false
 	_spin(g, t, 200)
-	_check(g.phase == SlotGame.Phase.PLAYER_ATTACK and not g.release_fate(), "結果の演出中は発動できない")
+	_check(g.phase == SlotGame.Phase.SPIN_RESULT and not g.release_fate(), "結果の演出中は発動できない")
 	g.finish_player_presentation()
 	_heal(g)
 	_spin(g, t, 200)
@@ -235,7 +235,7 @@ func _test_battle_reset() -> void:
 	g.release_fate()
 	g.battle.outcome = Battle.Outcome.WIN
 	g.auto_advance = false
-	g.phase = SlotGame.Phase.PLAYER_ATTACK
+	g.phase = SlotGame.Phase.SPIN_RESULT
 	g.finish_player_presentation()
 	_check(g.phase == SlotGame.Phase.VICTORY and g.gauge.mana == 0 and not g.gauge.is_active(), "戦闘終了でリセット")
 	var h := _game()

@@ -57,6 +57,16 @@ func _init(p_rules: GameRules, max_hp_percent: int = 100, p_enemy: EnemyData = n
 	_intent_index = maxi(start_index, 0)
 
 
+## 状態の写し（予告の計算用）。敵の定義と規則は共有し、戦闘中に変わるものは独立させる。
+func clone() -> Battle:
+	var b := Battle.new(rules, 100, enemy)
+	for p in (get_script() as Script).get_script_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = get(p.name)
+			b.set(p.name, v.duplicate() if v is Dictionary else v)
+	return b
+
+
 ## 最大 HP の割合を変える（戦闘中にレリックを得たとき）。今の HP は新しい最大値を超えないように切り詰める。
 func set_max_hp_percent(max_hp_percent: int) -> void:
 	player_max_hp = maxi(rules.player_max_hp * max_hp_percent / 100, 1)
@@ -125,11 +135,12 @@ func add_block(amount: int, source: StringName) -> Dictionary:
 ## line_multipliers: ラインごとの倍率。bolt_count: 盤面に見えている雷の数（連鎖攻撃の威力）。
 ## attack_percent: 攻撃倍率（%）。RUSH のランク倍率など。敵へのダメージだけに掛かる。
 ## line_mods: wins と同じ並びの { power_percent, hits }（特殊絵柄・強化・エンチャント。SymbolEffects.line_mods）。
-func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int, attack_percent: int = 100, line_mods: Array = []) -> Array[Dictionary]:
+func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int, line_multipliers: PackedInt32Array, bolt_count: int, attack_percent: int = 100, line_mods: Array = [], count_spin: bool = true) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
-	spin_count += 1
+	if count_spin:
+		spin_count += 1
 	var used_charge := {}
 	for wi in wins.size():
 		var w: Dictionary = wins[wi]

@@ -377,7 +377,7 @@ func _test_turns() -> void:
 	g2.enemy_turn_resolved.connect(func(_e: Array) -> void: acts[0] += 1)
 	var t2 := [0]
 	_spin(m2, g2, t2)
-	_check(g2.phase == SlotGame.Phase.PLAYER_ATTACK and not g2.can_play(), "結果を見せている間はレバーを引けない")
+	_check(g2.phase == SlotGame.Phase.SPIN_RESULT and not g2.can_play(), "結果を見せている間はレバーを引けない")
 	_check(not _spin(m2, g2, t2), "見せ終わる前のレバーは破棄される")
 	g2.finish_player_presentation()
 	_check(g2.phase == SlotGame.Phase.PLAYER_READY and g2.spins_left == 2, "見せ終わったら PLAYER_READY（残り 2 回）")

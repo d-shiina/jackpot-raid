@@ -1,0 +1,111 @@
+class_name BattleResolver
+extends RefCounted
+## 確定した SpinAction を Battle へ反映する計算。乱数もノードも使わない。
+## ターンの終わりは「支援（宝石・盾・回復）→ 攻撃（スピン順）」の 2 段。RUSH の回転は resolve_now でその場で反映する。
+## 出来事には spin（何スピン目の行動か）と step（&"support" / &"attack"）を付ける。
+
+
+## その場で 1 スピンぶんをすべて反映する（RUSH の回転）。
+static func resolve_now(battle: Battle, action: SpinAction) -> Array[Dictionary]:
+	return _run(battle, action, func(_s: StringName) -> bool: return true, {}, &"attack", true)
+
+
+## 支援の部分だけを反映する（二重に反映しない）。
+static func resolve_support(battle: Battle, action: SpinAction, bonus: Dictionary = {}) -> Array[Dictionary]:
+	if action.support_done:
+		return []
+	action.support_done = true
+	return _run(battle, action, SpinAction.is_support, bonus, &"support", true)
+
+
+## 攻撃の部分だけを反映する。
+static func resolve_attack(battle: Battle, action: SpinAction, bonus: Dictionary = {}) -> Array[Dictionary]:
+	return _run(battle, action, func(s: StringName) -> bool: return not SpinAction.is_support(s), bonus, &"attack", false)
+
+
+## 敵が先に倒れて使わなかった行動から、ランに残る効果（最大 HP・ゴールド）だけを受け取る。成立させたものを失わせないため。
+static func salvage(battle: Battle, action: SpinAction) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	for t: Dictionary in action.triggers:
+		if action.support_done and SpinAction.is_support(t.symbol):
+			continue
+		var e: Dictionary = t.effect
+		if e.has(&"max_hp_gain"):
+			battle.player_max_hp += int(e[&"max_hp_gain"])
+			battle.player_hp += int(e[&"max_hp_gain"])
+			events.append({"type": &"max_hp_gain", "amount": int(e[&"max_hp_gain"]), "cell": t.cell, "spin": action.number, "step": &"support"})
+		if e.has(&"gold_percent"):
+			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": t.cell, "spin": action.number, "step": &"support"})
+	return events
+
+
+## pick: この段で扱う役か。bonus: { 役: 組み合わせによる増加 % }。first: 防御回転のブロックを含めるか。
+static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dictionary, step: StringName, first: bool) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if battle.outcome != Battle.Outcome.ONGOING:
+		return events
+	if first and action.guard_spin:
+		events.append(battle.add_block(action.guard_block, &"guard_spin"))
+	var wins: Array[Dictionary] = []
+	var mods := []
+	for i in action.wins.size():
+		var w: Dictionary = action.wins[i]
+		if not pick.call(w.symbol):
+			continue
+		wins.append(w)
+		var m: Dictionary = (action.line_mods[i] as Dictionary).duplicate() if i < action.line_mods.size() else {}
+		var add := int(bonus.get(w.symbol, 0))
+		if add != 0:
+			m["power_percent"] = int(m.get("power_percent", 100)) * (100 + add) / 100
+		mods.append(m)
+	battle.release_effect = action.release_effect
+	events.append_array(battle.resolve_player(wins, action.grade_percent, action.line_bonus, action.line_multipliers,
+		action.bolt_count, action.attack_percent, mods, false))
+	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える
+	var by_line := {}
+	for e in events:
+		if e.type == &"damage_enemy":
+			by_line[e.line] = int(by_line.get(e.line, 0)) + int(e.amount)
+	var trig := []
+	for t: Dictionary in action.triggers:
+		if not pick.call(t.symbol):
+			continue
+		var d := t.duplicate()
+		var dmg := 0
+		for wi: int in t.lines:
+			dmg += int(by_line.get(action.wins[wi].line, 0))
+		d["line_damage"] = dmg
+		trig.append(d)
+	events.append_array(battle.apply_triggers(trig))
+	# シナジーの追撃と、回復 → ブロック
+	var healed := 0
+	for e in events:
+		if e.type == &"heal":
+			healed += int(e.amount)
+	for f: Dictionary in action.follows:
+		if not pick.call(f.role):
+			continue
+		var base := 0
+		for e in events:
+			if e.type == &"damage_enemy" and e.symbol == f.role and int(e.line) >= 0:
+				base += int(e.amount) + int(e.blocked)
+		for e in battle.strike(base * int(f.power_percent) / 100, f.symbol):
+			if e.type == &"damage_enemy":
+				e["synergy"] = f.id
+			events.append(e)
+	var gain := healed * action.heal_to_block_percent / 100
+	if gain > 0 and battle.outcome == Battle.Outcome.ONGOING:
+		var ev := battle.add_block(gain, &"synergy")
+		ev["synergy"] = action.heal_to_block_id
+		events.append(ev)
+	if pick.call(&"sword"):
+		for s: Dictionary in action.slow_hits:
+			for e in battle.strike(int(s.damage), &"causal"):
+				e["reel"] = s.reel
+				events.append(e)
+			if int(s.mana) > 0:
+				events.append({"type": &"mana_gain", "amount": int(s.mana), "reel": s.reel, "source": &"chrono_set"})
+	for e in events:
+		e["spin"] = action.number
+		e["step"] = step
+	return events
