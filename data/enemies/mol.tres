@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 21
+value = 20
 hits = 1
 label = "かぶりつき"
 
@@ -27,7 +27,7 @@ label = "腹の守り"
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"devour"
-value = 55
+value = 52
 hits = 1
 
 [sub_resource type="Resource" id="a4"]
@@ -70,7 +70,7 @@ id = &"mol"
 display_name = "モル"
 tier = &"boss"
 acts = PackedInt32Array(2)
-max_hp = 900
+max_hp = 1200
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
 phase_actions = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3")])
 phase_hp_percent = 50

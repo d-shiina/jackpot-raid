@@ -105,6 +105,8 @@ extends Resource
 @export_range(0.0, 0.2) var lcd_grain: float = 0.035
 @export_range(0.0, 0.3) var lcd_glass: float = 0.055
 @export_range(0.0, 2.0) var lcd_glitch: float = 0.8
+## レア敵の乱入の前ぶれで足す乱れ。
+@export_range(0.0, 6.0) var lcd_disturb: float = 2.6
 
 
 func enemy_points(count: int) -> Array:

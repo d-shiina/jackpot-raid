@@ -1,6 +1,6 @@
 extends SceneTree
 ## ラン全体のシミュレーション（敵の数値・報酬の調整用）。ゲーム本体の SlotGame と RunState をそのまま動かす。
-## 使い方: godot --headless --path . -s tools/sim/run_sim.gd -- [ラン数] [出力先.json] [打ち手 random|casual|skilled] [シードの始まり]
+## 使い方: godot --headless --path . -s tools/sim/run_sim.gd -- [ラン数] [出力先.json] [打ち手 random|casual|skilled|aim0〜aim100] [シードの始まり]
 ## まとめは python3 tools/sim/run_report.py（docs/reports/RUN_SIM_REPORT.md）。
 ##
 ## 打ち手（すべて暫定の想定。人間の実測ではない）:
@@ -8,10 +8,13 @@ extends SceneTree
 ##   casual  : 剣（被ダメージが大きそうなら盾）を中段に早めに狙う（誤差 ±1000mk）。確定告知・「狙え！」を見たら
 ##             ボーナス絵柄を推測して狙う（赤 7 → BAR → 虹 7）。大技・大ダメージの予告で防御回転。道・報酬は単純な好み。
 ##   skilled : casual と同じ考え方で誤差 ±500mk。
+##   aim0〜aim100 : 考え方は casual と同じで、リールごとに その割合（%）だけ正確に（誤差 ±150mk）狙い、外れたら適当な時刻に押す。
 
 var _rng := RandomNumberGenerator.new()
 ## 0 以外なら打ち手の誤差（mk）をこの値にする（測定用）。
 var ERR := 0
+## aim0〜aim100 の割合（-1 なら使わない）。
+var AIM := -1
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 
@@ -21,6 +24,9 @@ func _initialize() -> void:
 	var out_path: String = args[1] if args.size() > 1 else "/tmp/run_sim.json"
 	var profile: StringName = StringName(args[2]) if args.size() > 2 else &"casual"
 	var seed0 := int(args[3]) if args.size() > 3 else 1
+	if String(profile).begins_with("aim"):
+		AIM = int(String(profile).trim_prefix("aim"))
+		ERR = 150
 	var results := []
 	var started := Time.get_ticks_msec()
 	for i in runs:
@@ -42,6 +48,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	g.build_rules = g.build_rules.duplicate()
 	g.build_rules.check_kick_on_commit = false
 	var run := RunState.new()
+	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.start(seed_value, g)
 	var battles := []
 	var guard := 0
@@ -61,7 +68,11 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				run.finish_battle(g)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "spins": int(g.battle_log.spins),
-					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain)})
+					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
+					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
+					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),
+					"fled": g.battle.units.filter(func(u: EnemyUnit) -> bool: return u.fled).size(),
+					"overkill": g.battle.units.map(func(u: EnemyUnit) -> int: return u.overkill * 100 / u.max_hp if u.down and not u.fled else -1)})
 			RunState.Screen.REWARD:
 				_take_rewards(run, g, profile)
 			RunState.Screen.SHOP:
@@ -80,7 +91,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				if run.screen == RunState.Screen.EVENT:
 					run.leave()
 	return {"won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(),
-		"gold": run.gold, "stats": run.stats}
+		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
 
 
 # ---------------------------------------------------------------- 道・報酬・ショップ
@@ -257,6 +268,8 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 					target = GUESSES[guess[0] % GUESSES.size()]
 				else:
 					target = target_normal
+			if AIM >= 0 and _rng.randi_range(0, 99) >= AIM:
+				target = &""
 			var tt: int = _aim_time(g, reel, t[0], target, error, row) if target != &"" else t[0]
 			g.machine.stop_reel(reel, tt)
 			t[0] = tt

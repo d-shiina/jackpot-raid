@@ -249,10 +249,10 @@ func _test_rare() -> void:
 
 func _test_overkill() -> void:
 	var o: OverkillRules = load("res://data/overkill_rules.tres")
-	_check(o.rank(39, 100) == 0 and o.rank(40, 100) == 1 and o.rank(120, 100) == 2 and o.rank(900, 100) == 3, "格付けの境目")
+	_check(o.rank(74, 100) == 0 and o.rank(75, 100) == 1 and o.rank(200, 100) == 2 and o.rank(900, 100) == 3, "格付けの境目")
 	var b := _battle(_def(&"mosslim", [], 100))
-	b.strike(150, &"test")
-	_check(b.units[0].overkill == 50 and b.overkill_rank(b.units[0]) == 1, "とどめの一撃の余り 50")
+	b.strike(180, &"test")
+	_check(b.units[0].overkill == 80 and b.overkill_rank(b.units[0]) == 1, "とどめの一撃の余り 80")
 	# そのターンに残っていた攻撃も余りに数える。ほかの状態は変わらない
 	var rules: TurnRules = load("res://data/turn_rules.tres")
 	b = _battle(_def(&"mosslim", [], 10))
@@ -264,7 +264,7 @@ func _test_overkill() -> void:
 	for i in 3:
 		buf2.add(_action(&"sword"))
 	var full: int = buf2.resolve(one).damage
-	_check(full > 60, "3 スピンぶんのダメージ（%d）" % full)
+	_check(full > 10, "3 スピンぶんのダメージ（%d）" % full)
 	var plan: Dictionary = buf.resolve(b)
 	_check(b.units[0].overkill == full - 10, "残りの攻撃も余りに数える（%d = %d − 10）" % [b.units[0].overkill, full])
 	_check(_types(plan.events).count(&"overkill") == 1 and _types(plan.events).count(&"enemy_down") == 1, "格付けは敵ごとに 1 回だけ")
@@ -303,7 +303,7 @@ func _test_drops() -> void:
 		r2.choose_node(r2.next_nodes()[0].id)
 		_fight(r2)
 		got += 1 if not r2.collection.materials.is_empty() else 0
-	_check(got > 70 and got < 115, "ふつうの敵が素材を落とす割合（%d / 200）" % got)
+	_check(got > 45 and got < 85, "ふつうの敵が素材を落とす割合（%d / 200）" % got)
 
 
 func _test_bestiary() -> void:

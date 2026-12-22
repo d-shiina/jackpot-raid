@@ -465,7 +465,7 @@ func _play_intro() -> void:
 	_need_release = true
 	presenter.play_intro(func() -> void:
 		_intro_playing = false
-		_update_turn_ui())
+		_update_turn_ui(), run_enabled and _in_battle and run.rare_encounter)
 	_update_turn_ui()
 
 
@@ -671,7 +671,10 @@ func _finish_run_battle(won: bool) -> void:
 	if _run_seq and _run_seq.is_valid():
 		return
 	if won:
-		_show_notice("%s を撃破！" % (game.battle.enemy_name if game.battle.units.size() == 1 else "敵の群れ"), Color(1.0, 0.88, 0.45), 1.8)
+		if game.battle.units.all(func(u: EnemyUnit) -> bool: return u.fled):
+			_show_notice("敵は逃げていった", Color(0.80, 0.90, 0.92), 1.8)
+		else:
+			_show_notice("%s を撃破！" % (game.battle.enemy_name if game.battle.units.size() == 1 else "敵の群れ"), Color(1.0, 0.88, 0.45), 1.8)
 	else:
 		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
 	_run_seq = create_tween().set_ignore_time_scale(true)

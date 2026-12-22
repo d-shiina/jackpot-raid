@@ -3,22 +3,10 @@ extends Node
 ## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.tscn -- <出力先> <敵のid,…> [役,役,役] [何コマおき] [slot]
 ## slot を付けると筐体の画面だけ撮る。
 
+const Pack := preload("res://tests/enemy_pack.gd")
+
 var main: Node
 var out := "/tmp/enemies"
-
-
-## SlotGame.start_battle に渡す、敵の並びだけのラン。
-class Pack extends RefCounted:
-	var hp := 0
-	var list: Array[EnemyData] = []
-
-	func enemy_start_index(_e: EnemyData) -> int:
-		return 0
-
-	func other_enemies(_e: EnemyData) -> Array[EnemyData]:
-		var o: Array[EnemyData] = []
-		o.assign(list.slice(1))
-		return o
 
 
 func _ready() -> void:
@@ -32,9 +20,8 @@ func _ready() -> void:
 	main.seed_value = 5
 	add_child(main)
 	await frames(3)
-	var pack := Pack.new()
-	for id in (args[1] if args.size() > 1 else "gear_rat,gear_rat,lamp_wisp").split(","):
-		pack.list.append(load("res://data/enemies/%s.tres" % id))
+	# 敵の id に「+変異」を付けると変異した姿で出る（mosslim+iron+giant）
+	var pack := Pack.make((args[1] if args.size() > 1 else "gear_rat,gear_rat,lamp_wisp").split(","))
 	var game: SlotGame = main.game
 	game.start_battle(pack.list[0], pack)
 	main.presenter.reset()

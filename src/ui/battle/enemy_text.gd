@@ -12,7 +12,7 @@ const REST := Color(0.40, 0.46, 0.50)
 
 ## 敵 1 体の表示用の写し。見せている演出の途中では、HP などをここだけ書き換えて進める。
 static func snapshot(b: Battle, u: EnemyUnit) -> Dictionary:
-	return {"index": u.index, "data": u.data, "name": u.data.display_name, "hp": u.hp, "max_hp": u.max_hp, "block": u.block, "strength": u.strength_percent,
+	return {"index": u.index, "data": u.data, "name": u.data.display_name, "hp": u.hp, "max_hp": u.max_hp, "block": u.block, "barrier": u.barrier, "flee": u.flee_left, "mutations": u.data.mutations, "rare": u.data.rare, "strength": u.strength_percent,
 		"break": u.break_value, "break_max": u.break_max, "broken": u.broken > 0, "immune": u.break_immune > 0,
 		"intent": intent(b, u), "gauge": EnemyTraits.gauge(b, u), "stance": EnemyTraits.stance(b, u), "statuses": statuses(u.statuses)}
 
@@ -62,7 +62,23 @@ static func intent(b: Battle, u: EnemyUnit) -> Dictionary:
 			out = {"icon": &"bolt", "color": CHARGE, "title": "%s　%d" % [name, i.damage] if int(i.damage) > 0 else name, "short": "刻限", "detail": "大技までの時を刻みながら攻撃してくる。" if int(i.damage) > 0 else "大技までの時を刻んでいる。"}
 		&"rest", &"broken":
 			out = stopped(name)
+	if int(i.extra) > 0:   # 変異「帯電」の追加攻撃
+		out.title += "　＋雷 %d" % i.extra
+		out.short += "＋%d" % i.extra
+		out.detail += "　そのあと、雷の追加攻撃 %d。" % i.extra
 	return out
+
+
+## 変異の一覧（画面用）。
+static func mutations(d: EnemyData) -> Array[MutationData]:
+	var out: Array[MutationData] = []
+	for id in d.mutations:
+		out.append(EnemyMutations.TABLE.get_entry(id))
+	return out
+
+
+static func flee(turns: int) -> String:
+	return "あと %d ターンで逃げる" % turns if turns > 1 else "このターンの終わりに逃げる"
 
 
 static func stopped(name: String) -> Dictionary:

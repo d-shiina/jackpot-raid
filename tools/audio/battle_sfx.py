@@ -192,9 +192,48 @@ def battle_finale():
     return fit(dsp.reverb(m.out(), 0.22, 2.0), 3.2)
 
 
+def rare_lever():
+    """誰も触れていない起動核が鳴る: 歯車が逆に噛み、音程の合わない鐘が一度だけ響く。"""
+    m = Mix(1.5)
+    m.add(0.0, S._hot_kick(0.4, 90, 34, 0.14, 2.2), 0.8)
+    for i in range(6):
+        m.add(0.05 + 0.055 * i + 0.006 * i * i, S._tick(0.02, 9201 + i, 1400 + 260 * i), 0.30, (-1) ** i * 0.5)
+    m.add(0.30, dsp.reverse(_whoosh(0.35, 2600, 300, 0.1, 9210)), 0.45)
+    m.add(0.62, _ring(note("C#4"), 0.9, 0.34, 9211), 0.34, -0.3)
+    m.add(0.62, _ring(note("G4") * 1.018, 0.9, 0.30, 9212), 0.30, 0.3)
+    m.add(0.60, dsp.sub(0.8, 41.2, 0.3, 0.01), 0.5)
+    return fit(dsp.reverb(m.out(), 0.25, 1.6), 1.5)
+
+
+def rare_appear():
+    """乱入: 深い一撃と金属の震え、上へ駆けのぼる金の粒。"""
+    m = Mix(2.4)
+    m.add(0.0, S._hot_kick(0.8, 180, 34, 0.28, 5.0), 1.0)
+    m.add(0.0, S._crash(1.3, 9221), 0.28)
+    m.add(0.0, _ring(147, 1.6, 0.55, 9222), 0.45)
+    m.add(0.02, S._stab([note(n) for n in ("D3", "G#3", "C4", "F4")], 1.1, seed=9223, drive=2.0), 0.36)
+    for i, n in enumerate(["D5", "G#5", "C6", "D6", "G#6"]):
+        m.add(0.30 + 0.07 * i, glass(note(n), 0.8, 0.22, seed=9224 + i), 0.16, -0.5 + 0.25 * i)
+    m.add(0.3, sparkle(1.6, 70, 3200, 9400, seed=9230, tau=0.04) * decay(1.6, 0.6)[:, None], 0.18)
+    return fit(dsp.reverb(m.out(), 0.22, 1.8), 2.3)
+
+
+def overkill():
+    """余りのダメージ: 割れる音のあと、金貨が跳ねて散る。"""
+    m = Mix(1.7)
+    m.add(0.0, S._hot_kick(0.5, 200, 44, 0.18, 4.5), 0.9)
+    m.add(0.0, dsp.noise_burst(0.25, 400, 9000, 0.06, 9241), 0.6)
+    m.add(0.03, S._stab([note(n) for n in ("D4", "F#4", "A4", "D5")], 0.7, seed=9242, drive=1.8), 0.32)
+    r = np.random.default_rng(9243)
+    for i in range(22):
+        f = note(["D6", "F#6", "A6", "D7"][i % 4]) * r.uniform(0.99, 1.01)
+        m.add(0.10 + 1.0 * (i / 22) ** 1.3, glass(f, 0.35, 0.07, seed=9244 + i), 0.13 * (1.0 - 0.6 * i / 22), r.uniform(-0.8, 0.8))
+    return fit(dsp.reverb(m.out(), 0.14, 1.0), 1.6)
+
+
 if __name__ == "__main__":
     for fn in (battle_swing, battle_swing_heavy, battle_slash, battle_slash_heavy, battle_smash, battle_thunder, battle_charge, battle_dash,
-               battle_summon, battle_guard_up, battle_buff, battle_block, battle_hurt, battle_finale):
+               battle_summon, battle_guard_up, battle_buff, battle_block, battle_hurt, battle_finale, rare_lever, rare_appear, overkill):
         x, _ = finish(fn(), {"id": fn.__name__, "cat": "役成立", "loop": False, "hot": True})
         write_wav(OUT / f"{fn.__name__}.wav", x)
         print(f"{fn.__name__:22s} {len(x) / 48000:.2f}s  peak {abs(x).max():.2f}")

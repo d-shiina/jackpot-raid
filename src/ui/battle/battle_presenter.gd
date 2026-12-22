@@ -15,10 +15,14 @@ const FX_COLOR := {&"sword": Color(0.12, 0.92, 0.74), &"bolt": Color(1.0, 0.78, 
 	&"bar": Color(1.0, 0.62, 0.16), &"seven": Color(1.0, 0.30, 0.14), &"rainbow_seven": Color(1.0, 0.42, 0.80), &"reflect": Color(0.28, 0.62, 1.0), &"basic": Color(0.42, 0.78, 0.86)}
 
 ## 攻撃と一緒に見せる、敵の側の出来事。
-const EXTRAS: Array[StringName] = [&"break_gain", &"trait_gauge", &"enemy_break", &"trait", &"enemy_down", &"enemy_phase", &"part_break", &"enemy_status", &"enemy_heal"]
+const EXTRAS: Array[StringName] = [&"break_gain", &"trait_gauge", &"enemy_break", &"trait", &"enemy_down", &"enemy_phase", &"part_break", &"enemy_status", &"enemy_heal",
+	&"enemy_buff", &"enemy_flee", &"overkill"]
 ## 攻撃の振りではなく、敵の能力の跳ね返りで入るダメージ。
-const SIDE_SOURCES: Array[StringName] = [&"gaze", &"backflow", &"poison", &"burn", &"bleed"]
+const SIDE_SOURCES: Array[StringName] = [&"gaze", &"backflow", &"poison", &"burn", &"bleed", &"rampage"]
 const BREAK_COLOR := Color(1.0, 0.66, 0.20)
+## オーバーキルの格付けごとの色（docs/ENEMIES.md 11 章）。
+const OVERKILL_COLOR: Array[Color] = [Color(1.0, 0.62, 0.24), Color(1.0, 0.36, 0.30), Color(1.0, 0.82, 0.26)]
+const BARRIER_COLOR := Color(0.55, 0.78, 1.0)
 
 var game: SlotGame
 var stage: SlotStage3D
@@ -44,12 +48,14 @@ var _seals: Control            # 突入で浮かぶ 3 つの図柄
 var _layer: CanvasLayer
 var _title: Label
 var _title_tween: Tween
+var _cut_in: RareCutIn
 var _frozen := 0               # 当たった瞬間に敵と味方の動きを止めている数
 var _swing := 0                # このターンで何振り目か（動きを変える）
 var _skip_hint: Label
 var _hp: Array[int] = []       # 敵ごとの、見せている HP
 var _downed: Array[bool] = []  # 崩れるところを見せ終えた敵
 var _pending: Array[Dictionary] = []   # 次の着弾と一緒に見せる出来事（ほかの敵への波及・ブレイク値）
+var _walls := {}               # 敵ごとの、見せているバリア
 var _player_hp := 0
 var _block := 0
 
@@ -104,6 +110,7 @@ func sync(hold_player: bool = false) -> void:
 	_downed.resize(units.size())
 	for u in units:
 		_hp.append(u.hp)
+		_shell(u.index, u.barrier)
 		if fresh:
 			_downed[u.index] = false
 		stage.field.enemies[u.index].slumped = u.broken > 0
@@ -149,8 +156,10 @@ func _line_up() -> void:
 		var e := stage.field.enemies[u.index]
 		e.reset_pose()
 		e.set_look(u.data.tint, u.data.scale, u.data.glow)
-		_downed.append(u.hp <= 0)
-		e.visible = u.hp > 0
+		_downed.append(not u.alive())
+		e.visible = u.alive()
+		stage.field.auras[u.index].setup(u.data, stage.BATTLE_CONFIG.enemy_height * e.look_scale)
+		_shell(u.index, u.barrier)
 
 
 ## 構図と演出の中心にする敵を替える。
@@ -395,14 +404,19 @@ func _clear_seals() -> void:
 
 
 ## 大当たりの突入の後始末。戦場に着いたときと、途中で打ち切ったとき。
-func _end_grand() -> void:
+## sound: false なら BGM は止めたまま（乱入では、敵が現れてから戻す）。
+func _end_grand(sound: bool = true) -> void:
 	if _grand != null:
 		_grand.kill()
 		_grand = null
 	stage.cabinet.engine.end_surge()
 	stage.lcd.hush = 0.0
+	stage.lcd.disturb = 0.0
 	_clear_seals()
-	_end_hush(0.3)
+	if is_instance_valid(_cut_in):
+		_cut_in.queue_free()
+	if sound:
+		_end_hush(0.3)
 	_set_special(false)
 
 
@@ -478,6 +492,8 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 						amounts.append(int(e.amount))
 						if symbol == &"basic":
 							symbol = e.symbol
+						if int(e.get("shield", 0)) > 0:
+							_pending.append({"type": &"shield", "unit": unit, "amount": e.shield})
 					else:
 						_pending.append(e)
 				&"damage_player": self_damage += int(e.amount)
@@ -549,6 +565,7 @@ func _flush_pending() -> void:
 		var i := int(e.get("unit", 0))
 		match e.type:
 			&"damage_enemy": _side_damage(i, int(e.amount), FX_COLOR.get(e.symbol, Color(0.85, 0.75, 1.0)))
+			&"shield": _absorb(i, int(e.amount))
 			&"break_gain": hud.show_break(int(e.value), int(e.max), i)
 			&"trait_gauge":
 				hud.show_gauge(int(e.value), int(e.max), i)
@@ -568,6 +585,28 @@ func _side_damage(i: int, amount: int, color: Color) -> void:
 	BattleVfx.star(stage.field.fx_layer, at, 2.4, color, 0.24)
 	BattleVfx.sparks(stage.field.fx_layer, at, Vector3.UP, 20, 7.0, color, 80.0)
 	_number(at + Vector3(0, 0.7, 0), str(amount), 0.35, color.lerp(Color.WHITE, 0.4))
+
+
+## バリアの表示を value に合わせる（HP の上の帯と、敵を包む殻）。
+func _shell(i: int, value: int) -> void:
+	_walls[i] = value
+	var top := game.battle.units[i].max_hp * EnemyMutations.param(&"iron", &"barrier") / 100.0
+	stage.field.auras[i].set_barrier(value / maxf(top, 1.0))
+
+
+## バリアが攻撃を吸った。0 になると砕ける。
+func _absorb(i: int, amount: int) -> void:
+	var left := maxi(int(_walls.get(i, 0)) - amount, 0)
+	_shell(i, left)
+	hud.show_barrier(left, i)
+	var at := stage.field.enemy_center(i)
+	_note(i, "バリア −%d" % amount, BARRIER_COLOR.lightened(0.2))
+	BattleVfx.ring(stage.field.fx_layer, at, stage.field.enemy_size(i) * 1.1, BARRIER_COLOR, 0.35)
+	if left == 0:
+		_note(i, "バリアが砕けた", GameTheme.GOOD, -0.2)
+		BattleVfx.star(stage.field.fx_layer, at, 5.0, BARRIER_COLOR, 0.35)
+		BattleVfx.sparks(stage.field.fx_layer, at, Vector3.UP, 60, 9.0, BARRIER_COLOR, 90.0)
+		AudioManager.play(&"battle_block", -4.0)
 
 
 ## 敵の頭の横に出す短い言葉。
@@ -612,6 +651,19 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 					var d := StatusSet.def(e.id)
 					_note(i, "%s %d" % [d.display_name, e.stacks], d.color.lightened(0.3))
 			&"enemy_heal": _heal_enemy(i, int(e.amount))
+			&"enemy_buff":   # 変異「共鳴」: 仲間が倒れて強くなった
+				var aura := EnemyMutations.TABLE.get_entry(&"resonance").aura
+				_note(i, "共鳴　攻撃 +%d%%" % int(e.get("percent", 0)), aura.lightened(0.35))
+				BattleVfx.ring(stage.field.fx_layer, at, 6.0, aura, 0.5)
+				AudioManager.play(&"battle_buff", -6.0)
+				wait = 0.35
+			&"enemy_flee":
+				_flee(i)
+				wait = 0.75
+			&"overkill":
+				if i != last_down:
+					_overkill(i, int(e.rank), str(e.label), int(e.percent))
+					wait = 0.35
 			&"enemy_down":
 				if i != last_down and not _downed[i]:
 					_fall(i)
@@ -631,6 +683,8 @@ func _break(i: int, cancelled: String) -> void:
 	var at := stage.field.enemy_center(i)
 	var layer := stage.field.fx_layer
 	hud.show_break(1, 1, i, true)
+	if int(_walls.get(i, 0)) > 0:
+		_absorb(i, _walls[i])
 	boss.slumped = true
 	boss.jolt(0.16, 0.5)
 	boss.flash(BREAK_COLOR, 1.2, 0.4)
@@ -666,6 +720,7 @@ func _fall(i: int) -> void:
 	var glow := Color(0.45, 1.0, 0.88)
 	boss.slumped = false
 	boss.play_down()
+	stage.field.auras[i].fade()
 	BattleVfx.star(stage.field.fx_layer, at, 5.0, glow, 0.36)
 	BattleVfx.debris(stage.field.fx_layer, at, Vector3.UP, 40, 8.0, 0.32, 1.4, 90.0)
 	BattleVfx.dust(stage.field.fx_layer, at - Vector3(0, 1.0, 0), 2.4, 24)
@@ -675,6 +730,47 @@ func _fall(i: int) -> void:
 	await get_tree().create_timer(0.75 / maxf(director.rate, 0.1), true, false, true).timeout
 	if battle == game.battle and _downed[i]:   # やり直していなければ
 		boss.visible = false
+
+
+## 敵が逃げる: 光に包まれ、奥の闇へ跳んで消える。
+func _flee(i: int) -> void:
+	_downed[i] = true
+	var boss := stage.field.enemies[i]
+	var at := stage.field.enemy_center(i)
+	var gold := Color(1.0, 0.82, 0.32)
+	_show_title("%s は逃げていった" % stage_name(i), 0.9, gold)
+	stage.field.auras[i].fade()
+	BattleVfx.dust(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(i) * 0.45, 0), 2.2, 26)
+	BattleVfx.motes(stage.field.fx_layer, at, 1.4, 40, gold, 1.2, 1.6)
+	AudioManager.play(&"battle_dash", -2.0)
+	var from := boss.position
+	var tw := create_tween().set_ignore_time_scale(true).set_speed_scale(maxf(director.rate, 0.1))
+	tw.tween_property(boss, "position", from + Vector3(1.2, 1.6, -3.5), 0.28).set_ease(Tween.EASE_OUT)
+	tw.tween_property(boss, "position", from + Vector3(3.0, 0.2, -9.0), 0.30).set_ease(Tween.EASE_IN)
+	var battle := game.battle
+	tw.tween_callback(func() -> void:
+		boss.position = from
+		if battle == game.battle and _downed[i]:
+			boss.visible = false)
+
+
+## 余りのダメージの格付け。上の段ほど大きく、JACKPOT KILL では金貨が吹き上がる。
+func _overkill(i: int, rank: int, label: String, percent: int) -> void:
+	var c := OVERKILL_COLOR[clampi(rank - 1, 0, OVERKILL_COLOR.size() - 1)]
+	var at := stage.field.enemy_center(i)
+	var foot := at - Vector3(0, stage.field.enemy_size(i) * 0.48, 0)
+	var layer := stage.field.fx_layer
+	_show_title("%s　%d%%" % [label, percent], 0.7 + 0.25 * rank, c.lightened(0.25))
+	BattleVfx.column(layer, foot, 1.0 + 0.5 * rank, 6.0 + 2.0 * rank, c, 0.8 + 0.2 * rank)
+	BattleVfx.ring(layer, at, 5.0 + 3.0 * rank, c, 0.45 + 0.1 * rank)
+	if rank >= 2:
+		BattleVfx.crack(layer, foot, 3.0 + rank, c, 2.0)
+		stage.camera.shake(0.5 + 0.3 * rank, 0.4)
+	if rank >= 3:
+		BattleVfx.sparks(layer, at, Vector3.UP, 160, 13.0, c, 50.0, 1.3, 2.0)
+		BattleVfx.motes(layer, foot, 2.6, 120, c, 2.0, 4.5)
+		stage.flash.flash(c, FxSettings.flash_amount(0.25), 0.4)
+	AudioManager.play(&"overkill", -4.0 + rank, 1.0 + 0.06 * (rank - 1))
 
 
 ## 敵の手前の、斬りかかる位置。
@@ -957,6 +1053,9 @@ func _glint(symbol: StringName, color: Color) -> void:
 
 ## 敵が崩れ落ちる。
 func _play_down(token: int) -> bool:
+	if not _downed.has(false):   # 最後の敵が逃げた: 勝ちだが、倒してはいない
+		AudioManager.stop_bgm(0.8)
+		return await _wait(0.6, token)
 	_set_special(true)
 	AudioManager.stop_bgm(0.4)
 	AudioManager.play(&"boss_defeat")
@@ -973,8 +1072,14 @@ func _play_down(token: int) -> bool:
 		if not await _wait(0.12, token):
 			return false
 	stage.boss.play_down()
-	_downed[stage.field.focus] = true
+	var last := stage.field.focus
+	_downed[last] = true
+	stage.field.auras[last].fade()
 	fx.burst_down(glow)
+	var rank := game.battle.overkill_rank(game.battle.units[last])
+	if rank > 0:
+		var u := game.battle.units[last]
+		_overkill(last, rank, game.battle.overkill_rules.labels[rank - 1], u.overkill * 100 / u.max_hp)
 	stage.camera.shake(1.0, 0.6)
 	AudioManager.play(&"battle_smash", -2.0)
 	if not await _wait(1.0, token):
@@ -1144,7 +1249,11 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 				reflect += int(e.amount)
 				unit = int(e.get("unit", unit))
 			&"enemy_block": note = "守りを固めた"
-			&"enemy_buff": note = "攻撃力が上がった"
+			&"enemy_buff":
+				if e.has("source"):
+					loud.append(e)
+				else:
+					note = "攻撃力が上がった"
 			&"poisoned": note = "毒を受けた"
 			&"jammed": note = "次のターンの回転 −%d" % int(e.get("amount", 0))
 			&"enemy_charge": note = "力をためている…"
@@ -1277,21 +1386,33 @@ func _take_hit(e: Dictionary, heavy: bool = false) -> void:
 # ---------------------------------------------------------------- 登場
 
 ## 戦闘の始まり: 戦場で敵が降りてきてから、液晶を抜けて筐体の画面へ引く。
-func play_intro(done: Callable) -> void:
+## rare: レア敵の乱入。筐体が先に異変を起こし、液晶の乱れに飛び込む。
+func play_intro(done: Callable, rare: bool = false) -> void:
 	_token += 1
 	var token := _token
 	active = true
 	_set_fast(false)
-	director.jump_to_field(&"ENEMY")
+	if rare:
+		if not await _play_intrusion(token):
+			return
+	else:
+		director.jump_to_field(&"ENEMY")
 	fx.warm_up()
 	var names := PackedStringArray()
 	for u in game.battle.units:
 		stage.field.enemies[u.index].play_intro(1.1 + 0.18 * u.index)
 		if not names.has(u.data.display_name):
 			names.append(u.data.display_name)
-	_show_title("・".join(names), 1.3)
+	if rare:
+		_cut_in = RareCutIn.create(game.battle.units[0].data)
+		_layer.add_child(_cut_in)
+		AudioManager.play(&"rare_appear")
+		stage.camera.shake(0.8, 0.6)
+		_end_hush(1.2)
+	else:
+		_show_title("・".join(names), 1.3)
 	director.shot(&"WIDE", 1.5)
-	if not await _wait(1.6, token):
+	if not await _wait(2.3 if rare else 1.6, token):
 		return
 	director.leave()
 	while token == _token and director.view != BattleCameraDirector.View.SLOT:
@@ -1301,6 +1422,42 @@ func play_intro(done: Callable) -> void:
 	active = false
 	_set_fast(false)
 	done.call()
+
+
+## 乱入の前ぶれ: BGM が途切れ、起動核がひとりでに鳴り、祭壇が不穏に明滅して、液晶が乱れる。
+func _play_intrusion(token: int) -> bool:
+	var engine := stage.cabinet.engine
+	_hush = true
+	AudioManager.pause_bgm(0.05)
+	for e in stage.field.enemies:
+		e.visible = false
+	engine.surge_color = RareCutIn.TINT
+	stage.lcd.hush = 0.55
+	if not await _wait(0.45, token):
+		return false
+	AudioManager.play(&"rare_lever")
+	stage.camera.shake(0.15, 0.3)
+	for i in 6:
+		engine.surge = 0.75 if i % 2 == 0 else 0.12
+		stage.lcd.disturb = 0.35 + 0.13 * i
+		stage.lcd.pulse(0.5 + 0.08 * i)
+		if i == 3:
+			for g: StringName in MagicCircuits3D.GROUPS:
+				engine.circuits.pulse(g, 1.4)
+		if not await _wait(0.17 - 0.012 * i, token):
+			return false
+	engine.surge = 1.0
+	stage.lcd.disturb = 1.0
+	AudioManager.play(&"fate_enter", -4.0)
+	director.dive()
+	while token == _token and not director.in_field():
+		await get_tree().process_frame
+	if token != _token:
+		return false
+	_end_grand(false)
+	for u in game.battle.units:
+		stage.field.enemies[u.index].visible = true
+	return true
 
 
 # ---------------------------------------------------------------- 道具

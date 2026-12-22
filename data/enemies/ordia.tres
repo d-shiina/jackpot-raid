@@ -6,14 +6,14 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 37
+value = 32
 hits = 1
 label = "天輪"
 
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
 kind = &"multi_attack"
-value = 15
+value = 13
 hits = 3
 label = "星の雨"
 
@@ -34,7 +34,7 @@ label = "天球が揃う"
 [sub_resource type="Resource" id="a4"]
 script = ExtResource("2")
 kind = &"attack"
-value = 92
+value = 80
 hits = 1
 label = "運命の裁定"
 
@@ -44,7 +44,7 @@ id = &"ordia"
 display_name = "オルディア"
 tier = &"boss"
 acts = PackedInt32Array(3)
-max_hp = 2000
+max_hp = 3200
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
 phase_actions = Array[ExtResource("2")]([])
 phase_hp_percent = 0

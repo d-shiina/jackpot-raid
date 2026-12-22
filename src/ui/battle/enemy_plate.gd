@@ -86,6 +86,8 @@ func _draw() -> void:
 	draw_rect(bar.grow(2), Color(0.02, 0.05, 0.06, 0.92))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown, bar.size.y)), Color(0.84, 0.26, 0.22))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown, 4)), Color(0.96, 0.46, 0.38))
+	if int(view.barrier) > 0:   # バリアは HP の上に青く重ねる
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(float(view.barrier) / maxf(view.max_hp, 1.0), 1.0), 5)), Color(0.55, 0.78, 1.0))
 	draw_rect(bar.grow(2), Color(GameTheme.GOLD, 1.0 if targeted else 0.55), false, 1.5)
 	if int(view.break_max) > 0:
 		var b := Rect2(14, 73, size.x - 28, 5)
@@ -94,7 +96,7 @@ func _draw() -> void:
 		if view.broken:
 			c = Color(1.0, 0.86, 0.5).lerp(Color(1.0, 0.45, 0.2), 0.5 + 0.5 * sin(_clock * 7.0))
 		draw_rect(Rect2(b.position, Vector2(b.size.x * _shown_break, b.size.y)), c)
-	OrnateDraw.text(self, sans, Vector2(16, 94), "%d" % view.hp + ("　盾 %d" % view.block if int(view.block) > 0 else ""), 16, GameTheme.TEXT)
+	OrnateDraw.text(self, sans, Vector2(16, 94), "%d" % view.hp + _guard_text(), 16, GameTheme.TEXT)
 	if view.broken:
 		OrnateDraw.text_right(self, sans, Vector2(size.x - 14, 94), "BREAK", 16, Color(1.0, 0.76, 0.34))
 	# 狙っている印: 左右のかぎ括弧
@@ -104,6 +106,17 @@ func _draw() -> void:
 		for s: float in [-1.0, 1.0]:
 			var x := mid + s * (size.x * 0.5 - 2.0 + k)
 			draw_polyline(PackedVector2Array([Vector2(x - s * 9, 38), Vector2(x, 38), Vector2(x, 80), Vector2(x - s * 9, 80)]), g, 2.5, true)
+
+
+func _guard_text() -> String:
+	var s := ""
+	if int(view.block) > 0:
+		s += "　盾 %d" % view.block
+	if int(view.barrier) > 0:
+		s += "　壁 %d" % view.barrier
+	if int(view.flee) > 0:
+		s += "　逃走 %d" % view.flee
+	return s
 
 
 func _chip(color: Color) -> StyleBoxFlat:

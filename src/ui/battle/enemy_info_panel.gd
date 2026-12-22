@@ -44,6 +44,12 @@ func show_enemy(v: Dictionary) -> void:
 	if d.counter_text != "":
 		_head("対策")
 		_line(d.counter_text, 18, GameTheme.GOOD)
+	for m in EnemyText.mutations(d):
+		_head("変異　" + m.display_name, m.aura.lerp(Color.WHITE, 0.35))
+		_line(m.text, 18, GameTheme.TEXT)
+		_line(m.counter_text, 18, GameTheme.GOOD)
+	if int(v.flee) > 0:
+		_head(EnemyText.flee(int(v.flee)), Color(1.0, 0.84, 0.40))
 	if not d.weak_roles.is_empty():
 		_head("弱点")
 		_line(EnemyText.roles(d.weak_roles) + "　（ダメージとブレイクが増える）", 18, GameTheme.TEXT)

@@ -66,6 +66,9 @@ const SOUND_BUS := {
 	&"battle_block": &"Battle",
 	&"battle_hurt": &"Battle",
 	&"battle_finale": &"Battle",
+	&"rare_lever": &"Battle",
+	&"rare_appear": &"Battle",
+	&"overkill": &"Battle",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

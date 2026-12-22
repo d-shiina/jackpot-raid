@@ -5,7 +5,7 @@ extends Resource
 ## RUSH の回転はその場で反映するので、とどめを刺した回転のぶんだけを数える。
 
 ## 最大 HP に対する余りの割合（%）と、その格付けの名前。
-@export var percents: PackedInt32Array = PackedInt32Array([40, 120, 300])
+@export var percents: PackedInt32Array = PackedInt32Array([75, 200, 500])
 @export var labels: PackedStringArray = PackedStringArray(["OVERKILL", "GREAT OVERKILL", "JACKPOT KILL"])
 ## 格付けごとの、その敵のゴールドの増加（%）と素材の追加。
 @export var gold_percent: PackedInt32Array = PackedInt32Array([20, 40, 80])

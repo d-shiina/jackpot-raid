@@ -631,7 +631,7 @@ func _hit_unit(u: EnemyUnit, amount: int, sym: StringName, line: int) -> Diction
 	blocked += shield
 	var dealt := amount - blocked
 	u.hp = maxi(u.hp - dealt, 0)
-	return {"type": &"damage_enemy", "amount": dealt, "blocked": blocked, "symbol": sym, "line": line, "unit": u.index}
+	return {"type": &"damage_enemy", "amount": dealt, "blocked": blocked, "shield": shield, "symbol": sym, "line": line, "unit": u.index}
 
 
 func _hit_player(amount: int, self_inflicted: bool) -> Dictionary:

@@ -10,6 +10,8 @@ const LEAF_TEX := "res://assets/art/relics/relic_ginkgo.png"
 var config: BattleStageConfig
 ## 敵のモデル（最大 3 体。使わないものは隠す）。enemy は、いま構図と演出の中心にしている 1 体。
 var enemies: Array[Boss3D] = []
+## 敵ごとの、変異とレア敵の見た目。
+var auras: Array[EnemyAura3D] = []
 var enemy: Boss3D:
 	get: return enemies[focus]
 var focus := 0
@@ -59,6 +61,9 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 		e.height = config.enemy_height
 		enemy_markers[i].add_child(e)
 		enemies.append(e)
+		var aura := EnemyAura3D.new()
+		enemy_markers[i].add_child(aura)
+		auras.append(aura)
 	set_enemy_count(1)
 	ally = PlayerCharacter3D.create(config.ally_height)
 	ally.name = "Ally"
@@ -152,6 +157,8 @@ func _process(delta: float) -> void:
 	_time += delta * time_scale
 	_gear.rotation.z = _time * 0.035
 	_motes.speed_scale = time_scale
+	for a in auras:
+		a.time_scale = time_scale
 	for i in _lamps.size():
 		_lamps[i].light_energy = config.lamp_energy * (1.0 - _dim) * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
 

@@ -274,7 +274,7 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 	if battle.spin_penalty > 0:
 		_status.text += "　次の回転 −%d" % battle.spin_penalty
 	match battle.outcome:
-		Battle.Outcome.WIN: _show_over("勝利", "%d ターンで %s を倒した" % [battle.turn, "・".join(battle.units.map(func(u: EnemyUnit) -> String: return u.data.display_name))])
+		Battle.Outcome.WIN: _show_over("勝利", ("%d ターンで %s を倒した" % [battle.turn, "・".join(battle.units.filter(func(u: EnemyUnit) -> bool: return not u.fled).map(func(u: EnemyUnit) -> String: return u.data.display_name))]) if battle.units.any(func(u: EnemyUnit) -> bool: return not u.fled) else "敵は逃げていった")
 		Battle.Outcome.LOSE: _show_over("敗北", "%d ターン目に力尽きた" % battle.turn)
 		_: _over.visible = false
 
@@ -319,8 +319,8 @@ func _show_focus() -> void:
 	_tween_bar(_break_bar, int(v.break_max) if v.broken else int(v.break))
 	_break_text.text = "BREAK 中" if v.broken else "BREAK"
 	_break_text.add_theme_color_override("font_color", Color(1.0, 0.66, 0.26) if v.broken else GameTheme.SUB)
-	(_enemy_block.get_parent() as Control).visible = int(v.block) > 0
-	_enemy_block.text = "ブロック %d" % v.block
+	(_enemy_block.get_parent() as Control).visible = int(v.block) + int(v.barrier) > 0
+	_enemy_block.text = "　".join(PackedStringArray((["ブロック %d" % v.block] if int(v.block) > 0 else []) + (["バリア %d" % v.barrier] if int(v.barrier) > 0 else [])))
 	_intent_pill.visible = _battle_ref.outcome == Battle.Outcome.ONGOING and int(v.hp) > 0
 	_set_intent(v.intent.icon, "次は" + str(v.intent.title) + _single_note, v.intent.color)
 	var g: Dictionary = v.gauge
@@ -334,6 +334,14 @@ func _show_focus() -> void:
 	for c in _state_row.get_children():
 		_state_row.remove_child(c)
 		c.queue_free()
+	for m in EnemyText.mutations(v.data):
+		var mp := _pill(m.aura.darkened(0.55))
+		mp.add_child(_label(m.display_name, 17))
+		_state_row.add_child(mp)
+	if int(v.flee) > 0:
+		var fp := _pill(Color(0.62, 0.44, 0.10))
+		fp.add_child(_label(EnemyText.flee(int(v.flee)), 17))
+		_state_row.add_child(fp)
 	for st: Dictionary in v.statuses:
 		var p := _pill((st.color as Color).darkened(0.2))
 		p.add_child(_label("%s %d（%d）" % [st.name, st.stacks, st.turns], 17))
@@ -354,6 +362,10 @@ func show_break(value: int, top: int, unit: int, broken: bool = false) -> void:
 		_views[unit].intent = EnemyText.stopped("行動できない")
 		_views[unit].stance = "ブレイク中"
 	_patch(unit, "break", value)
+
+
+func show_barrier(value: int, unit: int) -> void:
+	_patch(unit, "barrier", value)
 
 
 func show_gauge(value: int, top: int, unit: int) -> void:
