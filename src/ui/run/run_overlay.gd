@@ -13,6 +13,8 @@ signal collection_changed
 signal awakened(info: Dictionary)
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
+## レリックの札が押された（効果の一覧を開く）
+signal relics_requested
 
 const GOLD := UiSkin.GOLD
 const GOLD_LIGHT := UiSkin.GOLD_LIGHT
@@ -484,9 +486,11 @@ func _build_map() -> void:
 	for rl: Dictionary in run.relics():
 		var chip := PanelContainer.new()
 		chip.add_theme_stylebox_override("panel", UiSkin.plate(8))
-		chip.tooltip_text = "%s\n%s" % [rl.get("label", ""), rl.get("description", "")]
 		chip.add_child(_label(str(rl.get("label", "")), 18, GOLD_LIGHT))
+		_relic_chip(chip)
 		_hud_relics.add_child(chip)
+	if not run.relics().is_empty():
+		_hud_relics.add_child(_label("　Tab / クリックで効果", 16, INK_DIM))
 	_on_map_selection(_map.selected_id())
 
 
@@ -1018,9 +1022,20 @@ func _refresh_relics() -> void:
 	for rl: Dictionary in list:
 		var chip := PanelContainer.new()
 		chip.add_theme_stylebox_override("panel", UiSkin.card(true, 9))
-		chip.tooltip_text = "%s\n%s" % [rl.get("label", ""), rl.get("description", "")]
 		chip.add_child(_label(str(rl.get("label", "")), 20, GOLD_LIGHT))
+		_relic_chip(chip)
 		_relics.add_child(chip)
+	_relics.add_child(_label("　Tab / クリックで効果", 16, INK_DIM))
+
+
+## レリックの札を押せるようにする（押すと効果の一覧が開く）。
+func _relic_chip(chip: Control) -> void:
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	chip.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			relics_requested.emit()
+			chip.accept_event())
 
 
 func _say(text: String, good: bool) -> void:

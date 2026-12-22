@@ -66,7 +66,8 @@ var _enemy_token := 0
 var _debug: DebugPanel
 var _flag_label: Label
 var _notice: Label
-var _relic_line: Label
+var _relic_line: Button
+var relic_list: RelicList
 var _notice_tween: Tween
 
 
@@ -166,6 +167,8 @@ func _ready() -> void:
 	var top := CanvasLayer.new()
 	top.layer = 20
 	add_child(top)
+	relic_list = RelicList.new()
+	top.add_child(relic_list)
 	pause_menu = PauseMenu.new()
 	pause_menu.show_new_run = run_enabled
 	top.add_child(pause_menu)
@@ -183,6 +186,7 @@ func _ready() -> void:
 		run_overlay.new_run_requested.connect(_new_run)
 		run_overlay.continue_requested.connect(_load_run)
 		run_overlay.collection_changed.connect(_save_collection)
+		run_overlay.relics_requested.connect(toggle_relic_list)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
@@ -534,22 +538,44 @@ func _begin_run_battle() -> void:
 	_update_turn_ui()
 
 
-## 戦闘中に、持っているレリックの名前を左下に小さく出す（効果の説明はマップなどの画面で読める）。
+## 戦闘中に、持っているレリックの名前を左下に出す。押すか Tab で、効果の一覧（RelicList）が開く。
 func _refresh_relic_line() -> void:
 	if _relic_line == null:
-		_relic_line = Label.new()
+		_relic_line = Button.new()
+		UiSkin.style_button(_relic_line, 12)
 		_relic_line.add_theme_font_size_override("font_size", 18)
-		_relic_line.add_theme_color_override("font_color", Color(0.99, 0.88, 0.56))
-		_relic_line.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.04, 0.9))
-		_relic_line.add_theme_constant_override("outline_size", 5)
+		_relic_line.focus_mode = Control.FOCUS_NONE
 		_relic_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-		_relic_line.position = Vector2(30, -282)
-		_relic_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_relic_line.position = Vector2(30, -296)
+		_relic_line.pressed.connect(toggle_relic_list)
 		hud.add_child(_relic_line)
 	var names := PackedStringArray()
 	for rl: Dictionary in run.relics():
 		names.append(str(rl.get("label", "")))
-	_relic_line.text = "" if names.is_empty() else "レリック：" + "・".join(names)
+	var shown := "・".join(names)
+	if shown.length() > 30:
+		shown = shown.left(29) + "…"
+	_relic_line.visible = not names.is_empty()
+	_relic_line.text = "レリック %d：%s　（Tab で効果）" % [names.size(), shown]
+
+
+## レリックの一覧を開閉する（Tab、戦闘中の札、マップの札から）。設定メニューが開いている間は開かない。
+func toggle_relic_list() -> void:
+	if run == null or relic_list == null or pause_menu.visible:
+		return
+	relic_list.toggle(run.relics())
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var code := (event as InputEventKey).physical_keycode
+	if code == KEY_TAB and run != null and not pause_menu.visible:
+		toggle_relic_list()
+		get_viewport().set_input_as_handled()
+	elif code == KEY_ESCAPE and relic_list != null and relic_list.is_open():
+		relic_list.close()
+		get_viewport().set_input_as_handled()
 
 
 ## 戦闘の決着を見せ終わった。少し余韻を置いてから、結果を RunState へ渡す（報酬か、ランの終わりの画面になる）。

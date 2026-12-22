@@ -63,6 +63,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
+$GODOT --path . --resolution 1920x1080 res://tests/relic_look.tscn -- <出力先> <接尾辞> # レリックの一覧（Tab）の静止画
 python3 tools/art/build_ui_kit.py && $GODOT --headless --path . -s tools/ui/build_theme.gd   # UI の素材（assets/ui/）と ui/theme.tres を作り直す。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マーキングの操作の確認（マウス・キー・十字キー。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
