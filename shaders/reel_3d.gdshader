@@ -38,7 +38,8 @@ uniform float engrave = 0.45;
 uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
 // ---- マーキング（docs/SYMBOL_MARKING.md。見た目だけ）----
-// 対象の絵柄: 金の輪郭・途切れた細い縁取り・四隅の飾り。対象外: 明るさと鮮やかさを少し下げる。
+// 対象のコマ: 金の発光枠・四隅の菱形・薄い金の背景・絵柄の細い輪郭。対象外: 明るさと鮮やかさを少し下げる。
+// 枠と光はコマの内側だけに描き、画面のグロー（しきい値 1.25）にも掛からない明るさに抑える。隣のコマへはにじまない。
 // 位置の情報（k = 判定ラインからの距離）は使わない。どの段を通っても同じ強さで光る。
 uniform sampler2D mark_sdf : filter_linear, repeat_disable;   // 絵柄の形からの距離（SymbolAtlas.distance_texture）
 uniform float mark_sdf_range = 0.25;
@@ -46,11 +47,11 @@ uniform float mark_mix = 0.0;        // 0 = マーキングなし
 uniform float mark_breath = 1.0;     // 停止中の呼吸（回転中は 1 で一定）
 uniform vec3 mark_color = vec3(1.0, 0.76, 0.22);
 uniform vec3 mark_ink = vec3(0.30, 0.17, 0.04);
-uniform vec4 mark_width = vec4(0.030, 0.010, 0.036, 0.006);  // 輪郭・締め線・縁取りまでの隙間・縁取り
-uniform vec4 mark_level = vec4(1.0, 0.75, 0.45, 1.0);        // 輪郭・縁取り・石板の染まり・四隅
+uniform vec4 mark_width = vec4(0.016, 0.010, 0.040, 0.016);  // 輪郭・締め線・枠・コマの端から枠までの隙間
+uniform vec4 mark_level = vec4(1.0, 0.45, 0.34, 1.0);        // 枠と輪郭・枠の内側の光・背景の染まり・四隅
 uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
-uniform float mark_blur = 0.35;
+uniform float mark_blur = 0.2;
 
 const int BLUR_TAPS = 12;
 
@@ -58,7 +59,7 @@ float mark_flag(float s) {
 	return texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).a;
 }
 
-// x: 金の線（輪郭と四隅）, y: 締め線, z: 縁取り, w: 石板の染まり
+// x: 絵柄の輪郭, y: 締め線, z: 枠と四隅, w: 枠の内側の光
 vec4 mark_layers(float s, float u) {
 	if (mark_flag(s) < 0.5) {
 		return vec4(0.0);
@@ -75,19 +76,21 @@ vec4 mark_layers(float s, float u) {
 	float w = mark_width.x;
 	float line = smoothstep(w + AA, w - AA, dist);
 	float ink = smoothstep(w + mark_width.y + AA, w + mark_width.y - AA, dist);
-	float rim = smoothstep(mark_width.w + AA, mark_width.w - AA * 0.5, abs(dist - w - mark_width.z));
-	rim *= smoothstep(-0.55, -0.25, sin(atan(q.y, q.x) * 14.0));
-	float halo = exp(-max(dist - w, 0.0) * 14.0);
-	// 四隅: かぎ形の線と小さな菱形
-	vec2 c = vec2(min(aspect * 0.5 - rim_uv * aspect - 0.10, 0.70), 0.5 - slab_gap * 0.5 - 0.075);
-	vec2 a = abs(q);
-	vec2 e = c - a;
-	float legs = min(max(abs(e.y), max(-e.x, e.x - 0.15)), max(abs(e.x), max(-e.y, e.y - 0.15)));
-	float gem = (abs(e.x) + abs(e.y)) * 0.7071 - 0.030;
-	float corner = min(legs - 0.011, gem);
-	line = max(line, smoothstep(AA, -AA, corner) * mark_level.w);
-	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, corner) * mark_level.w);
-	return vec4(line, ink, rim, halo);
+	// 枠: 角の丸い四角。コマの内側に収め、間の影の線を挟むので、隣り合っても 1 コマずつ見分けられる
+	float t = mark_width.z * 0.5;
+	vec2 h = vec2(aspect * (0.5 - rim_uv), 0.5 - slab_gap * 0.5) - mark_width.w - t;
+	const float ROUND = 0.05;
+	vec2 b = abs(q) - h + ROUND;
+	float box = length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - ROUND;
+	// 四隅の菱形（色に頼らない目印）
+	vec2 e = abs(q) - h + 0.030;
+	float gem = (abs(e.x) + abs(e.y)) * 0.7071 - 0.048;
+	float frame = smoothstep(t + AA, t - AA, abs(box));
+	frame = max(frame, smoothstep(AA, -AA, gem) * mark_level.w);
+	float near = min(abs(box) - t, mix(1.0, gem, step(0.01, mark_level.w)));
+	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, near));
+	float inner = box < 0.0 ? exp(box * 13.0) : 0.0;
+	return vec4(line, ink, frame, inner);
 }
 
 vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
@@ -183,14 +186,14 @@ void fragment() {
 	float carve_dark = 0.0;
 	float carve_light = 0.0;
 	if (stone > 0.5) {
-		// 面取り: 上の縁は明るく、下の縁は暗く（上から光が当たっている石板）
+		// 面取り: 境目は薄い影にとどめる。縁を明るくすると、マーキングの枠と紛れる
 		float half_h = 0.5 - slab_gap * 0.5;
 		float top = smoothstep(half_h - slab_bevel, half_h, dcell);
 		float bot = smoothstep(half_h - slab_bevel, half_h, -dcell);
 		float sx = slab_bevel * 0.5 / max(aspect, 0.001) + rim_uv;
 		float left = smoothstep(sx + 0.03, sx, UV.x);
 		float right = smoothstep(1.0 - sx - 0.03, 1.0 - sx, UV.x);
-		paper *= 1.0 + 0.16 * top - 0.30 * bot - 0.18 * left - 0.18 * right;
+		paper *= 1.0 + 0.03 * top - 0.14 * bot - 0.10 * left - 0.10 * right;
 		// 刻印: 絵柄の上の内縁に影、下の外縁に光（止まっているときだけ。回転中は省く）
 		if (still > 0.5 && engrave > 0.0) {
 			float g3;
@@ -209,6 +212,11 @@ void fragment() {
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
 	}
 	sym_lit *= mix(1.0, mark_symbol_gain, marked);
+	if (marked > 0.0) {
+		// 対象のコマの背景を薄い金色に（絵柄は染めない）
+		float tint = clamp(mark_level.z + mark.w * mark_level.y * mark_breath, 0.0, 1.0) * marked;
+		paper = mix(paper, paper * vec3(1.10, 0.90, 0.42), tint);
+	}
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
 	col += vec3(1.0, 0.97, 0.90) * carve_light * 0.22 * lit;
@@ -229,11 +237,9 @@ void fragment() {
 		// 対象外のコマ。成立して光っている絵柄（glow）は暗くしない
 		float other = mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0));
 		col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, mix(1.0, mark_other.y, other)) * mix(1.0, mark_other.x, other);
-		// 対象のコマ: 輪郭の周りの石板を金色に染め、締め線を引く（金の線は円筒の陰影のあとに乗せる）
+		// 対象のコマ: 締め線（金の線は円筒の陰影のあとに乗せる）
 		float open = marked * (1.0 - smoothstep(0.10, 0.60, sym.a));   // 絵柄の色の上には重ねない（半透明の判子絵なので、早めに切る）
-		col = mix(col, col * mark_color * 1.12, mark.w * mark_level.z * mark_breath * open);
-		col = mix(col, mark_ink, clamp(mark.y - mark.x, 0.0, 1.0) * 0.85 * open);
-		col = mix(col, mark_color * 0.62, mark.z * mark_level.y * open);
+		col = mix(col, mark_ink, clamp(mark.y - max(mark.x, mark.z), 0.0, 1.0) * 0.80 * open);
 	}
 
 	if (glow > 0.003) {
@@ -247,7 +253,8 @@ void fragment() {
 		float mask = smoothstep(0.80, 0.18, r);
 		float pulse = 0.88 + 0.12 * sin(time_sec * 9.0);
 		float amount = glow * pulse;
-		col += halo_col * (halo.a * 0.40 + halo_wide.a * 0.55) * mask * amount * hdr_boost;
+		// 後光は絵柄の外側へ。絵柄に重ねると白く飛ぶ
+		col += halo_col * (halo.a * 0.40 + halo_wide.a * 0.55) * mask * amount * hdr_boost * (1.0 - 0.8 * sym.a);
 		col += sym.rgb * sym.a * amount * 0.30 * hdr_boost;
 	}
 
@@ -264,9 +271,14 @@ void fragment() {
 		// 金の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
 		vec3 gold = mark_color * mark_level.x * mark_breath * mix(shade, 1.0, 0.5);
 		col = mix(col, gold, mark.x * marked * (1.0 - smoothstep(0.10, 0.60, sym.a)));
+		vec3 bright = mix(gold, vec3(1.0, 0.92, 0.58) * mark_level.x * mix(shade, 1.0, 0.5), smoothstep(0.55, 1.0, mark.z) * 0.45);
+		col = mix(col, bright, mark.z * marked);
 	}
 	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);
 	col *= mix(0.30, 1.0, side);
+	// 白飛び止め: 色合いを保ったまま明るさの上限で抑える。成立の発光だけ、グローにわずかに掛かるところまで許す
+	float peak = max(col.r, max(col.g, col.b));
+	col *= min(1.0, mix(1.0, 1.15, clamp(glow, 0.0, 1.0)) / max(peak, 0.001));
 
 	// 計算は sRGB 相当。3D はリニアで合成されるので最後に変換する。
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
