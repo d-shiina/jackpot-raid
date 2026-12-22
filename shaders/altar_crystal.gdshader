@@ -15,6 +15,8 @@ uniform float dust = 1.0;               // 星屑の量
 uniform float dust_scale = 60.0;
 uniform float crack = 0.0;              // 0..1 亀裂
 uniform float swirl = 0.0;              // 中の光が中心へ集まる量
+uniform float sheen = 1.0;              // 空の映り込みの量
+uniform float glint = 0.0;              // 磨いた石の、小さく鋭い映り込みと、奥の縁の光
 uniform float fade = 1.0;               // 0 で見えない
 
 varying vec3 obj;
@@ -42,6 +44,7 @@ void fragment() {
 	vec3 r = reflect(-VIEW, n);
 	float band = 0.45 * smoothstep(0.20, 0.55, r.y) + 0.75 * smoothstep(0.72, 0.90, r.y) * smoothstep(1.0, 0.95, r.y);
 	band += 0.20 * smoothstep(0.55, 0.85, r.x);
+	band *= sheen;
 	vec3 base = clamp(COLOR.rgb, 0.0, 1.2) * tint;
 	vec3 dir = normalize(obj - eye);
 	// 視線が中心のどれだけ近くを通るか（奥行きのある光に見える）
@@ -67,6 +70,17 @@ void fragment() {
 	col += base * halo * core * 0.55 * energy;
 	col += pale * stars * dust * (0.15 + 0.85 * energy);
 	float a = clarity + 0.45 * fres + 0.35 * band + 0.4 * heart * core * energy + stars * dust * 0.4;
+	if (glint > 0.0) {
+		// 奥の左肩に沿う細い三日月と、その向かいの淡い返り
+		vec2 q = obj.xz / 0.093;
+		float arc_r = length(q);
+		float back = dot(normalize(q + 1e-5), normalize(vec2(-0.45, -0.90)));
+		float spot = smoothstep(0.62, 0.70, arc_r) * smoothstep(0.84, 0.78, arc_r) * smoothstep(0.74, 0.95, back);
+		spot += 0.30 * smoothstep(0.70, 0.76, arc_r) * smoothstep(0.86, 0.81, arc_r) * smoothstep(0.80, 0.96, -back);
+		float rim = smoothstep(0.72, 0.30, ndv);
+		col += (vec3(1.0) * spot * 0.62 + pale * rim * (0.16 + 0.34 * energy)) * glint;
+		a += (spot * 0.5 + rim * 0.35) * glint;
+	}
 	if (crack > 0.0) {
 		// 亀裂: 細かいかけらの境目
 		vec3 q = obj * 46.0;

@@ -721,50 +721,73 @@ def core_petal(p, s, S):
 
 # ---- 停止結晶 ----
 
+def claw(p, r, h, S, w=.0085):
+    """水晶を押さえる金の爪。外の輪から立ち上がり、水晶の肩へかかる。"""
+    p.tube([(0, .010, r + .022), (0, h * .75, r + .018), (0, h * 1.18, r + .002), (0, h * 1.22, r - .016)], [w, w * .95, w * .75, w * .35], 8, S["trim"], S["tc"])
+    p.ball(w * 1.15, (0, .012, r + .023), (1, .8, 1), 6, 10, mat=S["trim"], color=S["tc"])
+
+
 @part("button_base", 51, ao=.05)
 def button_base(p, s, S):
-    """停止結晶の台座（半径 0.120）。"""
+    """停止結晶の台座（半径 0.128）。低い石の段、文字の刻まれた金属の輪、水晶のための深いくぼみ、金の爪。"""
     t, c = S["trim"], S["tc"]
-    sides = S["sides"]
-    seat(p, .094, s, S, sides, .036)
-    if s == "shrine":
-        p.ring(.119, .0035, (0, .010, 0), n=48, sides=6, mat=t, color=c)
-        for i in range(4):
-            a = math.radians(45 + 90 * i)
-            d, e = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
-            poly(p, [tuple(d * .116 - e * .016), tuple(d * .146), tuple(d * .116 + e * .016)], .009, 0, t, c, .003)
-    elif s == "thunder":
-        for i in range(6):
-            p.push((0, 0, 0), (0, 60 * i, 0))
-            p.block((.018, .026, .030), (0, .018, .114), (14, 0, 0), mat=t, color=c, bevel=.004, seg=2, jitter=0)
-            p.pop()
-    elif s == "blood":
-        for i in range(12):
-            L = p.rng.uniform(.028, .050)
-            p.push((0, 0, 0), (0, 30 * i + p.rng.uniform(-6, 6), 0))
-            p.lathe([(L * .26, -.006), (L * .20, L * .4), (0, L)], 5, (0, .008, .112), (58, 0, 0), mat=S["mat"], color=vary(p, S["edge"], .3), cap=False)
-            p.pop()
-    else:
-        for i in range(4):
-            p.push((0, 0, 0), (0, 45 + 90 * i, 0))
-            p.block((.070, .034, .040), (0, .020, .098), (12, 0, 0), mat=S["mat"], color=vary(p, S["face"]), bevel=.007, seg=2, jitter=0)
+    sh = ngon_shape(S["sides"], .20)
+    n = 48
+    # 石の段（二段）
+    p.lathe([(.134, -.02), (.134, .006), (.130, .012), (.124, .013)], n, mat=S["mat"], color=S["edge"], shape=sh, cap=False)
+    p.lathe([(.1255, .008), (.1255, .017), (.122, .021)], n, mat=t, color=c, shape=sh, cap=False)
+    # 文字の輪（暗い金属）
+    p.lathe([(.122, .017), (.121, .024), (.103, .029), (.101, .027)], n, mat="a_dark", color=mul(S["tc"], .20), shape=sh, cap=False)
+    m = 12
+    for i in range(m):
+        a = math.tau * (i + .5) / m
+        if i % 3 == 1:
+            continue                              # 爪の場所は空ける
+        glyph(p, (i * 5 + 3) % 16, (math.sin(a) * .1115, .0285, math.cos(a) * .1115), .0150, 180 + math.degrees(a))
+    # 水晶を受ける金の口と、くぼみの内側
+    p.lathe([(.104, .024), (.1035, .034), (.0995, .0375), (.0955, .035), (.0945, .026), (.0945, .002)], n, mat=t, color=c, shape=sh, cap=False)
+    p.ring(.0955, .0022, (0, .031, 0), n=48, sides=6, mat="gem", color=S["gem"]) if not S["sides"] else None
+    p.lathe([(.0945, .010), (.0945, .001), (0, .000)], n, mat="a_dark", color=mul(S["dark"], .35), shape=sh, cap=False)
+    for i in range(4):
+        p.push((0, 0, 0), (0, 45 + 90 * i, 0))
+        if s == "blood":
+            claw(p, .094, .036, S, .0075)
+            p.lathe([(.011, -.004), (.008, .018), (0, .044)], 5, (0, .006, .122), (62, 0, 0), mat=S["mat"], color=vary(p, S["edge"], .2), cap=False)
+        elif s == "bastion":
+            p.block((.046, .030, .030), (0, .020, .108), (14, 0, 0), mat=S["mat"], color=vary(p, S["face"]), bevel=.006, seg=2, jitter=0)
+            p.block((.026, .012, .030), (0, .040, .096), (14, 0, 0), mat=t, color=c, bevel=.003, seg=2, jitter=0)
             for d in (-1, 1):
-                p.ball(.0065, (d * .022, .040, .104), (1, .6, 1), 5, 8, mat=S["metal"], color=S["mc"])
+                p.ball(.0052, (d * .016, .037, .114), (1, .6, 1), 5, 8, mat=S["metal"], color=S["mc"])
+        else:
+            claw(p, .094, .034, S)
+        p.pop()
+    if s == "shrine":                             # 太陽の光芒
+        for i in range(16):
+            if i % 4 == 2:
+                continue
+            a = math.tau * i / 16
+            L = .152 if i % 4 == 0 else .144
+            d, e = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
+            poly(p, [tuple(d * .131 - e * .0085), tuple(d * L), tuple(d * .131 + e * .0085)], .008, 0, t, c, .002)
+    elif s == "thunder":
+        for i in range(4):
+            p.push((0, 0, 0), (0, 90 * i, 0))
+            p.block((.040, .016, .016), (0, .010, .134 if i % 2 == 0 else .120), mat=t, color=c, bevel=.004, seg=2, jitter=0)
             p.pop()
 
 
 @part("button_cap", 53)
 def button_cap(p, s, S):
-    """停止結晶（半径 0.085）。穴のないなめらかな面で、文字は内側に刻まれて見える。"""
+    """停止結晶（半径 0.093）。上の面は穴のないなめらかな丸み、肩だけ細かく面を取って光らせる。"""
     g = S["gem"]
-    r = .085
+    r = .093
     if s == "blood":
-        facet_dome(p, [(r * .98, .004), (r, .022), (r * .80, .042), (r * .52, .048)], 10, "shell", g, 0.0)
+        facet_dome(p, [(r * .98, .004), (r, .022), (r * .82, .042), (r * .56, .049)], 10, "shell", g, 0.0)
         return
     sh = ngon_shape(S["sides"], .12)
-    prof = [(r * .98, .002), (r, .012), (r * .985, .022), (r * .94, .031), (r * .84, .039), (r * .68, .0445), (r * .46, .048), (r * .22, .0497), (.001, .050)]
+    prof = [(r * .98, .002), (r, .013), (r * .985, .021), (r * .90, .0345), (r * .87, .0365), (r * .74, .0415), (r * .54, .0455), (r * .30, .0480), (.001, .0488)]
     if s == "bastion":
-        prof = [(r * .98, .002), (r * .98, .020), (r * .93, .030), (r * .84, .035), (r * .6, .037), (r * .3, .038), (.001, .038)]
+        prof = [(r * .98, .002), (r * .98, .020), (r * .90, .032), (r * .84, .0345), (r * .6, .037), (r * .3, .038), (.001, .038)]
     p.lathe(prof, 48, mat="shell", color=g, shape=sh, cap=False)
 
 
