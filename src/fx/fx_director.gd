@@ -90,10 +90,17 @@ func play_line(line: int = 0) -> void:
 ## 複数ライン成立の演出: 順番に点灯して、最後に全ラインを同時発光させる。
 func play_lines(lines: Array) -> void:
 	if cabinet.line_overlay.has_method(&"play_sequence"):
-		cabinet.line_overlay.play_sequence(lines, intensity, 0.28 / speed, 1.1 * duration_scale)
+		cabinet.line_overlay.play_sequence(lines, intensity, 1.0 / speed, duration_scale)
 	else:
 		for line: int in lines:
 			cabinet.line_overlay.highlight(line, intensity, 1.4 * duration_scale)
+	AudioManager.play(&"glow")
+
+
+## 役が揃ったライン。ラインの光が走り、通った絵柄から順に点火する。
+func play_win(wins: Array) -> void:
+	if cabinet.has_method(&"play_win"):
+		cabinet.play_win(wins, intensity, speed, duration_scale)
 	AudioManager.play(&"glow")
 
 

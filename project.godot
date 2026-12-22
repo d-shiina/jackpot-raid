@@ -105,6 +105,12 @@ renderer/rendering_method="forward_plus"
 viewport/hdr_2d=true
 environment/defaults/default_clear_color=Color(0.02, 0.015, 0.02, 1)
 anti_aliasing/quality/msaa_2d=1
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=2
+anti_aliasing/quality/use_debanding=true
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
 textures/canvas_textures/default_texture_filter=1
 
 [editor_plugins]
