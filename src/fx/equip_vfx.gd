@@ -28,12 +28,7 @@ func setup(cabinet: Cabinet3D) -> void:
 	_cabinet = cabinet
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
-	for key: String in cabinet.parts:
-		var mi: MeshInstance3D = cabinet.parts[key]
-		# ボタンの水晶とレバーの玉は自前で光るので除く
-		if key.begins_with("Button_Cap") or key == "Lever_Knob":
-			continue
-		_targets.append(mi)
+	cabinet.model_changed.connect(_refresh_targets)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0.0, 1.2, 1.2)
 	_light.omni_range = 4.0
@@ -41,6 +36,17 @@ func setup(cabinet: Cabinet3D) -> void:
 	_light.shadow_enabled = false
 	cabinet.add_child(_light)
 	_build_motes(cabinet)
+	_refresh_targets()
+
+
+func _refresh_targets() -> void:
+	_targets.clear()
+	for key: String in _cabinet.parts:
+		var mi: MeshInstance3D = _cabinet.parts[key]
+		# ボタンの水晶とレバーの玉は自前で光るので除く
+		if key.begins_with("Button_Cap") or key == "Lever_Knob":
+			continue
+		_targets.append(mi)
 	apply()
 
 
