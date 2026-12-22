@@ -706,7 +706,15 @@ func _on_reel_build_changed(build: ReelBuild) -> void:
 
 ## ---- 絵柄マーキング ----
 
+## 真覚醒の瞬間、祭壇へ寄って揺らす。待たせない（起動核を押せば、すぐ操作の構図へ戻る）。
+func _on_altar_awakening(_series: StringName) -> void:
+	stage.camera.shake(0.45, 0.7)
+	if stage.battle_camera.is_player_view() and not _intro_playing and game.machine.state == SlotMachine.State.IDLE:
+		stage.battle_camera.show_then_return(BattleCameraController.State.AWAKENING, 0.7)
+
+
 func _setup_marking() -> void:
+	stage.cabinet.engine.awakening_started.connect(_on_altar_awakening)
 	var cab := stage.cabinet
 	marking.follow_machine(cab.machine)
 	marking.changed.connect(func() -> void: cab.apply_marking(marking))

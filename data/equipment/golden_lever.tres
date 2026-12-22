@@ -32,7 +32,7 @@ shop_price_percent = -20
 [resource]
 script = ExtResource("E")
 id = &"golden_lever"
-display_name = "黄金のレバー"
+display_name = "黄金の起動核"
 description = "戦闘で得るゴールド +25%。"
 slot_kind = &"lever"
 rarity = &"uncommon"

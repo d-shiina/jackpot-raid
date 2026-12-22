@@ -31,7 +31,7 @@ max_hp_add = 30
 [resource]
 script = ExtResource("E")
 id = &"iron_lever"
-display_name = "鉄のレバー"
+display_name = "鉄の起動核"
 description = "最大 HP +8。"
 slot_kind = &"lever"
 rarity = &"common"

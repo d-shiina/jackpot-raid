@@ -338,7 +338,7 @@ func _build_title() -> void:
 	var sub := _label("雲海の遺跡に眠る石の筐体で、番人たちを打ち破れ", 28, INK)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(sub)
-	var help := _label("SPACE：レバーを引く　　J / K / L：左・中・右のリールを止める\n絵柄を有効ラインにそろえると攻撃・防御・回復。赤 7 がそろうと RUSH。\n1 ターンに 3 回まわすと、敵が動く。", 22, INK_DIM)
+	var help := _label("SPACE：起動核を押す　　J / K / L：左・中・右のリールを止める\n絵柄を有効ラインにそろえると攻撃・防御・回復。赤 7 がそろうと RUSH。\n1 ターンに 3 回まわすと、敵が動く。", 22, INK_DIM)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -836,7 +836,7 @@ func _equipment_button(text: String = "装備") -> Button:
 ## 装備の画面: 部位ごとの装備と強化値、セット効果、手持ち。付け替え・外す・分解と、ショップでは部位強化。
 func _build_equipment() -> void:
 	var view: Dictionary = run.equipment_view()
-	var slot_names := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "レバー",
+	var slot_names := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "起動核",
 		&"button_left": "左ボタン", &"button_center": "中ボタン", &"button_right": "右ボタン"}
 	var can_change: bool = view.get("can_change", false)
 	var can_upgrade: bool = view.get("can_buy_upgrade", false)

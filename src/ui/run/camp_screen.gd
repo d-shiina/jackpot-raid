@@ -9,7 +9,7 @@ signal action_chosen(kind: StringName)
 signal leave_requested
 
 const NAMES := {&"heal": ["休息", "rest"], &"upgrade": ["鍛錬", "train"], &"forge": ["整備", "maintain"]}
-const SLOT_NAMES := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "レバー",
+const SLOT_NAMES := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "起動核",
 	&"button_left": "左ボタン", &"button_center": "中ボタン", &"button_right": "右ボタン"}
 
 var run: RunState

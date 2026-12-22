@@ -572,7 +572,7 @@ func _build_sky() -> void:
 	_sky.material_override = _sky_mat
 	_sky.visible = false
 	add_child(_sky)
-	stage.lcd.show_inside(_sky)
+	stage.lcd.show_inside(_sky, func() -> float: return _sky_mat.get_shader_parameter("amount"))
 
 
 func _build_screen() -> void:

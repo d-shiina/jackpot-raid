@@ -324,13 +324,17 @@ func _bench() -> void:
 	PropLib.place(_set, &"wall_ruin", Vector3(1.9, 0, -2.7), 180.0, 1.2)
 	PropLib.place(_set, &"wall_ruin", Vector3(-8.3, 0, -2.8), 180.0, 1.3)
 	PropLib.place(_set, &"workbench", Vector3(-0.8, 0, 0.4))
-	var path := "res://assets/models/slot_cabinet_shrine.glb"
-	if ResourceLoader.exists(path):
-		var cab: Node3D = (load(path) as PackedScene).instantiate()
-		cab.position = Vector3(-1.3, 1.10, 0.2)
-		cab.rotation_degrees.y = 20.0
-		cab.scale = Vector3.ONE * 0.62
-		_set.add_child(cab)
+	# 整備中の祭壇（戦闘と同じモデル。動かさない）
+	var cab := Cabinet3D.new()
+	cab.input_enabled = false
+	cab.process_mode = Node.PROCESS_MODE_DISABLED
+	cab.position = Vector3(-1.15, 0.99, 0.10)
+	cab.rotation_degrees.y = 14.0
+	cab.scale = Vector3.ONE * 0.46
+	_set.add_child(cab)
+	cab.engine._process(0.0)   # 休んでいる見た目にそろえる
+	for l: Light3D in cab.find_children("*", "Light3D", true, false):
+		l.visible = false
 	PropLib.place(_set, &"tools_set", Vector3(0.45, 1.10, 0.75), 8.0, 1.1)
 	PropLib.place(_set, &"lantern", Vector3(0.95, 1.10, -0.05), 0.0, 0.85)
 	_flicker.append(PropLib.omni(_set, PropLib.WARM, 3.0, Vector3(0.7, 2.0, 0.9), 7.0))

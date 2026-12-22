@@ -31,7 +31,7 @@ heal_after_battle = 6
 [resource]
 script = ExtResource("E")
 id = &"blood_lever"
-display_name = "血杯のレバー"
+display_name = "血杯の起動核"
 description = "ドクロの効果 +30%、最大 HP +6。"
 slot_kind = &"lever"
 rarity = &"uncommon"

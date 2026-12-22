@@ -16,7 +16,7 @@ const FAR_TEX := "res://assets/art/backgrounds/ruins_hall_far.png"
 const RUSH_FAR_TEX := "res://assets/art/backgrounds/rush_far.png"
 
 ## RUSH の空を戦場の映像へ重ねる濃さ。
-const SKY_OVER_BATTLE := 0.38
+const SKY_OVER_BATTLE := 0.13
 const GOLD := Color(1.0, 0.74, 0.25)
 const PALE := Color(1.0, 0.96, 0.80)
 const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "STAGE 2 装甲解放", "STAGE 3 黄金の羽化", "STAGE 4 神域接近", "STAGE 5 因果超越"]
@@ -569,7 +569,7 @@ func _build_sky() -> void:
 	_sky_quad.material_override = _sky_mat
 	_sky_quad.visible = false
 	add_child(_sky_quad)
-	stage.lcd.show_inside(_sky_quad)
+	stage.lcd.show_inside(_sky_quad, func() -> float: return _sky_mat.get_shader_parameter("amount"))
 
 
 func _build_wings() -> void:

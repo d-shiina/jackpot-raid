@@ -3,8 +3,9 @@
 // 戦闘へ入るときに video を 0 へ下げるので、液晶の中の戦場がそのまま本物になる。
 
 uniform sampler2D screen : source_color, filter_linear, repeat_disable;
-uniform sampler2D inside : source_color, filter_linear, repeat_disable;   // 映像の中にだけ映る物（空・羽・光輪）。透明な背景に描いた絵
+uniform sampler2D inside : source_color, filter_linear, repeat_disable;   // 映像の中にだけ映る物（空・羽・光輪）。黒い背景に描いた絵
 uniform float inside_amount = 0.0;
+uniform float inside_cover = 0.0;   // 空が後ろの戦場を隠す割合。羽や光輪は足し合わせるだけなので 0
 uniform vec3 tint = vec3(1.0);
 uniform float shade = 0.0;          // 操作の画面で、下側（リールと祭壇の後ろ）を落ち着かせる量
 uniform float pulse = 0.0;          // 戦闘へ入る合図の光
@@ -35,8 +36,7 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	vec2 off = vec2(p.x * abs(p.x) * fringe + torn * 0.012 * glitch, p.y * fringe * 0.35) * video;
 	vec3 c = vec3(texture(screen, at + off).r, texture(screen, at).g, texture(screen, at - off).b) * tint;
 	if (inside_amount > 0.0) {
-		vec4 over = texture(inside, at);
-		c = c * (1.0 - clamp(over.a, 0.0, 1.0)) + over.rgb;
+		c = c * (1.0 - inside_cover) + texture(inside, at).rgb;
 	}
 	float low = smoothstep(0.35, 1.0, uv.y) * 0.55;
 	float side = smoothstep(0.55, 1.15, length(p * vec2(0.9, 0.75))) * 0.45;

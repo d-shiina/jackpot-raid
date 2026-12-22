@@ -25,7 +25,8 @@ var _mat: ShaderMaterial
 ## 同じ映像を出す材質すべて（背景と、リールの窓のまわり）。
 var _mats: Array[ShaderMaterial] = []
 var _clock := 0.0
-var _inside: Array[Node3D] = []
+## 映像の中に映す物 → 後ろの戦場を隠す割合を返す関数（足し合わせるだけの物は空）。
+var _inside := {}
 var _inside_view: SubViewport
 var _inside_cam: Camera3D
 var _live := false
@@ -50,12 +51,14 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_cam.make_current()
 	_inside_view = SubViewport.new()
 	_inside_view.name = "InsideView"
-	_inside_view.transparent_bg = true
 	_inside_view.positional_shadow_atlas_size = 0
 	_inside_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_inside_view)
 	_inside_cam = Camera3D.new()
-	_inside_cam.environment = Environment.new()
+	var black := Environment.new()
+	black.background_mode = Environment.BG_COLOR
+	black.background_color = Color.BLACK
+	_inside_cam.environment = black
 	_inside_cam.cull_mask = INSIDE_LAYER
 	_inside_view.add_child(_inside_cam)
 	_inside_cam.make_current()
@@ -110,8 +113,9 @@ func add_window(cabinet: Cabinet3D) -> void:
 
 
 ## その物（と子）を、液晶の映像の中に映す。リールの後ろに広がる空や羽が、窓のふちで途切れず、走査線も一緒に掛かる。
-func show_inside(node: Node3D) -> void:
-	_inside.append(node)
+## cover は func() -> float（0〜1）。画面いっぱいの空のように、後ろの戦場を隠す物だけ渡す。
+func show_inside(node: Node3D, cover: Callable = Callable()) -> void:
+	_inside[node] = cover
 	var all: Array[Node] = node.find_children("*", "VisualInstance3D", true, false)
 	all.append(node)
 	for n in all:
@@ -122,7 +126,15 @@ func show_inside(node: Node3D) -> void:
 ## 映す物があるときだけ、筐体のカメラと同じ位置から撮って重ねる。
 func _update_inside() -> void:
 	var cam := get_viewport().get_camera_3d()
-	var on := cam != null and _inside.any(func(n: Node3D) -> bool: return is_instance_valid(n) and n.is_visible_in_tree())
+	var on := false
+	var through := 1.0
+	for n: Node3D in _inside:
+		if cam != null and n.is_visible_in_tree():
+			on = true
+			var cover: Callable = _inside[n]
+			if cover.is_valid():
+				through *= 1.0 - clampf(cover.call(), 0.0, 1.0)
+	_put("inside_cover", 1.0 - through)
 	_put("inside_amount", 1.0 if on else 0.0)
 	_inside_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"chrono_lever"
-display_name = "時空のレバー"
+display_name = "時空の起動核"
 description = "減速が1回転長く続く。代償: 通常時のリールが5%速い"
 kind = &"lever"
 assist_extra_spins = 1

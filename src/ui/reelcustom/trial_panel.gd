@@ -75,7 +75,7 @@ func _ready() -> void:
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -92
 	bar.offset_bottom = -32
-	for d: Array in [["レバー（SPACE）", press_lever, true], ["集計をやり直す（R）", reset, false], ["編集に戻る（T）", close, false]]:
+	for d: Array in [["起動核（SPACE）", press_lever, true], ["集計をやり直す（R）", reset, false], ["編集に戻る（T）", close, false]]:
 		var b := FantasyButton.make(d[0], d[1], d[2])
 		bar.add_child(b)
 		b.focus_mode = Control.FOCUS_NONE
@@ -233,7 +233,7 @@ func _refresh_stats() -> void:
 
 func _last_text() -> String:
 	if trial == null or trial.last.is_empty():
-		return _head("操作") + "SPACE　レバー\nJ / K / L　左・中央・右を止める\nリールを直接クリックしても止まる\n\n狙う絵柄を押すと、リールの中で金の枠が付く。"
+		return _head("操作") + "SPACE　起動核\nJ / K / L　左・中央・右を止める\nリールを直接クリックしても止まる\n\n狙う絵柄を押すと、リールの中で金の枠が付く。"
 	var r := trial.last
 	var out := _head("直前の回転")
 	var cat := trial.game.build.catalog

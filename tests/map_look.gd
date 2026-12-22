@@ -33,6 +33,33 @@ func _shot(name: String) -> void:
 func _run(main: Node) -> void:
 	var run: RunState = main.run
 	run.skip_rewards()
+	var only_shop := OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "shop"   # 店だけを撮る
+	if not only_shop:
+		await _walk(run)
+	# ショップ（商品を並べ直して撮る）
+	run.gold = 120
+	run.screen = RunState.Screen.SHOP
+	run._make_shop()
+	if only_shop:
+		var ids := [&"thunder_lever", &"blood_lever", &"thunder_button", &"iron_lever"]
+		for i in mini(ids.size(), run._shop.size()):
+			run._shop[i] = {"kind": &"equipment", "id": ids[i], "label": run.loadout.catalog.get_item(ids[i]).display_name, "price": 50, "sold": false}
+	run.changed.emit()
+	for i in 10:
+		await get_tree().process_frame
+	await _shot("shop")
+	main.run_overlay.press_hotkey(0)
+	for i in 2:
+		await get_tree().process_frame
+	await _shot("shop_bought")
+	main.run_overlay._shop.select(4)
+	for i in 6:
+		await get_tree().process_frame
+	await _shot("shop_select")
+	get_tree().quit()
+
+
+func _walk(run: RunState) -> void:
 	await _shot("map_start")
 	# 戦闘を飛ばして数歩進める（見た目の確認だけ）
 	for step in 4:
@@ -56,20 +83,3 @@ func _run(main: Node) -> void:
 	for i in 20:
 		await get_tree().process_frame
 	await _shot("map_boss")
-	# ショップ（商品を並べ直して撮る）
-	run.gold = 120
-	run.screen = RunState.Screen.SHOP
-	run._make_shop()
-	run.changed.emit()
-	for i in 10:
-		await get_tree().process_frame
-	await _shot("shop")
-	main.run_overlay.press_hotkey(0)
-	for i in 2:
-		await get_tree().process_frame
-	await _shot("shop_bought")
-	main.run_overlay._shop.select(4)
-	for i in 6:
-		await get_tree().process_frame
-	await _shot("shop_select")
-	get_tree().quit()

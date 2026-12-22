@@ -12,6 +12,6 @@ extends Resource
 	&"SPECTATING": {"pos": Vector3(2.9, 2.5, 4.6), "target": Vector3(0.1, 1.5, 0.1), "fov": 42.0, "dof": 0.05, "focus": 8.0},
 	# 神域干渉: 筐体の全体と、その上の空
 	&"JACKPOT": {"pos": Vector3(-0.8, 2.2, 6.2), "target": Vector3(0.0, 2.3, -1.0), "fov": 50.0, "dof": 0.0, "focus": 0.0},
-	# 覚醒: 筐体を下から見上げる
-	&"AWAKENING": {"pos": Vector3(1.6, 1.0, 4.2), "target": Vector3(0.0, 1.9, 0.0), "fov": 46.0, "dof": 0.08, "focus": 7.0},
+	# 真覚醒: 祭壇と起動核へ少し寄る（液晶の映像がずれないよう、正面のまま）
+	&"AWAKENING": {"pos": Vector3(-0.30, 1.72, 3.75), "target": Vector3(-0.22, 1.74, 0.0), "fov": 40.0, "dof": 0.0, "focus": 0.0},
 }
