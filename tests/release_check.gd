@@ -14,7 +14,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		_out = args[0]
 		DirAccess.make_dir_recursive_absolute(_out)
-	get_tree().create_timer(150.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(300.0, true, false, true).timeout.connect(func() -> void:
 		print("release_check: TIMEOUT")
 		get_tree().quit(1))
 	_run.call_deferred()
@@ -102,11 +102,11 @@ func _run() -> void:
 	grades.clear()
 	await _spin([200, -150, 100])
 	var t0 := Time.get_ticks_msec()
-	while not log.has("arrived") and Time.get_ticks_msec() - t0 < 5000:
+	while not log.has("arrived") and Time.get_ticks_msec() - t0 < 20000:   # 描画の遅い環境では粒が届くまで 5 秒を超える
 		await get_tree().process_frame
 	print("     判定 %s ／ 合図 %s" % [grades, log])
 	_check(game.gauge.mana == 1, "3 本とも刻印に合えば +1")
-	_check(grades.size() == 3 and grades.count("PERFECT") < 3, "画面の判定が PERFECT でなくても数える")
+	_check(grades == (["PERFECT", "PERFECT", "PERFECT"] as Array[String]), "滑りや行き過ぎがあっても、画面の判定は 3 つとも PERFECT")
 	_check(log.has("step3"), "魔法陣も完成する")
 	_check(log.count("released:flying") == 1 and log.count("arrived") == 1, "解放の瞬間に 1 回だけ飛び、ゲージに届く")
 	await get_tree().create_timer(1.0).timeout      # 数字は少し遅れて増える

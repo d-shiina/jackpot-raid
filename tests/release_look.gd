@@ -52,6 +52,7 @@ func _run(main: Node) -> void:
 	var game: SlotGame = main.game
 	var cab: Cabinet3D = main.stage.cabinet
 	FxSettings.aim_detail = true
+	await _shot("00_guide_free")   # 刻印なしの細い帯
 	main.marking.toggle(&"sword")
 	await _wait(0.6)
 	await _shot("01_guide")

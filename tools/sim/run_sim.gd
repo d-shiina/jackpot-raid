@@ -238,6 +238,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 				target_normal = &"shield"
 			if hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
 				target_normal = &"heart"
+		g.aim_target = target_normal if profile != &"random" else &""   # 狙う打ち手は刻印もする
 		if not g.machine.lever_on(t[0]):
 			t[0] += 1000000
 			continue

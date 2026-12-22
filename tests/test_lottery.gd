@@ -237,6 +237,7 @@ func _test_aim_grade() -> void:
 		all_perfect = all_perfect and a.grade == 0 and a.distance_mk <= 50
 	_check(all_perfect and out[0].grade_percent == 150, "中心の 0.02 コマ手前で押せば 3 リールとも PERFECT、通常役 150%")
 	aims.clear()
+	g.aim_target = &"sword"
 	out = _spin(g, out[1], &"sword", 0, [200, 800, 1300])
 	_check(aims.size() == 3 and aims[0].grade == 0 and aims[1].grade == 1 and aims[2].grade == 2 and out[0].grade_percent == (150 + 125 + 100) / 3,
 		"リールごとの判定の平均が通常役の効果（PERFECT・GREAT・GOOD → %d%%）" % out[0].grade_percent)

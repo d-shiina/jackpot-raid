@@ -29,8 +29,10 @@ signal lottery_drawn(jackpot_flag: bool)
 signal bonus_drawn(flag: StringName, new_flag: bool)
 ## 1 リールの目押し判定（全リールで毎回行う）。slip: 滑りコマ数。grade: 判定名。
 signal reel_graded(reel: int, slip: int, grade: String)
-## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip, press_pos_mk, cruise_speed, manual,
-##   mana_perfect（魔力ゲージの条件としての PERFECT。FateReleaseRules.perfect_basis）, circle_perfect（魔法陣の段階を進めるか） }
+## 1 リールの目押し判定の詳細。{ reel, order, grade（0〜3）, grade_name, distance_mk・error_mk（狙った絵柄の中心とのずれ。error は + = 早い）,
+##   aim_symbol（基準にした絵柄。&"" ならいちばん近いコマ）, slip, press_pos_mk, cruise_speed, manual,
+##   stop_distance_mk・stop_grade（止まった絵柄との距離とその判定。ボーナスの報酬だけに使う） }
+## 評価は入力した瞬間に確定し、滑り・逆転では変わらない。
 signal reel_aimed(info: Dictionary)
 ## 告知・予告の合図。timing になった瞬間に届く。
 ## { timing, cue, kind }。kind: &"confirm" = 確定（成立時だけ）/ &"omen" = 予告（tier: oddity・weak・strong・hot、期待度つき）
@@ -95,7 +97,7 @@ var rush_phase: RushPhase
 ## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。このプレイヤー 1 人ぶん。
 var gauge: FateGauge
 ## プレイヤーが狙うと決めた絵柄（マーキング。&"" なら未指定）。レバーオンの前に表示側が入れる。
-## 魔力ゲージの条件が &"target" のときだけ使う。抽選・滑り・目押しの判定・役の効果には使わない。
+## 目押しの評価の基準になる。抽選・滑り・役の成立・ボーナスの報酬には使わない。
 var aim_target: StringName = &""
 ## ボーナスの内部抽選。
 var lottery: BonusLottery
@@ -199,10 +201,8 @@ var _rush_spin: bool = false
 var _guard_this_spin: bool = false
 ## この回転が運命解放中か（レバーオンで決まる）。
 var _released_spin: bool = false
-## この回転の aim_target（レバーオンで固定する）。
+## この回転の aim_target（最初の停止で固定する。回っているあいだは狙いを変えられる）。
 var _spin_target: StringName = &""
-## この回転で、プレイヤー自身の操作が PERFECT だったリールの数。
-var _own_perfects: int = 0
 
 
 func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush_rules: RushRules = null,
@@ -690,8 +690,6 @@ func _on_lever(_t: int, _lock: int) -> void:
 	_guard_this_spin = guard_spin and not _rush_spin
 	guard_spin = false
 	_released_spin = gauge.is_active()
-	_own_perfects = 0
-	_spin_target = aim_target
 	_set_phase(Phase.SPINNING)
 	_stopped.clear()
 	_aims.clear()
@@ -773,36 +771,44 @@ func _on_reel_started(reel: int) -> void:
 
 func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 	_set_phase(Phase.REEL_STOPPING)
-	var strip_len := machine.config.strips[reel].length()
+	if _aims.is_empty():
+		_spin_target = aim_target
 	_stopped[reel] = info.target_index
-	# 目押し判定: 滑り制御の前の押し位置と、止まった絵柄の中心の距離（1 コマ = 1000mk）
-	var span := strip_len * ReelModel.MK
-	var d := posmod(int(info.target_index) * ReelModel.MK - int(info.press_pos_mk), span)
-	d = mini(d, span - d)
-	var grade := rules.aim_grade(d)
-	var aim := {"reel": reel, "order": info.get("order", _aims.size()), "distance_mk": d, "grade": grade,
-		"grade_name": rules.aim_grade_name(grade), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
-		"slowed": _slowed.has(reel), "press_pos_mk": int(info.press_pos_mk),
-		"manual": bool(info.get("manual", true)), "cruise_speed": machine.reels[reel].cruise_speed()}
-	aim["mana_perfect"] = aim.manual and _is_mana_perfect(reel, aim)
-	# 魔法陣の段階を進める条件。狙いを決めていれば魔力の条件と同じ、決めていなければ画面の PERFECT（見せ方だけ）
-	aim["circle_perfect"] = aim.mana_perfect if gauge.rules.perfect_basis != &"target" or _spin_target != &"" else grade == 0
-	if aim.mana_perfect:
-		_own_perfects += 1
+	# 目押しの評価: 入力した瞬間の位置だけで決める（滑り・止まった絵柄・内部成立は使わない）
+	var press := int(info.press_pos_mk)
+	var aim := judge_press(reel, press, _spin_target)
+	var stop_distance := _stop_distance(reel, info.target_index, press)
+	aim.merge({"reel": reel, "order": info.get("order", _aims.size()), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
+		"slowed": _slowed.has(reel), "press_pos_mk": press, "stop_distance_mk": stop_distance, "stop_grade": rules.aim_grade(stop_distance),
+		"manual": bool(info.get("manual", true)), "cruise_speed": machine.reels[reel].cruise_speed()})
 	_aims[reel] = aim
 	reel_aimed.emit(aim)
 	reel_graded.emit(reel, info.slip, aim.grade_name)
 
 
-## 魔力ゲージの条件としての PERFECT か（FateReleaseRules.perfect_basis）。役の倍率やボーナスの判定には使わない。
-func _is_mana_perfect(reel: int, aim: Dictionary) -> bool:
-	match gauge.rules.perfect_basis:
-		&"press":
-			return rules.aim_grade(int(aim.distance_mk) - int(aim.slip) * ReelModel.MK) == 0
-		&"target":
-			return _spin_target != &"" and rules.aim_grade(absi(AimFeedback.nearest_error_mk(
-				machine.config.strips[reel], _spin_target, int(aim.press_pos_mk)))) == 0
-	return int(aim.grade) == 0
+## 押した位置の目押しの評価。{ grade, grade_name, distance_mk, error_mk（+ = 早い、- = 遅い）, aim_symbol }
+## 基準は target（刻印した絵柄）。無ければ、いちばん近いコマの中心（幅は aim_window_free_mk）。
+## 「狙え！」の絵柄は基準にしない（告知の出し方の設定で、与ダメージが変わってしまうため）。
+## 整数の位置だけから決まるので、フレームレートには依存しない。
+func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary:
+	var strip := machine.config.strips[reel]
+	var symbol := target if strip.symbols.has(target) else &""
+	var error := 0
+	if symbol != &"":
+		error = AimFeedback.nearest_error_mk(strip, symbol, press_pos_mk)
+	else:
+		error = posmod(-press_pos_mk, ReelModel.MK)
+		if error > ReelModel.MK / 2:
+			error -= ReelModel.MK
+	var grade := rules.aim_grade(absi(error), symbol == &"")
+	return {"grade": grade, "grade_name": rules.aim_grade_name(grade), "distance_mk": absi(error), "error_mk": error, "aim_symbol": symbol}
+
+
+## 押した位置と、止まった絵柄の中心の距離（mk）。滑りを含む。
+func _stop_distance(reel: int, index: int, press_pos_mk: int) -> int:
+	var span := machine.config.strips[reel].length() * ReelModel.MK
+	var d := posmod(index * ReelModel.MK - press_pos_mk, span)
+	return mini(d, span - d)
 
 
 func _on_reel_stopped(reel: int, _index: int) -> void:
@@ -897,12 +903,16 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	# 目押しの集計: 通常役 = 3 リールの効果の平均、ボーナス = 最も悪い判定
 	var effect_sum := 0
 	var worst := 0
+	var bonus_worst := 0   # ボーナスの報酬の判定（止まった絵柄との距離。これまでどおり）
+	var own := true
 	var grades := []
 	for r in indices.size():
 		var a: Dictionary = _aims.get(r, {"grade": rules.aim_window_mk.size()})
 		effect_sum += rules.aim_effect(a.grade) + (battle_mods.perfect_effect_add if a.grade == 0 else 0)
 		worst = maxi(worst, a.grade)
+		bonus_worst = maxi(bonus_worst, int(a.get("stop_grade", a.grade)))
 		grades.append(a.grade)
+		own = own and bool(a.get("manual", false))
 	var grade_percent := effect_sum / maxi(indices.size(), 1)
 	# ボーナスの発動
 	var bonus: StringName = &""
@@ -913,7 +923,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if bonus == &"" and bonus_flag != &"" and not ReelValidator.formable(config, bonus_flag):
 		# 代替処理: 物理的に揃えられない配列なのにフラグがある → 全停止で自動発動（判定は GOOD 扱い）
 		bonus = bonus_flag
-		worst = mini(worst, 2)
+		bonus_worst = mini(bonus_worst, 2)
 		auto = true
 	if bonus != &"":
 		bonus_flag = &""
@@ -938,8 +948,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"jackpot": bonus == rules.jackpot_symbol,
 		"bonus": bonus,
 		"bonus_auto": auto,
-		"bonus_grade": worst if bonus != &"" else -1,
-		"bonus_grade_name": rules.aim_grade_name(worst) if bonus != &"" else "",
+		"bonus_grade": bonus_worst if bonus != &"" else -1,
+		"bonus_grade_name": rules.aim_grade_name(bonus_worst) if bonus != &"" else "",
 		"voided": voided,
 		"player_events": [] as Array[Dictionary],
 		"enemy_events": [] as Array[Dictionary],
@@ -957,7 +967,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"rush_spin": _rush_spin,
 		"guard_spin": _guard_this_spin,
 		"released": _released_spin,
-		"all_perfect": _own_perfects == SlotMachine.REEL_COUNT,
+		"all_perfect": grades.count(0) == SlotMachine.REEL_COUNT,
 	}
 	# 特殊絵柄・強化・エンチャント: ラインごとの威力と、コマごとの発動
 	var cell_info := _cell_effects(wins, indices)
@@ -1019,7 +1029,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			stock.add(action)
 			result.player_events.append_array(stock.preview_action(battle, action))
 		# RUSH の進行（突入・継続・ストック・昇格）
-		result.rush_events = _advance_rush(wins, bonus, worst, result.player_events)
+		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
 		if not _rush_spin and rush.is_active():
 			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
@@ -1028,7 +1038,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	_log_spin(result)
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
-	var mana := gauge.on_spin_end(result.all_perfect, _released_spin)
+	var mana := gauge.on_spin_end(result.all_perfect and own and _spin_target != &"", _released_spin)
 	result["mana"] = mana
 	_prepare_next_spin()
 	if not reversal.is_empty():
@@ -1250,14 +1260,11 @@ func _try_reversal(indices: PackedInt32Array, wins: Array[Dictionary]) -> Dictio
 	var pattern: StringName = forced if forced is StringName and forced != &"" else (pats[rng.fx.randi_range(0, pats.size() - 1)] if not pats.is_empty() else &"reverse_spin")
 	var from := indices[reel]
 	machine.reels[reel].set_rest_index(to)
-	# 目押しの判定は押した位置と逆転後の停止位置の距離で付け直す（逆転は目押しの成功にはならない）
+	# ボーナスの報酬の判定は逆転後の停止位置で付け直す（逆転は目押しの成功にはならない）。目押しの評価は入力時のまま
 	if _aims.has(reel):
-		var span := machine.config.strips[reel].length() * ReelModel.MK
-		var d := posmod(to * ReelModel.MK - int(_aims[reel].press_pos_mk), span)
-		d = mini(d, span - d)
-		_aims[reel]["distance_mk"] = d
-		_aims[reel]["grade"] = rules.aim_grade(d)
-		_aims[reel]["grade_name"] = rules.aim_grade_name(_aims[reel].grade)
+		var d := _stop_distance(reel, to, int(_aims[reel].press_pos_mk))
+		_aims[reel]["stop_distance_mk"] = d
+		_aims[reel]["stop_grade"] = rules.aim_grade(d)
 	return {"pattern": pattern, "reel": reel, "from_index": from, "to_index": to, "symbol": bonus_flag, "source": source}
 
 

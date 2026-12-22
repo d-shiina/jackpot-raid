@@ -50,11 +50,8 @@ var marking_bar: MarkingBar
 var gauge_hud: FateGaugeHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
-var _prompted: StringName = &""
 var sigil: PerfectSigil
 var sigil_demo: SigilDemo
-var _circle_known := false         # 魔法陣を進めてよいかを、判定の側が別に決めているか
-var _circle_perfect := false
 var _after_sigil: Callable         # 魔法陣の解放まで待たせている、結果の表示
 var _on_release: Callable          # 祝福演出の解放の瞬間にすること
 var _on_celebrated: Callable       # 祝福演出が終わったらすること
@@ -744,7 +741,6 @@ func _setup_release(layer: CanvasLayer) -> void:
 	marking.changed.connect(_sync_aim_target)
 	FxSettings.changed.connect(_sync_guide)
 	_sync_aim_target()
-	_sync_guide()
 
 
 ## 運命解放を発動する（F・ゲームパッド・ゲージのクリック）。自分のターンのレバーオン前だけ。
@@ -752,34 +748,29 @@ func release_fate() -> bool:
 	return _can_operate() and game.release_fate()
 
 
-## 照準の帯は、実際の判定幅から作る。魔力の条件が &"target" なら狙った絵柄の前後 ±500mk。
-## それ以外は、画面の判定が「止まる絵柄がまだ来ていない」側だけ PERFECT になるので、帯も手前（上）側だけ。
+## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。
 func _sync_guide() -> void:
 	var guide := stage.cabinet.aim_guide
 	guide.visible = FxSettings.aim_guide
-	var w: int = game.rules.aim_window_mk[0]
-	guide.build(stage.cabinet.reel_views, w, w if game.gauge.rules.perfect_basis == &"target" else 0)
+	var free := game.aim_target == &""
+	var w: int = (game.rules.aim_window_free_mk if free else game.rules.aim_window_mk)[0]
+	guide.build(stage.cabinet.reel_views, w, w)
 
 
-## マーキングした絵柄を、狙いの申告としてロジックへ渡す（魔力の条件が &"target" のときだけ使われる）。
+## マーキングした絵柄を、狙いの申告としてロジックへ渡す（目押しの評価と魔力の基準になる）。
 func _sync_aim_target() -> void:
 	var marks := marking.symbols_for(0)
 	game.aim_target = marks[0] if not marks.is_empty() else &""
-	gauge_hud.needs_mark = game.aim_target == &"" and game.gauge.rules.perfect_basis == &"target"
+	gauge_hud.needs_mark = game.aim_target == &""
+	_sync_guide()
 
 
-## 1 リール止めた直後の判定。マーキングか「狙え！」で狙いが分かるときは、早い・遅いも出す。
+## 1 リール止めた直後の判定。狙い（マーキング）が決まっているときは、早い・遅いも出す。
 func _on_reel_aimed(info: Dictionary) -> void:
 	var reel: int = info.reel
-	var marks := marking.symbols_for(reel)
-	var target: StringName = marks[0] if not marks.is_empty() else _prompted
-	var fb := AimFeedback.describe(info, stage.cabinet.machine.config.strips[reel], target, game.rules)
-	fb["mana_hit"] = info.mana_perfect and game.gauge.rules.perfect_basis == &"target"
+	var fb := AimFeedback.describe(info)
 	var at := stage.camera.unproject_position(stage.cabinet.cell_position(reel, -1)) + Vector2(0, -70)
 	hud.show_grade(at, info.grade_name, fb, FxSettings.aim_detail)
-	# 魔法陣は、魔力が貯まる条件とそろえて進める（このあとの reel_graded で使う）
-	_circle_known = info.has("circle_perfect")
-	_circle_perfect = bool(info.get("circle_perfect", false))
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
@@ -818,8 +809,7 @@ func _restart() -> void:
 
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
 	win_fx.on_grade(reel, grade)
-	sigil.on_stop(_circle_perfect if _circle_known else grade == "PERFECT")
-	_circle_known = false
+	sigil.on_stop(grade == "PERFECT")
 
 
 ## 2 本止まった時点で、大当たり絵柄が有効ライン上に 2 つ並んでいればテンパイ演出（見せ方だけ）。
@@ -866,7 +856,6 @@ func _on_announce_cue(c: Dictionary) -> void:
 func _on_aim_prompt(info: Dictionary) -> void:
 	var names := {&"seven": "赤7", &"rainbow_seven": "虹7", &"bar": "BAR"}
 	var symbol: StringName = info.get("symbol", &"seven")
-	_prompted = symbol
 	_show_notice("%s を狙え！" % names.get(symbol, String(symbol)), Color(1.0, 0.45, 0.38), 1.4)
 	stage.cabinet.flash_gems(1.0)
 
@@ -905,7 +894,6 @@ func _show_notice(text: String, color: Color, hold: float) -> void:
 
 ## ここから下は見せ方だけ。ゲームの状態は SlotGame がすでに確定させている。
 func _on_turn_resolved(result: Dictionary) -> void:
-	_prompted = &""
 	var tier := win_fx.tier_of(result)
 	var cel := _celebration_for(result, rush_fx.take_entry(), tier)
 	if not sigil.holds_result():

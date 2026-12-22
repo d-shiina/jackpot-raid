@@ -7,18 +7,17 @@ extends SceneTree
 ##   random   : 適当な時刻に押す
 ##   beginner : 剣を狙う。σ 45ms。絵柄がラインに重なる瞬間を狙う
 ##   middle   : 剣を狙う。σ 22ms。同上
-##   advanced_center : 剣を狙う。σ 11ms。同上（PERFECT の幅が手前側だけなのを知らない）
-##   advanced : 剣を狙う。σ 11ms。ラインの少し手前（PERFECT の幅の真ん中）を狙う
+##   advanced_center : 剣を狙う。σ 11ms。同上
+##   advanced : 剣を狙う。σ 11ms。ラインの少し手前（9ms）を狙う。修正前の判定では、こちらのほうが有利だった
 ##   optimal  : 誤差 0。リール制御の滑りまで知っていて、滑らない位置から選ぶ（理論上の上限）
 ## 確定告知・「狙え！」を見たらボーナス絵柄を推測して狙う（random 以外）。魔力が最大になったらすぐ発動する。
 ## 進め方: battle = 1 戦 15 回転（RUSH 中なら終わるまで）で魔力が消える。endless = 戦闘が終わらない。
-## 条件: off = 運命解放なし、それ以外は FateReleaseRules.profile。_add は目押し倍率に増加分を足す重ね方。
-##       _press / _target は魔力の条件（FateReleaseRules.perfect_basis）。無印は画面の判定（grade）。
+## 条件: off = 解放なし、three_spins = 解放あり（刻印は狙う絵柄に付ける）、off_free = 解放なし・刻印を使わない。
+## 修正前の版（コミット b7fcbe4）の作業ツリーにこのファイルを置いて回すと、修正前の数字が出る。
 
 const PLAYERS := [&"random", &"beginner", &"middle", &"advanced_center", &"advanced", &"optimal"]
 const SIGMA := {&"beginner": 45.0, &"middle": 22.0, &"advanced_center": 11.0, &"advanced": 11.0}
-const ARMS := [["off", "battle"], ["three_spins", "battle"], ["one_spin", "battle"], ["three_spins", "endless"], ["three_spins_press", "endless"],
-	["three_spins_target", "battle"], ["one_spin_target", "battle"], ["three_spins_add_target", "battle"], ["three_spins_target", "endless"]]
+const ARMS := [["off", "battle"], ["three_spins", "battle"], ["off_free", "battle"], ["three_spins", "endless"]]
 const BATTLE_SPINS := 15
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
@@ -53,16 +52,10 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
 	var rr: FateReleaseRules = (load("res://data/fate_release.tres") as FateReleaseRules).duplicate()
-	rr.perfect_basis = &"grade"
-	if arm.contains("_add"):
-		rr.combine = &"add"
-	if arm.ends_with("_press"):
-		rr.perfect_basis = &"press"
-	if arm.ends_with("_target"):
-		rr.perfect_basis = &"target"
-	rr.profile = &"one_spin" if arm.begins_with("one_spin") else &"three_spins"
+	if "perfect_basis" in rr:
+		rr.set("perfect_basis", &"target")   # 修正前の版で回すとき（既定と同じ「刻印した絵柄」）
 	g.gauge.rules = rr
-	var r := {"spins": 0, "reel_perfect": [0, 0, 0], "reel_slip0": [0, 0, 0], "all_perfect": 0, "aimed": 0, "aim_center": 0, "aim_line": 0,
+	var r := {"spins": 0, "reel_perfect": [0, 0, 0], "reel_slip0": [0, 0, 0], "all_perfect": 0, "screen_perfect": 0, "gauge_max": rr.gauge_max, "aimed": 0, "aim_center": 0, "aim_line": 0,
 		"battles": 0, "releases": 0, "release_battles": 0, "fills": 0, "fill_spins": 0, "damage": 0, "block": 0, "heal": 0,
 		"normal_spins": 0, "normal_damage": 0, "rush_count": 0, "rush_spins": 0, "rush_chain": 0, "released_spins": 0, "released_all_perfect": 0,
 		"battle_damage_sq": 0.0, "battle_damage": 0}
@@ -98,11 +91,12 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 			since_empty = 0
 			g.start_battle()
 			continue
-		if arm != "off" and g.release_fate():
+		if not arm.begins_with("off") and g.release_fate():
 			r.releases += 1
 			released_here = true
 		cue.on = false
-		g.aim_target = &"sword"   # マーキング。random も剣に付けたまま適当に押す
+		var marking := not arm.ends_with("_free")
+		g.aim_target = &"sword" if marking else &""   # マーキング。random も剣に付けたまま適当に押す
 		aims.clear()
 		if not m.lever_on(t):
 			t += 100000
@@ -112,6 +106,8 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 		for reel in 3:
 			t += _rng.randi_range(200000, 500000)
 			target = GUESSES[guess % 3] if cue.on else &"sword"
+			if marking and reel == 0:
+				g.aim_target = target   # 狙いを替えたら刻印も替える（最初の停止まで替えられる）
 			t = maxi(t, _press(g, player, reel, t, target))
 			m.stop_reel(reel, t)
 		t += 1500000
@@ -127,6 +123,8 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 				r.reel_perfect[reel] += 1
 			if int(aims[reel].slip) == 0:
 				r.reel_slip0[reel] += 1
+		if res.reel_grades == [0, 0, 0]:
+			r.screen_perfect += 1
 		if res.all_perfect:
 			r.all_perfect += 1
 		if not cue.on:

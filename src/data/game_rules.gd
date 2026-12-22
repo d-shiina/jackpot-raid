@@ -22,11 +22,15 @@ extends Resource
 @export_range(-1, 4) var bonus_pull_slip: int = -1
 
 @export_group("目押し判定")
-## 滑り制御の前の押し位置と、止まった絵柄の中心との距離（1 コマ = 1000mk）の判定幅。
-## 距離がこの値以下なら PERFECT / GREAT / GOOD、超えたら MISS。
+## 目押しの評価の幅。入力した瞬間の位置と、狙った絵柄（マーキング）の中心との距離（1 コマ = 1000mk）で決める。
+## 中心の前後で対称。滑り・止まった絵柄・内部成立は使わない。距離がこの値以下なら PERFECT / GREAT / GOOD、超えたら MISS。
+## ボーナスの報酬の判定だけは、これまでどおり止まった絵柄との距離をこの幅で測る（SlotGame の stop_grade）。
 ## 暫定 ±500 / ±1000 / ±1500mk（U-501、2026-12-21 の人間の指示。旧 ±50 / ±150 / ±300）。
 ## 判定は評価だけで、絵柄が揃うかどうか（滑り制御・役判定）とは分けたまま。
 @export var aim_window_mk: PackedInt32Array = PackedInt32Array([500, 1000, 1500])
+## 狙いが決まっていない回転の幅。いちばん近いコマの中心との距離で決める。どのコマでもよいので距離は最大 500mk しかなく、
+## 上の幅を使うと全部 PERFECT になる。適当に押したときの割合と通常役の倍率が、修正前と同じくらいになる値（docs/DECISIONS.md D-046）。
+@export var aim_window_free_mk: PackedInt32Array = PackedInt32Array([135, 270, 400])
 @export var aim_grade_names: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "MISS"])
 ## 通常役の効果（%）。[PERFECT, GREAT, GOOD, MISS]。
 @export var aim_effect_percent: PackedInt32Array = PackedInt32Array([150, 125, 100, 100])
@@ -72,12 +76,13 @@ func is_bonus(symbol: StringName) -> bool:
 	return bonus_symbols.has(symbol)
 
 
-## 押し位置と絵柄の中心の距離（mk）から判定の段階（0 = PERFECT 〜 3 = MISS）。
-func aim_grade(distance_mk: int) -> int:
-	for i in aim_window_mk.size():
-		if distance_mk <= aim_window_mk[i]:
+## 押し位置と絵柄の中心の距離（mk）から判定の段階（0 = PERFECT 〜 3 = MISS）。free: 狙いが決まっていない回転の幅を使う。
+func aim_grade(distance_mk: int, free: bool = false) -> int:
+	var windows := aim_window_free_mk if free else aim_window_mk
+	for i in windows.size():
+		if distance_mk <= windows[i]:
 			return i
-	return aim_window_mk.size()
+	return windows.size()
 
 
 func aim_grade_name(grade: int) -> String:

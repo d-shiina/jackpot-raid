@@ -177,15 +177,16 @@ func _build_chips() -> void:
 func _on_mark() -> void:
 	for c in _chips.get_children():
 		c.queue_redraw()
+	var aimed := marking.symbols_for(0)
+	trial.game.aim_target = aimed[0] if not aimed.is_empty() else &""   # 本編と同じく、刻印が目押しの評価の基準になる
 	# 試算: いまのマーキングの絵柄を狙ったときと、適当に押したとき
 	var ctx := PlacementAdvisor.make_context(trial.game)
 	var input := HitRateSim.make_input(trial.game.build, ctx)
 	var rules: PlacementRules = load("res://data/placement_rules.tres")
 	_estimate = {"free": HitRateSim.run(input, HitRateSim.profile())}
-	var marks := marking.symbols_for(0)
-	if not marks.is_empty() and not trial.game.rules.is_bonus(marks[0]):
-		_estimate["aim"] = HitRateSim.run(input, HitRateSim.profile(marks[0], rules.aim_error_mk))
-		_estimate["role"] = marks[0]
+	if not aimed.is_empty() and not trial.game.rules.is_bonus(aimed[0]):
+		_estimate["aim"] = HitRateSim.run(input, HitRateSim.profile(aimed[0], rules.aim_error_mk))
+		_estimate["role"] = aimed[0]
 	_refresh_stats()
 
 
