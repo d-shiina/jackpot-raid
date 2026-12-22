@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never, blend_mix;
 // 液晶の窓の奥にあるリールへ落ちる影。ふちだけを暗くし、絵柄のある中央には掛けない。
 
-uniform vec2 half_size = vec2(0.198, 0.291);
+uniform vec2 half_size = vec2(0.198, 0.316);
 uniform float strength = 0.62;
 
 void fragment() {
