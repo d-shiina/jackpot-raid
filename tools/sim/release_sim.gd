@@ -53,6 +53,7 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
 	var rr: FateReleaseRules = (load("res://data/fate_release.tres") as FateReleaseRules).duplicate()
+	rr.perfect_basis = &"grade"
 	if arm.contains("_add"):
 		rr.combine = &"add"
 	if arm.ends_with("_press"):

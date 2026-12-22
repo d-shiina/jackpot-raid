@@ -41,6 +41,17 @@ var vfx_quality: int = 2:
 		vfx_quality = clampi(v, 0, 2)
 		changed.emit()
 
+## 目押しガイド（判定ラインの照準）を出すか。
+var aim_guide: bool = true:
+	set(v):
+		aim_guide = v
+		changed.emit()
+## 停止直後の判定に、ずれの大きさ（ミリ秒）も出すか。
+var aim_detail: bool = false:
+	set(v):
+		aim_detail = v
+		changed.emit()
+
 ## 演出専用の乱数。ゲーム進行用の乱数とは別系列。
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 

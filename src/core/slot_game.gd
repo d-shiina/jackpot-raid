@@ -27,7 +27,7 @@ signal bonus_drawn(flag: StringName, new_flag: bool)
 ## 1 リールの目押し判定（全リールで毎回行う）。slip: 滑りコマ数。grade: 判定名。
 signal reel_graded(reel: int, slip: int, grade: String)
 ## 1 リールの目押し判定の詳細。{ reel, order, distance_mk, grade（0〜3）, grade_name, slip, press_pos_mk, cruise_speed, manual,
-##   mana_perfect（魔力ゲージの条件としての PERFECT。既定では grade == 0 と同じ） }
+##   mana_perfect（魔力ゲージの条件としての PERFECT。FateReleaseRules.perfect_basis）, circle_perfect（魔法陣の段階を進めるか） }
 signal reel_aimed(info: Dictionary)
 ## 告知・予告の合図。timing になった瞬間に届く。
 ## { timing, cue, kind }。kind: &"confirm" = 確定（成立時だけ）/ &"omen" = 予告（tier: oddity・weak・strong・hot、期待度つき）
@@ -306,6 +306,13 @@ func release_fate() -> bool:
 	mana_changed.emit(gauge.snapshot())
 	release_started.emit(gauge.snapshot())
 	return true
+
+
+## デバッグ用: 魔力を最大にする（debug_enabled のときだけ）。
+func debug_fill_mana() -> void:
+	if debug_enabled and not gauge.is_active():
+		gauge.mana = gauge.rules.gauge_max
+		mana_changed.emit(gauge.snapshot())
 
 
 ## 次の回転のリール速度へ運命解放の減速を重ねる。ASSIST_SLOW とは掛け合わせず、遅いほうだけを使う。
@@ -661,6 +668,8 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 		"slowed": _slowed.has(reel), "press_pos_mk": int(info.press_pos_mk),
 		"manual": bool(info.get("manual", true)), "cruise_speed": machine.reels[reel].cruise_speed()}
 	aim["mana_perfect"] = aim.manual and _is_mana_perfect(reel, aim)
+	# 魔法陣の段階を進める条件。狙いを決めていれば魔力の条件と同じ、決めていなければ画面の PERFECT（見せ方だけ）
+	aim["circle_perfect"] = aim.mana_perfect if gauge.rules.perfect_basis != &"target" or _spin_target != &"" else grade == 0
 	if aim.mana_perfect:
 		_own_perfects += 1
 	_aims[reel] = aim

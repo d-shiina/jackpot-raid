@@ -6,7 +6,7 @@
 script = ExtResource("1")
 gauge_max = 10
 gain_by_streak = PackedInt32Array(1, 2, 3)
-perfect_basis = &"grade"
+perfect_basis = &"target"
 profile = &"three_spins"
 profiles = {
 &"three_spins": {

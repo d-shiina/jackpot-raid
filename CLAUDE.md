@@ -43,6 +43,7 @@ $GODOT --headless --path . -s tests/test_rush.gd    # RUSH・設定・SECOND WIN
 $GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制御・目押し・告知のテスト（必須・約 50 秒。全押し順の総当たりを含む）
 $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテスト（必須・約 40 秒）
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
+$GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
@@ -69,6 +70,9 @@ python3 tools/audio/build_sfx.py              # 効果音を合成して assets/
 python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
 $GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）
 $GODOT --headless --path . res://tests/sound_check.tscn   # 効果音の組み込み確認
+for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/release_sim.gd -- 10000 /tmp/rel$p.json $p/4 & done; wait   # 運命解放の検証（約 5 分）→ python3 tools/sim/release_report.py docs/reports/RELEASE_REPORT.md /tmp/rel?.json
+$GODOT --path . --resolution 1920x1080 res://tests/release_look.tscn -- <出力先>   # 照準・魔力ゲージ・運命解放の静止画
+python3 tools/audio/release_sfx.py            # 運命解放の効果音と BGM レイヤーを合成。その後 --import
 python3 tools/audio/celebration.py            # 祝福演出の音素材と時刻表を合成（assets/audio/celebration/）。その後 --import と set_import_flags.py
 $GODOT --headless --path . res://tests/celebration_check.tscn   # 祝福演出の自動確認（無音・同期・組み込み。約 10 秒）
 $GODOT --path . res://scenes/celebration_preview.tscn   # 祝福演出のプレビュー（ゲーム中は F4）
@@ -123,6 +127,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/REEL_BUILD.md` | リール構築（個体データ・改造・制限・特殊絵柄・エンチャント。ロジック実装済み） |
 | `docs/FATE_SYSTEM.md` | 予告・期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉・時間系レリック（ロジック実装済み） |
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
+| `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |

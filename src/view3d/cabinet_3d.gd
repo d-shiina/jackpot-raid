@@ -71,6 +71,8 @@ const LEVER_PULLED := 1.15
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## 目押しガイド（判定ラインの照準）。見た目だけ。
+var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
 var symbol_atlas: SymbolAtlas
 ## _ready の組み立てが終わったら true。それまでは入力を受け付けない。
@@ -131,6 +133,9 @@ func _ready() -> void:
 	_build_model()
 	_build_reels()
 	_build_lines()
+	aim_guide = AimGuide3D.new()
+	aim_guide.name = "AimGuide"
+	add_child(aim_guide)
 	interior_light = OmniLight3D.new()
 	interior_light.position = Vector3(0.0, REEL_Y, REEL_R + 0.16)
 	interior_light.light_color = Color(1.0, 0.95, 0.82)
