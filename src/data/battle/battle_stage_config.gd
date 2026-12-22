@@ -30,22 +30,24 @@ extends Resource
 @export_group("光（薄暗い遺跡。青緑の弱い光に、灯火と結晶）")
 ## 筐体と戦場で共通の平行光（月明かり）と、影の側の照り返し。
 @export var moon_color: Color = Color(0.62, 0.86, 0.96)
-@export var moon_energy: float = 0.38
+@export var moon_energy: float = 0.24
 @export var fill_color: Color = Color(0.40, 0.62, 0.86)
 @export var fill_energy: float = 0.14
 @export var ambient_color: Color = Color(0.46, 0.64, 0.74)
-@export var ambient_energy: float = 0.42
+@export var ambient_energy: float = 0.30
 ## 背景の絵に掛ける色（筐体の画面と戦場の空）。
-@export var backdrop_tint: Color = Color(0.36, 0.48, 0.54)
-@export var fog_color: Color = Color(0.20, 0.36, 0.44)
+@export var backdrop_tint: Color = Color(0.10, 0.17, 0.21)
+@export var fog_color: Color = Color(0.030, 0.085, 0.105)
 ## 灯火の色と明るさ。位置は戦場の座標。
 @export var lamp_color: Color = Color(1.0, 0.66, 0.34)
-@export var lamp_energy: float = 2.6
+@export var lamp_energy: float = 3.2
 @export var lamp_range: float = 8.5
-@export var lamp_positions: Array[Vector3] = [Vector3(-4.3, 0.0, -5.6), Vector3(5.3, 0.0, -5.2), Vector3(-5.6, 0.0, 3.4)]
+@export var lamp_positions: Array[Vector3] = [Vector3(-4.3, 0.0, -5.6), Vector3(5.3, 0.0, -5.2), Vector3(-5.6, 0.0, 3.4), Vector3(7.4, 0.0, 4.6)]
 ## 結晶の照り返し。
 @export var crystal_color: Color = Color(0.30, 0.95, 0.85)
 @export var crystal_energy: float = 1.1
+## 天井の穴から落ちる光の筋。
+@export var shaft_color: Color = Color(0.42, 0.72, 0.84, 0.13)
 ## 筐体を手前から照らす灯り（リールと石の質感を沈ませない）。
 @export var cabinet_lamp_energy: float = 0.75
 

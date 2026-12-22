@@ -53,6 +53,13 @@ func _ready() -> void:
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.25
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	# 筐体（約 5m）より奥は、闇へ沈める
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = BATTLE_CONFIG.fog_color
+	env.fog_depth_begin = 7.5
+	env.fog_depth_end = 26.0
+	env.fog_density = 0.85
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)

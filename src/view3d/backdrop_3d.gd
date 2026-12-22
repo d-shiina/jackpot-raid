@@ -26,6 +26,9 @@ var dealer_position := Vector3(0.0, 2.75, -1.6)
 var mid_size := Vector2(15.6, 8.8)
 var mid_position := Vector3(0.0, 2.1, -6.5)
 
+## 真なら遺跡の屋内（アーチの壁と灯火）。偽なら以前の屋外の中景の絵。
+var indoor := true
+
 var _time := 0.0
 ## 演出用の時間の倍率（VISUAL_SLOW）。舞う葉と背景の動きに掛かる。
 var time_scale: float = 1.0:
@@ -63,7 +66,10 @@ func _ready() -> void:
 				add_child(copy)
 	# 中景（手前の柱と蔦の額縁）
 	# 画面の左右の端に柱と蔦が来る大きさにする（カメラの画角に合わせた値）
-	_mid_mat = _picture(MID_TEX, mid_size, mid_position, true)
+	if not indoor:
+		_mid_mat = _picture(MID_TEX, mid_size, mid_position, true)
+	else:
+		_build_hall()
 	# ディーラー（ボス）。筐体の向こうで両腕を広げ、顔・肩・両腕が筐体の上に見える大きさと高さ
 	_dealer_mat = _picture(DEALER_TEX, Vector2(dealer_size, dealer_size), dealer_position, true)
 	if _dealer_mat:
@@ -151,6 +157,18 @@ func _box(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 	return mi
 
 
+## 遺跡の広間の奥の壁。アーチの向こうに外（far の絵、RUSH の空）が暗く見える。
+func _build_hall() -> void:
+	RuinHall.arcade(self, Vector3(0, 0.1, 3.0), 14.5, -170.0, -10.0, 10, 2, false)
+	for s: float in [-1.0, 1.0]:
+		var stand := PropLib.place(self, &"brazier", Vector3(5.0 * s, 0.1, -5.6), 0.0, 1.2)
+		PropLib.flame(stand, Vector3(0, 1.22, 0), 0.9)
+		PropLib.omni(self, PropLib.WARM, 1.1, Vector3(5.0 * s, 2.6, -5.4), 7.0)
+		PropLib.place(self, &"crystal_teal", Vector3(6.6 * s, 0.1, -7.4), 60.0 * s, 1.5)
+		PropLib.place(self, &"rubble_a", Vector3(5.8 * s, 0.1, -4.2), 80.0 * s, 0.9)
+		PropLib.omni(self, PropLib.TEAL, 0.9, Vector3(6.2 * s, 2.4, -7.0), 6.5)
+
+
 func _build_ground() -> void:
 	var params := {"shade_strength": 0.38, "light_rim": 0.0}
 	if ResourceLoader.exists(STONE_TEX):
@@ -158,15 +176,16 @@ func _build_ground() -> void:
 		params["tex_mix"] = 1.0
 		params["tex_scale"] = 0.38
 	var stone := _toon(Color(0.80, 0.75, 0.62), params)
+	stone.set_shader_parameter("smooth_falloff", 1.0)
 	stone.set_shader_parameter("tex_tint", Color(0.78, 0.80, 0.82))
 	# 石畳の台地
-	_box(Vector3(11.0, 0.5, 8.0), Vector3(0.0, -0.15, 0.2), stone)
+	_box(Vector3(26.0, 0.5, 18.0) if indoor else Vector3(11.0, 0.5, 8.0), Vector3(0.0, -0.15, -3.0 if indoor else 0.2), stone)
 	# 単純な石のブロック（崩れた低い壁）は人間の指示で撤去（2026-12-21）。左右は中景の柱と蔦で締める。
 
 
 func _build_motes() -> void:
 	motes = GPUParticles3D.new()
-	motes.amount = 26
+	motes.amount = 12
 	motes.lifetime = 11.0
 	motes.preprocess = 11.0
 	motes.position = Vector3(-1.0, 3.6, -0.6)

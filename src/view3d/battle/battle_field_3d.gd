@@ -4,8 +4,6 @@ extends Node3D
 ## 見せ方だけで、戦闘の結果には関与しない。並びとカメラの構図は BattleStageConfig（data/battle_stage.tres）。
 
 const GROUND := preload("res://shaders/battle_ground.gdshader")
-const SKY := preload("res://shaders/battle_sky.gdshader")
-const FAR_TEX := "res://assets/art/backgrounds/ruins_hall_far.png"
 const LEAF_TEX := "res://assets/art/relics/relic_ginkgo.png"
 
 var config: BattleStageConfig
@@ -32,10 +30,9 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = config.fog_color
-	environment.fog_depth_begin = 14.0
-	environment.fog_depth_end = 58.0
-	environment.fog_density = 0.55
-	_build_sky()
+	environment.fog_depth_begin = 11.0
+	environment.fog_depth_end = 34.0
+	environment.fog_density = 0.82
 	_build_ground()
 	_build_ruins()
 	_build_lights()
@@ -107,44 +104,6 @@ func _marker(prefix: String, at: Vector3) -> Marker3D:
 	return m
 
 
-## 遠景の絵を円筒の内側に、鏡写しでつないで貼る。
-func _build_sky() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var radius := 78.0
-	var span := deg_to_rad(90.0)      # 絵 1 枚ぶんの角度（4 枚で 1 周。鏡写しで継ぎ目が合う）
-	var height := radius * span * 9.0 / 16.0
-	var top := 4.0 + height * 0.31    # 絵の水平線（上から約 31%）を目の高さへ
-	var steps := 16
-	for tile in 4:
-		for i in steps:
-			for row in 3:
-				# 1 段目が絵の全体。その上は空の部分（上から 5.5%）を折り返しながら、空の色へ溶かす
-				var y0: float = top - height if row == 0 else top + height * [0.0, 0.0, 0.16][row]
-				var y1: float = top + height * [0.0, 0.16, 1.2][row]
-				var v0: float = [1.0, 0.0, 0.055][row]
-				var v1: float = [0.0, 0.055, 0.055][row]
-				var q := []
-				var f0: float = [0.0, 0.0, 1.0][row]
-				var f1: float = [0.0, 1.0, 1.0][row]
-				for k: Array in [[i, y0, v0, f0], [i, y1, v1, f1], [i + 1, y1, v1, f1], [i + 1, y0, v0, f0]]:
-					var u := float(k[0]) / steps
-					# 中央の絵が敵の奥（-Z）に来るようにする
-					var a := -PI * 0.5 - span * 0.5 + (tile + u) * span
-					q.append([Vector3(cos(a) * radius, k[1], sin(a) * radius), Vector2(u if tile % 2 == 0 else 1.0 - u, k[2]), Color(k[3], 0, 0)])
-				for n: int in [0, 1, 2, 0, 2, 3]:
-					st.set_uv(q[n][1])
-					st.set_color(q[n][2])
-					st.add_vertex(q[n][0])
-	var m := ShaderMaterial.new()
-	m.shader = SKY
-	m.set_shader_parameter("tex", load(FAR_TEX))
-	m.set_shader_parameter("grade", config.backdrop_tint)
-	var mi := RuinProps.add(self, st.commit(), m, Vector3.ZERO)
-	mi.name = "Sky"
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 func _build_ground() -> void:
 	var disc := CylinderMesh.new()
 	disc.top_radius = 17.0
@@ -164,66 +123,51 @@ func _build_ground() -> void:
 		RuinProps.add(self, RuinProps.bevel_box(Vector3(2.3, 0.42, 1.0), 0.06), step, at, Vector3(0, -rad_to_deg(a) + 90.0, 0))
 
 
+## 広間の壁・大歯車・崩れた柱や瓦礫。奥の右には、天井の穴の下で育った銀杏が 1 本。
 func _build_ruins() -> void:
+	RuinHall.shell(self, 18.6, 26.0)
+	RuinHall.arcade(self, Vector3.ZERO, 15.2, -90.0, 270.0, 18)
 	var tilt := Node3D.new()
-	tilt.position = Vector3(-7.5, 2.4, -19.0)
-	tilt.rotation_degrees = Vector3(-8.0, 22.0, 0.0)
+	tilt.position = Vector3(-3.6, 5.2, -13.4)
+	tilt.rotation_degrees = Vector3(-4.0, 12.0, 0.0)
 	add_child(tilt)
-	_gear = PropLib.place(tilt, &"gear_giant", Vector3.ZERO, 0.0, 1.35)
+	_gear = PropLib.place(tilt, &"gear_giant", Vector3.ZERO, 0.0, 1.05)
 	for e: Array in [
 		# [部品, 位置, 向き（度）, 大きさ]
-		[&"arch_gate", Vector3(8.4, 0, -12.0), -28.0, 1.0],
-		[&"wall_arch", Vector3(-1.0, 0, -15.6), 4.0, 0.9],
-		[&"pillar_glyph", Vector3(-6.6, 0, -9.2), 10.0, 1.05],
-		[&"pillar", Vector3(-10.4, 0, -5.4), 30.0, 1.0],
-		[&"pillar_glyph", Vector3(12.0, 0, -5.0), -40.0, 1.05],
-		[&"pillar_broken", Vector3(-3.4, 0, -12.6), 0.0, 1.0],
-		[&"pillar_broken", Vector3(-9.6, 0, 1.6), 70.0, 0.9],
-		[&"pillar_broken", Vector3(9.8, 0, 0.6), 15.0, 0.9],
-		[&"pillar_broken", Vector3(-7.8, 0, 8.6), 15.0, 1.0],
-		[&"wall_ruin", Vector3(3.4, 0, -13.2), 6.0, 1.0],
-		[&"wall_low", Vector3(-6.4, 0, -12.6), -10.0, 1.1],
-		[&"wall_ruin", Vector3(-12.2, 0, -1.6), 84.0, 0.9],
-		[&"wall_low", Vector3(12.2, 0, -8.4), -40.0, 1.1],
-		[&"wall_ruin", Vector3(10.6, 0, 5.4), -70.0, 0.9],
-		[&"crystal_teal", Vector3(-5.4, 0, -8.0), 0.0, 1.6],
-		[&"crystal_teal", Vector3(6.6, 0, -8.6), 90.0, 1.4],
-		[&"crystal_teal", Vector3(-8.2, 0, 4.2), 40.0, 1.1],
-		[&"crystal_teal", Vector3(8.6, 0, 3.0), 160.0, 1.0],
-		[&"round_tree", Vector3(-13.2, 0, -8.2), 0.0, 1.35],
-		[&"ginkgo_tree", Vector3(-9.6, 0, -11.6), 40.0, 1.05],
-		[&"round_tree", Vector3(-14.4, 0, -2.4), 120.0, 1.2],
-		[&"ginkgo_tree", Vector3(13.4, 0, -10.6), 200.0, 1.2],
-		[&"round_tree", Vector3(14.4, 0, -1.4), 60.0, 1.1],
-		[&"ginkgo_tree", Vector3(4.6, 0, -15.8), 90.0, 0.95],
-		[&"rubble_a", Vector3(-4.2, 0, -10.8), 0.0, 1.0],
-		[&"rubble_b", Vector3(5.0, 0, -10.8), 30.0, 1.1],
-		[&"rubble_c", Vector3(9.4, 0, -2.6), 80.0, 0.9],
-		[&"rubble_a", Vector3(-10.4, 0, 5.4), 140.0, 1.0],
-		[&"bush", Vector3(-11.4, 0, -9.4), 0.0, 1.2],
-		[&"bush", Vector3(1.4, 0, -13.8), 70.0, 1.0],
-		[&"bush", Vector3(11.0, 0, -9.8), 140.0, 1.2],
+		[&"pillar_broken", Vector3(-7.4, 0, -9.4), 0.0, 1.0],
+		[&"pillar_broken", Vector3(10.4, 0, -5.2), 40.0, 1.1],
+		[&"pillar_broken", Vector3(-10.6, 0, 1.6), 70.0, 1.0],
+		[&"pillar_broken", Vector3(10.8, 0, 3.6), 15.0, 1.0],
+		[&"wall_low", Vector3(3.2, 0, -12.0), 6.0, 1.1],
+		[&"wall_low", Vector3(-11.4, 0, -4.6), 70.0, 1.1],
+		[&"stele", Vector3(-9.4, 0, -6.6), 40.0, 1.3],
+		[&"crystal_teal", Vector3(-5.6, 0, -8.2), 0.0, 1.6],
+		[&"crystal_teal", Vector3(7.0, 0, -8.8), 90.0, 1.5],
+		[&"crystal_teal", Vector3(-9.0, 0, 4.4), 40.0, 1.2],
+		[&"crystal_teal", Vector3(9.4, 0, 0.4), 160.0, 1.1],
+		[&"ginkgo_tree", Vector3(9.0, 0, -9.8), 200.0, 1.0],
+		[&"rubble_a", Vector3(-3.4, 0, -11.0), 0.0, 1.2],
+		[&"rubble_b", Vector3(5.2, 0, -10.6), 30.0, 1.1],
+		[&"rubble_c", Vector3(10.2, 0, -2.4), 80.0, 1.0],
+		[&"rubble_a", Vector3(-10.8, 0, 6.6), 140.0, 1.1],
+		[&"rubble_b", Vector3(-11.6, 0, -1.4), 200.0, 1.2],
+		[&"gear_a", Vector3(4.6, 0.5, -11.0), 20.0, 1.1],
+		[&"bush", Vector3(11.4, 0, -7.6), 140.0, 1.0],
 	]:
 		PropLib.place(self, e[0], e[1], e[2], e[3])
-	# 遠くに浮かぶ島（空気遠近で薄くなる）
-	for e: Array in [[Vector3(-26, 3, -38), 5.0], [Vector3(24, 6, -44), 6.0], [Vector3(9, 11, -52), 3.6]]:
-		var island := Node3D.new()
-		island.position = e[0]
-		island.scale = Vector3.ONE * float(e[1])
-		add_child(island)
-		RuinProps.add(island, RuinProps.blob(1, 0.5), RuinProps.stone(Color(0.62, 0.66, 0.68), 0.6), Vector3(0, -0.62, 0), Vector3.ZERO, Vector3(1.0, 0.75, 0.9))
-		RuinProps.add(island, RuinProps.blob(2, 0.2), RuinProps.toon(Color(0.46, 0.60, 0.26)), Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(1.02, 0.18, 0.92))
-		PropLib.place(island, &"pillar", Vector3(0.2, 0.05, 0.1), 0.0, 0.16)
-	# 草: 外周に多く、石畳の継ぎ目に少し。中央の戦う場所は空ける
+	# 天井の穴から落ちる青白い光の筋
+	for e: Array in [[Vector3(8.4, 7.0, -9.4), 3.4, -10.0], [Vector3(6.6, 7.0, -10.4), 1.8, -14.0], [Vector3(-8.0, 7.0, -10.6), 1.6, 12.0]]:
+		PropLib.sun_shaft(self, e[0], Vector2(e[1], 15.0), e[2], config.shaft_color)
+	# 草は光の落ちる所と壁ぎわに少しだけ
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261222
 	var tufts: Array[Transform3D] = []
-	while tufts.size() < 700:
-		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * 16.6
-		var keep := smoothstep(8.6, 13.5, r) if r > 8.6 else 0.012
-		if rng.randf() < keep:
-			tufts.append(PropLib.at(Vector3(cos(a) * r, 0.0, sin(a) * r), rng.randf() * 360.0, rng.randf_range(0.8, 1.5)))
+	while tufts.size() < 190:
+		var at := Vector3(rng.randf_range(-14.0, 14.0), 0, rng.randf_range(-14.0, 14.0))
+		var r := Vector2(at.x, at.z).length()
+		var lit := 1.0 - smoothstep(2.0, 5.5, at.distance_to(Vector3(9.0, 0, -9.4)))
+		if r > 8.6 and r < 14.4 and rng.randf() < maxf(lit, 0.10):
+			tufts.append(PropLib.at(at, rng.randf() * 360.0, rng.randf_range(0.7, 1.3)))
 	PropLib.scatter(self, &"grass_tuft", tufts)
 
 
@@ -235,11 +179,14 @@ func _build_lights() -> void:
 		_lamps.append(PropLib.omni(self, config.lamp_color, config.lamp_energy, at + Vector3(0, 2.1, 0), config.lamp_range))
 	for at: Vector3 in [Vector3(-4.4, 3.0, -5.8), Vector3(5.4, 2.8, -6.4)]:
 		PropLib.omni(self, config.crystal_color, config.crystal_energy, at, 6.0)
+	# 大歯車の裏と、銀杏に落ちる光
+	PropLib.omni(self, config.crystal_color, config.crystal_energy * 1.4, Vector3(-3.6, 5.6, -14.6), 7.0)
+	PropLib.omni(self, config.moon_color, 1.6, Vector3(8.0, 6.0, -8.4), 7.0)
 
 
 func _build_motes() -> void:
 	_motes = GPUParticles3D.new()
-	_motes.amount = 40
+	_motes.amount = 14
 	_motes.lifetime = 9.0
 	_motes.preprocess = 9.0
 	_motes.position = Vector3(0, 4.5, -1.0)
