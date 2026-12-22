@@ -361,6 +361,7 @@ func show_break(value: int, top: int, unit: int, broken: bool = false) -> void:
 	if broken:
 		_views[unit].intent = EnemyText.stopped("行動できない")
 		_views[unit].stance = "ブレイク中"
+		_views[unit].aims = ""
 	_patch(unit, "break", value)
 
 
