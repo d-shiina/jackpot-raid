@@ -156,6 +156,7 @@ func scale_enemies(size: int) -> void:
 		u.max_hp = u.max_hp * pct / 100
 		u.hp = u.max_hp
 		u.barrier = u.barrier * pct / 100
+		u.party_attack_percent = party_rules.at(party_rules.enemy_attack_percent, size)
 		u.break_max = u.break_max * party_rules.at(party_rules.break_percent, size) / 100
 		for i in u.part_hp.size():
 			u.part_hp[i] = maxi(u.part_hp[i] * pct / 100, 1)
@@ -274,6 +275,7 @@ func preview_incoming() -> Dictionary:
 
 func _attack_damage(u: EnemyUnit, value: int) -> int:
 	var v := value * (100 + u.strength_percent + EnemyTraits.attack_add(self, u) + EnemyMutations.attack_add(u)) / 100
+	v = v * u.party_attack_percent / 100
 	return v * (100 - mini(u.statuses.power(&"attack_down"), 75)) / 100
 
 

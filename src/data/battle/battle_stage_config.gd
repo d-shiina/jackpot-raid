@@ -5,7 +5,7 @@ extends Resource
 
 @export_group("並び")
 ## 味方の立ち位置（先頭から。最大 4 人ぶん）。
-@export var ally_positions: Array[Vector3] = [Vector3(-1.7, 0.0, 3.6), Vector3(-3.6, 0.0, 4.8), Vector3(0.4, 0.0, 5.2), Vector3(-1.6, 0.0, 6.4)]
+@export var ally_positions: Array[Vector3] = [Vector3(-1.7, 0.0, 3.6), Vector3(-3.7, 0.0, 4.5), Vector3(1.7, 0.0, 2.9), Vector3(3.4, 0.0, 4.4)]
 ## 敵の立ち位置。敵の数 → 位置の並び。
 @export var enemy_positions: Dictionary = {
 	1: [Vector3(0.9, 0.35, -4.2)],
@@ -43,6 +43,10 @@ extends Resource
 	# 敵の大技は見上げる
 	&"ENEMY_LOW": {"pos": Vector3(-1.4, 0.5, 1.6), "target": Vector3(0.9, 2.9, -4.2), "fov": 58.0},
 	&"VICTORY": {"pos": Vector3(-3.0, 1.3, 0.2), "target": Vector3(-1.5, 1.05, 3.6), "fov": 40.0},
+	# 協力: 全員の同時攻撃 / 全員が受ける / 全員の勝利
+	&"PARTY": {"pos": Vector3(-0.9, 3.3, 10.6), "target": Vector3(0.1, 1.75, -2.4), "fov": 45.0},
+	&"PARTY_HIT": {"pos": Vector3(0.5, 2.1, -1.0), "target": Vector3(-0.1, 0.95, 4.4), "fov": 52.0},
+	&"PARTY_WIN": {"pos": Vector3(0.2, 1.5, -1.6), "target": Vector3(-0.2, 0.95, 4.2), "fov": 56.0},
 	&"DEFEAT": {"pos": Vector3(3.4, 6.4, 10.5), "target": Vector3(-0.6, 0.6, 0.6), "fov": 46.0},
 }
 

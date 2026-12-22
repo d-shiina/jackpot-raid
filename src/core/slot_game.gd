@@ -516,7 +516,9 @@ func _begin_turn() -> void:
 		party_turn_ready.emit()
 	stock_changed.emit()
 	turn_started.emit(battle.turn)
-	if battle.fallen:
+	if battle.fallen and is_ally:
+		_set_phase(Phase.PARTY_WAIT)   # 解決するのは代表だけ
+	elif battle.fallen:
 		_start_player_battle()   # 倒れている間は仲間だけが戦う
 	else:
 		_set_phase(Phase.PLAYER_READY)

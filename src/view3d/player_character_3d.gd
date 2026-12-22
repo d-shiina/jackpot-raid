@@ -39,6 +39,10 @@ static var selected := 0
 		data = value
 		if is_node_ready():
 			_build()
+## 色分け（協力の仲間。専用のモデルができるまでの仮の見分け）。
+@export var tint := Color.WHITE
+## 主人公の切り替え（cycle）で一緒に替わるか。協力の仲間は替わらない。
+var follows_selection := true
 ## 見た目の全高（メートル）。
 @export var height: float = 1.0:
 	set(value):
@@ -78,7 +82,8 @@ static func cycle(tree: SceneTree) -> void:
 
 
 func _ready() -> void:
-	add_to_group(GROUP)
+	if follows_selection:
+		add_to_group(GROUP)
 	_build()
 
 
@@ -103,6 +108,7 @@ func _build() -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			mat.albedo_color *= tint
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
 	_anim.speed_scale = time_scale

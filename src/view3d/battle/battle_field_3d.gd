@@ -24,6 +24,10 @@ var fx_layer: Node3D
 ## 主人公がいま手にしている武器（assets/models/weapons/ の名前と、そのノード）。
 var weapon: Node3D
 var _weapon_name := ""
+## 協力の仲間（番号 1 から順）。立ち位置は ally_markers[番号]。
+var mates: Array[PlayerCharacter3D] = []
+## 真の間は、カメラの前をふさぐ仲間も隠さない（全員を見せる構図）。
+var show_all_mates := false
 var ally_markers: Array[Marker3D] = []
 var enemy_markers: Array[Marker3D] = []
 
@@ -108,6 +112,48 @@ func reset_ally() -> void:
 	ally.rotation.y = ally_yaw()
 	arm("fate_sword")
 	ally.play_stance()
+
+
+## 協力の仲間を並べる。
+func set_mates(list: Array[AllyData]) -> void:
+	for m in mates:
+		m.queue_free()
+	mates.clear()
+	for i in list.size():
+		var m: PlayerCharacter3D = (load(PlayerCharacter3D.SCENE) as PackedScene).instantiate()
+		m.follows_selection = false
+		m.data = load("res://data/characters/%s.tres" % list[i].character)
+		m.tint = list[i].tint
+		m.height = config.ally_height
+		m.name = "Mate%d" % (i + 1)
+		add_child(m)
+		m.hold((load("res://assets/models/weapons/%s.glb" % ("skull_hammer" if list[i].front else "fate_sword")) as PackedScene).instantiate())
+		mates.append(m)
+		reset_mate(i)
+
+
+func reset_mate(i: int) -> void:
+	var at := ally_markers[i + 1].position
+	var d := enemy_markers[focus].position - at
+	mates[i].position = at
+	mates[i].rotation = Vector3(0, atan2(d.x, d.z), 0)
+	mates[i].play_stance()
+
+
+## 人の体の中心（0 は主人公、1 からは仲間）。
+func member_center(member: int) -> Vector3:
+	return ally_center() if member <= 0 or member > mates.size() else to_global(mates[member - 1].position + Vector3(0.0, config.ally_height * 0.6, 0.0))
+
+
+## 寄りの構図で、カメラのすぐ前に立つ仲間を隠す（主人公と敵をふさがない）。
+func clear_view(camera: Camera3D, target: Vector3) -> void:
+	var from := camera.global_position
+	var line := target - from
+	for i in mates.size():
+		var c := member_center(i + 1)
+		var along := (c - from).dot(line.normalized())
+		var off := (c - from - line.normalized() * along).length()
+		mates[i].visible = show_all_mates or along < 0.0 or along > line.length() or off > (1.7 if along < 3.4 else 0.9)
 
 
 ## 武器を持ち替える。

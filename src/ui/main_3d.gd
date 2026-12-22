@@ -261,6 +261,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
 		_need_release = false
+	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
+	if game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active and not pause_menu.visible and presenter.party.panel.all_ready():
+		game.finish_party_wait()
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
@@ -299,7 +302,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
+		var waiting := game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active
+		if waiting and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
+			presenter.party.panel.finish_now()   # 仲間を待たずに進む（結果は変わらない）
+		elif waiting and (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D):
+			presenter.party.panel.cycle_watch(1 if event.physical_keycode == KEY_D else -1)
+		elif (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
 			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
 		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
 			hud.toggle_info()
@@ -486,7 +494,7 @@ func _skip_intro() -> void:
 ## ターン数・残りスピンの表示と、操作できない間の減光を、いまの進行状態に合わせる。
 func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
-		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END]
+		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
 	_sync_shards()
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
@@ -717,6 +725,7 @@ func _new_run(bring: StringName = &"") -> void:
 		_run_seq = null
 	marking.clear()
 	_restart()
+	run.party_size = run_overlay.party_size
 	run.start(0, game, bring)
 	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
 	if bring == &"":

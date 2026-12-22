@@ -38,6 +38,8 @@ var element_source: Callable
 ## 戦闘を見せている最中か。
 var active := false
 var fast := false
+## 確認用: 演出が着いた値を計算の値で上書きする直前に呼ぶ（引数は場面の名前）。
+var before_sync: Callable
 
 var _token := 0
 var _special := false          # 必殺技・決着の速さで流しているか
@@ -56,6 +58,8 @@ var _hp: Array[int] = []       # 敵ごとの、見せている HP
 var _downed: Array[bool] = []  # 崩れるところを見せ終えた敵
 var _pending: Array[Dictionary] = []   # 次の着弾と一緒に見せる出来事（ほかの敵への波及・ブレイク値）
 var _walls := {}               # 敵ごとの、見せているバリア
+## 協力の仲間の見せ方（1 人のときは何もしない）。
+var party: PartyStage
 var _player_hp := 0
 var _block := 0
 
@@ -94,6 +98,9 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	_skip_hint.visible = false
 	_layer.add_child(_skip_hint)
 	hud.plate_point = _plate_point
+	party = PartyStage.new()
+	add_child(party)
+	party.setup(self)
 	attack_fx.target = Vector3.ZERO
 	attack_fx.global_position = stage.field.enemy_center()
 	game.player_battle_resolved.connect(_play_player)
@@ -118,6 +125,8 @@ func sync(hold_player: bool = false) -> void:
 			_fall(u.index)   # RUSH の回転で倒れた敵は、筐体の画面のまま崩れる
 	if not active:
 		stage.field.focus = game.battle.target
+	if party != null and not active:
+		party.panel.sync()
 	if not hold_player:
 		_player_hp = game.battle.player_hp
 		_block = game.battle.player_block
@@ -140,6 +149,7 @@ func reset() -> void:
 	barrier.clear()
 	_pending.clear()
 	_line_up()
+	party.line_up()
 	stage.field.reset_ally()
 	_title.visible = false
 	director.jump_to_slot()
@@ -209,6 +219,8 @@ func _on_stock_changed() -> void:
 
 func _on_view_changed(v: BattleCameraDirector.View) -> void:
 	hud.set_battle_view(v == BattleCameraDirector.View.FIELD, v != BattleCameraDirector.View.SLOT)
+	party.panel.field = v == BattleCameraDirector.View.FIELD
+	party.panel.visible = party.on() and (v == BattleCameraDirector.View.FIELD or v == BattleCameraDirector.View.SLOT)
 	_skip_hint.visible = v == BattleCameraDirector.View.FIELD
 
 
@@ -251,12 +263,24 @@ func _play_player(plan: Dictionary) -> void:
 		return
 	if not await _play_attacks(plan, token):
 		return
+	if party.on():
+		if not await party.fell(plan.events, true, token) or not await party.attacks(plan, token) or not await party.links(plan, token):
+			return
+		var over_kills: Array[Dictionary] = []
+		over_kills.assign(plan.events.filter(func(e: Dictionary) -> bool: return e.type == &"overkill"))
+		if not await _play_loud(over_kills, token):
+			return
+		for e: Dictionary in plan.events:
+			if e.type == &"revive":
+				party.revive(e)
 	if game.battle.outcome == Battle.Outcome.WIN:
 		if not await _play_down(token):
 			return
 	elif game.battle.outcome == Battle.Outcome.LOSE:
 		if not await _play_defeat(token):
 			return
+	if before_sync.is_valid():
+		before_sync.call("自分たちの番")
 	hud.sync(game.battle)
 	sync()
 	var over := game.battle.outcome != Battle.Outcome.ONGOING   # このあとの呼び出しで敵の番まで計算が進むので、先に見ておく
@@ -286,7 +310,7 @@ func _gather(token: int) -> bool:
 func _jackpot_symbol(plan: Dictionary) -> StringName:
 	var best := -1
 	for e: Dictionary in plan.events:
-		if e.type == &"damage_enemy" and SpinAction.category(e.get("symbol", &"")) == &"bonus":
+		if e.type == &"damage_enemy" and _mine(e) and SpinAction.category(e.get("symbol", &"")) == &"bonus":
 			best = maxi(best, SpinAction.ROLES.find(e.symbol))
 	return SpinAction.ROLES[best] if best >= 0 else &""
 
@@ -422,11 +446,16 @@ func _end_grand(sound: bool = true) -> void:
 
 
 func _play_support(events: Array, token: int) -> bool:
-	var s := TurnActionBuffer.summarize(events.filter(func(e: Dictionary) -> bool: return e.get("step", &"") == &"support"))
-	if s.block + s.heal + s.gem <= 0:
+	var s := TurnActionBuffer.summarize(events.filter(func(e: Dictionary) -> bool: return e.get("step", &"") == &"support" and _mine(e)))
+	var others := party.on() and events.any(func(e: Dictionary) -> bool: return e.get("step", &"") == &"support" and not _mine(e))
+	if s.block + s.heal + s.gem <= 0 and not others:
 		return true
-	director.shot(&"ALLY", 0.22)
-	stage.field.ally.play_battle(&"cast")
+	stage.field.show_all_mates = others
+	director.shot(&"PARTY" if others else &"ALLY", 0.22)
+	if s.block + s.heal + s.gem > 0:
+		stage.field.ally.play_battle(&"cast")
+	if others:
+		party.support(events)
 	if not await _wait(0.26, token):
 		return false
 	var at := stage.field.ally_center()
@@ -448,8 +477,15 @@ func _play_support(events: Array, token: int) -> bool:
 	hud.show_player(_player_hp, _block)
 	if not await _wait(0.42, token):
 		return false
-	stage.field.ally.play_stance()
+	stage.field.show_all_mates = false
+	if not game.battle.fallen:
+		stage.field.ally.play_stance()
 	return true
+
+
+## 自分（主人公）の出来事か。協力では仲間の番号が付いている。
+func _mine(e: Dictionary) -> bool:
+	return int(e.get("member", 0)) == 0 and not e.has("link")
 
 
 ## 攻撃をスピン順に。踏み込んで斬る。大当たりの一撃は間を置いて大きく。
@@ -457,7 +493,7 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	var groups := {}
 	var order: Array[int] = []
 	for e: Dictionary in plan.events:
-		if e.get("step", &"attack") != &"attack":
+		if e.get("step", &"attack") != &"attack" or not _mine(e) or (party.on() and e.type == &"overkill"):
 			continue
 		if e.type == &"damage_enemy" or e.type == &"damage_player" or EXTRAS.has(e.type):
 			var k: int = e.get("spin", 0)
@@ -548,8 +584,10 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			hud.show_player(_player_hp, _block)
 			if not await _wait(0.2, token):
 				return false
-	if game.battle.outcome == Battle.Outcome.WIN or not closed:
+	if not closed:
 		return true
+	if game.battle.outcome == Battle.Outcome.WIN and not (party.on() and plan.events.any(func(e: Dictionary) -> bool: return e.type == &"damage_enemy" and not _mine(e))):
+		return true   # とどめを刺したら、その場で決着へ
 	director.shot(&"WIDE", 0.24)
 	ally.play_move(12.0)
 	if not await _slide(ally, near, home, 0.20, token):
@@ -617,12 +655,10 @@ func _note(i: int, text: String, color: Color, power: float = -0.55) -> void:
 
 ## ブレイク・固有能力の反応・部位破壊・段階の変化・撃破を、起きた順に見せる。
 func _play_loud(list: Array[Dictionary], token: int) -> bool:
-	var last_down := -1
-	if game.battle.outcome == Battle.Outcome.WIN:
-		for i in _downed.size():
-			if not _downed[i]:
-				last_down = i   # 最後の 1 体は、決着の演出で崩れる
 	for e: Dictionary in list:
+		var last_down := -1
+		if game.battle.outcome == Battle.Outcome.WIN and _downed.count(false) == 1:
+			last_down = _downed.find(false)   # 最後の 1 体は、決着の演出で崩れる
 		var i := int(e.get("unit", 0))
 		var at := stage.field.enemy_center(i)
 		var wait := 0.0
@@ -1086,8 +1122,10 @@ func _play_down(token: int) -> bool:
 	if not await _wait(1.0, token):
 		return false
 	stage.field.reset_ally()
-	director.shot(&"VICTORY", 0.0)
+	stage.field.show_all_mates = party.on()
+	director.shot(&"PARTY_WIN" if party.on() else &"VICTORY", 0.0)
 	stage.field.ally.play_victory()
+	party.victory()
 	return await _wait(0.5, token)
 
 
@@ -1178,7 +1216,7 @@ func _play_enemy(events: Array) -> void:
 	var token := _token
 	active = true
 	hud.show_player(_player_hp, _block)
-	stage.field.reset_ally()
+	_reset_ally()
 	var split := split_turns(events)
 	var acts: Array = split.acts
 	for n in acts.size():
@@ -1188,6 +1226,8 @@ func _play_enemy(events: Array) -> void:
 	game.begin_enemy_resolving()
 	if not await _play_turn_end(split.tail, token):
 		return
+	if before_sync.is_valid():
+		before_sync.call("敵の番")
 	hud.sync(game.battle)
 	sync()
 	if game.battle.outcome == Battle.Outcome.WIN:
@@ -1205,11 +1245,19 @@ func _play_enemy(events: Array) -> void:
 			await get_tree().process_frame
 		if token != _token:
 			return
-		stage.field.reset_ally()
+		_reset_ally()
+		party.reset()
 	active = false
 	_set_fast(false)
 	sync()
 	game.finish_enemy_turn()
+
+
+## 主人公を立ち位置へ戻す。倒れている間は横たわったまま。
+func _reset_ally() -> void:
+	stage.field.reset_ally()
+	if game.battle.fallen:
+		party.lie(stage.field.ally, 0.0)
 
 
 ## 敵の番の出来事を、敵 1 体の行動ごとと、ターンの終わり（状態異常など）に分ける。
@@ -1240,7 +1288,15 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	var note := ""
 	var stopped := false
 	var unit := stage.field.focus
+	var mates := {}                   # 仲間の番号 → 受けた攻撃の並び
+	var downs: Array[int] = []        # この行動で倒れた人
 	for e: Dictionary in events:
+		if e.type == &"member_down":
+			downs.append(int(e.member))
+			continue
+		if int(e.get("member", 0)) > 0 and not _mate_event(e, mates):
+			unit = int(e.get("unit", unit))
+			continue
 		match e.type:
 			&"enemy_action":
 				label = str(e.get("label", ""))
@@ -1267,10 +1323,16 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 				if EXTRAS.has(e.type):
 					loud.append(e)
 	_focus(unit)
-	stage.field.ally.rotation.y = stage.field.ally_yaw()
+	if not game.battle.fallen:
+		stage.field.ally.rotation.y = stage.field.ally_yaw()
 	var sum := 0
 	for a in attacks:
 		sum += int(a.amount) + int(a.blocked)
+	for m: int in mates:
+		var one := 0
+		for a: Dictionary in mates[m]:
+			one += int(a.amount) + int(a.blocked)
+		sum = maxi(sum, one)
 	var heavy := sum >= 14
 	director.shot(&"ENEMY_LOW" if heavy and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL else &"ENEMY", 0.24 if n == 0 else 0.18)
 	_show_title(label, 1.0, Color(1.0, 0.66, 0.54) if not stopped else GameTheme.GOOD)
@@ -1278,7 +1340,7 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 		return false
 	game.begin_enemy_attack()
 	var at := stage.field.enemy_center()
-	if attacks.is_empty():
+	if attacks.is_empty() and mates.is_empty():
 		if stopped:
 			stage.boss.jolt(0.05, 0.4)
 		else:
@@ -1299,14 +1361,27 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	# 腕を振り上げきったら味方側の構図へ切り替え、当たる瞬間を見せる（間は Boss3D.play_attack の動きに合わせる）
 	if not await _wait(0.52 if heavy else 0.26, token):
 		return false
-	director.shot(&"HIT", 0.0)
+	stage.field.show_all_mates = not mates.is_empty()
+	director.shot(&"HIT" if mates.is_empty() else &"PARTY_HIT", 0.0)
 	AudioManager.play(&"battle_swing_heavy", -5.0)
 	if not await _wait(0.29 if heavy else 0.23, token):
 		return false
-	for i in attacks.size():
-		_take_hit(attacks[i], heavy)
-		if not await _wait(0.16 if i < attacks.size() - 1 else 0.42, token):
+	var rounds := attacks.size()
+	for m: int in mates:
+		rounds = maxi(rounds, (mates[m] as Array).size())
+	for i in rounds:   # 何人が狙われていても、同じ瞬間に受ける
+		if i < attacks.size():
+			_take_hit(attacks[i], heavy)
+		for m: int in mates:
+			if i < (mates[m] as Array).size():
+				party.take_hit(mates[m][i], heavy)
+		if not await _wait(0.16 if i < rounds - 1 else 0.42, token):
 			return false
+	for m in downs:
+		party.down(m)
+		if not await _wait(0.55, token):
+			return false
+	stage.field.show_all_mates = false
 	if note != "":
 		_number(stage.field.ally_center() + Vector3(0, 0.9, 0), note, 0.1, Color(0.86, 0.68, 1.0))
 	if reflect > 0:
@@ -1323,13 +1398,44 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	return await _play_loud(loud, token)
 
 
+## 敵の行動のうち、仲間に起きたこと。true なら、敵に起きたこととして続けて扱う。
+func _mate_event(e: Dictionary, mates: Dictionary) -> bool:
+	var m := int(e.member)
+	match e.type:
+		&"damage_player":
+			if not mates.has(m):
+				mates[m] = []
+			(mates[m] as Array).append(e)
+		&"reflect":   # 仲間の反撃は、波及と同じ見せ方で
+			_pending.append({"type": &"damage_enemy", "unit": e.unit, "amount": e.amount, "symbol": &"reflect"})
+		&"poisoned", &"jammed", &"player_status":
+			var word: String = {&"poisoned": "毒", &"jammed": "回転 −%d" % int(e.get("amount", 0))}.get(e.type, "")
+			if e.type == &"player_status":
+				word = StatusSet.def(e.id).display_name
+			_number(stage.field.member_center(m) + Vector3(0, 1.0, 0), word, -0.4, Color(0.86, 0.68, 1.0), 0.8)
+		_: return true
+	return false
+
+
 ## ターンの終わり: 敵と自分の状態異常、毒。
 func _play_turn_end(events: Array, token: int) -> bool:
 	if events.is_empty():
 		return true
 	director.shot(&"WIDE", 0.2)
 	var loud: Array[Dictionary] = []
+	stage.field.show_all_mates = party.on()
 	for e: Dictionary in events:
+		if e.type == &"member_down":
+			party.down(int(e.member))
+			if not await _wait(0.55, token):
+				return false
+			continue
+		if e.type == &"revive":
+			party.revive(e)
+			continue
+		if int(e.get("member", 0)) > 0 and (e.type == &"heal" or e.type == &"damage_player"):
+			party.turn_end(e)
+			continue
 		match e.type:
 			&"damage_enemy": _side_damage(int(e.unit), int(e.amount), StatusSet.def(e.source).color if StatusSet.IDS.has(e.get("source", &"")) else Color(0.8, 0.6, 1.0))
 			&"heal":
@@ -1488,6 +1594,8 @@ func _apply_rate() -> void:
 	for e in stage.field.enemies:
 		e.time_scale = motion
 	stage.field.ally.time_scale = motion
+	for m in stage.field.mates:
+		m.time_scale = motion
 
 
 func _end_hush(fade: float) -> void:

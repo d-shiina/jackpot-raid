@@ -11,6 +11,8 @@ var max_hp: int
 var block: int = 0
 ## 攻撃力の増加（%）。
 var strength_percent: int = 0
+## 協力の人数による攻撃力（%。強化とは別に掛かり、画面の「攻撃 +」には出さない）。
+var party_attack_percent: int = 100
 ## 予告した行動。決めたあとは、行動するか阻止されるまで変えない。
 var plan: EnemyActionData
 var intent_index: int = 0

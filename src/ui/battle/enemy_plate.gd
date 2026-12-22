@@ -73,11 +73,14 @@ func _draw() -> void:
 	var it: Dictionary = view.intent
 	# 次の行動の札
 	var fs := 20
-	var w := sans.get_string_size(it.short, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 42.0
+	var word: String = it.short + ("　→ %s" % view.aims if view.get("aims", "") != "" else "")
+	if word.length() > 14:
+		word = it.short + "　→ %d 人" % (str(view.aims).count("・") + 1)
+	var w := sans.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 42.0
 	var chip := Rect2(mid - w * 0.5, 0, w, 30)
 	draw_style_box(_chip(it.color), chip)
 	_icon.position = chip.position + Vector2(6, 3)
-	OrnateDraw.text(self, sans, chip.position + Vector2(33, 22), it.short, fs, Color.WHITE)
+	OrnateDraw.text(self, sans, chip.position + Vector2(33, 22), word, fs, Color.WHITE)
 	# 名前と HP、ブレイク
 	var name_px := OrnateDraw.fit(GameTheme.serif(), view.name, 19, size.x - 8)
 	var nw := GameTheme.serif().get_string_size(view.name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x

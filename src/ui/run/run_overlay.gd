@@ -28,6 +28,8 @@ const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行�
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
 var run: RunState
 var game: SlotGame
+## 次に始めるランの人数（自分を含む。2 人以上なら仲間はコンピューター）。
+var party_size := 1
 
 var _title: Label
 var _stats: Label
@@ -155,6 +157,7 @@ func bind(p_run: RunState, p_game: SlotGame) -> void:
 		run.changed.disconnect(refresh)
 	run = p_run
 	game = p_game
+	party_size = run.party_size
 	run.changed.connect(refresh)
 	refresh()
 
@@ -356,6 +359,12 @@ func _build_title() -> void:
 			AudioManager.play(&"ui_select")
 			_start_new())
 		_footer.add_child(fresh)
+	var size := _button(_party_text(), func() -> void: pass)
+	size.pressed.connect(func() -> void:
+		party_size = party_size % PartyRules.MAX + 1
+		size.text = _party_text()
+		AudioManager.play(&"ui_select"))
+	_footer.add_child(size)
 	_footer.add_child(_button("敵の図鑑", func() -> void: bestiary_requested.emit()))
 	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
 		_title_shown = false
@@ -363,10 +372,14 @@ func _build_title() -> void:
 		AudioManager.play(&"ui_select")
 		if _can_continue:
 			continue_requested.emit()
-		elif _has_prep():
+		elif _has_prep() or party_size != run.party_size:
 			_start_new()
 		else:
 			refresh())
+
+
+func _party_text() -> String:
+	return "人数：ひとり" if party_size == 1 else "人数：%d 人（仲間はコンピューター）" % party_size
 
 
 # ---- 出発の準備（制作と持ち込み） ----

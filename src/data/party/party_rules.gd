@@ -5,6 +5,8 @@ extends Resource
 const MAX := 4
 
 @export var enemy_hp_percent: PackedInt32Array = [100, 180, 260, 340]
+## 敵の攻撃力。倒れても仲間が残るぶん、1 人あたりの痛さを増やす。
+@export var enemy_attack_percent: PackedInt32Array = [100, 130, 140, 150]
 @export var break_percent: PackedInt32Array = [100, 170, 240, 300]
 ## ふつうの攻撃が狙う人数。
 @export var targets: PackedInt32Array = [1, 1, 2, 2]

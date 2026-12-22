@@ -14,7 +14,26 @@ const REST := Color(0.40, 0.46, 0.50)
 static func snapshot(b: Battle, u: EnemyUnit) -> Dictionary:
 	return {"index": u.index, "data": u.data, "name": u.data.display_name, "hp": u.hp, "max_hp": u.max_hp, "block": u.block, "barrier": u.barrier, "flee": u.flee_left, "mutations": u.data.mutations, "rare": u.data.rare, "strength": u.strength_percent,
 		"break": u.break_value, "break_max": u.break_max, "broken": u.broken > 0, "immune": u.break_immune > 0,
-		"intent": intent(b, u), "gauge": EnemyTraits.gauge(b, u), "stance": EnemyTraits.stance(b, u), "statuses": statuses(u.statuses)}
+		"intent": intent(b, u), "gauge": EnemyTraits.gauge(b, u), "aims": aims(b, u), "stance": EnemyTraits.stance(b, u), "statuses": statuses(u.statuses)}
+
+
+## 協力: 次の攻撃が誰を狙うか（「あなた」「全員」「盾守・治療師」）。1 人のときと、攻撃でないときは空。
+static func aims(b: Battle, u: EnemyUnit) -> String:
+	if b.mates.is_empty() or u.plan == null or not u.plan.is_attack() or not u.alive() or u.broken > 0:
+		return ""
+	var who := b.aimed_by(u)
+	if who.size() > 1 and who.size() == b.everyone().filter(func(m: Battle) -> bool: return m.standing()).size():
+		return "全員"
+	var names := PackedStringArray()
+	for m in who:
+		names.append("あなた" if m.member == 0 else ally_name(b, m.member))
+	return "・".join(names)
+
+
+## 仲間の短い呼び名（「遺跡の盾守」→「盾守」）。
+static func ally_name(b: Battle, member: int) -> String:
+	var n := b.party_rules.allies[(member - 1) % b.party_rules.allies.size()].display_name
+	return n.get_slice("の", n.get_slice_count("の") - 1)
 
 
 static func statuses(set: StatusSet) -> Array[Dictionary]:

@@ -322,7 +322,7 @@ func _show_focus() -> void:
 	(_enemy_block.get_parent() as Control).visible = int(v.block) + int(v.barrier) > 0
 	_enemy_block.text = "　".join(PackedStringArray((["ブロック %d" % v.block] if int(v.block) > 0 else []) + (["バリア %d" % v.barrier] if int(v.barrier) > 0 else [])))
 	_intent_pill.visible = _battle_ref.outcome == Battle.Outcome.ONGOING and int(v.hp) > 0
-	_set_intent(v.intent.icon, "次は" + str(v.intent.title) + _single_note, v.intent.color)
+	_set_intent(v.intent.icon, "次は" + str(v.intent.title) + ("　狙い：%s" % v.aims if v.aims != "" else "") + _single_note, v.intent.color)
 	var g: Dictionary = v.gauge
 	var words := PackedStringArray()
 	if not g.is_empty():

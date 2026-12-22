@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_preview_keeps_state()
 	_test_big_attack_hits_all()
 	_test_fallen_member()
+	_test_fallen_ally_next_turn()
 	_test_all_fallen()
 	_test_revive()
 	_test_links()
@@ -242,6 +243,23 @@ func _test_fallen_member() -> void:
 	_check(plan.events.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or int(e.member) != 1), "倒れた仲間は攻撃しない")
 	g.battle._plan_all()
 	_check(not g.battle.units[0].aims.has(1), "倒れた人は狙われない")
+
+
+## 倒れた仲間の筐体は、次のターンが始まっても何も解決しない（以前は仲間だけで敵の番まで進めてしまった）。
+func _test_fallen_ally_next_turn() -> void:
+	for seed_value in 6:
+		var g := _game(4, "fate_warden", seed_value + 1, false)
+		var ally: PartyAlly = g.party.allies[seed_value % 3]
+		ally.game.battle.player_hp = 0
+		ally.game.battle.fallen = true
+		g.pass_turn()
+		g.finish_party_wait()
+		g.begin_player_battle()
+		g.finish_player_battle()
+		g.finish_enemy_turn()
+		if g.battle.outcome == Battle.Outcome.ONGOING:
+			_check(g.battle.turn == 2, "倒れた仲間がいても 1 ターンずつ進む（%d）" % g.battle.turn)
+			_check(ally.timeline.is_empty() and ally.game.phase == P.PARTY_WAIT, "倒れた仲間は回さず待つ")
 
 
 func _test_all_fallen() -> void:

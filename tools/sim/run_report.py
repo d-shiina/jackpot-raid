@@ -11,6 +11,7 @@ for f in files:
     d = json.load(open(f))
     profiles.setdefault(d["profile"], []).extend(d["runs"])
 LABEL = {"random": "狙わない", "casual": "ふつう（±1000mk）", "skilled": "上手（±500mk）", **{"aim%d" % k: "目押し %d%%" % k for k in (0, 25, 50, 75, 100)}}
+LABEL.update({"%s party%d" % (p, k): "%s・%d 人" % (LABEL[p].split("（")[0], k) for p in ("casual", "skilled") for k in (2, 3, 4)})
 md = ["# ラン全体のシミュレーション（自動生成）", "",
       "`tools/sim/run_sim.gd` がゲーム本体の `SlotGame` と `RunState` をそのまま動かした結果。打ち手はすべて想定（人間の実測ではない）。",
       "- 狙わない: 適当な時刻に押す。防御回転なし。道・報酬は先頭。",
