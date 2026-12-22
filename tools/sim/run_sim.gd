@@ -226,14 +226,17 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		cues.fate = {}
 		var target_normal: StringName = &"sword"
 		if profile != &"random":
-			var pv := g.battle.preview_incoming()
+			# 防御も回復もターンの終わりに反映されるので、貯めたぶんを含めた見込みで判断する（画面の予告と同じ値）
+			var stock := g.stock_preview()
+			var pv: Dictionary = stock.incoming
+			var hp := mini(g.battle.player_hp + int(stock.heal), g.battle.player_max_hp)
 			var it := g.battle.enemy_intent()
-			var big: bool = it.kind == &"charge" or int(pv.damage) >= 18 or int(pv.damage) * 100 >= g.battle.player_hp * 45
+			var big: bool = it.kind == &"charge" or int(pv.damage) >= 18 or int(pv.damage) * 100 >= hp * 45
 			if big and not g.rush_spin_available():
 				g.set_guard_spin(true)
 			if int(pv.damage) > 0 and big:
 				target_normal = &"shield"
-			if g.battle.player_hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
+			if hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
 				target_normal = &"heart"
 		if not g.machine.lever_on(t[0]):
 			t[0] += 1000000
