@@ -77,7 +77,7 @@ python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "い�
 python3 tools/audio/synergy_sfx.py            # リール編集とシナジー成立の音を合成して audio/sfx/ へ
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-pip install bpy && python3 tools/blender/build_cabinet_shrine.py   # 筐体モデル（Tripo の石の祠＋ボタン・レバー）の再生成。その後 --import
+# 注意: build_cabinet_shrine.py は旧版。現行の石の祠と雷神は assets/models/slot_cabinet_{shrine,thunder}.glb が正本。
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
@@ -107,7 +107,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
 8. **筐体は部品ごとに別オブジェクト。** 1つのメッシュにまとめない（個別に動かす・光らせる・変形させるため）。
-   ボタン・レバーの形や位置は `tools/blender/build_cabinet_shrine.py` を直して再生成する。GLB を手で編集しない。
+   祠と雷神の共通取り付け位置と部品名を維持する。装備ごとの切り替えは `Cabinet3D.apply_equipment()`。旧版の生成スクリプトで上書きしない。
    （Tripo の本体はまだ 1 メッシュ。光らせたい部品から切り分ける。）
 9. **目押し中の視認性と入力精度を落とす演出を入れない。** 停止ボタンの入力はアニメーションの完了を待たない。
    レバーは別で、`SlotGame.phase` が PLAYER_READY のときだけ引ける（結果の演出中・敵のターン中は破棄。先行入力なし、D-031）。

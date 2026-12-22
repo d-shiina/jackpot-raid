@@ -479,6 +479,7 @@ func _load_run() -> bool:
 
 
 func _on_run_changed() -> void:
+	stage.cabinet.apply_equipment(run.loadout)
 	_save_run()
 	if not _in_battle:
 		_save_collection()
