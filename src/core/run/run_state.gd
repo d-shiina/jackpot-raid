@@ -21,6 +21,8 @@ var act: int = 1
 var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
+## いっしょに戦う人数（自分を含む 1〜4。2 人以上の仲間はコンピューター）。start の前に決める。
+var party_size: int = 1
 var map: RunMap
 var current_id: int = -1
 var visited: Array[int] = []
@@ -104,7 +106,9 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system() * 1000.0) % 2147483647
 	rng.seed = hash([seed_value, "run"])
 	if game != null:
+		game.party = null
 		game.start_run()
+		game.party = Party.create(game, party_size)
 		game.outside_battle = true
 	act = 1
 	gold = rules.start_gold
@@ -373,6 +377,8 @@ func begin_battle(p_game: SlotGame = null) -> void:
 		game = p_game
 	if screen != Screen.BATTLE or game == null:
 		return
+	if game.party != null:
+		game.party.act = act
 	game.start_battle(enemy, self)
 
 
@@ -1176,7 +1182,7 @@ func to_dict() -> Dictionary:
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
-		"slot": _slot_dict(), "loadout": loadout.to_dict(), "no_bring": no_bring,
+		"slot": _slot_dict(), "party_size": party_size, "loadout": loadout.to_dict(), "no_bring": no_bring,
 	}
 
 
@@ -1233,8 +1239,11 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 				r.enemies.append(e)
 		if not r.enemies.is_empty() and r.enemy != null and r.enemies[0].id == r.enemy.id:
 			r.enemy = r.enemies[0]
+	r.party_size = int(d.get("party_size", 1))   # 以前のセーブは 1 人
 	if p_game != null:
+		p_game.party = null
 		p_game.start_run()
+		p_game.party = Party.create(p_game, r.party_size)
 		p_game.outside_battle = true
 		var slot: Dictionary = d.get("slot", {})
 		for id in d.relics:

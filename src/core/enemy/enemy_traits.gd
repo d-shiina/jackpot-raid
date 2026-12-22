@@ -134,11 +134,11 @@ static func on_action(b: Battle, u: EnemyUnit, action: SpinAction, rush: bool, e
 			var gain := 0
 			for role in action.roles():
 				gain += int(ROLE_WORTH[SpinAction.category(role)])
-			_fill(events, u, &"energy", gain, u.param(&"max_energy", 10), "運を喰らった")
+			_fill(events, u, &"energy", _share(b, u, &"energy", gain), u.param(&"max_energy", 10), "運を喰らった")
 		&"countdown":
 			if u.plan == null or u.plan.kind == &"rest":
 				return
-			u.memo[&"marks"] = u.note(&"marks") + action.grades.count(0)
+			u.memo[&"marks"] = u.note(&"marks") + _share(b, u, &"marks", action.grades.count(0))
 			if u.note(&"marks") >= u.param(&"cancel_marks", 15):
 				u.memo[&"marks"] = 0
 				u.memo[&"late"] = 0
@@ -161,12 +161,23 @@ static func on_action(b: Battle, u: EnemyUnit, action: SpinAction, rush: bool, e
 					&"bonus": eat += u.param(&"eat_bonus", 24)
 					&"boost": eat += u.param(&"eat_boost", 9)
 					_: eat += u.param(&"eat_role", 6)
-			_fill(events, u, &"satiety", eat * (2 if rush else 1), 100, "成立役を喰らった")
+			_fill(events, u, &"satiety", _share(b, u, &"satiety", eat * (2 if rush else 1)), 100, "成立役を喰らった")
 			if not b.sealed.is_empty() and int(b.sealed.unit) == u.index:
 				for role in action.roles():
 					if u.data.weak_roles.has(role):
 						_return_symbol(b, u, events)
 						break
+
+
+## 協力では、成立役も目押しも人数ぶん増える。ゲージのたまる速さが 1 人のときと同じになるよう、人数で割る（余りは持ち越す）。
+static func _share(b: Battle, u: EnemyUnit, key: StringName, gain: int) -> int:
+	var n := b.everyone().size()
+	if n <= 1:
+		return gain
+	var rest := StringName("%s_rest" % key)
+	var sum := u.note(rest) + gain
+	u.memo[rest] = sum % n
+	return sum / n
 
 
 static func _fill(events: Array[Dictionary], u: EnemyUnit, key: StringName, gain: int, top: int, text: String) -> void:

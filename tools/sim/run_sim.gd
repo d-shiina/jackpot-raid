@@ -1,7 +1,7 @@
 extends SceneTree
 ## ラン全体のシミュレーション（敵の数値・報酬の調整用）。ゲーム本体の SlotGame と RunState をそのまま動かす。
 ## 使い方: godot --headless --path . -s tools/sim/run_sim.gd -- [ラン数] [出力先.json] [打ち手 random|casual|skilled|aim0〜aim100] [シードの始まり]
-## まとめは python3 tools/sim/run_report.py（docs/reports/RUN_SIM_REPORT.md）。
+## 5 つ目に party2〜party4 を付けると、仲間（コンピューター）と戦う。まとめは python3 tools/sim/run_report.py（docs/reports/RUN_SIM_REPORT.md）。
 ##
 ## 打ち手（すべて暫定の想定。人間の実測ではない）:
 ##   random  : 狙わずに適当な時刻に押す。防御回転は使わない。道は最初の候補、報酬は先頭。
@@ -15,6 +15,8 @@ var _rng := RandomNumberGenerator.new()
 var ERR := 0
 ## aim0〜aim100 の割合（-1 なら使わない）。
 var AIM := -1
+## いっしょに戦う人数。
+var PARTY := 1
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 
@@ -24,6 +26,7 @@ func _initialize() -> void:
 	var out_path: String = args[1] if args.size() > 1 else "/tmp/run_sim.json"
 	var profile: StringName = StringName(args[2]) if args.size() > 2 else &"casual"
 	var seed0 := int(args[3]) if args.size() > 3 else 1
+	PARTY = int(args[4].trim_prefix("party")) if args.size() > 4 else 1
 	if String(profile).begins_with("aim"):
 		AIM = int(String(profile).trim_prefix("aim"))
 		ERR = 150
@@ -32,7 +35,7 @@ func _initialize() -> void:
 	for i in runs:
 		results.append(_run_once(profile, seed0 + i))
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"profile": profile, "runs": results}))
+	f.store_string(JSON.stringify({"profile": String(profile) + ("" if PARTY == 1 else " party%d" % PARTY), "runs": results}))
 	f.close()
 	print("done %s %d runs %.1fs" % [profile, runs, (Time.get_ticks_msec() - started) / 1000.0])
 	quit()
@@ -49,6 +52,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	g.build_rules.check_kick_on_commit = false
 	var run := RunState.new()
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
+	run.party_size = PARTY
 	run.start(seed_value, g)
 	var battles := []
 	var guard := 0
@@ -67,7 +71,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				_fight(g, profile, t)
 				run.finish_battle(g)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
-					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "spins": int(g.battle_log.spins),
+					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
 					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),

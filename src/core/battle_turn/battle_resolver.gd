@@ -70,7 +70,7 @@ static func tell_overkill(battle: Battle, events: Array[Dictionary]) -> void:
 ## pick: この段で扱う役か。bonus: { 役: 組み合わせによる増加 % }。first: 防御回転のブロックを含めるか。
 static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dictionary, step: StringName, first: bool) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if battle.outcome != Battle.Outcome.ONGOING:
+	if battle.outcome != Battle.Outcome.ONGOING or battle.fallen:
 		return events
 	if first and action.guard_spin:
 		events.append(battle.add_block(action.guard_block, &"guard_spin"))
@@ -88,7 +88,7 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		mods.append(m)
 	battle.release_effect = action.release_effect
 	if pick.call(&"sword"):
-		events.append_array(battle.on_action(action, pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ
+		events.append_array(battle.on_action(action, action.rush or pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ
 	events.append_array(battle.resolve_player(wins, action.grade_percent, action.line_bonus, action.line_multipliers,
 		action.bolt_count, action.attack_percent, mods, false))
 	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える

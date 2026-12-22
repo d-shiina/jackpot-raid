@@ -14,6 +14,8 @@ var strength_percent: int = 0
 ## 予告した行動。決めたあとは、行動するか阻止されるまで変えない。
 var plan: EnemyActionData
 var intent_index: int = 0
+## 狙っている人の番号（協力のときだけ。Battle.member）。
+var aims: PackedInt32Array = PackedInt32Array()
 ## 段階（0 = はじめ、1 = 第 2 段階）。
 var phase: int = 0
 ## 倒れたあとの処理（報酬・仲間の反応）を済ませたか。

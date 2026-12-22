@@ -16,6 +16,7 @@ enum Phase {
 	TURN_START, PLAYER_READY, SPINNING, REEL_STOPPING, RESULT_RESOLVING, SPIN_RESULT, RUSH,
 	ACTION_RESOLUTION, SLOT_TO_BATTLE, PLAYER_BATTLE,
 	ENEMY_PREPARING, ENEMY_ATTACK, ENEMY_RESOLVING, BATTLE_TO_SLOT, TURN_END, VICTORY, DEFEAT,
+	PARTY_WAIT,   # 協力: 自分のスピンが終わり、仲間を待っている
 }
 
 signal phase_changed(phase: Phase)
@@ -65,6 +66,8 @@ signal stock_changed
 ## 全スピンが終わり、貯めた成立役を戦闘へ反映した（確定済み）。plan は TurnActionBuffer.resolve の結果。
 signal player_battle_resolved(plan: Dictionary)
 signal battle_started
+## 協力: 仲間のこのターンのスピンが決まった（見せるのは Party の時刻表に合わせて表示側が行う）。
+signal party_turn_ready
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
 signal rush_event(event: Dictionary)
 ## RUSH の HUD に出す値が変わった（RushController.hud_snapshot()）。
@@ -85,6 +88,10 @@ var rng: RngService
 var battle: Battle
 ## このターンに貯めた成立役。
 var stock: TurnActionBuffer
+## 協力（null なら 1 人）。代表の SlotGame だけが持つ。
+var party: Party
+## 仲間（コンピューター）の筐体か。RUSH の回転もその場では反映せず貯め、スピンが尽きたら PARTY_WAIT で止まる。
+var is_ally: bool = false
 ## RUSH の調整値。
 var rush_rules: RushRules
 ## 筐体の設定（ランをまたがない。start_run でリセット）。
@@ -237,7 +244,7 @@ func start_run() -> void:
 	setting = MachineSetting.new(rush_rules)
 	rush_mods = RushModifiers.new()
 	rush = RushController.new(rush_rules, setting, rush_mods)
-	rush_phase = RushPhase.new(rush_rules.spins_per_phase_solo)
+	rush_phase = RushPhase.new(rush_rules.spins_per_phase_multi if is_ally else rush_rules.spins_per_phase_solo)
 	lottery_mods.clear()
 	time_mods = TimeModifiers.new()
 	omen.fate_rate_percent = 100
@@ -282,6 +289,8 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	if run != null and int(run.get("hp")) > 0:
 		battle.player_hp = clampi(int(run.get("hp")), 1, battle.player_max_hp)
 	_push_battle_mods()
+	if party != null:
+		party.assemble(self)
 	if battle_mods.start_block > 0:
 		battle.add_block(battle_mods.start_block, &"relic")
 	battle_log = {"spins": 0, "dealt": 0, "taken": 0, "blocked": 0, "healed": 0, "max_hit": 0, "bonuses": 0,
@@ -312,6 +321,8 @@ func rush_spin_available() -> bool:
 ## RUSH 中は RUSH フェーズの回転だけ。フェーズの上限に達したら（マルチプレイ）通常スピンが残っていても敵のターンへ移り、
 ## RUSH は次のターンへ繰り越す。ソロは上限なし（RushRules.spins_per_phase_solo = 0）。
 func _has_spin() -> bool:
+	if battle.fallen:
+		return false
 	if rush.is_active():
 		return rush_spin_available()
 	return spins_left > 0 or free_spins > 0
@@ -360,14 +371,29 @@ func finish_player_presentation() -> void:
 		_set_phase(Phase.DEFEAT)
 	elif _has_spin():
 		_set_phase(Phase.PLAYER_READY)
+	elif is_ally:
+		_set_phase(Phase.PARTY_WAIT)
 	else:
 		_start_player_battle()
 
 
+## 協力: まだスピンを見せ終わっていない仲間を待っている。全員がそろった（または待たずに進む）ときに呼ぶ。
+func finish_party_wait() -> void:
+	if phase == Phase.PARTY_WAIT and not is_ally:
+		_resolve_player_battle()
+
+
 ## 全スピンが終わった: 貯めた成立役を戦闘へまとめて反映する（ここで 1 回だけ。演出を飛ばしても結果は同じ）。
 func _start_player_battle() -> void:
+	if party != null and not auto_advance:
+		_set_phase(Phase.PARTY_WAIT)
+	else:
+		_resolve_player_battle()
+
+
+func _resolve_player_battle() -> void:
 	_set_phase(Phase.ACTION_RESOLUTION)
-	var plan := stock.resolve(battle)
+	var plan := party.resolve(self) if party != null else stock.resolve(battle)
 	_log_events(plan.events)
 	_set_phase(Phase.SLOT_TO_BATTLE)
 	player_battle_resolved.emit(plan)
@@ -481,17 +507,33 @@ func _begin_turn() -> void:
 		rush_phase.begin([0])
 	_haste_cleared = false
 	_apply_haste()
+	if battle.fallen:
+		spins_left = 0
+		free_spins = 0
 	_set_phase(Phase.TURN_START)
+	if party != null:
+		party.begin_turn(self)
+		party_turn_ready.emit()
 	stock_changed.emit()
 	turn_started.emit(battle.turn)
-	_set_phase(Phase.PLAYER_READY)
+	if battle.fallen:
+		_start_player_battle()   # 倒れている間は仲間だけが戦う
+	else:
+		_set_phase(Phase.PLAYER_READY)
+
+
+## 仲間の筐体の次のターン（代表のターンの始まりに Party が呼ぶ）。
+func next_ally_turn() -> void:
+	if is_ally:
+		phase = Phase.TURN_END
+		_begin_turn()
 
 
 func _start_enemy_turn() -> void:
 	_set_phase(Phase.ENEMY_PREPARING)
 	var events := battle.resolve_enemy()
 	for e in events:
-		if e.type == &"damage_player":
+		if e.type == &"damage_player" and int(e.get("member", 0)) == battle.member:
 			battle_log["taken"] = int(battle_log.get("taken", 0)) + int(e.amount)
 			battle_log["blocked"] = int(battle_log.get("blocked", 0)) + int(e.blocked)
 	enemy_turn_resolved.emit(events)
@@ -1006,6 +1048,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	# この回転で確定した行動。通常の回転は貯めておき、ターンの終わりにまとめて反映する。RUSH の回転はその場で反映する
 	var action := SpinAction.new()
 	action.flag = _flag_at_lever
+	action.rush = _rush_spin
 	action.bonus = bonus
 	action.stop_indices = indices
 	action.grades = grades
@@ -1026,12 +1069,12 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
 	result["action"] = action
-	result["stocked"] = not _rush_spin
+	result["stocked"] = not _rush_spin or is_ally
 	if battle.outcome == Battle.Outcome.ONGOING:
 		action.follows = _roll_follows(wins)
 		action.slow_hits = _slow_success_hits()
 		battle.spin_count += 1
-		if _rush_spin:
+		if _rush_spin and not is_ally:
 			result.player_events.append_array(BattleResolver.resolve_now(battle, action))
 			_log_events(result.player_events)
 			if battle.outcome == Battle.Outcome.WIN:
@@ -1044,7 +1087,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			result.player_events.append_array(stock.preview_action(battle, action))
 		# RUSH の進行（突入・継続・ストック・昇格）
 		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
-		if not _rush_spin and rush.is_active():
+		if not _rush_spin and rush.is_active() and not is_ally:
 			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
@@ -1087,6 +1130,8 @@ func _log_spin(result: Dictionary) -> void:
 func _log_events(events: Array) -> void:
 	var L := battle_log
 	for e: Dictionary in events:
+		if int(e.get("member", 0)) != battle.member:
+			continue   # 仲間のぶん
 		match e.type:
 			&"max_hp_gain":
 				run_max_hp_bonus += int(e.amount)

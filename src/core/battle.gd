@@ -6,9 +6,16 @@ extends RefCounted
 enum Outcome { ONGOING, WIN, LOSE }
 
 ## units[target] を読み書きするだけの変数（写しを作るときは飛ばす）。
-const VIEW_PROPS: Array[String] = ["units", "enemy", "enemy_hp", "enemy_block", "enemy_name", "enemy_max_hp", "enemy_strength_percent", "player_status"]
+const VIEW_PROPS: Array[String] = ["units", "enemy", "enemy_hp", "enemy_block", "enemy_name", "enemy_max_hp", "enemy_strength_percent", "player_status", "mates", "_leader"]
 
 var rules: GameRules
+## 協力（docs/MULTIPLAYER.md）: この Battle は「1 人から見た戦闘」で、敵（units）だけを全員で共有する。
+## mates は仲間の Battle（代表だけが持つ）。1 人で戦うときは空で、これまでと同じ動きをする。
+var mates: Array[Battle] = []
+## 自分の番号（0 = 代表。出来事の member に入る）。
+var member: int = 0
+var party_rules: PartyRules
+var _leader: WeakRef
 ## 最大 HP（レリックで増減する。GameRules.player_max_hp × max_hp_percent / 100）。
 var player_max_hp: int
 var player_hp: int
@@ -36,6 +43,8 @@ var reflect_percent: int = 0
 ## 常に効く反撃（%。シナジー「反撃の構え」など）。reflect_percent に足して使い、ターンの終わりにも消えない。
 var counter_percent: int = 0
 var outcome: Outcome = Outcome.ONGOING
+## 協力で倒れたことを知らせたか。
+var fallen: bool = false
 ## 狙っている敵の定義（EnemyData）。null で作ると GameRules の旧形式から作る。
 var enemy: EnemyData:
 	get: return units[target].data
@@ -109,7 +118,78 @@ func clone() -> Battle:
 			var v: Variant = get(p.name)
 			b.set(p.name, v.duplicate() if v is Dictionary else v)
 	b.player_status = player_status.copy()
+	for m in mates:
+		var c := m.clone()
+		b.join(c, m.member)
 	return b
+
+
+## 仲間を加える。敵の実体を共有させる。
+func join(mate: Battle, p_member: int) -> void:
+	mate.units = units
+	mate.member = p_member
+	mate.party_rules = party_rules
+	mate.ai_seed = ai_seed
+	mate.turn = turn
+	mate._leader = weakref(self)
+	mates.append(mate)
+
+
+## 全員（代表が先頭）。1 人なら自分だけ。
+func everyone() -> Array[Battle]:
+	var lead: Battle = _leader.get_ref() if _leader != null else self
+	if lead == null:
+		lead = self   # 写しだけが残っているとき
+	var out: Array[Battle] = [lead]
+	out.append_array(lead.mates)
+	return out
+
+
+func standing() -> bool:
+	return player_hp > 0
+
+
+## 人数に合わせて敵を強くする（戦闘の始めに 1 回）。
+func scale_enemies(size: int) -> void:
+	for u in units:
+		var pct := party_rules.at(party_rules.enemy_hp_percent, size)
+		u.max_hp = u.max_hp * pct / 100
+		u.hp = u.max_hp
+		u.barrier = u.barrier * pct / 100
+		u.break_max = u.break_max * party_rules.at(party_rules.break_percent, size) / 100
+		for i in u.part_hp.size():
+			u.part_hp[i] = maxi(u.part_hp[i] * pct / 100, 1)
+	_plan_all()
+
+
+## この敵が狙っている、まだ立っている人。狙った人が全員倒れていれば、立っている先頭の人。
+func aimed_by(u: EnemyUnit) -> Array[Battle]:
+	var all := everyone()
+	if all.size() == 1:
+		return all
+	var out: Array[Battle] = []
+	for b in all:
+		if u.aims.has(b.member) and b.standing():
+			out.append(b)
+	if out.is_empty():
+		for b in all:
+			if b.standing():
+				return [b]
+		return [all[0]]
+	return out
+
+
+## 狙う相手を決める（ターンの始め）。大技は全員、ふつうの行動は人数に応じた数。乱数は使わず、戦闘の種から決まる。
+func _aim(u: EnemyUnit) -> void:
+	var alive := everyone().filter(func(b: Battle) -> bool: return b.standing())
+	var n := party_rules.at(party_rules.targets, everyone().size())
+	if party_rules.hits_all(u):
+		n = alive.size()
+	alive.sort_custom(func(a: Battle, b: Battle) -> bool:
+		return hash([ai_seed, turn, u.index, a.member, "aim"]) < hash([ai_seed, turn, u.index, b.member, "aim"]))
+	u.aims = PackedInt32Array()
+	for b in alive.slice(0, n):
+		u.aims.append(b.member)
 
 
 ## 狙っている敵。
@@ -134,6 +214,8 @@ func _plan_all() -> void:
 	for u in units:
 		if u.alive():
 			u.plan = EnemyAI.plan(self, u)
+			if not mates.is_empty():
+				_aim(u)
 
 
 ## 最大 HP の割合を変える（戦闘中にレリックを得たとき）。今の HP は新しい最大値を超えないように切り詰める。
@@ -178,9 +260,10 @@ func preview_incoming() -> Dictionary:
 		return out
 	var c := clone()
 	c.outcome = Outcome.ONGOING
-	c.player_hp = 1 << 30   # 途中で倒れて数え落とさないように
+	for b in c.everyone():
+		b.player_hp = 1 << 30   # 途中で倒れて数え落とさないように
 	for e in c.resolve_enemy():
-		if e.type == &"damage_player":
+		if e.type == &"damage_player" and int(e.get("member", 0)) == member:
 			out.damage += int(e.amount)
 			out.blocked += int(e.blocked)
 			if e.get("source", &"") == &"poison":
@@ -220,7 +303,8 @@ func on_action(action: SpinAction, rush: bool) -> Array[Dictionary]:
 	if outcome != Outcome.ONGOING:
 		return events
 	for r in action.roles():
-		last_role = r
+		for b in everyone():
+			b.last_role = r
 	for u in units:
 		if u.alive():
 			EnemyTraits.on_action(self, u, action, rush, events)
@@ -401,7 +485,7 @@ func apply_triggers(triggers: Array) -> Array[Dictionary]:
 ## 効果による直接の攻撃（因果の魔導基板の追加攻撃など）。出来事を返す。
 func strike(amount: int, source: StringName) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if outcome != Outcome.ONGOING or amount <= 0:
+	if outcome != Outcome.ONGOING or fallen or amount <= 0:
 		return events
 	_attack_enemies(amount, source, -1, events)
 	for e in events:
@@ -416,18 +500,42 @@ func resolve_enemy() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != Outcome.ONGOING:
 		return events
-	reel_haste = {}   # 前のターンの干渉は 1 ターンだけ
+	var all := everyone()
+	for b in all:
+		b.reel_haste = {}   # 前のターンの干渉は 1 ターンだけ
 	for u in units:
 		if not u.alive():
 			continue
 		var from := events.size()
-		var over := _act(u, events)
+		var who := aimed_by(u)[0]   # 妨害や状態異常は、最初に狙われた人に掛かる
+		var over := who._act(u, events)
 		for i in range(from, events.size()):
 			if not events[i].has("unit"):
 				events[i]["unit"] = u.index
-		if over:
+			if all.size() > 1 and not events[i].has("member"):
+				events[i]["member"] = who.member
+		if over and outcome != Outcome.ONGOING:
 			return events
-	_end_statuses(events)
+	_end_enemy_statuses(events)
+	for b in all:
+		var from := events.size()
+		if b.standing() or all.size() == 1:
+			b._end_player_turn(events)
+		if all.size() > 1:
+			for i in range(from, events.size()):
+				if not events[i].has("member"):
+					events[i]["member"] = b.member
+	if outcome == Outcome.ONGOING:
+		for b in all:
+			b.turn += 1
+		_plan_all()
+	return events
+
+
+## 自分のターンの終わり: 状態異常・毒・ブロック・図柄の封印。
+func _end_player_turn(events: Array[Dictionary]) -> void:
+	if not _check_outcome(events):
+		_end_player_statuses(events)
 	# 毒: ブロック無視で受けて 1 減る
 	if player_poison > 0 and not _check_outcome(events):
 		var p := _hit_player(player_poison, true)
@@ -445,10 +553,7 @@ func resolve_enemy() -> Array[Dictionary]:
 		sealed = {}
 	if not role_boost.is_empty() and int(role_boost.turns) <= 0:
 		role_boost = {}
-	if not _check_outcome(events):
-		turn += 1
-		_plan_all()
-	return events
+	_check_outcome(events)
 
 
 ## 敵 1 体の番。勝敗が付いたら true。
@@ -513,8 +618,22 @@ func _act(u: EnemyUnit, events: Array[Dictionary]) -> bool:
 	return _check_outcome(events)
 
 
-## 敵の攻撃。1 発ずつブロックを削り、反撃があれば返す。fixed: 強化を掛けない（反撃の構えの返し）。
+## 敵の攻撃。狙われている人の全員に当たる。fixed: 強化を掛けない（反撃の構えの返し）。
 func enemy_attack(u: EnemyUnit, value: int, hits: int, events: Array[Dictionary], fixed: bool = false) -> void:
+	var who := aimed_by(u)
+	for b in who:
+		if not u.alive() or outcome != Outcome.ONGOING:
+			return
+		var from := events.size()
+		b._take_attack(u, value, hits, events, fixed)
+		if mates.size() > 0 or _leader != null:
+			for i in range(from, events.size()):
+				if not events[i].has("member"):
+					events[i]["member"] = b.member
+
+
+## 1 発ずつブロックを削り、反撃があれば返す。
+func _take_attack(u: EnemyUnit, value: int, hits: int, events: Array[Dictionary], fixed: bool) -> void:
 	for h in hits:
 		var hit := _hit_player(value if fixed else _attack_damage(u, value), false)
 		hit["hit"] = h
@@ -530,8 +649,8 @@ func enemy_attack(u: EnemyUnit, value: int, hits: int, events: Array[Dictionary]
 			return
 
 
-## ターンの終わり: 敵と自分の状態異常（毎ターンのダメージ・回復と、残りの減り）。
-func _end_statuses(events: Array[Dictionary]) -> void:
+## ターンの終わり: 状態異常（毎ターンのダメージ・回復と、残りの減り）。敵のぶんは全員で 1 回。
+func _end_enemy_statuses(events: Array[Dictionary]) -> void:
 	for u in units:
 		if not u.alive():
 			continue
@@ -544,8 +663,10 @@ func _end_statuses(events: Array[Dictionary]) -> void:
 				hurt_unit(u, int(t.amount), t.id, events)
 		if u.alive():
 			EnemyMutations.end_turn(self, u, events)
-	if _check_outcome(events):
-		return
+	_check_outcome(events)
+
+
+func _end_player_statuses(events: Array[Dictionary]) -> void:
 	for t in player_status.tick():
 		if _fresh_status.has(t.id):
 			continue
@@ -597,7 +718,8 @@ func _retarget(events: Array[Dictionary]) -> void:
 	for u in units:
 		if not u.alive() and not u.down:
 			u.down = true
-			last_down = u.index
+			for b in everyone():
+				b.last_down = u.index
 			events.append({"type": &"enemy_down", "unit": u.index})
 			release_holds(u)
 			EnemyMutations.on_ally_down(self, u, events)
@@ -612,10 +734,11 @@ func _retarget(events: Array[Dictionary]) -> void:
 
 ## いなくなった敵が掛けていた図柄の封印とリールの干渉を解く。
 func release_holds(u: EnemyUnit) -> void:
-	if int(sealed.get("unit", -1)) == u.index:
-		sealed = {}
-	if int(reel_haste.get("unit", -1)) == u.index:
-		reel_haste = {}
+	for b in everyone():
+		if int(b.sealed.get("unit", -1)) == u.index:
+			b.sealed = {}
+		if int(b.reel_haste.get("unit", -1)) == u.index:
+			b.reel_haste = {}
 
 
 ## 倒した敵の余りのダメージの格付け（0 = 無し）。
@@ -644,16 +767,29 @@ func _hit_player(amount: int, self_inflicted: bool) -> Dictionary:
 	return {"type": &"damage_player", "amount": dealt, "blocked": blocked, "self": self_inflicted}
 
 
+## 勝敗を調べる。true なら、この人の行動はもう続かない（勝敗が付いた、またはこの人が倒れた）。
+## 協力では、全員が倒れたときだけ負け。勝ったとき、倒れていた人は少しの HP で起き上がる。
 func _check_outcome(events: Array[Dictionary]) -> bool:
 	if outcome != Outcome.ONGOING:
 		return true
 	_retarget(events)
+	var all := everyone()
 	if units.all(func(u: EnemyUnit) -> bool: return not u.alive()):
-		outcome = Outcome.WIN
+		for b in all:
+			b.outcome = Outcome.WIN
+			if all.size() > 1 and not b.standing():
+				b.player_hp = maxi(b.player_max_hp * party_rules.revive_percent / 100, 1)
+				events.append({"type": &"revive", "member": b.member, "amount": b.player_hp})
 		events.append({"type": &"win"})
 		return true
 	if player_hp <= 0:
-		outcome = Outcome.LOSE
-		events.append({"type": &"lose"})
+		if all.size() > 1 and not fallen:
+			fallen = true
+			player_block = 0
+			events.append({"type": &"member_down", "member": member})
+		if all.all(func(b: Battle) -> bool: return not b.standing()):
+			for b in all:
+				b.outcome = Outcome.LOSE
+			events.append({"type": &"lose"})
 		return true
 	return false
