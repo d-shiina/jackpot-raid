@@ -106,7 +106,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("     判定 %s ／ 合図 %s" % [grades, log])
 	_check(game.gauge.mana == 1, "3 本とも刻印に合えば +1")
-	_check(grades.has("GREAT"), "画面の判定が PERFECT でなくても数える")
+	_check(grades.size() == 3 and grades.count("PERFECT") < 3, "画面の判定が PERFECT でなくても数える")
 	_check(log.has("step3"), "魔法陣も完成する")
 	_check(log.count("released:flying") == 1 and log.count("arrived") == 1, "解放の瞬間に 1 回だけ飛び、ゲージに届く")
 	await get_tree().create_timer(1.0).timeout      # 数字は少し遅れて増える
