@@ -12,6 +12,8 @@ var number: int = 0
 ## 内部成立していたボーナス（&"" なら無し）と、発動したボーナス。
 var flag: StringName = &""
 var bonus: StringName = &""
+## RUSH の回転か（仲間の RUSH はその場で反映せず、ターンの終わりにまとめる。組み合わせには数えない）。
+var rush: bool = false
 ## 停止位置と、目押しの判定（リールごと 0 = PERFECT 〜 3 = MISS）。
 var stop_indices: PackedInt32Array
 var grades: Array = []

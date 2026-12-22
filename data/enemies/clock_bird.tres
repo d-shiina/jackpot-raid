@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 17
+hits = 1
+label = "ついばみ"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"steal"
+value = 1
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 10
+hits = 2
+label = "針の羽"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 22
+hits = 1
+label = "時報"
+
+[resource]
+script = ExtResource("1")
+id = &"clock_bird"
+display_name = "クロックバード"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 190
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 16
+gold_max = 24
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"sword"])
+break_max = 26
+trait_id = &"thief"
+trait_params = {}
+trait_name = "時間窃盗"
+trait_text = "次のターンの通常スピンを 1 回減らす。続けては使わない。RUSH の間は効かない。"
+counter_text = "予告しているターンにブレイクすると阻止でき、追加スピン +1。"
+parts = Array[Dictionary]([])
+tint = Color(0.55, 0.62, 0.9, 1)
+scale = 0.82
+glow = Color(0.9, 0.8, 0.4, 0.5)
+description = "時を告げる鳥。次のターンの時間をついばむ。"
+material = &"time_crystal"
+material_percent = 42
+lore = "時計塔の針に止まり、時をついばんで生きる。腹の結晶には、誰かの失くした一刻が詰まっている。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

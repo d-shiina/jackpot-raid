@@ -4,15 +4,30 @@ extends Node3D
 ## 見せ方だけで、戦闘の結果には関与しない。並びとカメラの構図は BattleStageConfig（data/battle_stage.tres）。
 
 const GROUND := preload("res://shaders/battle_ground.gdshader")
+const MAX_ENEMIES := 3
 const LEAF_TEX := "res://assets/art/relics/relic_ginkgo.png"
 
 var config: BattleStageConfig
-var enemy: Boss3D
+## 敵のモデル（最大 3 体。使わないものは隠す）。enemy は、いま構図と演出の中心にしている 1 体。
+var enemies: Array[Boss3D] = []
+## 敵ごとの、変異とレア敵の見た目。
+var auras: Array[EnemyAura3D] = []
+var enemy: Boss3D:
+	get: return enemies[focus]
+var focus := 0
+var count := 1
 var ally: PlayerCharacter3D
 ## この戦場を映すカメラに付ける環境（空気遠近の霧を含む）。
 var environment: Environment
 ## 命中の粒などを置く場所。
 var fx_layer: Node3D
+## 主人公がいま手にしている武器（assets/models/weapons/ の名前と、そのノード）。
+var weapon: Node3D
+var _weapon_name := ""
+## 協力の仲間（番号 1 から順）。立ち位置は ally_markers[番号]。
+var mates: Array[PlayerCharacter3D] = []
+## 真の間は、カメラの前をふさぐ仲間も隠さない（全員を見せる構図）。
+var show_all_mates := false
 var ally_markers: Array[Marker3D] = []
 var enemy_markers: Array[Marker3D] = []
 
@@ -43,53 +58,135 @@ func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	_build_motes()
 	for p in config.ally_positions:
 		ally_markers.append(_marker("Ally", p))
-	for p: Vector3 in config.enemy_points(1):
-		enemy_markers.append(_marker("Enemy", p))
-	enemy = Boss3D.new()
-	enemy.name = "EnemyModel"
-	enemy.height = config.enemy_height
-	enemy.position = enemy_markers[0].position
-	var face := Node3D.new()   # 向きは親で持つ（Boss3D は自分の回転を動きに使う）
-	face.name = "EnemyFacing"
-	add_child(face)
-	face.position = enemy.position
-	enemy.position = Vector3.ZERO
-	face.rotation.y = atan2(ally_markers[0].position.x - face.position.x, ally_markers[0].position.z - face.position.z)
-	face.add_child(enemy)
+	for i in MAX_ENEMIES:
+		enemy_markers.append(_marker("Enemy", Vector3.ZERO))   # 向きと大きさは印で持つ（Boss3D は自分の回転を動きに使う）
+		var e := Boss3D.new()
+		e.name = "EnemyModel%d" % i
+		e.height = config.enemy_height
+		enemy_markers[i].add_child(e)
+		enemies.append(e)
+		var aura := EnemyAura3D.new()
+		enemy_markers[i].add_child(aura)
+		auras.append(aura)
+	set_enemy_count(1)
 	ally = PlayerCharacter3D.create(config.ally_height)
 	ally.name = "Ally"
 	add_child(ally)
 	ally.position = ally_markers[0].position
-	ally.rotation.y = _ally_yaw()
+	ally.rotation.y = ally_yaw()
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
+	reset_ally()
 
 
 ## 味方から敵を見る向き（PlayerCharacter3D は +Z が前）。
-func _ally_yaw() -> float:
-	var d := enemy_markers[0].position - ally_markers[0].position
+func ally_yaw() -> float:
+	var d := enemy_markers[focus].position - ally_markers[0].position
 	return atan2(d.x, d.z)
+
+
+## 敵の数に合わせて並べ直す。数が多いほど小さくする。
+func set_enemy_count(n: int) -> void:
+	count = clampi(n, 1, MAX_ENEMIES)
+	focus = 0
+	var points := config.enemy_points(count)
+	for i in MAX_ENEMIES:
+		var m := enemy_markers[i]
+		m.visible = i < count
+		enemies[i].set_process(m.visible)
+		if not m.visible:
+			continue
+		m.position = points[i]
+		m.scale = Vector3.ONE * config.crowd_scale[count - 1]
+		m.rotation.y = atan2(ally_markers[0].position.x - m.position.x, ally_markers[0].position.z - m.position.z)
+
+
+## 敵 i の全高（メートル）。
+func enemy_size(i: int = -1) -> float:
+	var k := focus if i < 0 else i
+	return config.enemy_height * enemy_markers[k].scale.y * enemies[k].look_scale
 
 
 func reset_ally() -> void:
 	ally.position = ally_markers[0].position
-	ally.rotation.y = _ally_yaw()
-	ally.play_idle()
+	ally.rotation.y = ally_yaw()
+	arm("fate_sword")
+	ally.play_stance()
 
 
-## 敵の体の中心（ワールド座標）。
-func enemy_center() -> Vector3:
-	return to_global(enemy_markers[0].position + Vector3(0.0, config.enemy_height * 0.48, 0.0))
+## 協力の仲間を並べる。
+func set_mates(list: Array[AllyData]) -> void:
+	for m in mates:
+		m.queue_free()
+	mates.clear()
+	for i in list.size():
+		var m: PlayerCharacter3D = (load(PlayerCharacter3D.SCENE) as PackedScene).instantiate()
+		m.follows_selection = false
+		m.data = load("res://data/characters/%s.tres" % list[i].character)
+		m.tint = list[i].tint
+		m.height = config.ally_height
+		m.name = "Mate%d" % (i + 1)
+		add_child(m)
+		m.hold((load("res://assets/models/weapons/%s.glb" % ("skull_hammer" if list[i].front else "fate_sword")) as PackedScene).instantiate())
+		mates.append(m)
+		reset_mate(i)
+
+
+func reset_mate(i: int) -> void:
+	var at := ally_markers[i + 1].position
+	var d := enemy_markers[focus].position - at
+	mates[i].position = at
+	mates[i].rotation = Vector3(0, atan2(d.x, d.z), 0)
+	mates[i].play_stance()
+
+
+## 人の体の中心（0 は主人公、1 からは仲間）。
+func member_center(member: int) -> Vector3:
+	return ally_center() if member <= 0 or member > mates.size() else to_global(mates[member - 1].position + Vector3(0.0, config.ally_height * 0.6, 0.0))
+
+
+## 寄りの構図で、カメラのすぐ前に立つ仲間を隠す（主人公と敵をふさがない）。
+func clear_view(camera: Camera3D, target: Vector3) -> void:
+	var from := camera.global_position
+	var line := target - from
+	for i in mates.size():
+		var c := member_center(i + 1)
+		var along := (c - from).dot(line.normalized())
+		var off := (c - from - line.normalized() * along).length()
+		mates[i].visible = show_all_mates or along < 0.0 or along > line.length() or off > (1.7 if along < 3.4 else 0.9)
+
+
+## 武器を持ち替える。
+func arm(name: String) -> void:
+	if _weapon_name == name and is_instance_valid(weapon) and weapon.is_inside_tree():
+		return
+	_weapon_name = name
+	weapon = (load("res://assets/models/weapons/%s.glb" % name) as PackedScene).instantiate()
+	ally.hold(weapon)
+
+
+## 敵の体の中心（ワールド座標）。番号を省くと、いま中心にしている敵。
+func enemy_center(i: int = -1) -> Vector3:
+	var k := focus if i < 0 else i
+	return to_global(enemy_markers[k].position + Vector3(0.0, enemy_size(k) * 0.48, 0.0))
 
 
 func ally_center() -> Vector3:
 	return to_global(ally_markers[0].position + Vector3(0.0, config.ally_height * 0.6, 0.0))
 
 
-## 構図をワールド座標で返す。
+## 構図をワールド座標で返す。敵を狙う構図は 1 体のときの立ち位置で決めてあるので、中心にしている敵のずれだけ動かす。
 func shot(name: StringName) -> Dictionary:
 	var s := config.shot(name)
-	return {"pos": to_global(s.pos), "target": to_global(s.target), "fov": s.fov}
+	var pos: Vector3 = s.pos
+	var target: Vector3 = s.target
+	if config.enemy_shots.has(name):
+		var off: Vector3 = enemy_markers[focus].position - config.enemy_points(1)[0]
+		off.y = (enemy_size() - config.enemy_height) * 0.30   # 小さい敵は少し見下ろす
+		target += off
+		off.y = 0.0
+		pos += off * clampf((5.0 - pos.z) / 5.0, 0.0, 0.8)   # 敵に近いカメラほど一緒に動く
+	return {"pos": to_global(pos), "target": to_global(target), "fov": s.fov}
 
 
 ## 必殺技の間、まわりの光を落とす。amount 0 で元へ戻す。
@@ -106,6 +203,8 @@ func _process(delta: float) -> void:
 	_time += delta * time_scale
 	_gear.rotation.z = _time * 0.035
 	_motes.speed_scale = time_scale
+	for a in auras:
+		a.time_scale = time_scale
 	for i in _lamps.size():
 		_lamps[i].light_energy = config.lamp_energy * (1.0 - _dim) * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
 

@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 20
+hits = 1
+label = "かぶりつき"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 9
+hits = 2
+label = "舌打ち"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"guard"
+value = 18
+hits = 1
+label = "腹の守り"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"devour"
+value = 52
+hits = 1
+
+[sub_resource type="Resource" id="a4"]
+script = ExtResource("2")
+kind = &"rest"
+value = 0
+hits = 1
+label = "消化"
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 25
+hits = 1
+label = "かぶりつき"
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 10
+hits = 3
+label = "暴れ食い"
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+kind = &"devour"
+value = 62
+hits = 1
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+kind = &"rest"
+value = 0
+hits = 1
+label = "消化"
+
+[resource]
+script = ExtResource("1")
+id = &"mol"
+display_name = "モル"
+tier = &"boss"
+acts = PackedInt32Array(2)
+max_hp = 1200
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
+phase_actions = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3")])
+phase_hp_percent = 50
+start_random = false
+gold_min = 80
+gold_max = 100
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"sword", &"bolt"])
+break_max = 58
+trait_id = &"gluttony"
+trait_params = {&"eat_role": 6, &"eat_boost": 9, &"eat_bonus": 24, &"digest_percent": 200, &"return_percent": 50, &"seal_turns": 2, &"seal_rest": 4}
+trait_name = "暴食"
+trait_text = "役が成立するほど満腹度が増え（強い役ほど多く、RUSH 中は 2 倍）、100% で次のターンに大技。大技のあとは消化で被ダメージ 200%。HP 50% 以下で、最後に成立した図柄を奪う。"
+counter_text = "満腹の前に盾を用意し、消化のターンに攻める。奪われた図柄は弱点の役（剣・雷）かブレイクで取り返せ、効果 +50% になる。放っておいても 2 ターンで戻る。"
+parts = Array[Dictionary]([])
+tint = Color(0.4, 0.3, 0.45, 1)
+scale = 1.45
+glow = Color(1, 0.55, 0.25, 0.8)
+description = "何でも喰らう大食らい。満腹になると暴れ、そのあと眠くなる。"
+material = &"gluttony_core"
+material_percent = 100
+lore = "運命機関のひとつを丸ごと飲みこんだ捕食者。腹の中で機関はまだ回り、飢えだけを生み続けている。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

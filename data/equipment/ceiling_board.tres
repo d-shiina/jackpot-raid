@@ -21,5 +21,6 @@ base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([])
 upgrade_levels = PackedInt32Array()
 recipe = {
-&"moth_dust": 2
+&"watch_lens": 3,
+&"moss_core": 2
 }

@@ -18,6 +18,13 @@ SCRIPTS = {
 }
 CLASS = {"E": "EquipmentData", "S": "EquipmentSetData", "Q": "EquipmentRules"}
 
+# 素材: id → 名前（落とす敵は gen_enemies.py の CODEX）
+MATERIALS = {
+    "moss_core": "苔の核", "worn_gear": "摩耗した歯車", "watch_lens": "監視機関のレンズ", "ancient_shell": "古代の甲殻", "wisp_ember": "灯の残り火",
+    "scrap_plate": "廃材の板金", "time_crystal": "時刻結晶", "mimic_fang": "擬態の牙", "fate_shield_shard": "運命の盾片", "odds_marrow": "運の結石",
+    "thunder_core": "雷の核", "blood_crystal": "血の結晶", "gluttony_core": "暴食の核", "broken_fate_core": "破損した運命核", "moth_dust": "金の鱗粉",
+}
+
 # エンチャント覚醒（全 5 部位が最大強化、型に関係なく）
 ENCHANT_AWAKEN = ("全部位が目覚める: 敵へのダメージ +10%、最大 HP +10", [("B", {"attack_bonus_percent": 10, "max_hp_add": 10})])
 
@@ -34,6 +41,17 @@ SET_AWAKEN = {
          [("B", {"role_power_bonus": {"skull": 150}, "skull_self_damage_add": -2, "heal_after_battle": 20})]),
         ("血が主: ドクロ +60%", [("B", {"role_power_bonus": {"skull": 60}})]),
         ("血が副: 最大 HP +15", [("B", {"max_hp_add": 15})]),
+    ),
+    "maw_feast": (
+        ("モルの最終形態: 敵へのダメージ +35%、勝利後に 25 回復", [("B", {"attack_bonus_percent": 35, "heal_after_battle": 25})]),
+        ("暴食が主: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})]),
+        ("暴食が副: 勝利後に 8 回復", [("B", {"heal_after_battle": 8})]),
+    ),
+    "orrery_core": (
+        ("オルディアの最終形態: 剣・雷・ドクロ +70%、宝石 1 段の増加 +5%",
+         [("B", {"role_power_bonus": {"sword": 70, "bolt": 70, "skull": 70}, "gem_bonus_add": 5})]),
+        ("天球が主: 剣・雷・ドクロ +30%", [("B", {"role_power_bonus": {"sword": 30, "bolt": 30, "skull": 30}})]),
+        ("天球が副: 戦闘開始時ブロック 12", [("B", {"start_block": 12})]),
     ),
 }
 
@@ -62,6 +80,16 @@ SETS = [
         (3, "ドクロの効果 +60%", "B", {"role_power_bonus": {"skull": 60}}),
         (5, "最大 HP +20、戦闘に勝つと HP を 15 回復", "B", {"max_hp_add": 20, "heal_after_battle": 15}),
     ]),
+    ("maw_feast", "暴食の顎", "モルの素材で作るシリーズ。喰らうほど強くなる。", "gluttony_core", ["mol"], [
+        (2, "戦闘に勝つと HP を 6 回復", "B", {"heal_after_battle": 6}),
+        (3, "敵へのダメージ +10%", "B", {"attack_bonus_percent": 10}),
+        (5, "最大 HP +20、敵へのダメージ +15%", "B", {"max_hp_add": 20, "attack_bonus_percent": 15}),
+    ]),
+    ("orrery_core", "天球の機構", "オルディアの素材で作るシリーズ。三つの核が攻めと守りを支える。", "broken_fate_core", ["ordia"], [
+        (2, "剣・雷・ドクロの効果 +15%", "B", {"role_power_bonus": {"sword": 15, "bolt": 15, "skull": 15}}),
+        (3, "盾の効果 +40%", "B", {"role_power_bonus": {"shield": 40}}),
+        (5, "宝石 1 段の増加 +5%、PERFECT のリールの効果 +15%", "B", {"gem_bonus_add": 5, "perfect_effect_add": 15}),
+    ]),
 ]
 
 # 装備: id, 名前, 説明, 部位, レアリティ, シリーズ, 基本効果 [(型, {…})], 強化 [(段階, 型, {…})], 制作 {素材: 個数}
@@ -77,7 +105,7 @@ ITEMS = [
     ("bastion_cabinet", "城塞の祠", "ブロック型。盾の効果 +40%、戦闘開始時ブロック 8、防御回転のブロック +4。", "cabinet", "rare", "",
      [("B", {"role_power_bonus": {"shield": 40}, "start_block": 8, "guard_block_add": 4})],
      [(1, "B", {"max_hp_add": 8}), (2, "B", {"guard_block_add": 4}), (3, "B", {"role_power_bonus": {"shield": 40}})],
-     {"moth_dust": 2}),
+     {"fate_shield_shard": 1, "ancient_shell": 2}),
     ("thunder_eye_cabinet", "雷眼の祠", "目押し型。PERFECT のリールの効果 +25%。", "cabinet", "rare", "thunder_legacy",
      [("B", {"perfect_effect_add": 25})],
      [(1, "B", {"perfect_effect_add": 10}), (2, "B", {"role_power_bonus": {"bolt": 25}}), (3, "B", {"perfect_effect_add": 15})],
@@ -100,28 +128,54 @@ ITEMS = [
      [("B", {"role_power_bonus": {"skull": 15}})],
      [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"skull": 10}}), (3, "B", {"attack_bonus_percent": 4})],
      {"blood_crystal": 1}),
+    # 暴食の顎（モル）
+    ("maw_cabinet", "暴食の祭壇", "敵へのダメージ +12%、戦闘に勝つと HP を 4 回復。", "cabinet", "epic", "maw_feast",
+     [("B", {"attack_bonus_percent": 12, "heal_after_battle": 4})],
+     [(1, "B", {"max_hp_add": 8}), (2, "B", {"attack_bonus_percent": 6}), (3, "B", {"heal_after_battle": 6})],
+     {"gluttony_core": 2, "mimic_fang": 2}),
+    ("maw_lever", "喰らう起動核", "敵へのダメージ +6%、最大 HP +6。", "lever", "rare", "maw_feast",
+     [("B", {"attack_bonus_percent": 6, "max_hp_add": 6})],
+     [(1, "B", {"max_hp_add": 6}), (2, "B", {"attack_bonus_percent": 4}), (3, "B", {"heal_after_battle": 5})],
+     {"gluttony_core": 1, "odds_marrow": 1}),
+    ("maw_button", "顎のボタン", "敵へのダメージ +4%、戦闘に勝つと HP を 2 回復。", "button", "rare", "maw_feast",
+     [("B", {"attack_bonus_percent": 4, "heal_after_battle": 2})],
+     [(1, "B", {"max_hp_add": 4}), (2, "B", {"attack_bonus_percent": 3}), (3, "B", {"heal_after_battle": 2})],
+     {"gluttony_core": 1, "mimic_fang": 1}),
+    # 天球の機構（オルディア）
+    ("orrery_cabinet", "天球の祭壇", "剣・雷・ドクロの効果 +20%、戦闘開始時ブロック 6。", "cabinet", "legendary", "orrery_core",
+     [("B", {"role_power_bonus": {"sword": 20, "bolt": 20, "skull": 20}, "start_block": 6})],
+     [(1, "B", {"max_hp_add": 8}), (2, "B", {"start_block": 6}), (3, "B", {"role_power_bonus": {"sword": 15, "bolt": 15, "skull": 15}})],
+     {"broken_fate_core": 2, "fate_shield_shard": 2, "time_crystal": 2}),
+    ("orrery_lever", "天球の起動核", "宝石 1 段の増加 +3%。", "lever", "epic", "orrery_core",
+     [("B", {"gem_bonus_add": 3})],
+     [(1, "B", {"max_hp_add": 6}), (2, "B", {"role_power_bonus": {"shield": 15}}), (3, "B", {"gem_bonus_add": 2})],
+     {"broken_fate_core": 1, "time_crystal": 2}),
+    ("orrery_button", "三色核のボタン", "剣・雷・ドクロの効果 +7%。", "button", "epic", "orrery_core",
+     [("B", {"role_power_bonus": {"sword": 7, "bolt": 7, "skull": 7}})],
+     [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"shield": 10}}), (3, "B", {"role_power_bonus": {"sword": 5, "bolt": 5, "skull": 5}})],
+     {"broken_fate_core": 1, "watch_lens": 1}),
     # 単品
     ("stone_button", "石のボタン", "盾の効果 +12%。", "button", "common", "",
      [("B", {"role_power_bonus": {"shield": 12}})],
-     [(1, "B", {"max_hp_add": 3}), (2, "B", {"guard_block_add": 2}), (3, "B", {"role_power_bonus": {"shield": 12}})], {}),
+     [(1, "B", {"max_hp_add": 3}), (2, "B", {"guard_block_add": 2}), (3, "B", {"role_power_bonus": {"shield": 12}})], {"ancient_shell": 3}),
     ("sword_button", "刃のボタン", "剣の効果 +12%。", "button", "common", "",
      [("B", {"role_power_bonus": {"sword": 12}})],
-     [(1, "B", {"role_power_bonus": {"sword": 6}}), (2, "B", {"attack_bonus_percent": 3}), (3, "B", {"role_power_bonus": {"sword": 12}})], {}),
+     [(1, "B", {"role_power_bonus": {"sword": 6}}), (2, "B", {"attack_bonus_percent": 3}), (3, "B", {"role_power_bonus": {"sword": 12}})], {"worn_gear": 3}),
     ("heart_button", "癒しのボタン", "ハートの効果 +20%。", "button", "common", "",
      [("B", {"role_power_bonus": {"heart": 20}})],
-     [(1, "B", {"max_hp_add": 3}), (2, "B", {"role_power_bonus": {"heart": 10}}), (3, "B", {"heal_after_battle": 3})], {}),
+     [(1, "B", {"max_hp_add": 3}), (2, "B", {"role_power_bonus": {"heart": 10}}), (3, "B", {"heal_after_battle": 3})], {"wisp_ember": 2, "moss_core": 1}),
     ("iron_lever", "鉄の起動核", "最大 HP +8。", "lever", "common", "",
      [("B", {"max_hp_add": 8})],
-     [(1, "B", {"max_hp_add": 4}), (2, "B", {"start_block": 4}), (3, "B", {"attack_bonus_percent": 5})], {}),
+     [(1, "B", {"max_hp_add": 4}), (2, "B", {"start_block": 4}), (3, "B", {"attack_bonus_percent": 5})], {"scrap_plate": 3}),
     ("golden_lever", "黄金の起動核", "戦闘で得るゴールド +25%。", "lever", "uncommon", "",
      [("B", {"gold_percent": 25})],
-     [(1, "B", {"gold_percent": 10}), (2, "B", {"shop_price_percent": -10}), (3, "B", {"gold_percent": 15})], {}),
+     [(1, "B", {"gold_percent": 10}), (2, "B", {"shop_price_percent": -10}), (3, "B", {"gold_percent": 15})], {"mimic_fang": 2, "worn_gear": 2}),
     ("hourglass_lever", "砂時計の起動核", "リーチのとき、最後のリールが遅くなる確率 +15%（ASSIST_SLOW）。", "lever", "rare", "",
      [("T", {"assist_bp": 1500})],
-     [(1, "T", {"assist_bp": 500}), (2, "T", {"assist_extra_spins": 1}), (3, "T", {"assist_bp": 1000})], {"moth_dust": 1}),
+     [(1, "T", {"assist_bp": 500}), (2, "T", {"assist_extra_spins": 1}), (3, "T", {"assist_bp": 1000})], {"time_crystal": 3}),
     ("cursed_idol_button", "呪いの偶像ボタン", "敵へのダメージ +20%、最大 HP -10。", "button", "cursed", "",
      [("B", {"attack_bonus_percent": 20, "max_hp_add": -10})],
-     [(1, "B", {"attack_bonus_percent": 5}), (2, "B", {"attack_bonus_percent": 5}), (3, "B", {"attack_bonus_percent": 10})], {}),
+     [(1, "B", {"attack_bonus_percent": 5}), (2, "B", {"attack_bonus_percent": 5}), (3, "B", {"attack_bonus_percent": 10})], {"odds_marrow": 1, "mimic_fang": 2}),
     # 魔導基板（強化なし、U-119）。抽選を変える基板は後回し（U-001・U-114 待ち）。今の仕組みで作れるものだけ。
     ("fever_board", "熱狂基板", "RUSH 突入時にストック +1。最大 HP -10%。", "core_board", "epic", "",
      [("R", {"entry_stock": 1, "max_hp_percent": -10})], [], {}),
@@ -129,13 +183,13 @@ ITEMS = [
      [("R", {"second_wind_extra_spins": 2})], [], {}),
     # 抽選を変える基板（7A.1）。抽選表の値と、抽選のあとの扱いだけを変える（LotteryRelicData）。
     ("reverse_board", "裏基板", "ボーナスの成立確率 3 倍。ボーナスが出なかった回転の与ダメージ半減。", "core_board", "epic", "",
-     [("L", {"bonus_percent": 300, "normal_power_percent": 50})], [], {"moth_dust": 3}),
+     [("L", {"bonus_percent": 300, "normal_power_percent": 50})], [], {"odds_marrow": 2, "moth_dust": 1}),
     ("ceiling_board", "天井基板", "通常時にフラグなしが 12 回転続くと、次の回転で BAR が確定する。", "core_board", "rare", "",
-     [("L", {"pity_spins": 12, "pity_role": "bar"})], [], {"moth_dust": 2}),
+     [("L", {"pity_spins": 12, "pity_role": "bar"})], [], {"watch_lens": 3, "moss_core": 2}),
     ("chain_board", "連鎖基板", "ボーナスが出るたび 50% で追加回転 +1。", "core_board", "rare", "",
-     [("L", {"after_bonus_free_spin_bp": 5000})], [], {"moth_dust": 2}),
+     [("L", {"after_bonus_free_spin_bp": 5000})], [], {"worn_gear": 4, "moth_dust": 1}),
     ("kakuhen_board", "確変基板", "ボーナスのあと 15 回転、ボーナスの成立確率 2 倍。", "core_board", "epic", "",
-     [("L", {"after_bonus_spins": 15, "after_bonus_percent": 200})], [], {"moth_dust": 3}),
+     [("L", {"after_bonus_spins": 15, "after_bonus_percent": 200})], [], {"odds_marrow": 1, "time_crystal": 2, "moth_dust": 1}),
 ]
 
 
@@ -217,7 +271,8 @@ def main():
     text, effs = ENCHANT_AWAKEN
     ee = [w.sub("eq_enchant_awaken", t, fl) for t, fl in effs]
     w.write(os.path.join(ROOT, "data", "equipment_rules.tres"),
-            ["enchant_awaken_effects = Array[Resource]([%s])" % ", ".join(ee), 'enchant_awaken_text = "%s"' % text])
+            ["enchant_awaken_effects = Array[Resource]([%s])" % ", ".join(ee), 'enchant_awaken_text = "%s"' % text,
+             "material_names = {%s}" % ", ".join('&"%s": "%s"' % kv for kv in MATERIALS.items())])
     print("装備 %d 個、シリーズ %d 個を書き出した" % (len(ITEMS), len(SETS)))
 
 

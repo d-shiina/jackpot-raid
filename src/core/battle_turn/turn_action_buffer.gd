@@ -21,7 +21,7 @@ func add(action: SpinAction) -> void:
 
 
 func combos() -> Array[Dictionary]:
-	return rules.active_combos(actions)
+	return rules.active_combos(actions.filter(func(a: SpinAction) -> bool: return not a.rush))
 
 
 ## RUSH へ入る前に、貯めた支援（宝石・盾・回復）を先に反映する。RUSH の攻撃に宝石の倍率が乗り、
@@ -60,8 +60,12 @@ func preview(battle: Battle, with_basic: bool = false) -> Dictionary:
 ## 1 スピンだけの見込み（役の告知に出す数字）。先に貯まっている支援は乗せて計算する。
 func preview_action(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 	var copy := battle.clone()
-	copy.enemy_hp = 1 << 40   # 敵の残り HP で数字が切れないように
-	copy.enemy_block = 0
+	for u in copy.units:
+		if u.alive():
+			u.hp = 1 << 40   # 敵の残り HP で数字が切れないように
+			u.max_hp = 1 << 40
+			u.block = 0
+			u.break_max = 0
 	for a in actions:
 		if a != action:
 			BattleResolver.resolve_support(copy, a.copy_for_preview())
@@ -91,7 +95,15 @@ func _bonus(active: Array[Dictionary]) -> Dictionary:
 
 
 func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) -> Dictionary:
-	var active := rules.active_combos(list)
+	var plan := begin_plan(battle, list)
+	finish_plan(battle, plan, with_basic)
+	BattleResolver.tell_overkill(battle, plan.events)
+	return plan
+
+
+## 前半: 支援（宝石・盾・回復）と反撃の準備。協力では、全員の前半を済ませてから後半へ進む（PartyResolver）。
+func begin_plan(battle: Battle, list: Array[SpinAction]) -> Dictionary:
+	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush))
 	var bonus := _bonus(active)
 	var events: Array[Dictionary] = []
 	for a in list:
@@ -101,23 +113,32 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 		if pct > 0 and battle.outcome == Battle.Outcome.ONGOING:
 			battle.reflect_percent = maxi(battle.reflect_percent, pct)
 			events.append({"type": &"reflect_ready", "percent": battle.reflect_percent, "spin": 0, "step": &"support"})
+	var names: Array[Dictionary] = []
+	for c in active:
+		names.append({"id": c.data.id, "label": c.data.label, "role": c.role, "description": c.data.description})
+	return {"events": events, "combos": names, "actions": list.duplicate(), "bonus": bonus, "basic": false, "damage": 0, "killed": false}
+
+
+## 後半: 組み合わせのブレイク値、貯めた順の攻撃、攻撃役が無いときの基本攻撃。
+func finish_plan(battle: Battle, plan: Dictionary, with_basic: bool = true) -> void:
+	var events: Array[Dictionary] = plan.events
 	var has_attack := false
-	for a in list:
+	for a: SpinAction in plan.actions:
 		for r in a.roles():
 			has_attack = has_attack or not SpinAction.is_support(r)
-	for a in list:
+	if not (plan.combos as Array).is_empty() and battle.outcome == Battle.Outcome.ONGOING:
+		battle.add_break(battle.break_rules.combo_points * (plan.combos as Array).size(), events)
+	for a: SpinAction in plan.actions:
 		if battle.outcome == Battle.Outcome.ONGOING:
-			events.append_array(BattleResolver.resolve_attack(battle, a, bonus))
+			events.append_array(BattleResolver.resolve_attack(battle, a, plan.bonus))
 		else:
+			BattleResolver.add_surplus(battle, a, plan.bonus)
 			events.append_array(BattleResolver.salvage(battle, a))
-	var basic := with_basic and not has_attack and rules.basic_attack_power > 0
-	if basic:
+	plan.basic = with_basic and not has_attack and rules.basic_attack_power > 0
+	if plan.basic:
 		for e in battle.strike(rules.basic_attack_power, &"basic"):
 			e["spin"] = 0
 			e["step"] = &"attack"
 			events.append(e)
-	var names: Array[Dictionary] = []
-	for c in active:
-		names.append({"id": c.data.id, "label": c.data.label, "role": c.role, "description": c.data.description})
-	return {"events": events, "combos": names, "actions": list.duplicate(), "basic": basic,
-		"damage": summarize(events).damage, "killed": battle.outcome == Battle.Outcome.WIN}
+	plan.damage = summarize(events).damage
+	plan.killed = battle.outcome == Battle.Outcome.WIN

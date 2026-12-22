@@ -52,6 +52,23 @@ const SOUND_BUS := {
 	&"shard_gain": &"Announcement",
 	&"set_resonance": &"Announcement",
 	&"altar_awaken": &"Announcement",
+	&"battle_swing": &"Battle",   # 3D 戦闘（tools/audio/battle_sfx.py → audio/sfx/）
+	&"battle_swing_heavy": &"Battle",
+	&"battle_slash": &"Battle",
+	&"battle_slash_heavy": &"Battle",
+	&"battle_smash": &"Battle",
+	&"battle_thunder": &"Battle",
+	&"battle_charge": &"Battle",
+	&"battle_dash": &"Battle",
+	&"battle_summon": &"Battle",
+	&"battle_guard_up": &"Battle",
+	&"battle_buff": &"Battle",
+	&"battle_block": &"Battle",
+	&"battle_hurt": &"Battle",
+	&"battle_finale": &"Battle",
+	&"rare_lever": &"Battle",
+	&"rare_appear": &"Battle",
+	&"overkill": &"Battle",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

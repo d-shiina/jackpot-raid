@@ -16,6 +16,8 @@ const HEIGHTS := [720, 900, 1080]
 signal blend_changed(v: float)
 
 ## 演出が世界を暗くする・染めるときの色（Backdrop3D の tint と灯りをそのまま使う）。
+## 映像の乱れ（0〜1）。レア敵が乱入する前ぶれで使う。
+var disturb := 0.0
 var backdrop: Backdrop3D
 var _config: BattleStageConfig
 var _field: BattleField3D
@@ -32,6 +34,8 @@ var _inside_cam: Camera3D
 var _live := false
 var _frames := 0
 var _pulse := 0.0
+## 映像だけを暗く沈める量（0〜1）。大当たりの突入で、手前の祭壇と図柄を浮かび上がらせる。
+var hush := 0.0
 var _blend := 0.0
 var _tween: Tween
 
@@ -170,6 +174,16 @@ func dive_pose() -> Dictionary:
 	return {"pos": s.pos, "target": s.target, "fov": BattleCameraController.fit_fov(get_viewport(), s.fov)}
 
 
+## 戦場の点（ワールド座標）が、画面のどこに映っているか。
+func project(world: Vector3) -> Vector2:
+	return _cam.unproject_position(world) / Vector2(_view.size) * get_viewport().get_visible_rect().size
+
+
+## 戦場を映しているカメラ。
+func camera() -> Camera3D:
+	return _cam
+
+
 ## 毎コマ更新するか（突入と復帰の間）。ふだんは lcd_update_every コマに 1 回。
 func set_live(on: bool) -> void:
 	_live = on
@@ -219,10 +233,10 @@ func _process(delta: float) -> void:
 	_clock = fmod(_clock + delta, 600.0)
 	_put("clock", _clock)
 	_put("pulse", FxSettings.flash_amount(_pulse))
-	_put("glitch", FxSettings.flash_amount(_pulse) * _config.lcd_glitch)
+	_put("glitch", FxSettings.flash_amount(_pulse) * _config.lcd_glitch + disturb * (1.0 + 0.5 * sin(_clock * 41.0)) * _config.lcd_disturb)
 	if backdrop != null:
 		var k := backdrop.shade_level()
-		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k)
+		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k * (1.0 - hush))
 	if not _live:
 		_frames += 1
 		if _frames % maxi(_config.lcd_update_every, 1) == 0:

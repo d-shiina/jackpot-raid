@@ -1,0 +1,119 @@
+[gd_resource type="Resource" script_class="PartyRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/party/party_rules.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/party/ally_data.gd" id="2"]
+[ext_resource type="Script" path="res://src/data/party/party_link_data.gd" id="3"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+id = &"stargazer"
+display_name = "星読みの魔法使い"
+character = &"mage"
+tint = Color(1, 1, 1, 1)
+front = false
+favors = Array[StringName]([&"bolt", &"bolt", &"gem"])
+aim_percent = 50
+aim_error_mk = 300
+hp_percent = 90
+attack_percent = 100
+guard_percent = 45
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+id = &"shieldbearer"
+display_name = "遺跡の盾守"
+character = &"explorer"
+tint = Color(0.62, 0.8, 1.0, 1)
+front = true
+favors = Array[StringName]([&"shield", &"sword", &"shield"])
+aim_percent = 50
+aim_error_mk = 300
+hp_percent = 125
+attack_percent = 85
+guard_percent = 30
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+id = &"gearhand"
+display_name = "歯車の治療師"
+character = &"mage"
+tint = Color(1.0, 0.8, 0.55, 1)
+front = false
+favors = Array[StringName]([&"heart", &"sword", &"bolt"])
+aim_percent = 50
+aim_error_mk = 300
+hp_percent = 100
+attack_percent = 90
+guard_percent = 45
+
+[sub_resource type="Resource" id="l0"]
+script = ExtResource("3")
+id = &"ultimate"
+label = "究極共鳴"
+description = "全員が大当たり。大当たりのダメージの 100% の追撃"
+roles = Array[StringName]([&"seven", &"rainbow_seven"])
+members = 0
+group = &"jackpot"
+strike_percent = 100
+block = 0
+break_points = 30
+
+[sub_resource type="Resource" id="l1"]
+script = ExtResource("3")
+id = &"double_jackpot"
+label = "ダブルジャックポット"
+description = "2 人以上が大当たり。大当たりのダメージの 50% の追撃"
+roles = Array[StringName]([&"seven", &"rainbow_seven"])
+members = 2
+group = &"jackpot"
+strike_percent = 50
+block = 0
+break_points = 20
+
+[sub_resource type="Resource" id="l2"]
+script = ExtResource("3")
+id = &"resonance"
+label = "全員共鳴"
+description = "全員が同じ役を成立。その役のダメージの 40% の追撃と、全員にブロック 4"
+roles = Array[StringName]([])
+members = 0
+group = &"role"
+strike_percent = 40
+block = 4
+break_points = 15
+
+[sub_resource type="Resource" id="l3"]
+script = ExtResource("3")
+id = &"linked_bolt"
+label = "連携雷撃"
+description = "2 人以上が雷を成立。雷のダメージの 25% の追撃"
+roles = Array[StringName]([&"bolt"])
+members = 2
+group = &"role"
+strike_percent = 25
+block = 0
+break_points = 8
+
+[sub_resource type="Resource" id="l4"]
+script = ExtResource("3")
+id = &"joint_guard"
+label = "共同防衛"
+description = "2 人以上が盾を成立。全員にブロック 4"
+roles = Array[StringName]([&"shield"])
+members = 2
+group = &""
+strike_percent = 0
+block = 4
+break_points = 0
+
+[resource]
+script = ExtResource("1")
+enemy_hp_percent = PackedInt32Array(100, 150, 200, 255)
+enemy_attack_percent = PackedInt32Array(100, 130, 140, 150)
+break_percent = PackedInt32Array(100, 170, 240, 300)
+targets = PackedInt32Array(1, 1, 2, 2)
+ally_attack_by_act = PackedInt32Array(100, 165, 480)
+ally_hp_by_act = PackedInt32Array(100, 145, 270)
+revive_percent = 30
+allies = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
+links = Array[ExtResource("3")]([SubResource("l0"), SubResource("l1"), SubResource("l2"), SubResource("l3"), SubResource("l4")])

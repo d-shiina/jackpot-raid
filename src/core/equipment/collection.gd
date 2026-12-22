@@ -12,6 +12,8 @@ var materials: Dictionary = {}
 var blueprints: Array[StringName] = []
 ## 見たことのある装備（図鑑）。
 var codex: Array[StringName] = []
+## 敵の図鑑 { 敵 ID: { seen, kills, max_hit, overkill, mutations: { id: true }, parts: { id: true } } }。
+var bestiary: Dictionary = {}
 ## ランの記録。
 var runs: int = 0
 var clears: int = 0
@@ -26,6 +28,24 @@ func add_material(id: StringName, n: int) -> void:
 func see(id: StringName) -> void:
 	if not codex.has(id):
 		codex.append(id)
+
+
+## 敵 1 種の記録（無ければ空の記録）。
+func enemy_record(id: StringName) -> Dictionary:
+	return bestiary.get(id, {"seen": 0, "kills": 0, "max_hit": 0, "overkill": 0, "mutations": {}, "parts": {}})
+
+
+func record_enemy(id: StringName, killed: bool, max_hit: int, mutations: Array, parts: Array, overkill: int) -> void:
+	var r := enemy_record(id)
+	r.seen = int(r.seen) + 1
+	r.kills = int(r.kills) + (1 if killed else 0)
+	r.max_hit = maxi(int(r.max_hit), max_hit)
+	r.overkill = maxi(int(r.overkill), overkill)
+	for m in mutations:
+		r.mutations[StringName(m)] = true
+	for p in parts:
+		r.parts[StringName(p)] = true
+	bestiary[id] = r
 
 
 func can_craft(e: EquipmentData) -> bool:
@@ -56,7 +76,12 @@ func to_dict() -> Dictionary:
 	var m := {}
 	for k in materials:
 		m[String(k)] = materials[k]
-	return {"version": 1, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
+	var b := {}
+	for k in bestiary:
+		var r: Dictionary = bestiary[k]
+		b[String(k)] = {"seen": r.seen, "kills": r.kills, "max_hit": r.max_hit, "overkill": r.overkill,
+			"mutations": r.mutations.keys().map(func(x: StringName) -> String: return String(x)), "parts": r.parts.keys().map(func(x: StringName) -> String: return String(x))}
+	return {"version": 1, "bestiary": b, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
 		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears}
 
 
@@ -79,6 +104,16 @@ static func from_dict(d: Dictionary) -> Collection:
 		c.codex.append(StringName(k))
 	for k in d.get("blueprints", []):
 		c.blueprints.append(StringName(k))
+	# 以前のセーブには敵の図鑑が無い（空から始まる）
+	for k in d.get("bestiary", {}):
+		var r: Dictionary = d.bestiary[k]
+		var rec := c.enemy_record(StringName(k)).duplicate(true)
+		for f in ["seen", "kills", "max_hit", "overkill"]:
+			rec[f] = int(r.get(f, 0))
+		for f in ["mutations", "parts"]:
+			for x in r.get(f, []):
+				rec[f][StringName(x)] = true
+		c.bestiary[StringName(k)] = rec
 	c.runs = int(d.get("runs", 0))
 	c.clears = int(d.get("clears", 0))
 	return c

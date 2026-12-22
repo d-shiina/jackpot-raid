@@ -20,7 +20,9 @@ var hud_fx: CanvasLayer
 var key_light: DirectionalLight3D
 var sky_fill: DirectionalLight3D
 var environment: Environment
-var boss: Boss3D
+## いま中心にしている敵（BattleField3D.focus）。
+var boss: Boss3D:
+	get: return field.enemy if field != null else null
 var battle_camera: BattleCameraController
 
 const CAMERA_CONFIG := preload("res://data/battle_camera.tres")
@@ -97,7 +99,6 @@ func _ready() -> void:
 	field.position = field_position
 	add_child(field)
 	field.setup(BATTLE_CONFIG, env)
-	boss = field.enemy
 	_build_cabinet_front()
 	# 筐体を手前の左右から照らす灯り
 	for s: float in [-1.0, 1.0]:
@@ -162,7 +163,7 @@ func _build_cabinet_front() -> void:
 ## 突入: 祭壇が沈み、左右の表示が薄れる（0 操作の画面 〜 1 戦場だけ）。
 func _on_dive(v: float) -> void:
 	cabinet.position.y = -DIVE_DEPTH * v
-	cabinet.set_fold(smoothstep(0.02, 0.30, v))
+	cabinet.set_fold(smoothstep(0.02, 0.18, v))
 	for p: Control in [stock_panel, forecast_panel]:
 		if p != null:
 			p.modulate.a = 1.0 - v

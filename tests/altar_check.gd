@@ -118,5 +118,44 @@ func _run() -> void:
 	_check(looks[&"cabinet"].series == &"thunder" and looks[&"lever"].series == &"blood" and looks[&"button_left"].series == &"thunder", "部位ごとに別のシリーズの見た目になる")
 	_check(looks[&"button_right"] == fresh[&"button_right"], "替えていない部位はそのまま")
 	_check(run.loadout.catalog.get_item(&"thunder_lever").display_name == "雷鳴の起動核" and run.loadout.catalog.get_item(&"thunder_lever").slot_kind == &"lever", "表示名は起動核、内部の部位は lever のまま")
+	await _check_ascension()
 	print("altar_check: %d checks, %d failed" % [_count, _fail])
 	get_tree().quit(1 if _fail > 0 else 0)
+
+
+## 上位 RUSH の変形: ランクに合わせて開き、祝福演出の間は変わらず、終われば元の祭壇へ戻る。
+func _check_ascension() -> void:
+	var world: RushWorldFx = main.rush_world
+	var form := cab.engine.ascension
+	var parts := form.get_node("Parts") as Node3D
+	world.set_stage(3, 0.0)
+	await _settle()
+	_check(form.progress == 0.0 and not parts.visible, "ふつうの RUSH では、段階が上がっても変形しない")
+	world.hold_form = true
+	world.domain = 1
+	await _frames(3)
+	_check(form.progress == 0.0, "祝福演出の間は、解放まで変形しない")
+	world.hold_form = false
+	await _settle()
+	_check(form.progress == 1.0 and form.form == 1 and parts.visible, "天の門で変形が開ききる")
+	world.domain = 2
+	await _settle()
+	await _settle()
+	_check(form.progress == 1.0 and form.form == 2, "神域へ昇格すると、たたんでから別の姿で開く")
+	_check(cab.reel_views.all(func(r: Node3D) -> bool: return r.is_visible_in_tree()), "変形してもリールは見えている")
+	world.set_stage(0, 0.0)
+	await _settle()
+	_check(form.progress == 0.0 and not parts.visible and form._bases.all(func(m: Material) -> bool: return m.next_pass == null), "RUSH が終わると、形も石の面も元へ戻る")
+	world.domain = 2
+	world.set_stage(4, 0.0)
+	await _frames(6)
+	main.rush_fx.reset()
+	_check(form.progress == 0.0 and not parts.visible, "やり直しでは、すぐ元へ戻る")
+
+
+## 変形が動ききるまで進める（描画の速さに左右されないよう、時間を直接送る）。
+func _settle() -> void:
+	await _frames(2)
+	for i in 80:
+		cab.engine.ascension.step(0.05)
+	await _frames(1)

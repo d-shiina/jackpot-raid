@@ -111,11 +111,12 @@ func _test_enemy_data() -> void:
 		tiers[e.tier] = int(tiers.get(e.tier, 0)) + 1
 		ok = ok and e.max_hp > 0 and not e.actions.is_empty() and e.display_name != ""
 		for a in e.actions:
-			ok = ok and a.kind in [&"attack", &"multi_attack", &"charge", &"guard", &"buff", &"poison", &"jam"]
+			ok = ok and a.kind in [&"attack", &"multi_attack", &"charge", &"guard", &"buff", &"poison", &"jam",
+				&"gaze", &"shell", &"heal_ally", &"steal", &"mimic", &"counter", &"count", &"devour", &"rest"]
 	_check(ok, "敵データがすべて読めて、行動の種類が正しい")
 	for a in range(1, 4):
 		var has := {}
-		for e: EnemyData in run._enemies:
+		for e in run.encounters.entries:
 			if e.acts.has(a):
 				has[e.tier] = true
 		_check(has.has(&"normal") and has.has(&"elite") and has.has(&"boss"), "第 %d 幕に通常・強敵・ボスがいる" % a)
@@ -251,7 +252,8 @@ func _reaches(m: RunMap, from: int, to: int) -> bool:
 
 func _win_battle(run: RunState, g: SlotGame) -> void:
 	run.begin_battle(g)
-	g.battle.strike(999999, &"test")
+	while g.battle.outcome == Battle.Outcome.ONGOING:   # 敵は 1〜3 体。盾や殻で 1 回では倒れないこともある
+		g.battle.strike(999999, &"test")
 	run.finish_battle(g)
 
 
@@ -283,7 +285,7 @@ func _test_run_flow() -> void:
 	var pick := -1
 	var choices: Array = rw.back().choices
 	for i in choices.size():
-		if choices[i].op in [&"upgrade", &"remove", &"add", &"enchant"]:
+		if pick < 0 or choices[i].op != &"add":   # 足す改造は、左リールが同じ絵柄の上限だと施せない
 			pick = i
 	var tr := run.take_reward(1, pick)
 	_check(tr.ok and tr.has("reel_edit") and run.screen == RunState.Screen.REWARD, "改造を選ぶと改造待ち")
@@ -427,7 +429,7 @@ func _test_determinism() -> void:
 
 func _test_equipment() -> void:
 	var cat := EquipmentCatalog.load_default()
-	_check(cat.ids.size() >= 15 and cat.sets.size() == 2, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
+	_check(cat.ids.size() >= 15 and cat.sets.size() == 4, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
 	var kinds := {}
 	for id in cat.ids:
 		var e := cat.get_item(id)
@@ -544,7 +546,7 @@ func _test_equipment() -> void:
 			rb.enemy = e.duplicate(true)
 	rb.current_id = rb.map.nodes.back().id
 	rb.begin_battle(gb2)
-	gb2.battle.strike(999999, &"test")
+	gb2.battle.strike(gb2.battle.enemy_hp, &"test")   # ちょうど倒す（余りのダメージで素材が増えないように）
 	rb.finish_battle(gb2)
 	var brw := rb.rewards()
 	var eq_r := brw.filter(func(x: Dictionary) -> bool: return x.kind == &"equipment")

@@ -20,14 +20,18 @@
   マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。以前の画面の枠やボタンは `UiSkin` 経由だが、見た目は新しい部品（`GameTheme`）に統一済み。
   **UI は全面リファクタリング中（2026-12-22 午後の指示、`docs/UI_DESIGN.md`）。** 新しい部品は `src/ui/kit/`、最初の 1 画面は野営地（`CampScreen`）。人間のデザイン確認後にほかの画面へ広げる。
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
-  敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
+  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
+- **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** 通信は無い（オンライン対応と書かない）。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
+  仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
-- 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、協力プレイ。
+- **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
+- 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、通信による協力プレイ。
+- **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
   確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
@@ -45,7 +49,7 @@
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
 
-## Windows 版の配布（D-049）
+## Windows 版の配布（D-053）
 
 `project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
@@ -72,7 +76,7 @@ $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn
 $GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
-$GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）
+$GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled / aim0〜aim100）
 python3 tools/sim/run_report.py docs/reports/RUN_SIM_REPORT.md /tmp/run_*.json         # → クリア率・敵ごとの勝率
 $GODOT --headless --path . -s tools/sim/omen_sim.gd -- 100000   # 予告の期待度の実測 → docs/reports/OMEN_REPORT.md
 for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/aim_sim.gd -- 100000 /tmp/aim$p.json $p/4 & done; wait   # 目押しと引き込みの実測（数十分）
@@ -101,7 +105,21 @@ python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "い�
 python3 tools/audio/synergy_sfx.py            # リール編集とシナジー成立の音を合成して audio/sfx/ へ
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
-python3 tools/blender/build_altar.py          # 祭壇の部品 72 個を作り直す（要 bpy numpy、数秒）。その後 --import
+python3 tools/blender/build_altar.py          # 祭壇の部品 108 個を作り直す（要 bpy numpy、数秒）。その後 --import
+python3 tools/audio/battle_sfx.py             # 3D 戦闘の音 17 種を合成して audio/sfx/ へ。その後 --import
+python3 tools/blender/build_weapons.py        # 戦闘で持つ武器（剣・大槌）を作り直す（要 bpy）。その後 --import
+$GODOT --headless --path . -s tests/test_enemies.gd   # 敵の固有能力・ブレイク・状態異常・複数の敵のテスト（必須・数秒）
+$GODOT --headless --path . -s tests/test_hunt.gd      # 変異・レア敵・オーバーキル・素材・図鑑の記録のテスト（必須・数秒）
+$GODOT --headless --path . -s tests/test_party.gd     # 協力（仲間はコンピューター）のテスト（必須・約 20 秒）
+$GODOT --headless --path . res://tests/debug_room_check.tscn   # デバッグルームとボスの登場（約 1 分。出力先を渡すと静止画、続けて boss mol でボスの登場）
+$GODOT --headless --path . res://tests/party_check.tscn -- flow   # 協力の表示が計算と合うか（wait / flow / down / lose。省くと全部）
+$GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/party_look.tscn -- <出力先> fate_warden sword,bolt "bolt,shield;shield,sword;seven,bolt" 2   # 4 人の 1 ターンの静止画（slot を付けると筐体の画面だけ）
+python3 tools/data/gen_party.py   # 協力の調整値（人数倍率・仲間・連携）を表から生成
+$GODOT --headless --path . res://tests/hunt_check.tscn   # 変異・乱入・オーバーキル・逃走の表示（出力先を渡すと静止画も撮る）
+$GODOT --path . --resolution 1920x1080 res://tests/bestiary_check.tscn -- <出力先>   # 敵の図鑑の操作と静止画
+$GODOT --headless --path . res://tests/enemies_check.tscn   # 複数の敵の表示が計算と合うか（約 1 分）
+$GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.tscn -- <出力先> gear_rat,lamp_wisp sword,bolt,skull 6   # 敵の画面と 1 ターンの静止画（slot を付けると筐体の画面だけ）
+$GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）
 $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> idle,press,spin   # 祭壇の画面の静止画（種類はスクリプトの冒頭）
@@ -184,9 +202,12 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |
+| `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
+| `docs/BATTLE_UPDATE.md` | 大規模アップデートのまとめ（資料の場所・回帰テスト・必要な素材・未実装・既知の問題） |
+| `docs/DEBUG_ROOM.md` | デバッグルームの使い方 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
-| `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
+| `docs/MULTIPLAYER.md` | 協力プレイ。0 章が実装済み（仲間はコンピューター）、1 章からは将来の仕様（通信は未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |

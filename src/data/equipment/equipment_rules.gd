@@ -34,7 +34,9 @@ extends Resource
 ## 持ち込みなしで始めたランの、ボス素材の追加数（U-129）。
 @export var no_bring_material_bonus: int = 1
 ## 素材の表示名。
-@export var material_names: Dictionary = {&"blood_crystal": "血の結晶", &"thunder_core": "雷の核", &"moth_dust": "鱗粉"}
+@export var material_names: Dictionary = {}
+## ふつうの敵をこの回数倒すたびに、その素材を使う設計図を 1 つ得る（強敵・ボス・レア敵は毎回）。
+@export var blueprint_kills: int = 3
 ## 休憩の「部位を鍛える」で上がる段階。
 @export var rest_upgrade_levels: int = 1
 ## 持ち込みなしでランを始めたときの、レア装備の候補数（7B.2 B）。

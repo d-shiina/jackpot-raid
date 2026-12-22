@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 9
+hits = 1
+label = "回転刃"
+
+[resource]
+script = ExtResource("1")
+id = &"rogue_engine"
+display_name = "暴走した運命機関"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 430
+actions = Array[ExtResource("2")]([SubResource("a0")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 45
+gold_max = 60
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 40
+trait_id = &"accel"
+trait_params = {&"max_hits": 4}
+trait_name = "暴走回転"
+trait_text = "行動するたびに攻撃の回数が 1 増える（最大 4 回）。攻撃するたびに自分も傷つく。"
+counter_text = "ブレイクで回転が落ちる。守って自滅を待つこともできる。"
+parts = Array[Dictionary]([])
+tint = Color(0.6, 0.52, 0.66, 1)
+scale = 1.2
+glow = Color(1, 0.35, 0.75, 0.9)
+description = "止まり方を忘れた古代の機関。回るほど自分も壊れていく。"
+material = &"thunder_core"
+material_percent = 100
+lore = "制御を失った小さな運命機関。止めてくれる者を探して、回り続けながら彷徨っている。"
+rare = true
+flee_turns = 0
+mutations = Array[StringName]([&"rampage"])
+spoils = {&"equipment": 3}

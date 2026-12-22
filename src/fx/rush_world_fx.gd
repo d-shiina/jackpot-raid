@@ -35,6 +35,8 @@ var time_director: TimeDirector
 var current_stage: int = 0
 ## 上位 RUSH の専用の空（0 なし / 1 天の門 / 2 神域）。描くのは CelebrationFx。RUSH が終わって魔力が消えたら 0 に戻る。
 var domain: int = 0
+## 祝福演出の間は、祭壇の姿を今のまま止めておく（解放の前に昇格を見せないため）。
+var hold_form: bool = false
 ## RUSH のランクごとの、段階の下限（上位 RUSH は入った時点で世界が大きく変わる）。
 @export var rank_stage_floor: PackedInt32Array = PackedInt32Array([1, 3, 4])
 
@@ -149,6 +151,11 @@ func stage_for(chain: int, rank: int) -> int:
 ## 専用の空の出具合（黄金の魔力と一緒に満ち引きする。SECOND WIND では消える）。
 func domain_level() -> float:
 	return clampf(_gold, 0.0, 1.0) if domain > 0 else 0.0
+
+
+## 上位 RUSH の専用の姿へ、祭壇を変形させる（0 でもとへ戻す）。
+func set_form(rank: int) -> void:
+	stage.cabinet.engine.ascension.want(rank)
 
 
 ## 祝福演出から、筐体の回路（亀裂の光）を光らせる。amount 0 で手を離す。
@@ -313,6 +320,8 @@ func reset() -> void:
 	_title.visible = false
 	_punch = 0.0
 	domain = 0
+	hold_form = false
+	stage.cabinet.engine.ascension.snap(0)
 	set_stage(0, 0.0)
 
 
@@ -323,6 +332,9 @@ func on_lever() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	# 黄金の魔力と一緒に開き、SECOND WIND と終了でたたむ
+	if not hold_form:
+		set_form(domain if _gold > 0.5 else 0)
 	if _gold <= 0.001 and _ember <= 0.001 and _emblem <= 0.001 and _beyond <= 0.001 and not _sky_quad.visible and not _dim_used \
 			and _circuit <= 0.001 and not _circuit_used:
 		if current_stage == 0:
@@ -532,6 +544,7 @@ func _build_awaken() -> void:
 			continue
 		var m := ShaderMaterial.new()
 		m.shader = GEM
+		m.set_shader_parameter("clear", 1.0 if key.begins_with("Button_Cap") else 0.0)   # RUSH 中も J / K / L を読めるように
 		(cab.parts[key] as MeshInstance3D).material_overlay = m
 		_gem_mats.append(m)
 	# 蝶の紋章の光（紋章の前に置く、ふちの柔らかい光の板）

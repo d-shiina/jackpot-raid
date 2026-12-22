@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/status_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stun"
+display_name = "スタン"
+description = "次の行動ができない。続けては効かない。"
+timing = &"act"
+stacking = &"refresh"
+max_stacks = 1
+decay = 1
+value = 1
+good = false
+icon = &"bolt"
+color = Color(0.95, 0.86, 0.4, 1)

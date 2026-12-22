@@ -135,7 +135,7 @@ func set_fold(v: float) -> void:
 	if _fold.is_empty():
 		if v <= 0.0:
 			return
-		var nodes: Array[Node3D] = [engine.reel_assembly(), line_overlay, aim_guide]
+		var nodes: Array[Node3D] = [engine.reel_assembly(), engine.ascension, line_overlay, aim_guide]
 		nodes.append_array(reel_views)
 		for n in get_children():
 			if n.name.begins_with("Recess") or n.name == &"LcdWindow":

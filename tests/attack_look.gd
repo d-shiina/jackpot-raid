@@ -1,6 +1,6 @@
 extends Node
 ## 攻撃の種類ごとの構図と効果を、決まったコマ間隔の連続写真で撮る（ロジックは通らない）。
-## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy] [mage]
+## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy,dive7] [mage]
 
 var main: Node
 var out := "/tmp/attack"
@@ -36,7 +36,7 @@ func _play(clip: String) -> void:
 	p._set_fast(false)
 	main.game.battle.enemy_hp = 180
 	p.sync()
-	if not clip.begins_with("rush"):
+	if not clip.begins_with("rush") and clip != "dive7":
 		p.director.jump_to_field(&"WIDE")
 	for i in 3:
 		await get_tree().process_frame
@@ -46,7 +46,19 @@ func _play(clip: String) -> void:
 		"rush0", "rush2":
 			var before: int = main.game.battle.enemy_hp
 			await _wait_call(func(done: Callable) -> void: p.play_rush_end(1234, 0 if clip == "rush0" else 2, done))
-			print("%s RUSH の締めで敵の HP が動かない" % ("ok  " if before == main.game.battle.enemy_hp and p._enemy_hp == before else "FAIL"))
+			print("%s RUSH の締めで敵の HP が動かない" % ("ok  " if before == main.game.battle.enemy_hp and p._hp[0] == before else "FAIL"))
+		"dive7":
+			# 大当たりのターンだけの突入
+			for i in 3:
+				main.stage.stock_panel.entries.append({"action": SpinAction.new(), "text": "赤7" if i == 0 else "はずれ", "color": Color(1.0, 0.6, 0.4)})
+			await p._gather_jackpot(&"seven", p._token)
+			p.director.dive(Callable(), main.stage.BATTLE_CONFIG.jackpot_dive_stretch)
+			while not p.director.in_field():
+				await get_tree().process_frame
+			p._end_grand()
+			for i in 4:
+				await get_tree().process_frame
+			print("%s 突入のあと、祭壇・暗転・図柄がもとへ戻る" % ("ok  " if main.stage.cabinet.engine.surge == 0.0 and p._seals == null and not p._hush else "FAIL"))
 		"heavy":
 			var hit: Array[Dictionary] = [{"type": &"enemy_action", "label": "石の鉄槌"}, {"type": &"damage_player", "amount": 18, "blocked": 4}]
 			p._play_enemy(hit)

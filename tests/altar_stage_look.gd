@@ -1,6 +1,6 @@
 extends Node
 ## 実際の戦闘画面での祭壇の確認。静止画を撮る。
-## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> [idle,press,spin,stock,gain,shrine,thunder,blood,bastion,mix,awaken,push,dive,rush,cel]
+## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> [idle,press,spin,stock,gain,shrine,thunder,blood,bastion,mix,awaken,push,dive,rush,gate,god,cel]
 
 var main: Node
 var out := "/tmp/altar"
@@ -72,6 +72,18 @@ func _ready() -> void:
 							"stock_max": 5, "total_damage": 312, "attack_percent": 200, "second_wind_available": true, "second_wind_left": 0})
 					await frames(8)
 					await shot("rush_%d" % s)
+				main.rush_world.reset()
+				main.rush_fx.reset()
+			"gate", "god":
+				# 上位 RUSH の変形（開いていく途中と、開ききった姿）
+				var rank := 1 if w == "gate" else 2
+				main.rush_world.domain = rank
+				main.rush_world.set_stage(main.rush_world.stage_for(1, rank), 0.0)
+				main.rush_fx.on_changed({"active": true, "mode": 1, "rush_name": ["天の門", "神域"][rank - 1], "rank": rank, "continue_bp": 7000, "setting": 1, "chain": 3, "stock": 2,
+						"stock_max": 5, "total_damage": 312, "attack_percent": 200, "second_wind_available": true, "second_wind_left": 0})
+				for i in 4:
+					await frames(12)
+					await shot("%s_%d" % [w, i])
 				main.rush_world.reset()
 				main.rush_fx.reset()
 			"cel":

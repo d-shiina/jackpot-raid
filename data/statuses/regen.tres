@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/status_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"regen"
+display_name = "再生"
+description = "ターンの終わりに、強さと同じだけ回復する。"
+timing = &"turn_end"
+stacking = &"add"
+max_stacks = 20
+decay = 0
+value = 1
+good = true
+icon = &"heart"
+color = Color(0.46, 0.86, 0.56, 1)

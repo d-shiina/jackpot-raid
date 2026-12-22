@@ -170,9 +170,19 @@ func _number(c: Vector2, n: int, color: Color) -> void:
 
 
 func _symbol(role: StringName, r: Rect2) -> void:
-	var idx := maxi(symbol_set.index_of(role), 0)
-	var cell := Vector2(SymbolAtlas.CELL, SymbolAtlas.CELL)
+	draw_symbol(self, atlas, symbol_set, role, r)
+
+
+## 丸い札に入った図柄。
+static func draw_symbol(ci: CanvasItem, p_atlas: SymbolAtlas, p_set: SymbolSet, role: StringName, r: Rect2) -> void:
 	# リールの紙の色を敷いて、濃い色の絵柄でも読めるようにする
-	draw_circle(r.get_center(), r.size.x * 0.5, Color(0.90, 0.84, 0.68), true, -1.0, true)
-	draw_arc(r.get_center(), r.size.x * 0.5, 0, TAU, 40, GameTheme.GOLD, 2.0, true)
-	draw_texture_rect_region(atlas.texture, r.grow(-3), Rect2(Vector2(idx % atlas.grid.x, idx / atlas.grid.x) * cell, cell))
+	ci.draw_circle(r.get_center(), r.size.x * 0.5, Color(0.90, 0.84, 0.68), true, -1.0, true)
+	ci.draw_arc(r.get_center(), r.size.x * 0.5, 0, TAU, 40, GameTheme.GOLD, 2.0, true)
+	draw_cell(ci, p_atlas, p_set, role, r.grow(-3))
+
+
+## 図柄だけ（地なし）。
+static func draw_cell(ci: CanvasItem, p_atlas: SymbolAtlas, p_set: SymbolSet, role: StringName, r: Rect2) -> void:
+	var idx := maxi(p_set.index_of(role), 0)
+	var cell := Vector2(SymbolAtlas.CELL, SymbolAtlas.CELL)
+	ci.draw_texture_rect_region(p_atlas.texture, r, Rect2(Vector2(idx % p_atlas.grid.x, idx / p_atlas.grid.x) * cell, cell))

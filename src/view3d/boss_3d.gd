@@ -24,12 +24,21 @@ var eye_light: OmniLight3D
 
 var _time := 0.0
 var _base_y := 0.0
+var _base_z := 0.0
 var _busy := false
 var _tween: Tween
 var _eye := 1.0
 var _down := false
 var _model: Node3D
 var _tint_mat: StandardMaterial3D
+var _flash_mat: ShaderMaterial
+var _flash_tween: Tween
+var _shake := 0.0
+## 敵ごとの大きさ（set_look）。
+var look_scale := 1.0
+## ブレイクして崩れているか（前のめりにうなだれ、目が暗くなる）。
+var slumped := false
+var _shake_left := 0.0
 
 
 func _ready() -> void:
@@ -54,11 +63,17 @@ func _ready() -> void:
 	eye_light.position = Vector3(0.0, 0.72, 0.30) * height
 	add_child(eye_light)
 	_base_y = position.y
+	_base_z = position.z
 
 
 func _process(delta: float) -> void:
 	if body == null:
 		return
+	# 当たった瞬間の細かい震え（動きが止まっている間も震える）
+	if _shake_left > 0.0:
+		_shake_left -= delta / maxf(Engine.time_scale, 0.01)
+		var k := _shake * clampf(_shake_left / 0.12, 0.0, 1.0)
+		_model.position = Vector3(sin(_shake_left * 210.0), sin(_shake_left * 163.0) * 0.5, 0.0) * k if _shake_left > 0.0 else Vector3.ZERO
 	delta *= time_scale
 	if _tween and _tween.is_valid():
 		_tween.set_speed_scale(maxf(time_scale, 0.001))
@@ -69,9 +84,12 @@ func _process(delta: float) -> void:
 	if _busy or _down:
 		return
 	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
-	position.y = _base_y + bob * sin(_time * 1.1)
-	arm_l.rotation.x = 0.05 * sin(_time * 0.9)
-	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3)
+	var ease_in := 1.0 - exp(-delta * 7.0)
+	rotation.x = lerpf(rotation.x, 0.30 if slumped else 0.0, ease_in)
+	_eye = lerpf(_eye, 0.12 if slumped else 1.0, ease_in)
+	position.y = lerpf(position.y, _base_y + (-0.35 if slumped else bob * sin(_time * 1.1)), ease_in)
+	arm_l.rotation.x = 0.05 * sin(_time * 0.9) - (0.25 if slumped else 0.0)
+	arm_r.rotation.x = 0.05 * sin(_time * 0.9 + 1.3) - (0.25 if slumped else 0.0)
 	arm_l.rotation.z = -0.03 * (1.0 + sin(_time * 0.7))
 	arm_r.rotation.z = 0.03 * (1.0 + sin(_time * 0.7))
 
@@ -82,6 +100,7 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 		return
 	# データの大きさの差は半分に縮めて使う（1.6 倍をそのまま掛けると画面からはみ出して顔が HP バーに隠れる）
 	var k := clampf(1.0 + (size - 1.0) * 0.5, 0.7, 1.3)
+	look_scale = k
 	_model.scale = Vector3.ONE * height * k
 	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * k
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
@@ -94,6 +113,38 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 	_tint_mat.albedo_color = Color(tint.r, tint.g, tint.b, 1.0)
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = null if plain else _tint_mat
+
+
+## 体の縁から光が走る（当たった瞬間）。
+func flash(color: Color, amount: float, seconds: float) -> void:
+	if _model == null:
+		return
+	if _flash_mat == null:
+		_flash_mat = ShaderMaterial.new()
+		_flash_mat.shader = preload("res://shaders/battle/hit_flash.gdshader")
+	_flash_mat.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+	var parts := _model.find_children("*", "MeshInstance3D", true, false)
+	for mi: MeshInstance3D in parts:
+		if mi.material_overlay == _tint_mat and _tint_mat != null:
+			_tint_mat.next_pass = _flash_mat
+		else:
+			mi.material_overlay = _flash_mat
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash_tween = create_tween().set_ignore_time_scale(true)
+	_flash_tween.tween_method(func(v: float) -> void: _flash_mat.set_shader_parameter("amount", v), FxSettings.flash_amount(amount), 0.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_flash_tween.tween_callback(func() -> void:
+		if _tint_mat != null:
+			_tint_mat.next_pass = null
+		for mi: MeshInstance3D in parts:
+			if mi.material_overlay == _flash_mat:
+				mi.material_overlay = null)
+
+
+## 細かく震える。amount はメートル。
+func jolt(amount: float, seconds: float) -> void:
+	_shake = amount
+	_shake_left = seconds
 
 
 ## 登場: 上から降りてきて、目が点く。
@@ -171,23 +222,28 @@ func play_guard() -> void:
 	tw.tween_callback(_end)
 
 
-## 被弾: のけぞって、目が点滅する。strength 0..1。
-func play_hit(strength: float = 0.5) -> void:
+## 被弾: のけぞって、目が点滅する。strength 0..1。twist: 体がねじれる向き（-1 左 / 1 右 / 0 まっすぐ後ろ）。
+func play_hit(strength: float = 0.5, twist: float = 0.0) -> void:
 	if body == null or _down:
 		return
 	var tw := _begin()
 	var s := clampf(strength, 0.1, 1.0)
 	tw.set_parallel(true)
-	tw.tween_property(self, "rotation:x", -0.10 - 0.16 * s, 0.06)
-	tw.tween_property(self, "position:z", position.z - 0.25 * s, 0.06)
+	tw.tween_property(self, "rotation", Vector3(-0.12 - 0.26 * s, twist * (0.16 + 0.34 * s), -twist * (0.05 + 0.12 * s)), 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position:z", _base_z - 0.30 - 0.75 * s, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "_eye", 0.1, 0.06)
+	for arm: Node3D in [arm_l, arm_r]:   # 腕は勢いで跳ね上がる
+		tw.tween_property(arm, "rotation:x", -0.35 - 0.55 * s, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(arm, "rotation:z", (-0.25 if arm == arm_l else 0.25) * (0.4 + s), 0.09)
 	tw.set_parallel(false)
 	for i in 2:
 		tw.tween_property(self, "_eye", 2.2, 0.05)
 		tw.tween_property(self, "_eye", 0.2, 0.05)
 	tw.set_parallel(true)
-	tw.tween_property(self, "rotation:x", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "position:z", position.z, 0.3)
+	tw.tween_property(self, "rotation", Vector3.ZERO, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position:z", _base_z, 0.42).set_trans(Tween.TRANS_SINE)
+	for arm: Node3D in [arm_l, arm_r]:
+		tw.tween_property(arm, "rotation", Vector3.ZERO, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "_eye", 1.0, 0.3)
 	tw.set_parallel(false)
 	tw.tween_callback(_end)
@@ -207,6 +263,10 @@ func play_down() -> void:
 	tw.tween_property(arm_r, "rotation:x", -0.5, 1.2)
 
 
+func is_down() -> bool:
+	return _down
+
+
 ## 待機の姿に戻す（やり直し用）。
 func reset_pose() -> void:
 	if body == null:
@@ -215,9 +275,14 @@ func reset_pose() -> void:
 		_tween.kill()
 	_down = false
 	_busy = false
+	slumped = false
+	visible = true
 	_eye = 1.0
 	rotation = Vector3.ZERO
 	position.y = _base_y
+	position.z = _base_z
+	_shake_left = 0.0
+	_model.position = Vector3.ZERO
 	for arm: Node3D in [arm_l, arm_r]:
 		arm.rotation = Vector3.ZERO
 
@@ -228,6 +293,7 @@ func _begin() -> Tween:
 	# 途中で別の動きに切り替わっても姿勢が崩れないよう、基準へ戻してから始める
 	rotation = Vector3.ZERO
 	position.y = _base_y
+	position.z = _base_z
 	_busy = true
 	_tween = create_tween().set_ignore_time_scale(true)
 	return _tween

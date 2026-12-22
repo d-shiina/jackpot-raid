@@ -5,13 +5,17 @@ extends Resource
 
 @export_group("並び")
 ## 味方の立ち位置（先頭から。最大 4 人ぶん）。
-@export var ally_positions: Array[Vector3] = [Vector3(-1.7, 0.0, 3.6), Vector3(-3.6, 0.0, 4.8), Vector3(0.4, 0.0, 5.2), Vector3(-1.6, 0.0, 6.4)]
+@export var ally_positions: Array[Vector3] = [Vector3(-1.7, 0.0, 3.6), Vector3(-3.7, 0.0, 4.5), Vector3(1.7, 0.0, 2.9), Vector3(3.4, 0.0, 4.4)]
 ## 敵の立ち位置。敵の数 → 位置の並び。
 @export var enemy_positions: Dictionary = {
 	1: [Vector3(0.9, 0.35, -4.2)],
 	2: [Vector3(-1.9, 0.35, -4.4), Vector3(3.1, 0.35, -3.6)],
 	3: [Vector3(-3.4, 0.35, -4.4), Vector3(0.6, 0.35, -5.4), Vector3(4.2, 0.35, -3.4)],
 }
+## 敵の数ごとの大きさ（1 体・2 体・3 体）。
+@export var crowd_scale: PackedFloat32Array = PackedFloat32Array([1.0, 0.86, 0.76])
+## 中心にしている敵に合わせて動かす構図。
+@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"BEHIND", &"BOSS", &"BOSS_FACE"]
 @export var ally_height: float = 1.75
 @export var enemy_height: float = 4.6
 
@@ -33,12 +37,19 @@ extends Resource
 	&"HEAVY_LOW": {"pos": Vector3(-2.6, 0.45, 1.2), "target": Vector3(0.6, 2.5, -3.8), "fov": 58.0},
 	# 必殺技（顔 → 横 → 背後 → 着弾）
 	&"FACE": {"pos": Vector3(-0.98, 1.30, 2.26), "target": Vector3(-1.7, 1.30, 3.6), "fov": 34.0},
-	&"SIDE": {"pos": Vector3(-4.0, 1.5, 3.2), "target": Vector3(-1.5, 1.3, 3.2), "fov": 42.0},
+	&"SIDE": {"pos": Vector3(-4.5, 0.55, 2.3), "target": Vector3(-1.35, 0.95, 3.2), "fov": 40.0},
 	&"BEHIND": {"pos": Vector3(-2.9, 1.25, 6.3), "target": Vector3(0.4, 2.1, -4.2), "fov": 46.0},
 	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
 	# 敵の大技は見上げる
 	&"ENEMY_LOW": {"pos": Vector3(-1.4, 0.5, 1.6), "target": Vector3(0.9, 2.9, -4.2), "fov": 58.0},
+	# ボスの登場は足元から見上げ、段階が変わる・部位が壊れるときは正面へ寄る
+	&"BOSS": {"pos": Vector3(-0.7, 0.3, -0.2), "target": Vector3(0.9, 3.0, -4.2), "fov": 60.0},
+	&"BOSS_FACE": {"pos": Vector3(3.3, 1.9, 2.4), "target": Vector3(0.75, 2.95, -4.2), "fov": 45.0},
 	&"VICTORY": {"pos": Vector3(-3.0, 1.3, 0.2), "target": Vector3(-1.5, 1.05, 3.6), "fov": 40.0},
+	# 協力: 全員の同時攻撃 / 全員が受ける / 全員の勝利
+	&"PARTY": {"pos": Vector3(-0.9, 3.3, 10.6), "target": Vector3(0.1, 1.75, -2.4), "fov": 45.0},
+	&"PARTY_HIT": {"pos": Vector3(0.5, 2.1, -1.0), "target": Vector3(-0.1, 0.95, 4.4), "fov": 52.0},
+	&"PARTY_WIN": {"pos": Vector3(0.2, 1.5, -1.6), "target": Vector3(-0.2, 0.95, 4.2), "fov": 56.0},
 	&"DEFEAT": {"pos": Vector3(3.4, 6.4, 10.5), "target": Vector3(-0.6, 0.6, 0.6), "fov": 46.0},
 }
 
@@ -72,6 +83,11 @@ extends Resource
 @export var emerge_time: float = 0.22
 ## 飛び込む前の溜め（ストックのエネルギーが筐体へ集まる）。
 @export var gather_time: float = 0.42
+## 大当たりのターンだけの突入: 静寂 / 祭壇の目覚め / 図柄が中央で重なる / 飛び込みの長さの倍率。
+@export var jackpot_hush_time: float = 0.26
+@export var jackpot_awake_time: float = 0.62
+@export var jackpot_merge_time: float = 0.34
+@export var jackpot_dive_stretch: float = 1.7
 ## 筐体へ戻る長さ（戦場側 / 液晶から離れる側）。
 @export var return_in_time: float = 0.14
 @export var return_out_time: float = 0.30
@@ -96,6 +112,8 @@ extends Resource
 @export_range(0.0, 0.2) var lcd_grain: float = 0.035
 @export_range(0.0, 0.3) var lcd_glass: float = 0.055
 @export_range(0.0, 2.0) var lcd_glitch: float = 0.8
+## レア敵の乱入の前ぶれで足す乱れ。
+@export_range(0.0, 6.0) var lcd_disturb: float = 2.6
 
 
 func enemy_points(count: int) -> Array:

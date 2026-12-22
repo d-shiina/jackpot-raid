@@ -52,6 +52,11 @@ var damage_number_scale: float = 1.0:
 	set(v):
 		damage_number_scale = clampf(v, 0.6, 1.5)
 		changed.emit()
+## ボスの登場演出を見せるか（切ると、ふつうの敵と同じ短い登場になる）。
+var boss_intro: bool = true:
+	set(v):
+		boss_intro = v
+		changed.emit()
 ## 背景のぼかし（被写界深度）を使うか。
 var dof_enabled: bool = true:
 	set(v):

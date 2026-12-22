@@ -19,10 +19,16 @@ extends Resource
 	&"heart_button": {"series": &"blood", "tint": Color(1.0, 2.4, 2.6)},
 	&"stone_button": {"series": &"shrine"},
 	&"sword_button": {"series": &"bastion"},
+	&"maw_cabinet": {"series": &"maw"},
+	&"maw_lever": {"series": &"maw"},
+	&"maw_button": {"series": &"maw"},
+	&"orrery_cabinet": {"series": &"orrery"},
+	&"orrery_lever": {"series": &"orrery"},
+	&"orrery_button": {"series": &"orrery"},
 	&"cursed_idol_button": {"series": &"blood", "tint": Color(0.62, 1.4, 4.4)},
 }
 ## シリーズ（セット）ID → 形のシリーズ。鍛冶屋でシリーズを変えた装備は、こちらの形になる。
-@export var sets: Dictionary = {&"thunder_legacy": &"thunder", &"blood_pact": &"blood"}
+@export var sets: Dictionary = {&"thunder_legacy": &"thunder", &"blood_pact": &"blood", &"maw_feast": &"maw", &"orrery_core": &"orrery"}
 ## 何も付けていない部位の形。
 @export var default_series: StringName = &"shrine"
 ## シリーズごとの光。color 回路と魔法陣、accent 起動の光、kind 魔法陣の骨組み（altar_circle.gdshader）、
@@ -32,6 +38,8 @@ extends Resource
 	&"thunder": {"color": Color(0.42, 0.72, 1.0), "accent": Color(1.0, 0.93, 0.55), "kind": 1, "jitter": 1.0, "beat": 0.0, "rune": Color(1.0, 0.86, 0.42)},
 	&"blood": {"color": Color(1.0, 0.16, 0.20), "accent": Color(1.0, 0.45, 0.36), "kind": 2, "jitter": 0.0, "beat": 1.05, "rune": Color(1.0, 0.36, 0.28)},
 	&"bastion": {"color": Color(0.56, 0.80, 1.0), "accent": Color(1.0, 0.94, 0.82), "kind": 3, "jitter": 0.0, "beat": 0.0, "rune": Color(0.80, 0.92, 1.0)},
+	&"maw": {"color": Color(1.0, 0.50, 0.12), "accent": Color(1.0, 0.74, 0.34), "kind": 4, "jitter": 0.0, "beat": 0.7, "rune": Color(1.0, 0.62, 0.24)},
+	&"orrery": {"color": Color(0.46, 0.42, 1.0), "accent": Color(1.0, 0.86, 0.58), "kind": 5, "jitter": 0.0, "beat": 0.0, "rune": Color(1.0, 0.88, 0.56)},
 }
 ## 魔導基板 ID → 回路の流れ方。color を書くと筐体のシリーズの色より優先する。
 @export var boards: Dictionary = {

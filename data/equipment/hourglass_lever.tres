@@ -41,7 +41,7 @@ base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
 recipe = {
-&"moth_dust": 1
+&"time_crystal": 3
 }
 unique_awaken_effects = Array[Resource]([SubResource("e5")])
 unique_awaken_text = "砂時計の覚醒: ASSIST_SLOW +20%、遅くなる回転 +1"

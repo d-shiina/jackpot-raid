@@ -3,7 +3,7 @@
 使い方: python3 tools/blender/build_altar.py [出力.glb] [名前 名前 …]   （要 bpy numpy。名前を渡すとその部品だけ）
 既定の出力は assets/models/altar/altar.glb。その後 Godot で --import。
 
-部品の名前は「部位_シリーズ」（例 core_base_thunder）。シリーズは shrine・thunder・blood・bastion の 4 つで、
+部品の名前は「部位_シリーズ」（例 core_base_thunder）。シリーズは shrine・thunder・blood・bastion・maw（暴食の顎）・orrery（天球の機構）の 6 つで、
 どのシリーズも同じ位置・同じ大きさなので、装備の部位ごとに混ぜて使える（docs/FATE_ENGINE.md）。
 座標は Godot と同じ（Y が上、手前が +Z）。単位は筐体のローカル座標（画面では 1.30 倍）。
 操作台の面（deck）は手前へ 38.5 度傾いた平面で、部品は「面の上」の座標（x, 高さ, 手前向き）で書く。
@@ -31,6 +31,7 @@ RACK = (-.90, .842, .400)                 # 装填部の台の上面の中心
 SOCKET_DX = .128
 
 prop_kit.WEAR.update({"a_stone": .26, "a_armor": .5, "a_obsid": .7, "a_steel": .45, "a_dark": .1, "gold": .3, "gem": .3})
+prop_kit.WEAR.update({"ascend": .2})
 prop_kit.FLAT |= {"circuit", "rune", "shell", "gem", "emblem"}
 
 SERIES = {
@@ -39,7 +40,11 @@ SERIES = {
     "thunder": dict(mat="a_armor", face=(.17, .22, .42), edge=(.24, .31, .56), dark=(.06, .08, .17), trim="gold", tc=(1.0, .82, .36), metal="gold", mc=(.88, .68, .28), gem=(.36, .72, 1.0), sides=6),
     "blood": dict(mat="a_obsid", face=(.135, .095, .115), edge=(.22, .13, .15), dark=(.06, .03, .04), trim="brass", tc=(.74, .36, .24), metal="brass", mc=(.50, .22, .18), gem=(.98, .16, .20), sides=0),
     "bastion": dict(mat="a_steel", face=(.46, .50, .55), edge=(.62, .66, .70), dark=(.18, .20, .23), trim="brass", tc=(.86, .70, .42), metal="iron", mc=(.40, .44, .50), gem=(.62, .84, 1.0), sides=0),
+    "maw": dict(mat="a_obsid", face=(.23, .10, .10), edge=(.34, .15, .13), dark=(.09, .03, .03), trim="brass", tc=(.80, .52, .26), metal="iron", mc=(.36, .25, .20), gem=(1.0, .58, .12), sides=0),
+    "orrery": dict(mat="a_stone", face=(.30, .30, .46), edge=(.90, .87, .80), dark=(.10, .10, .22), trim="gold", tc=(1.0, .84, .48), metal="gold", mc=(.86, .78, .60), gem=(.42, .42, .84), sides=0),
 }
+BONE = (.90, .82, .64)                    # 暴食の顎の牙
+CORES = ((.98, .26, .20), (.30, .56, 1.0), (.34, .92, .50))   # オルディアの三つの核（赤・青・緑）
 
 PARTS = {}
 
@@ -175,6 +180,24 @@ def ngon_shape(sides, soft=0.0):
     return f
 
 
+def fang(p, at, rot, L, w=.26, n=7):
+    """牙 1 本。根元から先へ、内側に反る。"""
+    p.push(at, rot)
+    k = L * w
+    p.tube([(0, -L * .08, 0), (0, L * .30, L * .05), (0, L * .66, L * .02), (0, L, -L * .10)], [k, k * .86, k * .50, k * .04], n, "a_stone", vary(p, BONE, .10))
+    p.pop()
+
+
+def orbit(p, r, tilt, yaw, S, beads=(), w=.0034, at=(0, 0, 0)):
+    """傾いた軌道の輪と、その上の星。beads は [(角度, 大きさ, 色)]。"""
+    p.push(at, (tilt, yaw, 0))
+    p.ring(r, w, (0, 0, 0), n=56, sides=6, mat=S["trim"], color=S["tc"])
+    for a, k, col in beads:
+        b = math.radians(a)
+        p.ball(k, (math.sin(b) * r, 0, math.cos(b) * r), (1, 1, 1), 8, 14, mat="gem", color=col)
+    p.pop()
+
+
 def deck(p):
     p.push(*DECK)
 
@@ -253,6 +276,28 @@ def wing(p, s, S, side):
             if side > 0:
                 pts = pts[5:]
             p.tube([(q[0], .004, q[1]) for q in spline(pts, 4)], .0065, 6, S["trim"], S["tc"])
+    elif s == "maw":                          # 上下から噛み合う牙の列
+        for i in range(15):
+            x = side * (1.38 + .088 * i)
+            if side > 0 and i < 5:
+                continue
+            up = i % 2 == 0
+            fang(p, (x, .004, .118 if up else -.118), (-74 if up else 74, 0, 0), .135 + .02 * p.rng.random(), .20)
+        for z in (-.118, .118):
+            p.tube([(x0, .006, z), (x1, .006, z)], .015, 8, S["mat"], S["edge"], lump=.2)
+    elif s == "orrery":                       # 軌道の図と三つの核
+        for i in range(3):
+            x = side * (1.52 + .33 * i)
+            if side > 0 and i < 1:
+                continue
+            for r in (.105, .072, .038):
+                p.ring(r, .0028, (x, .004, 0), n=44, sides=6, mat=S["trim"], color=S["tc"])
+            for k, r in enumerate((.105, .072, .038)):
+                a = math.radians(70 * i + 130 * k + 20)
+                p.ball(.013 - .002 * k, (x + math.cos(a) * r, .010, math.sin(a) * r), (1, .8, 1), 7, 12, mat="gem", color=CORES[(i + k) % 3])
+            jewel(p, x, .002, 0, .013, S["gem"], S["trim"], S["tc"], sides=8)
+            if i < 2:
+                ribbon(p, [(x + side * .108, 0), (x + side * .222, 0)], .005, S["trim"], S["tc"], .004)
     else:
         for i in range(4):
             x = side * (1.45 + .34 * i)
@@ -340,6 +385,20 @@ def body(p, s, S):
             x = p.rng.choice((-1, 1)) * p.rng.uniform(1.30, 2.6)
             h = p.rng.uniform(.05, .17)
             p.lathe([(h * .20, -.02), (h * .15, h * .4), (0, h)], 5, (x, .83, .40 + p.rng.uniform(-.03, .03)), (p.rng.uniform(-14, 14), p.rng.random() * 90, p.rng.uniform(-24, 24)), mat=m, color=vary(p, edge, .3), cap=False)
+    elif s == "maw":
+        for i in range(15):                          # 奥の縁に並ぶ牙
+            for sx in (-1, 1):
+                x = sx * (1.30 + .092 * i)
+                fang(p, (x, .822, .420), (0, 90, sx * p.rng.uniform(4, 12)), .10 + .05 * abs(math.sin(i * 1.3)), .24)
+    elif s == "orrery":
+        for sx in (-1, 1):                           # 奥の縁に立つ小さな天球儀
+            for i, r in enumerate((.105, .078, .060)):
+                x = sx * (1.52 + .36 * i)
+                p.lathe([(.034, 0), (.030, .012), (.010, .022), (.008, .050), (.016, .058)], 16, (x, .818, .420), mat=S["trim"], color=S["tc"], cap=False)
+                o = (x, .876 + r, .420)
+                p.ball(r * .34, o, (1, 1, 1), 10, 16, mat="gem", color=CORES[i])
+                orbit(p, r, 90, 12, S, [(40, r * .10, CORES[(i + 1) % 3])], .0036, o)
+                orbit(p, r * .84, 62, 70, S, [(200, r * .10, CORES[(i + 2) % 3])], .0028, o)
     else:
         for i in range(14):                          # 胸壁
             x = -2.60 + .20 * i
@@ -438,6 +497,16 @@ def reel_frames(p, s, S):
         if s == "blood":
             for k in range(-3, 4):
                 p.lathe([(.007, 0), (.005, .016), (0, .040 - .006 * abs(k))], 5, (x + k * .055, WIN_Y1 + .010, LCD_Z), (0, 0, -k * 5), mat=S["mat"], color=S["edge"], cap=False)
+        elif s == "maw":
+            for k in range(-4, 5):
+                L = .046 - .005 * abs(k)
+                fang(p, (x + k * .043, WIN_Y1 + .012, LCD_Z + .002), (0, 0, -k * 4), L, .20, 6)
+                fang(p, (x + k * .043, WIN_Y0 - .010, LCD_Z + .002), (180, 0, k * 4), L * .7, .22, 6)
+        elif s == "orrery":
+            for sx in (-1, 1):
+                pts = [(x + sx * (WIN_HW + .020 + .010 * math.sin(math.pi * q / 14)), WIN_Y0 + .05 + (WIN_Y1 - WIN_Y0 - .10) * q / 14, LCD_Z + .002) for q in range(15)]
+                p.tube(pts, .0026, 6, t, c)
+                p.ball(.0085, pts[3 + 4 * i], (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
         elif s == "bastion":
             for sx in (-1, 1):
                 for k in range(4):
@@ -474,6 +543,21 @@ def crest(p, s, S):
             d, e = Vector((math.cos(b), math.sin(b))), Vector((-math.sin(b), math.cos(b)))
             poly(p, [tuple(d * .016 - e * .008), tuple(d * L), tuple(d * .016 + e * .008)], .011, 0, S["mat"], S["edge"], .003)
         jewel(p, 0, .006, 0, .022, S["gem"], t, c, sides=8, h=.8)
+    elif s == "maw":            # 開いた顎と琥珀の喉
+        for sg in (-1, 1):
+            p.tube([(math.cos(math.radians(a)) * .066, .004, sg * math.sin(math.radians(a)) * .036 - .014) for a in range(12, 169, 12)], .0085, 8, S["mat"], S["edge"])
+            for k in range(-2, 3):
+                fang(p, (k * .021, .008, sg * (.034 - .003 * abs(k)) - .014), (-sg * 80, 0, 0), .026, .24, 6)
+        jewel(p, 0, .002, -.014, .012, S["gem"], t, c, sides=8, h=.8)
+    elif s == "orrery":         # 三つの核の軌道
+        p.push((0, 0, -.016))
+        for r in (.050, .034):
+            p.ring(r, .0034, (0, .006, 0), n=40, sides=6, mat=t, color=c)
+        for i in range(3):
+            a = math.radians(90 + 120 * i)
+            p.ball(.0115, (math.cos(a) * .050, .008, math.sin(a) * .050), (1, .9, 1), 8, 14, mat="gem", color=CORES[i])
+        jewel(p, 0, .002, 0, .015, S["gem"], t, c, sides=12)
+        p.pop()
     else:                       # 盾
         sh = [(-.046, -.056), (0, -.066), (.046, -.056), (.046, .0), (.028, .032), (0, .048), (-.028, .032), (-.046, .0)]
         poly(p, sh, .012, 0, S["mat"], S["edge"], .004)
@@ -503,10 +587,102 @@ def reel_awaken(p, s, S):
             elif s == "bastion":
                 p.block((.052, L * .8, .020), (base[0], L * .4, 0), (0, 0, -lean * .5), mat=S["mat"], color=vary(p, S["edge"]), bevel=.008, seg=2, jitter=0)
                 p.block((.030, L * .5, .008), (base[0], L * .4, .012), (0, 0, -lean * .5), mat=t, color=c, bevel=.003, jitter=0)
+            elif s == "maw":
+                fang(p, base, (0, 90, -lean), L * 1.05, .13)
+            elif s == "orrery":
+                p.tube([base, (base[0] + u * .02, L * .5, .012), (base[0] + u * .06, L, 0)], [.006, .005, .002], 6, t, c)
+                p.ball(.011, (base[0] + u * .06, L, 0), (1, 1, 1), 8, 14, mat="gem", color=CORES[k % 3])
             else:
                 m, cc = (t, c) if s == "shrine" else (S["mat"], S["edge"])
                 p.lathe([(.006, 0), (.0135, L * .30), (.009, L * .62), (0, L)], 5, base, (0, 0, -lean), mat=m, color=cc, cap=False, scale=(1, .6))
         jewel_front(p, x, .012, .012, .017, S)
+
+
+# ---- 上位 RUSH の変形（シリーズ共通。AltarAscension3D が動かす）----
+
+PEARL, GOLD_C, LIGHT = (.93, .90, .84), (1.0, .80, .36), (1.0, .93, .66)
+
+
+def upright(pts, k=1.0):
+    """正面を向けて立てた板の点。(横, 上) を poly の面の座標へ直す。"""
+    return [(x * k, -y * k) for x, y in pts]
+
+
+@common("ascend_blade", 51, ao=.03)
+def ascend_blade(p):
+    """リールの肩から扇に開く、羽根の形の刃 1 枚。原点は付け根、+Y が先。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    out = [(-.013, 0), (.013, 0), (.022, .070), (.036, .170), (.031, .270), (.014, .350), (0, .420), (-.014, .350), (-.031, .270), (-.036, .170), (-.022, .070)]
+    poly(p, upright(out), .012, -.004, "gold", GOLD_C, .004)
+    mid = [(-.007, .030), (.007, .030), (.014, .080), (.025, .170), (.021, .260), (0, .372), (-.021, .260), (-.025, .170), (-.014, .080)]
+    poly(p, upright(mid), .009, .008, "ascend", PEARL, .004)
+    poly(p, upright([(-.0035, .050), (.0035, .050), (.0065, .170), (0, .330), (-.0065, .170)]), .005, .017, "gem", LIGHT, .002)
+    for d in (-1, 1):                       # 付け根の小さな羽
+        poly(p, upright([(d * .010, .020), (d * .040, .075), (d * .046, .130), (d * .020, .085)]), .009, .002, "gold", mul(GOLD_C, .86), .003)
+    p.pop()
+
+
+@common("ascend_joint", 52, ao=.05)
+def ascend_joint(p):
+    """刃の付け根の留め具。歯車と宝石。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    p.lathe([(.066, 0), (.066, .012), (.058, .020), (.050, .014), (.046, .014), (.044, .024), (.030, .030)], 28, mat="gold", color=GOLD_C)
+    for i in range(12):
+        a = 360 * i / 12
+        p.push((0, 0, 0), (0, a, 0))
+        p.block((.016, .014, .020), (0, .007, .070), mat="gold", color=mul(GOLD_C, .9), bevel=.003, jitter=0)
+        p.pop()
+    jewel(p, 0, .022, 0, .023, LIGHT, "gold", GOLD_C, sides=8, h=.75)
+    p.pop()
+
+
+@common("ascend_spire", 53, ao=.04)
+def ascend_spire(p):
+    """中央のリールの上に立つ冠。原点は下端の中央。"""
+    p.push((0, 0, 0), (90, 0, 0))
+    for d in (-1, 1):
+        for k, (x, L, lean) in enumerate([(.040, .185, 12), (.086, .140, 27), (.128, .100, 44)]):
+            r = math.radians(lean)
+            ux, uy = math.sin(r), math.cos(r)
+            o = Vector((x, .012 * (2 - k)))
+            q = [(-.013, 0), (-.017, L * .45), (0, L), (.017, L * .45), (.013, 0)]
+            pts = [(d * (o.x + a * uy + b * ux), o.y - a * ux + b * uy) for a, b in q]
+            poly(p, upright(pts), .012, -.004 * k, "gold", GOLD_C, .004)
+            inner = [(d * (o.x + a * .5 * uy + (b * .72 + L * .10) * ux), o.y - a * .5 * ux + (b * .72 + L * .10) * uy) for a, b in q]
+            poly(p, upright(inner), .006, .012 - .004 * k, "ascend", PEARL, .002)
+        ribbon(p, spline(upright([(d * .02, .006), (d * .09, -.006), (d * .16, .018), (d * .186, .058)])), .016, "gold", GOLD_C, .012, 0, taper=True)
+    poly(p, upright([(-.022, 0), (.022, 0), (.034, .100), (.016, .205), (0, .285), (-.016, .205), (-.034, .100)]), .016, 0, "gold", GOLD_C, .005)
+    poly(p, upright([(-.012, .020), (.012, .020), (.021, .100), (0, .240), (-.021, .100)]), .010, .016, "ascend", PEARL, .004)
+    jewel(p, 0, .026, -.092, .021, LIGHT, "gold", GOLD_C, sides=8, h=.8)
+    p.pop()
+
+
+ARC_R, ARC_N = 1.02, 8
+
+
+@common("ascend_arc", 54, ao=.03)
+def ascend_arc(p):
+    """リールの後ろで組み上がる大きな歯車の輪の 1/8。原点は輪の中心、+Y の側にある。"""
+    half = math.pi / ARC_N * .94
+
+    def at(a, r):
+        return (math.sin(a) * r, math.cos(a) * r)
+    p.push((0, 0, 0), (90, 0, 0))
+    n = 12
+    A = [-half + 2 * half * i / n for i in range(n + 1)]
+    for r0, r1, h, b, m, c in ((ARC_R - .030, ARC_R + .020, .016, 0, "gold", GOLD_C), (ARC_R - .018, ARC_R + .008, .007, .016, "ascend", PEARL), (ARC_R - .076, ARC_R - .064, .010, 0, "gold", mul(GOLD_C, .85))):
+        for i in range(n):                  # 凹んだ形は扇に割って並べる
+            poly(p, upright([at(A[i], r0), at(A[i], r1), at(A[i + 1], r1), at(A[i + 1], r0)]), h, b, m, c, .0)
+    for i in range(4):
+        a = -half + 2 * half * (i + .5) / 4
+        w = half * .13
+        poly(p, upright([at(a - w, ARC_R + .018), at(a - w * .7, ARC_R + .062), at(a + w * .7, ARC_R + .062), at(a + w, ARC_R + .018)]), .016, 0, "gold", GOLD_C, .004)
+    for s in (-1, 1):                       # 内側の輪とのつなぎ
+        a = s * half * .62
+        poly(p, upright([at(a - .010, ARC_R - .070), at(a - .010, ARC_R - .026), at(a + .010, ARC_R - .026), at(a + .010, ARC_R - .070)]), .010, 0, "gold", GOLD_C, .002)
+    x, y = at(0, ARC_R - .005)
+    jewel(p, x, .018, -y, .020, LIGHT, "gold", GOLD_C, sides=4, h=.7)
+    p.pop()
 
 
 # ---- 起動核 ----
@@ -556,6 +732,23 @@ def core_base(p, s, S):
             a = math.tau * i / 6
             pts = [(math.sin(a + k * .10) * (.172 + .010 * k), .042 - .006 * k, math.cos(a + k * .10) * (.172 + .010 * k)) for k in range(6)]
             p.tube(pts, [.010, .009, .008, .007, .005, .003], 7, t, c)
+    elif s == "maw":                                   # 核を噛む牙の輪
+        p.ring(.212, .016, (0, .006, 0), n=56, sides=8, mat=S["mat"], color=S["edge"])
+        for i in range(18):
+            p.push((0, 0, 0), (0, 20 * i, 0))
+            fang(p, (0, .012, .214), (-46 if i % 2 == 0 else 58, 0, 0), .072 if i % 2 == 0 else .056, .24)
+            p.pop()
+    elif s == "orrery":                                # 二重の軌道と三つの核
+        for r in (.222, .240):
+            p.ring(r, .0036, (0, .008, 0), n=72, sides=6, mat=t, color=c)
+        for i in range(24):
+            p.push((0, 0, 0), (0, 15 * i, 0))
+            p.block((.003, .005, .014 if i % 3 == 0 else .008), (0, .010, .231), mat=t, color=c, bevel=.001, jitter=0)
+            p.pop()
+        for i in range(3):
+            a = math.radians(30 + 120 * i)
+            p.lathe([(.026, 0), (.024, .012), (.017, .016)], 20, (math.sin(a) * .231, 0, math.cos(a) * .231), mat=t, color=c, cap=False)
+            p.ball(.018, (math.sin(a) * .231, .020, math.cos(a) * .231), (1, .9, 1), 10, 18, mat="gem", color=CORES[i])
     else:
         for i in range(8):
             p.push((0, 0, 0), (0, 45 * i + 22.5, 0))
@@ -614,7 +807,7 @@ def core_inner(p, s, S):
 
 @part("core_emblem", 37, ao=.03)
 def core_emblem(p, s, S):
-    """水晶の中に浮く紋章（半径 0.085）。石の祠は太陽、雷神は眼、血は心臓、城塞は大盾。"""
+    """水晶の中に浮く紋章（半径 0.085）。石の祠は太陽、雷神は眼、血は心臓、城塞は大盾、暴食は顎、天球は三つの核。"""
     c = S["tc"]
     p.push((0, .020, 0))
     if s == "shrine":
@@ -646,6 +839,19 @@ def core_emblem(p, s, S):
             a = math.tau * i / 9 + .3
             q = [(math.cos(a) * r + .012 * math.sin(r * 90 + i), .004 + .006 * math.sin(r * 60), math.sin(a) * r) for r in (.030, .050, .072, .098)]
             p.tube(q, [.008, .006, .004, .0015], 6, "emblem", (.80, .16, .18))
+    elif s == "maw":
+        for sg in (-1, 1):
+            p.tube([(math.cos(math.radians(a)) * .086, .004, sg * math.sin(math.radians(a)) * .070) for a in range(14, 167, 8)], .0075, 7, "emblem", (1.0, .66, .26))
+            for k in range(-3, 4):
+                z = sg * (.066 - .0036 * k * k)
+                p.tube([(k * .020, .006, z), (k * .019, .009, z - sg * (.034 - .002 * abs(k)))], [.0085, .0008], 6, "emblem", (1.0, .92, .70))
+        p.ball(.017, (0, .004, 0), (1.3, .7, .8), 8, 16, mat="emblem", color=(1.0, .50, .14))
+    elif s == "orrery":
+        for i in range(3):
+            orbit(p, .078, 24, 120 * i, dict(trim="emblem", tc=c), [], .0032, (0, .010, 0))
+            a = math.radians(120 * i)
+            p.ball(.017, (math.sin(a) * .066, .010, math.cos(a) * .066), (1, .8, 1), 8, 16, mat="emblem", color=CORES[i])
+        p.ball(.024, (0, .008, 0), (1, .8, 1), 10, 18, mat="emblem", color=(1.0, .94, .78))
     else:
         for k, h in ((1.0, .0), (.76, .007), (.50, .014)):
             sh = [(-.066, -.076), (0, -.090), (.066, -.076), (.066, .0), (.042, .048), (0, .084), (-.042, .048), (-.066, .0)]
@@ -688,6 +894,10 @@ def core_crystal(p, s, S):
         facet_dome(p, [(.126, .006), (.127, .026), (.100, .056), (.052, .078)], 8, "shell", g)
     elif s == "blood":
         facet_dome(p, [(.124, .006), (.128, .030), (.106, .060), (.066, .082), (.024, .094)], 9, "shell", g)
+    elif s == "maw":
+        facet_dome(p, [(.122, .006), (.128, .034), (.118, .062), (.082, .086), (.030, .098)], 7, "shell", g)
+    elif s == "orrery":                            # 磨いた球面
+        p.lathe([(.126, .004), (.127, .020), (.118, .042), (.098, .060), (.068, .073), (.034, .080), (.001, .082)], 48, mat="shell", color=g, cap=False)
     elif s == "bastion":
         facet_dome(p, [(.126, .006), (.127, .034), (.104, .056), (.084, .060)], 8, "shell", g, 0.0)
     else:
@@ -711,6 +921,18 @@ def core_petal(p, s, S):
     elif s == "blood":
         p.tube([(0, -.006, .012), (.004, .038, .018), (-.002, .072, -.004), (.002, .086, -.034), (0, .078, -.066)], [.017, .015, .012, .008, .001], 7, S["mat"], S["edge"], lump=.25)
         p.tube([(.010, .0, .020), (.012, .036, .026), (.006, .064, .008)], [.004, .005, .002], 6, t, c)
+    elif s == "maw":
+        p.block((.060, .034, .026), (0, .010, .008), (-8, 0, 0), mat=S["mat"], color=S["edge"], bevel=.009, seg=2, jitter=0)
+        for d, L in ((-1, .062), (0, .092), (1, .062)):
+            fang(p, (d * .021, .020, .010), (-34, 0, -d * 6), L, .16)
+    elif s == "orrery":
+        p.tube([(0, -.004, .008), (0, .030, .014), (0, .058, -.004), (0, .066, -.034)], [.007, .0065, .005, .003], 8, t, c)
+        for r in (.026, .017):
+            p.push((0, .034, .016), (78, 0, 0))
+            p.ring(r, .0024, (0, 0, 0), n=28, sides=6, mat=t, color=c)
+            p.pop()
+        p.ball(.010, (0, .034, .018), (1, 1, 1), 8, 14, mat="gem", color=S["gem"])
+        p.ball(.0065, (0, .066, -.036), (1, 1, 1), 6, 12, mat="gem", color=S["gem"])
     else:
         p.block((.082, .060, .022), (0, .026, .006), (-6, 0, 0), mat=S["mat"], color=S["edge"], bevel=.006, seg=2, jitter=0)
         p.block((.072, .018, .056), (0, .060, -.018), (14, 0, 0), mat=S["mat"], color=S["face"], bevel=.006, seg=2, jitter=0)
@@ -753,6 +975,15 @@ def button_base(p, s, S):
         if s == "blood":
             claw(p, .094, .036, S, .0075)
             p.lathe([(.011, -.004), (.008, .018), (0, .044)], 5, (0, .006, .122), (62, 0, 0), mat=S["mat"], color=vary(p, S["edge"], .2), cap=False)
+        elif s == "maw":
+            fang(p, (0, .010, .116), (-30, 0, 0), .056, .22)
+            for d in (-1, 1):
+                p.push((0, 0, 0), (0, d * 24, 0))
+                fang(p, (0, .008, .120), (-14, 0, 0), .030, .26, 6)
+                p.pop()
+        elif s == "orrery":
+            claw(p, .094, .030, S, .0060)
+            p.ball(.0105, (0, .020, .122), (1, 1, 1), 8, 14, mat="gem", color=(CORES + ((.80, .78, 1.0),))[i])
         elif s == "bastion":
             p.block((.046, .030, .030), (0, .020, .108), (14, 0, 0), mat=S["mat"], color=vary(p, S["face"]), bevel=.006, seg=2, jitter=0)
             p.block((.026, .012, .030), (0, .040, .096), (14, 0, 0), mat=t, color=c, bevel=.003, seg=2, jitter=0)
@@ -769,6 +1000,8 @@ def button_base(p, s, S):
             L = .152 if i % 4 == 0 else .144
             d, e = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
             poly(p, [tuple(d * .131 - e * .0085), tuple(d * L), tuple(d * .131 + e * .0085)], .008, 0, t, c, .002)
+    elif s == "orrery":
+        p.ring(.143, .0026, (0, .005, 0), n=56, sides=6, mat=t, color=c)
     elif s == "thunder":
         for i in range(4):
             p.push((0, 0, 0), (0, 90 * i, 0))
@@ -781,8 +1014,8 @@ def button_cap(p, s, S):
     """停止結晶（半径 0.093）。上の面は穴のないなめらかな丸み、肩だけ細かく面を取って光らせる。"""
     g = S["gem"]
     r = .093
-    if s == "blood":
-        facet_dome(p, [(r * .98, .004), (r, .022), (r * .82, .042), (r * .56, .049)], 10, "shell", g, 0.0)
+    if s in ("blood", "maw"):
+        facet_dome(p, [(r * .98, .004), (r, .022), (r * .82, .042), (r * .56, .049)], 10 if s == "blood" else 7, "shell", g, 0.0)
         return
     sh = ngon_shape(S["sides"], .12)
     prof = [(r * .98, .002), (r, .013), (r * .985, .021), (r * .90, .0345), (r * .87, .0365), (r * .74, .0415), (r * .54, .0455), (r * .30, .0480), (.001, .0488)]
@@ -804,6 +1037,8 @@ def socket(p, s, S):
         p.push((0, 0, 0), (0, 45 + 90 * i, 0))
         if s == "blood":
             p.tube([(0, .024, .046), (0, .050, .054), (0, .078, .046), (0, .098, .036)], [.007, .0065, .005, .001], 6, S["mat"], S["edge"])
+        elif s == "maw":
+            fang(p, (0, .022, .046), (-8, 0, 0), .070, .13, 6)
         elif s == "bastion":
             p.block((.020, .050, .010), (0, .058, .047), (-7, 0, 0), mat=S["mat"], color=S["edge"], bevel=.003, jitter=0)
         else:
@@ -814,7 +1049,7 @@ def socket(p, s, S):
 @part("shard", 63)
 def shard(p, s, S):
     """運命の欠片（高さ 0.205）。縦長の六角の結晶。底の尖った所が受けに刺さる。"""
-    n = {"thunder": 6, "blood": 5, "bastion": 4}.get(s, 6)
+    n = {"thunder": 6, "blood": 5, "bastion": 4, "maw": 3, "orrery": 8}.get(s, 6)
     g = S["gem"]
     rows = [(.004, .0), (.036, .046), (.040, .118), (.026, .168), (.003, .205)]
     if s == "bastion":
@@ -832,7 +1067,7 @@ def shard(p, s, S):
 def shard_glyph(p, s, S):
     """欠片の芯の古代文字（手前を向いた板）。"""
     p.push((0, .098, 0), (90, 0, 0))
-    glyph(p, {"shrine": 0, "thunder": 3, "blood": 4, "bastion": 11}[s], (0, 0, 0), .042, 0)
+    glyph(p, {"shrine": 0, "thunder": 3, "blood": 4, "bastion": 11, "maw": 7, "orrery": 13}[s], (0, 0, 0), .042, 0)
     p.pop()
 
 

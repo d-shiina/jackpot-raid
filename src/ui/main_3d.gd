@@ -1,6 +1,7 @@
 extends Node
 ## 通常のゲーム画面: 3D スロット筐体で戦う1戦ぶん。
-## SPACE レバーオン / J・K・L 停止 / R やり直し / F1 デバッグ表示 / F2 演出テストへ / F3 次ゲーム大当たり（デバッグ）
+## SPACE レバーオン / J・K・L 停止 / R やり直し / F1 デバッグ表示 / F2 演出テストへ / F3 次ゲーム大当たり（デバッグ）/ F7 デバッグルーム
+## F1〜F7 は開発用の起動だけで効く（正式版では無効）
 ## Enter・右クリック: 3D 戦闘の早送り（レバーとは別の操作）
 ## デバッグ表示中: 1〜4 でカメラ状態の切り替え / F6 3D 戦場と筐体の行き来
 ## PERFECT 魔法陣: F5 でプレビュー画面へ / デバッグ表示中の Shift+1〜7 で、実際の回転を自動で打って再生
@@ -9,6 +10,7 @@ const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
 const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
 const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
+const DEBUG_ROOM_SCENE := "res://scenes/debug_room.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
 const LOTTERY := preload("res://data/bonus_lottery.tres")
@@ -85,6 +87,8 @@ var _flag_label: Label
 var _notice: Label
 var _relic_line: Button
 var relic_list: RelicList
+## 敵の図鑑。
+var bestiary: BestiaryScreen
 var _notice_tween: Tween
 
 
@@ -123,10 +127,11 @@ func _ready() -> void:
 	hud = BattleHud.new()
 	layer.add_child(hud)
 	hud.restart_requested.connect(_restart)
+	hud.enemy_picked.connect(_pick_target)
 	_setup_marking()
 	_setup_release(layer)
 	var hint := Label.new()
-	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
+	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　A / D：狙う敵　E：敵の情報　R：やり直し" + ("　F1：デバッグ" if game.debug_enabled else "")
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88, 0.9))
 	hint.add_theme_color_override("font_outline_color", Color(0.2, 0.14, 0.1, 0.9))
@@ -168,7 +173,8 @@ func _ready() -> void:
 	# 演出用の時間制御（敵・背景・粒を個別に遅くする。リールと入力には触れない）
 	time_director = TimeDirector.new()
 	add_child(time_director)
-	time_director.register(TimeDirector.WORLD, stage.boss)
+	for e in stage.field.enemies:
+		time_director.register(TimeDirector.WORLD, e)
 	time_director.register(TimeDirector.WORLD, stage.backdrop)
 	time_director.register(TimeDirector.WORLD, stage.field)
 	time_director.register(TimeDirector.VFX, equip_vfx)
@@ -212,6 +218,9 @@ func _ready() -> void:
 	add_child(top)
 	relic_list = RelicList.new()
 	top.add_child(relic_list)
+	bestiary = BestiaryScreen.new()
+	top.add_child(bestiary)
+	bestiary.closed.connect(func() -> void: run_overlay.input_blocked = false)
 	pause_menu = PauseMenu.new()
 	pause_menu.show_new_run = run_enabled
 	top.add_child(pause_menu)
@@ -231,6 +240,7 @@ func _ready() -> void:
 		run_overlay.continue_requested.connect(_load_run)
 		run_overlay.collection_changed.connect(_save_collection)
 		run_overlay.relics_requested.connect(toggle_relic_list)
+		run_overlay.bestiary_requested.connect(open_bestiary)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
@@ -253,6 +263,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
 		_need_release = false
+	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
+	if game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active and not pause_menu.visible and presenter.party.panel.all_ready():
+		game.finish_party_wait()
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
@@ -283,15 +296,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"fate_release") and not event.is_echo():
 		release_fate()
 		return
-	if event.is_action_pressed(&"toggle_debug"):
+	# デバッグの操作（F1〜F7）は開発用の起動だけ。正式版では何も起きない
+	if event.is_action_pressed(&"toggle_debug") and game.debug_enabled:
 		_debug.visible = not _debug.visible
 		hud.set_log_visible(_debug.visible)
 		_flag_label.visible = _debug.visible
-	elif event.is_action_pressed(&"toggle_fx_test"):
+	elif event.is_action_pressed(&"toggle_fx_test") and game.debug_enabled:
 		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_R and run != null:
+		var waiting := game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active
+		if waiting and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
+			presenter.party.panel.finish_now()   # 仲間を待たずに進む（結果は変わらない）
+		elif waiting and (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D):
+			presenter.party.panel.cycle_watch(1 if event.physical_keycode == KEY_D else -1)
+		elif (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
+			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
+		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
+			hud.toggle_info()
+		elif event.physical_keycode == KEY_R and run != null:
 			# ランの途中でのやり直しは、デバッグ表示中だけ（うっかり押してランを失わないように）
 			if _debug.visible:
 				_new_run()
@@ -313,15 +336,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
 				game.set_guard_spin(false)
 				game.pass_turn()
-		elif event.physical_keycode == KEY_F4:
+		elif event.physical_keycode == KEY_F4 and game.debug_enabled:
 			# 祝福演出のプレビュー（戦闘の外の自動セーブから「つづきから」で戻れる）
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(PREVIEW_SCENE)
-		elif event.physical_keycode == KEY_F5:
+		elif event.physical_keycode == KEY_F5 and game.debug_enabled:
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(SIGIL_PREVIEW_SCENE)
-		elif event.physical_keycode == KEY_F3:
+		elif event.physical_keycode == KEY_F3 and game.debug_enabled:
 			game.force_jackpot = true
+		elif event.physical_keycode == KEY_F7 and game.debug_enabled and not get_parent() is DebugRoom:
+			AudioManager.stop_reel_spin()
+			get_tree().change_scene_to_file(DEBUG_ROOM_SCENE)
 		elif _debug.visible:
 			_debug_key(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and presenter.active:
@@ -329,6 +355,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_skip_intro()
 		else:
 			presenter.skip()
+
+
+## 狙う敵を、画面の並び（左から右）の順に替える。倒れた敵は飛ばす。
+func _cycle_target(step: int) -> void:
+	var n := game.battle.units.size()
+	for k in range(1, n):
+		if _pick_target(posmod(game.battle.target + step * k, n)):
+			return
+
+
+## 敵 i を狙う。貯めた攻撃はターンの終わりにこの敵へ向かう。リールの回転中・演出中は替えられない。
+func _pick_target(i: int) -> bool:
+	if not _can_operate() or i == game.battle.target or not game.set_target(i):
+		return false
+	AudioManager.play(&"mark_select")
+	hud.sync(game.battle)
+	presenter.sync()
+	return true
 
 
 ## デバッグ表示中だけ効く、演出の確認用のキー。結果には関与しない。
@@ -441,7 +485,7 @@ func _play_intro() -> void:
 	_need_release = true
 	presenter.play_intro(func() -> void:
 		_intro_playing = false
-		_update_turn_ui())
+		_update_turn_ui(), run_enabled and _in_battle and run.rare_encounter)
 	_update_turn_ui()
 
 
@@ -456,7 +500,7 @@ func _skip_intro() -> void:
 ## ターン数・残りスピンの表示と、操作できない間の減光を、いまの進行状態に合わせる。
 func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
-		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END]
+		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
 	_sync_shards()
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
@@ -593,9 +637,6 @@ func _begin_run_battle() -> void:
 	run.begin_battle(game)
 	_shard_count = -1
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
-	var enemy: EnemyData = run.current_enemy()
-	if enemy != null:
-		stage.boss.set_look(enemy.tint, enemy.scale, enemy.glow)
 	hud.clear_log()
 	stage.cabinet.line_overlay.clear()
 	for v in stage.cabinet.reel_views:
@@ -633,7 +674,18 @@ func toggle_relic_list() -> void:
 	relic_list.toggle(run.relics())
 
 
+## 敵の図鑑を開く（タイトルとマップから。B）。
+func open_bestiary() -> void:
+	if run == null or pause_menu.visible or relic_list.is_open():
+		return
+	run_overlay.input_blocked = true
+	AudioManager.play(&"ui_open")
+	bestiary.open(run.all_enemies(), run.collection, run.equipment_rules)
+
+
 func _input(event: InputEvent) -> void:
+	if bestiary != null and bestiary.is_open():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var code := (event as InputEventKey).physical_keycode
@@ -650,7 +702,10 @@ func _finish_run_battle(won: bool) -> void:
 	if _run_seq and _run_seq.is_valid():
 		return
 	if won:
-		_show_notice("%s を撃破！" % game.battle.enemy_name, Color(1.0, 0.88, 0.45), 1.8)
+		if game.battle.units.all(func(u: EnemyUnit) -> bool: return u.fled):
+			_show_notice("敵は逃げていった", Color(0.80, 0.90, 0.92), 1.8)
+		else:
+			_show_notice("%s を撃破！" % (game.battle.enemy_name if game.battle.units.size() == 1 else "敵の群れ"), Color(1.0, 0.88, 0.45), 1.8)
 	else:
 		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
 	_run_seq = create_tween().set_ignore_time_scale(true)
@@ -676,7 +731,7 @@ func _new_run(bring: StringName = &"") -> void:
 		_run_seq = null
 	marking.clear()
 	_restart()
-	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
+	run.party_size = run_overlay.party_size
 	run.start(0, game, bring)
 	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
 	if bring == &"":

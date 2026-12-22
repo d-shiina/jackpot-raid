@@ -111,7 +111,7 @@ func set_look(look: Dictionary, skin: Dictionary) -> void:
 	AltarLib.swap(cap, "button_cap_%s" % look.series)
 	_shell = AltarLib.own(cap, "shell")
 	_shell.set_shader_parameter("tint", AltarLib.vec(_tint))
-	_shell.set_shader_parameter("facet", 1.0 if look.series == &"blood" else 0.0)
+	_shell.set_shader_parameter("facet", 1.0 if look.series in [&"blood", &"maw"] else 0.0)
 	_shell.set_shader_parameter("clarity", 0.20)
 	_shell.set_shader_parameter("sheen", 0.32)
 	_shell.set_shader_parameter("glint", 1.0)
@@ -122,7 +122,7 @@ func set_look(look: Dictionary, skin: Dictionary) -> void:
 	var glow := AltarLib.vec(skin.color) * AltarLib.vec(_tint)
 	_well.set_shader_parameter("color", glow)
 	_well.set_shader_parameter("deep", glow * 0.09)
-	_well.set_shader_parameter("rays", [24.0, 18.0, 30.0, 16.0][int(skin.kind) % 4])
+	_well.set_shader_parameter("rays", [24.0, 18.0, 30.0, 16.0, 14.0, 36.0][int(skin.kind) % 6])
 	for m in _letters:
 		m.set_shader_parameter("glow", glow)
 	_rune = AltarLib.own(base, "rune")
