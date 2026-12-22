@@ -31,6 +31,7 @@
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・判定からは参照しない。
+- **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
   画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
@@ -74,6 +75,7 @@ python3 tools/art/build_ui_kit.py && $GODOT --headless --path . -s tools/ui/buil
 $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マーキングの操作の確認（マウス・キー・十字キー。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
 $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
+$GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn -- <出力先>   # 役が揃ったラインの演出の静止画（約 2 分半）
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
 python3 tools/data/gen_synergies.py           # シナジーのデータを表から生成（数値はこの表で直す）
@@ -86,6 +88,7 @@ $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  #
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
 python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化（要 bpy numpy pillow）。その後 --import
+python3 tools/blender/render_portrait.py assets/models/player_explorer.glb $PWD/assets/art/portraits/player_explorer.png 0.845 0.34   # HUD の顔を 3D モデルから撮る（魔法使いは 0.815 0.40）
 $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
 python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
@@ -116,7 +119,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。

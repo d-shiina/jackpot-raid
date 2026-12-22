@@ -53,7 +53,17 @@ uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
 uniform float mark_blur = 0.2;
 
+// ---- 役が揃ったコマ（data/win_line.tres）。発光量 G が 0 から 1 へ上がる途中で点火の閃光が出る ----
+uniform vec3 win_colors[32];
+uniform vec3 win_level = vec3(0.88, 0.60, 0.80);   // 背景を暗く落とす量・放射する光・点火の閃光
+uniform float win_flash_on = 1.0;
+
 const int BLUR_TAPS = 12;
+
+// 点火の瞬間に絵柄が少し膨らみ、光りきったあともわずかに大きい
+float win_scale(float g) {
+	return symbol_scale * (1.0 + 0.44 * g * (1.0 - g) + 0.03 * g);
+}
 
 float mark_flag(float s) {
 	return texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).a;
@@ -102,7 +112,8 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	glow = info.g;
 	dim = info.b;
 	int sym = int(info.r * 255.0 + 0.5);
-	vec2 local = vec2((u - 0.5) * aspect / symbol_scale + 0.5, (-d) / symbol_scale + 0.5);
+	float size = win_scale(info.g);
+	vec2 local = vec2((u - 0.5) * aspect / size + 0.5, (-d) / size + 0.5);
 	if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) {
 		return vec4(0.0);
 	}
@@ -243,19 +254,40 @@ void fragment() {
 	}
 
 	if (glow > 0.003) {
-		float g2;
-		float d2;
-		vec4 halo = sample_strip(s, UV.x, 3.6, g2, d2);
-		vec4 halo_wide = sample_strip(s, UV.x, 5.0, g2, d2);
-		vec3 halo_col = halo.a > 0.001 ? halo.rgb : vec3(0.4, 1.0, 0.9);
-		float dc = fract(s + 0.5) - 0.5;
-		float r = length(vec2((UV.x - 0.5) * aspect, dc));
-		float mask = smoothstep(0.80, 0.18, r);
-		float pulse = 0.88 + 0.12 * sin(time_sec * 9.0);
-		float amount = glow * pulse;
-		// 後光は絵柄の外側へ。絵柄に重ねると白く飛ぶ
-		col += halo_col * (halo.a * 0.40 + halo_wide.a * 0.55) * mask * amount * hdr_boost * (1.0 - 0.8 * sym.a);
-		col += sym.rgb * sym.a * amount * 0.30 * hdr_boost;
+		// 揃ったコマ: 背景を深い色へ落とし、絵柄の後ろから光を放つ。絵柄は縁取りで切り抜いて、元の色のまま見せる
+		vec4 cell_info = texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0);
+		int win_sym = int(cell_info.r * 255.0 + 0.5);
+		vec3 wc = win_colors[min(win_sym, 31)];
+		float size = win_scale(cell_info.g);
+		vec2 q = vec2((UV.x - 0.5) * aspect, -dcell);
+		vec2 local = q / size + 0.5;
+		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
+		vec2 cell = vec2(float(win_sym % atlas_grid.x), float(win_sym / atlas_grid.x));
+		float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * size;
+		float r = length(q);
+		float ang = atan(q.y, q.x);
+		float rays = pow(0.5 + 0.5 * sin(ang * 9.0 + time_sec * 1.1), 4.0) + 0.6 * pow(0.5 + 0.5 * sin(ang * 14.0 - time_sec * 0.7), 6.0);
+		rays *= smoothstep(0.10, 0.35, r) * smoothstep(1.05, 0.30, r);
+		vec3 back = wc * 0.13 + vec3(0.015, 0.02, 0.03);
+		back += wc * (0.50 * exp(-r * r * 5.0) + rays * win_level.y);
+		back += wc * exp(-dist * 16.0) * (0.55 + 0.10 * sin(time_sec * 3.0));
+		// 絵柄の周りの明るい縁。その内側は石の色を残す（半透明の判子絵なので、下が暗いと色が沈む）
+		float plate = smoothstep(0.030, 0.018, dist);
+		float rim = plate * smoothstep(0.004, 0.016, dist);
+		// 光に負けないよう、絵柄は少し濃く鮮やかに
+		vec3 rich = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.30);
+		vec3 lit_sym = mix(col, pow(max(rich, vec3(0.0)), vec3(1.15)) * 1.10, sym.a);
+		vec3 win_col = mix(back, lit_sym, plate);
+		win_col = mix(win_col, mix(wc, vec3(1.0), 0.70), rim);
+		// コマの縁の光の線（マーキングの太い金の枠より細く、色は絵柄ごと）
+		vec2 h = vec2(aspect * (0.5 - rim_uv), 0.5 - slab_gap * 0.5) - 0.022;
+		vec2 bq = abs(q) - h + 0.05;
+		float box = length(max(bq, vec2(0.0))) + min(max(bq.x, bq.y), 0.0) - 0.05;
+		win_col += wc * (smoothstep(0.012, 0.004, abs(box)) * 0.85 + (box < 0.0 ? exp(box * 16.0) : 0.0) * 0.30);
+		col = mix(col, win_col, win_level.x * smoothstep(0.0, 0.6, glow));
+		// 点火の閃光（上がる途中だけ）
+		float flash = 4.0 * glow * (1.0 - glow) * win_level.z * win_flash_on;
+		col = mix(col, mix(wc, vec3(1.0), 0.45), clamp(flash * (1.0 - 0.55 * sym.a) * exp(-r * r * 1.5), 0.0, 1.0));
 	}
 
 	// 円筒の陰影（正面から離れるほど暗く）と、帯の左右の縁
