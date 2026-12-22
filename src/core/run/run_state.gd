@@ -77,6 +77,11 @@ func _init(p_rules: RunRules = null) -> void:
 	loadout = Loadout.new(equipment_rules)
 
 
+## 敵の定義の一覧（図鑑用）。
+func all_enemies() -> Array[EnemyData]:
+	return _enemies
+
+
 static func _load_all(dir: String) -> Array:
 	var files := PackedStringArray()
 	for f in DirAccess.get_files_at(dir):

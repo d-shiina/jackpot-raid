@@ -28,7 +28,7 @@
 | 起動核（以前のレバー） | `ActivationCore3D` | `lever`（内部の名前はセーブのため変えない） |
 | 停止結晶 3 つ | `StopCrystal3D` | `button_left` / `button_center` / `button_right` |
 
-- モデルは自作（`python3 tools/blender/build_altar.py` → `assets/models/altar/altar.glb`、72 部品）。部品名は `<部品>_<shrine|thunder|blood|bastion>`。
+- モデルは自作（`python3 tools/blender/build_altar.py` → `assets/models/altar/altar.glb`、108 部品）。部品名は `<部品>_<shrine|thunder|blood|bastion|maw|orrery>`。maw = 暴食の顎（モル。牙と琥珀）、orrery = 天球の機構（オルディア。軌道の輪と赤・青・緑の核）。この 2 つの起動核の重ね音は、血・雷神のものを流用している。
 - 装備 → 見た目は `data/altar_skins.tres`。部位ごとに独立していて、混ぜても寸法は同じ。血の祭壇と城塞の見た目は、効果のあるセットがまだ無いので、その名前の装備だけで使う。
 - 時間と光の強さは `data/altar_fx.tres`。
 

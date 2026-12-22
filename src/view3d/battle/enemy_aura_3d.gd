@@ -61,6 +61,8 @@ func clear() -> void:
 
 ## 倒れた・逃げた: 粒を止めて印を消す。
 func fade() -> void:
+	if _rings.is_empty():
+		return
 	for p in _motes:
 		p.emitting = false
 	_shell_level = 0.0

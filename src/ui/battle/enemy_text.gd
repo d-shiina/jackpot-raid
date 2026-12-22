@@ -81,6 +81,30 @@ static func flee(turns: int) -> String:
 	return "あと %d ターンで逃げる" % turns if turns > 1 else "このターンの終わりに逃げる"
 
 
+## 図鑑に載せる行動 1 つ（基本の値。強化や変異は含まない）。
+static func action(a: EnemyActionData) -> String:
+	var name := a.default_label()
+	var text := ""
+	match a.kind:
+		&"attack", &"devour": text = "%d ダメージ" % a.value
+		&"multi_attack": text = "%d ダメージ × %d 回" % [a.value, a.hits]
+		&"guard": text = "ブロック %d" % a.value
+		&"buff": text = "以後の攻撃 +%d%%" % a.value
+		&"poison": text = "毒 %d" % a.value
+		&"jam", &"steal": text = "次のターンの回転 −%d" % a.value
+		&"gaze": text = "リール 1 本が %d%% 速くなる" % a.value
+		&"heal_ally": text = "傷ついた仲間を %d%% 回復" % a.value
+		&"counter": text = "受けたダメージの %d%% を返す" % a.value
+		&"charge": text = "次の番に大技"
+		&"shell": text = "受けるダメージを大きく減らす"
+		&"mimic": text = "最後に成立した役をまねる"
+		&"count": text = "大技までの時を刻む"
+		&"rest": text = "何もしない"
+	if a.status != &"":
+		text += "、%s %d" % [StatusSet.def(a.status).display_name, a.status_stacks]
+	return "%s　%s" % [name, text] if text != "" else name
+
+
 static func stopped(name: String) -> Dictionary:
 	return {"icon": &"blank", "color": REST, "title": name, "short": "行動不能", "detail": "このターンは何もしてこない。攻めどき。"}
 

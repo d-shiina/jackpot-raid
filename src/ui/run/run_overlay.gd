@@ -14,6 +14,7 @@ signal awakened(info: Dictionary)
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
 ## レリックの札が押された（効果の一覧を開く）
+signal bestiary_requested
 signal relics_requested
 
 const GOLD := UiSkin.GOLD
@@ -310,6 +311,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif _map.visible and (code == KEY_LEFT or code == KEY_RIGHT or code == KEY_A or code == KEY_D):
 		_map.move_selection(-1 if (code == KEY_LEFT or code == KEY_A) else 1)
 		handled = true
+	elif code == KEY_B and (_map.visible or _title_shown):
+		bestiary_requested.emit()
+		handled = true
 	if handled:
 		get_viewport().set_input_as_handled()
 
@@ -352,6 +356,7 @@ func _build_title() -> void:
 			AudioManager.play(&"ui_select")
 			_start_new())
 		_footer.add_child(fresh)
+	_footer.add_child(_button("敵の図鑑", func() -> void: bestiary_requested.emit()))
 	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
 		_title_shown = false
 		_footer.alignment = BoxContainer.ALIGNMENT_END
@@ -555,7 +560,7 @@ func _build_map_hud() -> void:
 			refresh()], ["⚙", "装備", func() -> void:
 			_viewing_equipment = true
 			AudioManager.play(&"ui_open")
-			refresh()]]:
+			refresh()], ["図鑑", "敵の図鑑（B）", func() -> void: bestiary_requested.emit()]]:
 		var b := _button(def[0], def[2])
 		b.custom_minimum_size = Vector2(60, 60)
 		b.add_theme_font_size_override("font_size", 30)
@@ -611,6 +616,8 @@ func _build_reward() -> void:
 		var rw: Dictionary = list[index]
 		var choices: Array = rw.get("choices", [])
 		_encounter("ひとつ選んで受け取る")
+		if direct:
+			_battle_haul()
 		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
 			_hotkeys.append(_strip.choice(choices[c], str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
@@ -622,6 +629,7 @@ func _build_reward() -> void:
 		if not rw.get("taken", false):
 			left += 1
 	_encounter("未受取　%d 件" % left if left else "すべて受け取りました")
+	_battle_haul()
 	for i in list.size():
 		var rw: Dictionary = list[i]
 		var choices: Array = rw.get("choices", [])
@@ -632,6 +640,25 @@ func _build_reward() -> void:
 		_hotkeys.append(_strip.choice(data, str(rw.kind), i + 1, not rw.get("taken", false), cb, list.size()))
 	_enter_button = _strip.finish("先へ進む" if not left else "残りを置いて進む", _skip_rewards,
 			"← →　選択　　　Enter　決定" if left else "")
+
+
+## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け。
+func _battle_haul() -> void:
+	var b: Dictionary = run.last_battle
+	var kills := PackedStringArray()
+	for k: Dictionary in b.get("overkills", []):
+		kills.append("%s　%s　%d%%" % [k.label, k.name, k.percent])
+	if not kills.is_empty():
+		_strip.line("　／　".join(kills), &"heading", Color(1.0, 0.80, 0.36))
+	var got := PackedStringArray()
+	for m: Dictionary in b.get("materials", []):
+		got.append("%s ×%d" % [m.label, m.count])
+	if str(b.get("blueprint_label", "")) != "":
+		got.append("設計図「%s」" % b.blueprint_label)
+	if not got.is_empty():
+		_strip.line("手に入れた素材　" + "・".join(got), &"body", GameTheme.GOOD)
+	if int(b.get("fled", 0)) > 0:
+		_strip.line("逃げた敵の報酬は手に入らない", &"body", GameTheme.SUB)
 
 
 func _take(index: int, choice: int) -> void:

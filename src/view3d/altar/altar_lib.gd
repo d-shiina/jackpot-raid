@@ -10,7 +10,7 @@ const RUNE := preload("res://shaders/altar_rune.gdshader")
 const CIRCLE := preload("res://shaders/altar_circle.gdshader")
 const RIPPLE := preload("res://shaders/altar_ripple.gdshader")
 const SHEET := preload("res://assets/art/textures/glyph_sheet.png")
-const SERIES: Array[StringName] = [&"shrine", &"thunder", &"blood", &"bastion"]
+const SERIES: Array[StringName] = [&"shrine", &"thunder", &"blood", &"bastion", &"maw", &"orrery"]
 ## 操作台の面（build_altar.py の DECK）。部品はこの上に、面の向きに合わせて載る。
 const DECK_POS := Vector3(0.0, 0.6675, 0.605)
 const DECK_DEG := 38.5

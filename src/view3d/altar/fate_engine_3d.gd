@@ -22,7 +22,7 @@ const SKINS: AltarSkinTable = preload("res://data/altar_skins.tres")
 const BUTTON_SLOTS: Array[StringName] = [&"button_left", &"button_center", &"button_right"]
 const SLOTS: Array[StringName] = [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]
 ## 起動核のシリーズごとに、起動の音へ薄く重ねる音。
-const CORE_SOUND := {&"thunder": &"core_thunder", &"blood": &"core_blood", &"bastion": &"core_bastion"}
+const CORE_SOUND := {&"thunder": &"core_thunder", &"blood": &"core_blood", &"bastion": &"core_bastion", &"maw": &"core_blood", &"orrery": &"core_thunder"}
 const ALTAR_LAYER := 2
 const CROWN_AT := Vector3(0.0, 1.436, 0.428)
 

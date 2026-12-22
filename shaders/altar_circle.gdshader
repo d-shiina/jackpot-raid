@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
 // 祭壇の魔法陣（起動核・PERFECT・真覚醒）。シリーズごとに骨組みの形が違う。
-// kind: 0 太陽 / 1 六芒と稲妻 / 2 棘と脈 / 3 八角の盾の多層
+// kind: 0 太陽 / 1 六芒と稲妻 / 2 棘と脈 / 3 八角の盾の多層 / 4 噛み合う牙 / 5 三つの軌道
 
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
 uniform vec3 color = vec3(0.35, 1.0, 0.85);
@@ -54,6 +54,18 @@ void fragment() {
 		g += smoothstep(0.03, 0.004, abs(r - w));
 		g += smoothstep(0.02, 0.0, abs(sin((a + s2) * 4.5 + sin(r * 14.0) * 0.4)) * r * 0.22) * step(0.40, r) * step(r, w);
 		g += ring(r, 0.40, fine);
+	} else if (kind == 4) {
+		float t1 = abs(fract((a + s2) / TAU * 14.0) - 0.5) * 2.0;
+		g += smoothstep(0.03, 0.0, abs(r - mix(0.73, 0.57, t1))) + smoothstep(0.03, 0.0, abs(r - mix(0.38, 0.54, t1)));
+		g += ring(r, 0.36, fine);
+	} else if (kind == 5) {
+		for (int i = 0; i < 3; i++) {
+			float b = s2 + float(i) * TAU / 3.0;
+			vec2 c = vec2(cos(b), sin(b));
+			g += ring(length(p - c * 0.24), 0.48, fine * 0.8);
+			g += smoothstep(0.075, 0.03, length(p - c * 0.72)) * 1.2;
+		}
+		g += ring(r, 0.30, fine);
 	} else {
 		for (int i = 0; i < 3; i++) {
 			g += ring(ngon(p, 8.0, s2 * (i == 1 ? -1.0 : 1.0) + float(i) * 0.39), 0.73 - 0.13 * float(i), fine);

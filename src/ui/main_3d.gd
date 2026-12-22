@@ -85,6 +85,8 @@ var _flag_label: Label
 var _notice: Label
 var _relic_line: Button
 var relic_list: RelicList
+## 敵の図鑑。
+var bestiary: BestiaryScreen
 var _notice_tween: Tween
 
 
@@ -214,6 +216,9 @@ func _ready() -> void:
 	add_child(top)
 	relic_list = RelicList.new()
 	top.add_child(relic_list)
+	bestiary = BestiaryScreen.new()
+	top.add_child(bestiary)
+	bestiary.closed.connect(func() -> void: run_overlay.input_blocked = false)
 	pause_menu = PauseMenu.new()
 	pause_menu.show_new_run = run_enabled
 	top.add_child(pause_menu)
@@ -233,6 +238,7 @@ func _ready() -> void:
 		run_overlay.continue_requested.connect(_load_run)
 		run_overlay.collection_changed.connect(_save_collection)
 		run_overlay.relics_requested.connect(toggle_relic_list)
+		run_overlay.bestiary_requested.connect(open_bestiary)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
@@ -654,7 +660,18 @@ func toggle_relic_list() -> void:
 	relic_list.toggle(run.relics())
 
 
+## 敵の図鑑を開く（タイトルとマップから。B）。
+func open_bestiary() -> void:
+	if run == null or pause_menu.visible or relic_list.is_open():
+		return
+	run_overlay.input_blocked = true
+	AudioManager.play(&"ui_open")
+	bestiary.open(run.all_enemies(), run.collection, run.equipment_rules)
+
+
 func _input(event: InputEvent) -> void:
+	if bestiary != null and bestiary.is_open():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var code := (event as InputEventKey).physical_keycode
