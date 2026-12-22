@@ -4,6 +4,7 @@ extends Node
 ## デバッグ表示中: 1〜9・0 でカメラ状態の切り替え / F6 敵の攻撃演出 / F7 完全防御の演出 / F8 一部防御の演出
 
 const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
+const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
 const LOTTERY := preload("res://data/bonus_lottery.tres")
@@ -34,6 +35,9 @@ var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
 var rush_world: RushWorldFx
+var celebration: CelebrationDirector
+var _on_release: Callable          # 祝福演出の解放の瞬間にすること
+var _on_celebrated: Callable       # 祝福演出が終わったらすること
 ## ランの進行（ロジック側。docs/RUN_SYSTEM.md）と、その画面。
 var run: RunState
 var run_overlay: RunOverlay
@@ -44,6 +48,7 @@ var _in_battle := false
 var _save_hold := false
 var _run_seq: Tween
 var _demo_stage := 0
+var _demo_tier := -1
 var _demo_pattern := 0
 var _demo_wind := false
 
@@ -140,6 +145,11 @@ func _ready() -> void:
 	rush_fx = RushFx.new()
 	add_child(rush_fx)
 	rush_fx.setup(stage, rush_world)
+	celebration = CelebrationDirector.new()
+	add_child(celebration)
+	celebration.setup(stage, rush_world, time_director)
+	celebration.released.connect(_run_release)
+	celebration.finished.connect(_run_celebrated)
 	fate = FateFx.new()
 	add_child(fate)
 	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
@@ -235,6 +245,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
 				game.set_guard_spin(false)
 				game.pass_turn()
+		elif event.physical_keycode == KEY_F4:
+			# 祝福演出のプレビュー（戦闘の外の自動セーブから「つづきから」で戻れる）
+			AudioManager.stop_reel_spin()
+			get_tree().change_scene_to_file(PREVIEW_SCENE)
 		elif event.physical_keycode == KEY_F3:
 			game.force_jackpot = true
 		elif _debug.visible:
@@ -288,9 +302,10 @@ func _debug_key(code: Key) -> void:
 		_demo_wind = false
 		rush_world.set_stage(_demo_stage, 0.8)
 	elif code == KEY_F10:
-		# 突入演出（いまの段階で。通常なら STAGE 1）
-		_demo_stage = maxi(_demo_stage, 1)
-		rush_world.play_entry(_demo_stage)
+		# 祝福演出を順に: 通常 → BAR → 赤7 → 虹7 → RUSH → 上位 → 最上位（くわしい調整は F4 のプレビュー画面）
+		if game.phase == SlotGame.Phase.PLAYER_READY:
+			_demo_tier = (_demo_tier + 1) % CelebrationScore.TIERS.size()
+			celebration.play(CelebrationScore.TIERS[_demo_tier])
 	elif code == KEY_F11:
 		# 継続演出: 水晶 → 羽ばたき → 雷 → 無音からの再始動 → 節目
 		if _demo_pattern == 4:
@@ -486,6 +501,7 @@ func _begin_run_battle() -> void:
 		_run_seq.kill()
 		_run_seq = null
 	_pending_sync = false
+	_cancel_celebration()
 	fate.reset()
 	time_director.reset()
 	rush_fx.reset()
@@ -591,6 +607,7 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 		_pending_sync = false
 		hud.sync(game.battle)
 	stage.battle_camera.on_lever()
+	celebration.on_lever()
 	win_fx.on_lever()
 	rush_fx.on_lever()
 
@@ -600,6 +617,7 @@ func _restart() -> void:
 		return
 	_enemy_token += 1
 	_intro_playing = false
+	_cancel_celebration()
 	fate.reset()
 	time_director.reset()
 	rush_fx.reset()
@@ -717,40 +735,98 @@ func _on_turn_resolved(result: Dictionary) -> void:
 				cab.reel_views[r].set_symbol_glow(cab.strip_index_at(r, payline.rows[r]), 1.0)
 		stage.director.play_lines(lines)
 		cab.flash_gems(1.0)
-	if fate.active:
-		fate.resolve_intervention(result.jackpot)
-	else:
-		fate.end_cue()
-	var rush_entry := rush_fx.has_entry()
-	win_fx.jackpot_brief = rush_entry
-	var tier := win_fx.on_result(result)
-	var cam := stage.battle_camera
-	var dealt := 0
-	for e: Dictionary in result.player_events:
-		if e.type == &"damage_enemy":
-			dealt += e.amount
+	var tier := win_fx.tier_of(result)
+	var cel := _celebration_for(result, rush_fx.take_entry(), tier)
+	if cel.is_empty() or cel[0] == &"normal":
+		if fate.active:
+			fate.resolve_intervention(false)
+		else:
+			fate.end_cue()
+		if not cel.is_empty():
+			celebration.play(&"normal")
+		_show_outcome(result)
+		_finish_outcome(result, tier)
+		return
+	# 大当たり・RUSH 突入・昇格: 予感から静止まではダメージも HUD も動かさず、解放の瞬間にまとめて見せる
+	win_fx.set_reach(false)
+	fate.reset()
+	time_director.reset()
+	rush_fx.hold(true)
+	_on_release = func() -> void:
+		rush_fx.enter_world()
+		_show_outcome(result)
+	_on_celebrated = func() -> void:
+		rush_fx.hold(false)
+		_finish_outcome(result, tier)
+	celebration.play(cel[0], cel[1])
+
+
+## 結果に合う祝福演出 [段階, 予感〜解放を受け持つ段階]。entry は突入・昇格した RUSH のランク（なければ -1）。
+## 大当たりから RUSH へ入るときも 1 本の演出にする（当たりの音で溜めて解放し、RUSH のファンファーレへつなぐ）。
+func _celebration_for(result: Dictionary, entry: int, tier: WinFx.Tier) -> Array[StringName]:
+	var bonus: StringName = {&"bar": &"bar", &"seven": &"seven", &"rainbow_seven": &"rainbow"}.get(result.bonus, &"")
+	match entry:
+		0: return [&"rush", bonus]
+		1: return [&"upper", bonus]
+		2: return [&"top", &""]        # 最上位は最初から最後まで専用の音だけで作る
+	if bonus != &"":
+		return [bonus, &""]
+	if tier == WinFx.Tier.HIT:
+		return [&"normal", &""]
+	return []
+
+
+func _run_release() -> void:
+	if _on_release.is_valid():
+		var action := _on_release
+		_on_release = Callable()
+		action.call()
+
+
+func _run_celebrated() -> void:
+	if _on_celebrated.is_valid():
+		var action := _on_celebrated
+		_on_celebrated = Callable()
+		action.call()
+
+
+## 祝福演出を途中でやめる（やり直し・次の戦闘）。結果はすでに確定しているので、見せ方だけを捨てる。
+func _cancel_celebration() -> void:
+	_on_release = Callable()
+	_on_celebrated = Callable()
+	celebration.stop()
+
+
+## 結果の見せ方: 数字・敵の被弾・攻撃・HUD。
+func _show_outcome(result: Dictionary) -> void:
+	win_fx.on_result(result)
+	var dealt := _dealt(result)
 	if dealt > 0:
 		stage.boss.play_hit(clampf(dealt / 40.0, 0.2, 1.0))
 		# 攻撃の見た目は、成立役と筐体の系統で変える（ダメージは変えない）
-		attack_fx.play(wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
-	# 攻撃の規模でカメラを変える。通常の当たりは固定のまま。
-	var lead := 0.0
-	if tier == WinFx.Tier.JACKPOT and not rush_entry:
-		# （RUSH へ突入するときはカメラを動かさない。突入の拍を正面で見せる）
-		cam.go(BattleCameraController.State.JACKPOT)
-		lead = 2.2
-	elif tier == WinFx.Tier.BIG and dealt > 0:
-		cam.go(BattleCameraController.State.PLAYER_ATTACK)
-		lead = cam.config.transition_time + cam.config.attack_hold
-	# RUSH の出来事（突入・継続・復活・終了など）の文字。見せ終わるまで次のレバーを待たせる
-	# 大当たりから突入するときは、確定の拍（約 1 秒）を見せ切ってから突入の演出を始める
-	var rush_time := rush_fx.flush(1.0 if (rush_entry and tier == WinFx.Tier.JACKPOT) else 0.0)
-	if rush_entry:
-		lead = rush_time
-	else:
-		lead = maxf(lead, rush_time)
+		attack_fx.play(result.wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
+
+
+func _dealt(result: Dictionary) -> int:
+	var dealt := 0
+	for e: Dictionary in result.player_events:
+		if e.type == &"damage_enemy":
+			dealt += int(e.amount)
+	return dealt
+
+
+## 見せ終わりの処理: カメラ、RUSH の残りの出来事、勝利、次のレバーまでの待ち。
+func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
+	var cam := stage.battle_camera
+	# 攻撃の規模でカメラを変える。通常の当たりは固定のまま。
+	var lead := 0.0
+	if tier == WinFx.Tier.BIG and _dealt(result) > 0:
+		cam.go(BattleCameraController.State.PLAYER_ATTACK)
+		lead = cam.config.transition_time + cam.config.attack_hold
+	# RUSH の出来事（ストック・継続・復活・終了など）の文字。見せ終わるまで次のレバーを待たせる
+	lead = maxf(lead, rush_fx.flush())
 	if game.battle.outcome == Battle.Outcome.WIN:
 		stage.boss.play_down()
 		AudioManager.stop_bgm(0.4)
@@ -760,7 +836,7 @@ func _on_turn_resolved(result: Dictionary) -> void:
 		return
 	# 見せ終わったら進行役へ知らせる。ハズレはすぐ、当たりは演出の長さぶん待つ（その間レバーは引けない）。
 	if lead <= 0.0:
-		lead = 0.0 if wins.is_empty() else 0.30
+		lead = 0.0 if (result.wins.is_empty() or tier == WinFx.Tier.JACKPOT) else 0.30
 	if lead <= 0.0:
 		game.finish_player_presentation()
 		return

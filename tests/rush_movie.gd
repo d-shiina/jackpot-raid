@@ -26,13 +26,16 @@ func _run(main: Node) -> void:
 	var world: RushWorldFx = main.rush_world
 	var fx: RushFx = main.rush_fx
 	await _wait(1.0)
-	# 777 の確定（溜め → 衝撃 → 3 段 → 解放）から、RUSH 突入（溜め → 無音 → 衝撃 → 解決）へ
-	main.win_fx.jackpot_brief = true
-	main.win_fx._play_jackpot()
-	await _wait(1.0)
+	# 赤 7 から RUSH 突入まで（1 本の祝福演出）
+	var celebration: CelebrationDirector = main.celebration
 	fx.on_changed(_snap(0, 0))
-	world.play_entry(1)
-	await _wait(3.5)
+	fx.hold(true)
+	celebration.play(&"rush", &"seven")
+	await celebration.released
+	fx.enter_world()
+	await celebration.finished
+	fx.hold(false)
+	await _wait(1.0)
 	if OS.get_cmdline_user_args().has("short"):
 		get_tree().quit()
 		return

@@ -21,10 +21,11 @@
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、協力プレイ。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
-  RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・突入と継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
+  RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
   確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
+- **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。** 画面は未接続。
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
@@ -66,6 +67,9 @@ python3 tools/audio/build_sfx.py              # 効果音を合成して assets/
 python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
 $GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）
 $GODOT --headless --path . res://tests/sound_check.tscn   # 効果音の組み込み確認
+python3 tools/audio/celebration.py            # 祝福演出の音素材と時刻表を合成（assets/audio/celebration/）。その後 --import と set_import_flags.py
+$GODOT --headless --path . res://tests/celebration_check.tscn   # 祝福演出の自動確認（無音・同期・組み込み。約 10 秒）
+$GODOT --path . res://scenes/celebration_preview.tscn   # 祝福演出のプレビュー（ゲーム中は F4）
 ```
 
 ディスプレイのない環境では `xvfb-run -a -s "-screen 0 1920x1080x24"` を前に付ける。
@@ -81,7 +85,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/celebration_config.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
@@ -121,6 +125,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイの仕様（ハイブリッドターン制・観戦。未実装） |
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
+| `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |
 | `docs/ASSET_SPEC.md` | 外部で制作する画像素材の仕様（解像度・透過・ファイル名・保存先） |

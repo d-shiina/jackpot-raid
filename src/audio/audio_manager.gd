@@ -10,8 +10,8 @@ extends Node
 ## ・BGM の音量低下（ダッキング）・停止・復帰、運命干渉のローパスもここで制御する。
 ## ・Engine.time_scale の影響を受けない（スローモーション中も入力音は即座に鳴る）。
 
-const BUSES: Array[StringName] = [&"Master", &"BGM", &"Ambient", &"Mechanical", &"Reel", &"Battle",
-	&"Announcement", &"Jackpot", &"Rush", &"UI"]
+const BUSES: Array[StringName] = [&"Master", &"World", &"BGM", &"Ambient", &"Mechanical", &"Reel", &"Battle",
+	&"Announcement", &"Jackpot", &"Rush", &"UI", &"Celebration", &"CelImpact", &"CelLow", &"CelHigh", &"CelTone", &"CelReverb"]
 const DEFAULT_BUS := &"Battle"
 
 ## 合成音源のない（仮音源の）音ID → 再生するバス。合成音源のバスは manifest に書いてある。
@@ -340,7 +340,8 @@ func stop_all() -> void:
 
 # ---------------------------------------------------------------- BGM
 
-func play_bgm(id: StringName, fade_in: float = 0.8) -> void:
+## from は曲の途中から始める秒数（演出の拍に合わせるとき、遅れたぶんを詰める）。
+func play_bgm(id: StringName, fade_in: float = 0.8, from: float = 0.0) -> void:
 	var stream := get_stream(id)
 	if stream == null:
 		return
@@ -351,7 +352,7 @@ func play_bgm(id: StringName, fade_in: float = 0.8) -> void:
 	_bgm_id = id
 	_bgm.volume_db = -50.0
 	_bgm.stream_paused = false
-	_bgm.play()
+	_bgm.play(from)
 	_bgm_tween = _tween()
 	_bgm_tween.tween_property(_bgm, "volume_db", _bgm_level_db + _duck_db, fade_in)
 
@@ -440,6 +441,23 @@ func set_slow_motion(on: bool, fade: float = 0.25) -> void:
 				if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
 					AudioServer.set_bus_effect_enabled(idx, 0, false))
 		restore_bgm(0.6)
+
+
+# ---------------------------------------------------------------- 祝福演出（ゲームの音を遠のかせる）
+
+## 祝福演出の間、ゲームの音全体（BGM・環境音・効果音）を下げ、こもらせる。db が -70 以下なら完全に消す。
+## 演出の時刻から毎フレーム呼ばれる。0 dB・20000 Hz で元どおり。
+func set_world_level(db: float, cutoff_hz: float = 20000.0) -> void:
+	var idx := AudioServer.get_bus_index(&"World")
+	if idx < 0:
+		return
+	AudioServer.set_bus_mute(idx, db <= -70.0)
+	AudioServer.set_bus_volume_db(idx, clampf(db, -70.0, 0.0))
+	for i in AudioServer.get_bus_effect_count(idx):
+		var lpf := AudioServer.get_bus_effect(idx, i) as AudioEffectLowPassFilter
+		if lpf:
+			lpf.cutoff_hz = clampf(cutoff_hz, 60.0, 20000.0)
+			AudioServer.set_bus_effect_enabled(idx, i, cutoff_hz < 19000.0)
 
 
 # ---------------------------------------------------------------- 音量

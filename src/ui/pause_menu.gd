@@ -7,6 +7,7 @@ signal closed
 signal new_run_requested
 
 const PATH := "user://settings.cfg"
+const VOLUME_BUSES: Array[String] = ["Master", "BGM", "Celebration"]
 const GOLD := Color(0.86, 0.70, 0.36)
 const INK := Color(0.97, 0.94, 0.84)
 
@@ -21,7 +22,7 @@ static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
-	for bus: String in ["Master", "BGM"]:
+	for bus: String in VOLUME_BUSES:
 		var idx := AudioServer.get_bus_index(bus)
 		if idx >= 0:
 			var v := float(cfg.get_value("audio", bus, 1.0))
@@ -29,16 +30,18 @@ static func load_settings() -> void:
 			AudioServer.set_bus_mute(idx, v <= 0.001)
 	FxSettings.reduce_flashing = bool(cfg.get_value("fx", "reduce_flashing", false))
 	FxSettings.shake_enabled = bool(cfg.get_value("fx", "shake_enabled", true))
+	FxSettings.shake_scale = clampf(float(cfg.get_value("fx", "shake_scale", 1.0)), 0.0, 1.5)
 	FxSettings.skip_long_fx = bool(cfg.get_value("fx", "skip_long_fx", false))
 	FxSettings.vfx_quality = int(cfg.get_value("fx", "vfx_quality", 2))
 
 
 static func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for bus: String in ["Master", "BGM"]:
+	for bus: String in VOLUME_BUSES:
 		cfg.set_value("audio", bus, _bus_linear(bus))
 	cfg.set_value("fx", "reduce_flashing", FxSettings.reduce_flashing)
 	cfg.set_value("fx", "shake_enabled", FxSettings.shake_enabled)
+	cfg.set_value("fx", "shake_scale", FxSettings.shake_scale)
 	cfg.set_value("fx", "skip_long_fx", FxSettings.skip_long_fx)
 	cfg.set_value("fx", "vfx_quality", FxSettings.vfx_quality)
 	cfg.save(PATH)
@@ -102,9 +105,11 @@ func _build() -> void:
 	UiKit.heading(root, "音量")
 	UiKit.slider(root, "全体", 0.0, 1.0, 0.05, _bus_linear("Master"), func(v: float) -> void: _set_bus("Master", v))
 	UiKit.slider(root, "BGM", 0.0, 1.0, 0.05, _bus_linear("BGM"), func(v: float) -> void: _set_bus("BGM", v))
+	UiKit.slider(root, "大当たり・RUSH の演出", 0.0, 1.0, 0.05, _bus_linear("Celebration"), func(v: float) -> void: _set_bus("Celebration", v))
 	UiKit.heading(root, "演出")
 	UiKit.check(root, "画面の点滅を弱める", FxSettings.reduce_flashing, func(on: bool) -> void: FxSettings.reduce_flashing = on)
 	UiKit.check(root, "画面の揺れ", FxSettings.shake_enabled, func(on: bool) -> void: FxSettings.shake_enabled = on)
+	UiKit.slider(root, "揺れの強さ", 0.0, 1.5, 0.05, FxSettings.shake_scale, func(v: float) -> void: FxSettings.shake_scale = v)
 	UiKit.check(root, "長い演出を短くする", FxSettings.skip_long_fx, func(on: bool) -> void: FxSettings.skip_long_fx = on)
 	UiKit.option(root, "VFX の品質", ["低", "中", "高"], FxSettings.vfx_quality, func(i: int) -> void: FxSettings.vfx_quality = i)
 	UiKit.heading(root, "操作")

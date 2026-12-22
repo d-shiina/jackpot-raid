@@ -92,8 +92,13 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 
 ## Audio Bus
 
-`Master`（コンプレッサー → リミッター -1dB）、`BGM`、`Ambient`、`Mechanical`、`Reel`、`Battle`、`Announcement`、`Jackpot`、`Rush`、`UI`。
-効果音のバスはすべて Master へ直接送る。`BGM` と `Ambient` には運命干渉用のローパス（ふだんは無効）。
+`Master`（コンプレッサー → リミッター -1dB）の下を、用途で分けている（`tools/audio/make_bus_layout.gd`、17 系統）。
+
+- `World`（ゲームの音全体。祝福演出のときに音量とローパスで遠ざける）: `BGM`、`Ambient`、`Mechanical`、`Reel`、`Battle`、`Announcement`、`Jackpot`、`Rush`
+- `UI`: World を通らない
+- `Celebration`（祝福演出の音量。リミッターつき）: `CelImpact`、`CelLow`、`CelHigh`、`CelTone`、`CelReverb`（`docs/CELEBRATION.md`）
+
+`BGM` と `Ambient` には運命干渉用のローパス（ふだんは無効）。
 
 - 確定音・強／プレミア先告知・RUSH 突入・SECOND WIND・上位 RUSH 突入・真覚醒・ボス撃破を鳴らすと、BGM を自動で下げ（`DUCK` 表）、
   鳴り終わると 0.7 秒で戻す。RUSH 突入は BGM を無音まで下げる（演出側が 1.5 秒で新しい BGM を流すと自動ダッキングは解除）。
@@ -121,8 +126,8 @@ $GODOT --path . res://scenes/sound_test.tscn
 | `bgm_heavens` | HEAVEN'S GATE | 140BPM、D–Bm–G–A。上に合唱と鐘 |
 | `bgm_gods` | GOD'S DOMAIN | 148BPM、D リディア。重低音・合唱・鐘・全開のリード |
 
-`AudioManager.set_bgm(id)` で場面の曲にする（同じ曲なら頭から鳴らし直さない）。戦闘開始・やり直しで `bgm_battle`、RUSH 突入の 1.5 秒で
-段階に合った曲、RUSH 終了で `bgm_battle` に戻る。勝敗が付くと止まる。
+`AudioManager.set_bgm(id)` で場面の曲にする（同じ曲なら頭から鳴らし直さない）。戦闘開始・やり直しで `bgm_battle`、RUSH 突入・昇格の祝福演出の余韻で
+段階に合った曲（拍に乗って入る）、RUSH 終了で `bgm_battle` に戻る。勝敗が付くと止まる。
 
 ## ゲームへの組み込み（2026-12-22）
 
@@ -136,8 +141,9 @@ $GODOT --path . res://scenes/sound_test.tscn
 | 運命干渉 | `fate_enter`、`set_slow_motion`、鼓動と時計のループ、`fate_metal_far` → 成功で `aim_release` | `fate_fx.gd` |
 | 神域干渉 | `announce_premium`＋`fate_metal_far` | `fate_fx.gd` |
 | 目押し評価 | PERFECT `aim_perfect`、GREAT／GOOD `aim_good`、MISS はリーチ中だけ `aim_miss` | `win_fx.gd` |
-| リーチ・役成立・確定 | `reach`、`win_normal`／`win_rare`、`jackpot_confirm` | `win_fx.gd`（表示側が組み込み） |
-| RUSH・ストック・SECOND WIND | `rush_enter`／`heavens_gate`／`gods_domain`、`play_rush_continue`、`stock_*`、`rush_end`、`second_wind_*` | `rush_fx.gd`・`rush_world_fx.gd`（表示側が組み込み） |
+| リーチ・大きな当たり | `reach`、`win_rare` | `win_fx.gd` |
+| 通常当たり・大当たり・RUSH 突入・昇格 | 祝福演出の専用素材（`assets/audio/celebration/`、`docs/CELEBRATION.md`）。`jackpot_confirm`・`rush_enter`・`heavens_gate`・`gods_domain` は本編では使わず、サウンドテストにだけ残る | `src/fx/celebration/` |
+| RUSH・ストック・SECOND WIND | `play_rush_continue`、`stock_*`、`rush_end`、`second_wind_*` | `rush_fx.gd`・`rush_world_fx.gd`（表示側が組み込み） |
 | ボス撃破 | `boss_defeat` | `main_3d.gd` |
 | フリーズ・逆回転・衝撃・打撃・火花・光・うなり・鐘・カウント | 同名の合成音（仮音源を置き換え） | 各所 |
 

@@ -1,0 +1,394 @@
+{
+ "lock": 0.04,
+ "fest_at": 0.4,
+ "layers": {
+  "sub": {
+   "bus": "CelLow",
+   "label": "サブベース（低音の振動・心音・重低音の衝撃）"
+  },
+  "impact": {
+   "bus": "CelImpact",
+   "label": "衝撃（ズドォン。打撃の胴と文字の着地）"
+  },
+  "metal": {
+   "bus": "CelImpact",
+   "label": "金属（小さな金属音・歯車・カチッ・破裂・鐘）"
+  },
+  "beam": {
+   "bus": "CelHigh",
+   "label": "突き抜ける電子音（キュイイイ → キュキュキュイーン）"
+  },
+  "rise": {
+   "bus": "CelHigh",
+   "label": "急上昇する祝福音（チャージ音・駆け上がり）"
+  },
+  "crystal": {
+   "bus": "CelHigh",
+   "label": "クリスタルの共鳴（シャララララ）"
+  },
+  "synth": {
+   "bus": "CelTone",
+   "label": "複数オクターブのシンセ・アルペジオ"
+  },
+  "choir": {
+   "bus": "CelTone",
+   "label": "ブラスと合唱"
+  },
+  "reverb": {
+   "bus": "CelReverb",
+   "label": "残響（ほかの層から作った響きだけ）"
+  }
+ },
+ "tiers": {
+  "normal": {
+   "label": "通常当たり",
+   "bpm": 140,
+   "phases": [
+    0,
+    0,
+    0,
+    0.15,
+    0.25,
+    0.35
+   ],
+   "hits": [],
+   "bgm_at": -1.0,
+   "files": {
+    "burst": {
+     "impact": "normal_burst_impact",
+     "metal": "normal_burst_metal",
+     "crystal": "normal_burst_crystal",
+     "reverb": "normal_burst_reverb"
+    }
+   }
+  },
+  "bar": {
+   "label": "BAR",
+   "bpm": 126,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4762,
+    1.1905,
+    1.9048
+   ],
+   "bgm_at": -1.0,
+   "files": {
+    "build": {
+     "sub": "bar_build_sub",
+     "metal": "bar_build_metal",
+     "beam": "bar_build_beam",
+     "rise": "bar_build_rise",
+     "crystal": "bar_build_crystal",
+     "synth": "bar_build_synth",
+     "reverb": "bar_build_reverb"
+    },
+    "lock": {
+     "metal": "bar_lock_metal"
+    },
+    "burst": {
+     "sub": "bar_burst_sub",
+     "impact": "bar_burst_impact",
+     "metal": "bar_burst_metal",
+     "rise": "bar_burst_rise",
+     "synth": "bar_burst_synth",
+     "choir": "bar_burst_choir",
+     "reverb": "bar_burst_reverb"
+    },
+    "fest": {
+     "sub": "bar_fest_sub",
+     "impact": "bar_fest_impact",
+     "metal": "bar_fest_metal",
+     "crystal": "bar_fest_crystal",
+     "synth": "bar_fest_synth",
+     "choir": "bar_fest_choir",
+     "reverb": "bar_fest_reverb"
+    }
+   }
+  },
+  "seven": {
+   "label": "赤7",
+   "bpm": 140,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4286,
+    1.2857,
+    2.1429
+   ],
+   "bgm_at": -1.0,
+   "files": {
+    "build": {
+     "sub": "seven_build_sub",
+     "metal": "seven_build_metal",
+     "beam": "seven_build_beam",
+     "rise": "seven_build_rise",
+     "crystal": "seven_build_crystal",
+     "synth": "seven_build_synth",
+     "reverb": "seven_build_reverb"
+    },
+    "lock": {
+     "metal": "seven_lock_metal"
+    },
+    "burst": {
+     "sub": "seven_burst_sub",
+     "impact": "seven_burst_impact",
+     "metal": "seven_burst_metal",
+     "beam": "seven_burst_beam",
+     "rise": "seven_burst_rise",
+     "crystal": "seven_burst_crystal",
+     "synth": "seven_burst_synth",
+     "reverb": "seven_burst_reverb"
+    },
+    "fest": {
+     "sub": "seven_fest_sub",
+     "impact": "seven_fest_impact",
+     "metal": "seven_fest_metal",
+     "beam": "seven_fest_beam",
+     "rise": "seven_fest_rise",
+     "crystal": "seven_fest_crystal",
+     "synth": "seven_fest_synth",
+     "choir": "seven_fest_choir",
+     "reverb": "seven_fest_reverb"
+    }
+   }
+  },
+  "rainbow": {
+   "label": "虹7",
+   "bpm": 140,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4286,
+    0.8571,
+    1.2857,
+    1.7143,
+    2.1429
+   ],
+   "bgm_at": -1.0,
+   "files": {
+    "build": {
+     "sub": "rainbow_build_sub",
+     "metal": "rainbow_build_metal",
+     "beam": "rainbow_build_beam",
+     "rise": "rainbow_build_rise",
+     "crystal": "rainbow_build_crystal",
+     "synth": "rainbow_build_synth",
+     "choir": "rainbow_build_choir",
+     "reverb": "rainbow_build_reverb"
+    },
+    "lock": {
+     "metal": "rainbow_lock_metal"
+    },
+    "burst": {
+     "sub": "rainbow_burst_sub",
+     "impact": "rainbow_burst_impact",
+     "metal": "rainbow_burst_metal",
+     "beam": "rainbow_burst_beam",
+     "rise": "rainbow_burst_rise",
+     "crystal": "rainbow_burst_crystal",
+     "synth": "rainbow_burst_synth",
+     "choir": "rainbow_burst_choir",
+     "reverb": "rainbow_burst_reverb"
+    },
+    "fest": {
+     "sub": "rainbow_fest_sub",
+     "impact": "rainbow_fest_impact",
+     "metal": "rainbow_fest_metal",
+     "beam": "rainbow_fest_beam",
+     "rise": "rainbow_fest_rise",
+     "crystal": "rainbow_fest_crystal",
+     "synth": "rainbow_fest_synth",
+     "choir": "rainbow_fest_choir",
+     "reverb": "rainbow_fest_reverb"
+    }
+   }
+  },
+  "rush": {
+   "label": "RUSH 突入",
+   "bpm": 140,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4286,
+    0.8571,
+    1.7143,
+    2.1429
+   ],
+   "bgm_at": 3.0,
+   "files": {
+    "build": {
+     "sub": "rush_build_sub",
+     "impact": "rush_build_impact",
+     "metal": "rush_build_metal",
+     "beam": "rush_build_beam",
+     "rise": "rush_build_rise",
+     "crystal": "rush_build_crystal",
+     "synth": "rush_build_synth",
+     "reverb": "rush_build_reverb"
+    },
+    "lock": {
+     "metal": "rush_lock_metal"
+    },
+    "burst": {
+     "sub": "rush_burst_sub",
+     "impact": "rush_burst_impact",
+     "metal": "rush_burst_metal",
+     "beam": "rush_burst_beam",
+     "rise": "rush_burst_rise",
+     "crystal": "rush_burst_crystal",
+     "synth": "rush_burst_synth",
+     "choir": "rush_burst_choir",
+     "reverb": "rush_burst_reverb"
+    },
+    "fest": {
+     "sub": "rush_fest_sub",
+     "impact": "rush_fest_impact",
+     "metal": "rush_fest_metal",
+     "beam": "rush_fest_beam",
+     "rise": "rush_fest_rise",
+     "crystal": "rush_fest_crystal",
+     "synth": "rush_fest_synth",
+     "choir": "rush_fest_choir",
+     "reverb": "rush_fest_reverb"
+    }
+   }
+  },
+  "upper": {
+   "label": "上位 RUSH",
+   "bpm": 140,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4286,
+    1.2857,
+    2.1429
+   ],
+   "bgm_at": 3.0,
+   "files": {
+    "build": {
+     "sub": "upper_build_sub",
+     "metal": "upper_build_metal",
+     "beam": "upper_build_beam",
+     "rise": "upper_build_rise",
+     "crystal": "upper_build_crystal",
+     "synth": "upper_build_synth",
+     "reverb": "upper_build_reverb"
+    },
+    "lock": {
+     "metal": "upper_lock_metal"
+    },
+    "burst": {
+     "sub": "upper_burst_sub",
+     "impact": "upper_burst_impact",
+     "metal": "upper_burst_metal",
+     "beam": "upper_burst_beam",
+     "rise": "upper_burst_rise",
+     "crystal": "upper_burst_crystal",
+     "synth": "upper_burst_synth",
+     "choir": "upper_burst_choir",
+     "reverb": "upper_burst_reverb"
+    },
+    "fest": {
+     "sub": "upper_fest_sub",
+     "impact": "upper_fest_impact",
+     "metal": "upper_fest_metal",
+     "beam": "upper_fest_beam",
+     "rise": "upper_fest_rise",
+     "crystal": "upper_fest_crystal",
+     "synth": "upper_fest_synth",
+     "choir": "upper_fest_choir",
+     "reverb": "upper_fest_reverb"
+    }
+   }
+  },
+  "top": {
+   "label": "最上位 RUSH",
+   "bpm": 148,
+   "phases": [
+    0.8,
+    1.0,
+    0.2,
+    0.4,
+    2.1,
+    1.5
+   ],
+   "hits": [
+    0.4054,
+    1.2162,
+    1.6216,
+    2.027,
+    2.4324
+   ],
+   "bgm_at": 3.2432,
+   "files": {
+    "build": {
+     "sub": "top_build_sub",
+     "impact": "top_build_impact",
+     "metal": "top_build_metal",
+     "beam": "top_build_beam",
+     "rise": "top_build_rise",
+     "crystal": "top_build_crystal",
+     "synth": "top_build_synth",
+     "choir": "top_build_choir",
+     "reverb": "top_build_reverb"
+    },
+    "lock": {
+     "metal": "top_lock_metal"
+    },
+    "burst": {
+     "sub": "top_burst_sub",
+     "impact": "top_burst_impact",
+     "metal": "top_burst_metal",
+     "beam": "top_burst_beam",
+     "rise": "top_burst_rise",
+     "crystal": "top_burst_crystal",
+     "synth": "top_burst_synth",
+     "choir": "top_burst_choir",
+     "reverb": "top_burst_reverb"
+    },
+    "fest": {
+     "sub": "top_fest_sub",
+     "impact": "top_fest_impact",
+     "metal": "top_fest_metal",
+     "beam": "top_fest_beam",
+     "rise": "top_fest_rise",
+     "crystal": "top_fest_crystal",
+     "synth": "top_fest_synth",
+     "choir": "top_fest_choir",
+     "reverb": "top_fest_reverb"
+    }
+   }
+  }
+ }
+}

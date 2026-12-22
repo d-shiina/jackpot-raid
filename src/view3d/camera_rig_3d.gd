@@ -23,6 +23,7 @@ var _time := 0.0
 var _noise := FastNoiseLite.new()
 var _tween: Tween
 var _dof_tween: Tween
+var _driven := false
 var _time_tween: Tween
 
 
@@ -96,6 +97,26 @@ func move_to(p_position: Vector3, p_target: Vector3, duration: float = 0.8) -> v
 func dolly_in(amount: float = 0.35, duration: float = 1.2, p_target: Vector3 = Vector3.INF) -> void:
 	var tgt := home_target if p_target == Vector3.INF else p_target
 	move_to(home_position.lerp(tgt, clampf(amount, 0.0, 0.9)), tgt, duration)
+
+
+## 演出の時刻から直接動かす（祝福演出が毎フレーム呼ぶ）。approach は定位置から注視点へ寄る割合（負で引く）、zoom は画角の差（度）。
+func drive(approach: float, zoom: float) -> void:
+	if _tween:
+		_tween.kill()
+		_tween = null
+	_driven = true
+	position = home_position + (home_target - home_position) * approach
+	_target = home_target
+	fov = clampf(home_fov + zoom, 10.0, 90.0)
+
+
+## drive() をやめて定位置へ戻す。動かしていなければ何もしない。
+func release_drive() -> void:
+	if _driven:
+		_driven = false
+		position = home_position
+		_target = home_target
+		fov = home_fov
 
 
 ## 定位置へ戻す。

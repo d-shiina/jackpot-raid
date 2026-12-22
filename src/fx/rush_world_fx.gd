@@ -2,7 +2,7 @@ class_name RushWorldFx
 extends Node3D
 ## RUSH 中の世界の変化（見た目だけ。結果には一切関与しない）。
 ## 筐体の覚醒（亀裂の光・黄金の水晶・蝶の羽）、黄金の夕焼け、浮遊する石片と粒、敵を縛る魔法陣、
-## 突入・継続・SECOND WIND の演出をまとめて持つ。RushFx が状態（段階）と出来事を渡す。
+## 継続・SECOND WIND の演出をまとめて持つ。RushFx が状態（段階）と出来事を渡す。突入と昇格の演出は CelebrationDirector。
 ## すべて 3D 空間の物として置く（画面に色の板を重ねる方法は使わない）。リールの絵柄の前には何も出さない。
 
 const AWAKEN := preload("res://shaders/rush_awaken.gdshader")
@@ -23,7 +23,6 @@ const STAGE_NAMES: PackedStringArray = ["通常", "STAGE 1 黄金の覚醒", "ST
 @export var stage_chains: PackedInt32Array = PackedInt32Array([0, 4, 7, 10, 20])
 ## 蝶の紋章の位置（ワールド）。羽の付け根と、亀裂の光が広がる中心。
 @export var emblem_position: Vector3 = Vector3(0.0, 2.22, 1.02)
-@export var entry_time: float = 1.6
 @export var wing_span: float = 3.2
 
 var stage: SlotStage3D
@@ -32,6 +31,10 @@ var time_director: TimeDirector
 
 ## いまの段階（0 は RUSH でない）。
 var current_stage: int = 0
+## 上位 RUSH の専用の空（0 なし / 1 天の門 / 2 神域）。描くのは CelebrationFx。RUSH が終わって魔力が消えたら 0 に戻る。
+var domain: int = 0
+## RUSH のランクごとの、段階の下限（上位 RUSH は入った時点で世界が大きく変わる）。
+@export var rank_stage_floor: PackedInt32Array = PackedInt32Array([1, 3, 4])
 
 # 各要素の出具合（0〜1）。段階に合わせて動かし、_process でまとめて反映する。
 var _gold := 0.0       # 亀裂の光・水晶・粒・夕焼け・拘束リング
@@ -44,12 +47,17 @@ var _wing_dissolve := 0.0
 var _emblem := 0.0     # 紋章の光（脈動の強さ）
 var _ember := 0.0      # SECOND WIND 中、1 つだけ残る水晶
 var _flap := 0.0       # 一時的な強い羽ばたき
-var _env := 1.0        # 空と光の変化の出具合（突入では「解決」の拍まで 0 に保つ）
 var _dim := 0.0        # 溜めの間の周囲の暗さ（負の値は一瞬の明るさ）
 var _punch := 0.0      # 解放の瞬間の彩度の押し上げ
 var _dim_used := false
 var _time := 0.0
 var _world_scale := 1.0
+
+# 祝福演出が筐体の回路を光らせる量・光の届く距離・色（RUSH の覚醒と重なるときは強いほう）
+var _circuit := 0.0
+var _circuit_spread := 9.0
+var _circuit_color := GOLD
+var _circuit_used := false
 
 var _awaken_mat: ShaderMaterial
 var _gem_mats: Array[ShaderMaterial] = []
@@ -74,7 +82,6 @@ var _shard_seed: PackedFloat32Array = PackedFloat32Array()
 var _motes: GPUParticles3D
 var _wing_dust: GPUParticles3D
 var _lever_mist: GPUParticles3D
-var _gather: GPUParticles3D
 var _burst: GPUParticles3D
 var _gold_light: OmniLight3D
 var _title: Node3D
@@ -132,6 +139,26 @@ func stage_for_chain(chain: int) -> int:
 	return s
 
 
+## 連チャン数と RUSH のランクから、見せる段階を決める。
+func stage_for(chain: int, rank: int) -> int:
+	return maxi(stage_for_chain(chain), rank_stage_floor[clampi(rank, 0, rank_stage_floor.size() - 1)])
+
+
+## 専用の空の出具合（黄金の魔力と一緒に満ち引きする。SECOND WIND では消える）。
+func domain_level() -> float:
+	return clampf(_gold, 0.0, 1.0) if domain > 0 else 0.0
+
+
+## 祝福演出から、筐体の回路（亀裂の光）を光らせる。amount 0 で手を離す。
+func set_circuit(amount: float, spread: float) -> void:
+	_circuit = amount
+	_circuit_spread = spread
+
+
+func set_circuit_color(color: Color) -> void:
+	_circuit_color = color
+
+
 func stage_name() -> String:
 	return STAGE_NAMES[clampi(current_stage, 0, STAGE_NAMES.size() - 1)]
 
@@ -151,7 +178,6 @@ func set_stage(p_stage: int, time: float = 0.8) -> void:
 		_wing_dissolve = 0.0
 		_ember = 0.0
 		_spread = 9.0
-		_env = 1.0
 		_dim = 0.0
 		_apply()
 		return
@@ -165,90 +191,7 @@ func set_stage(p_stage: int, time: float = 0.8) -> void:
 	_mix.tween_property(self, "_wing_dissolve", 0.0, time)
 	_mix.tween_property(self, "_ember", 0.0, time)
 	_mix.tween_property(self, "_spread", 9.0, time)
-	_mix.tween_property(self, "_env", 1.0, time)
 	_mix.tween_property(self, "_dim", 0.0, time)
-
-
-## 突入演出（約 1.6 秒）。第三停止の直後に呼ぶ。終わると p_stage の状態になっている。かかる秒数を返す。
-## 「溜め → 無音 → 予想外の衝撃 → 解決」の 4 拍で、突入音（rush_enter）の合図（0.15 / 0.40 / 0.75 / 1.00 / 1.18 / 1.50 秒）に合わせる。
-## 溜めの間は周囲を暗くして光を紋章へ集め、空の色は変えない。解決の拍で初めて世界が黄金に変わる（期待を引っぱってから報いる）。
-func play_entry(p_stage: int = 1, title: String = "JACKPOT RUSH", sound: StringName = &"rush_enter") -> float:
-	_kill(_seq)
-	_kill(_mix)
-	current_stage = p_stage
-	_gold = 0.0
-	_armor = 0.0
-	_wing = 0.0
-	_god = 0.0
-	_beyond = 0.0
-	_emblem = 0.0
-	_spread = 0.0
-	_ember = 0.0
-	_wing_dissolve = 0.0
-	_env = 0.0
-	_dim = 0.0
-	_punch = 0.0
-	var quick := 0.5 if FxSettings.skip_long_fx else 1.0
-	_seq = create_tween().set_ignore_time_scale(true)
-	# 0.00 溜めの始まり: 突入音（BGM は自動で下がる）。周囲の時間が止まり、暗くなり、光の粒が紋章へ吸い込まれる
-	_seq.tween_callback(func() -> void:
-		AudioManager.play(sound)
-		time_director.set_scale(TimeDirector.WORLD, 0.0, 0.05)
-		_tw("_dim", 1.0, 0.7 * quick)
-		_gather.restart()
-		_gather.emitting = true)
-	_seq.tween_interval(0.15 * quick)
-	# 0.15 蝶の紋章が光り、低い振動。リールの内側に光が集まる
-	_seq.tween_callback(func() -> void:
-		stage.camera.shake(0.18, 0.5)
-		_tw("_emblem", 1.6, 0.25)
-		var inner := create_tween().set_ignore_time_scale(true)
-		inner.tween_property(stage.cabinet.interior_light, "light_energy", stage.cabinet.interior_light.light_energy + 1.2, 0.25)
-		inner.tween_property(stage.cabinet.interior_light, "light_energy", stage.cabinet.interior_light.light_energy, 0.6))
-	_seq.tween_interval(0.25 * quick)
-	# 0.40 亀裂から光が漏れ、紋章から左右へ伝わる。ボタンとレバーが黄金に（空はまだ変えない）
-	_seq.tween_callback(func() -> void:
-		_tw("_gold", 1.0, 0.35)
-		_tw("_spread", 5.0, 0.45))
-	_seq.tween_interval(0.40 * quick)
-	# 0.80 無音: 粒が止まり、紋章の光だけが強く絞られる。何も動かさない 0.2 秒
-	_seq.tween_callback(func() -> void:
-		_gather.emitting = false
-		_tw("_emblem", 2.6, 0.12))
-	_seq.tween_interval(0.20 * quick)
-	# 1.00 予想外の衝撃: 黄金ではなく青白い衝撃波。暗さが一気に明るさへ反転し、題字が起き上がる
-	_seq.tween_callback(func() -> void:
-		stage.camera.shake(0.45, 0.3)
-		_shockwave(0.9, Color(0.70, 1.0, 0.95))
-		_dim = -FxSettings.flash_amount(0.7)
-		_show_title(title, 1.3))
-	_seq.tween_interval(0.18 * quick)
-	# 1.18 解決: 黄金の大きな衝撃波とともに空が夕焼けへ変わり、粒が外へ弾ける。彩度を一瞬押し上げる
-	_seq.tween_callback(func() -> void:
-		stage.camera.shake(0.3, 0.4)
-		_shockwave(1.25)
-		_burst.restart()
-		_burst.emitting = true
-		_tw("_env", 1.0, 0.25)
-		_tw("_dim", 0.0, 0.35)
-		_punch = FxSettings.flash_amount(1.0)
-		_tw("_punch", 0.0, 0.9)
-		_tw("_spread", 9.0, 0.3)
-		_tw("_emblem", 1.0, 0.5)
-		if p_stage >= 2:
-			_tw("_armor", 1.0, 0.5)
-		if p_stage >= 3:
-			_tw("_wing", 1.0, 0.8)
-		if p_stage >= 4:
-			_tw("_god", 1.0, 1.0)
-		if p_stage >= 5:
-			_tw("_beyond", 1.0, 1.0))
-	_seq.tween_interval(0.32 * quick)
-	# 1.50 BGM が戻り、時間が動き出す。操作できる
-	_seq.tween_callback(func() -> void:
-		AudioManager.set_bgm({&"heavens_gate": &"bgm_heavens", &"gods_domain": &"bgm_gods"}.get(sound, &"bgm_rush"), 0.3)
-		time_director.set_scale(TimeDirector.WORLD, 1.0, 0.2))
-	return 1.5 * quick + 0.1
 
 
 ## 継続の演出（0.3〜0.6 秒）。毎回違う型を選ぶ。節目（段階が上がった・5 連ごと）は豪華にする。かかる秒数を返す。
@@ -367,6 +310,7 @@ func reset() -> void:
 	AudioManager.stop_loop(&"heartbeat", 0.05)
 	_title.visible = false
 	_punch = 0.0
+	domain = 0
 	set_stage(0, 0.0)
 
 
@@ -377,7 +321,10 @@ func on_lever() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _gold <= 0.001 and _ember <= 0.001 and _emblem <= 0.001 and _beyond <= 0.001 and not _sky_quad.visible and not _dim_used:
+	if _gold <= 0.001 and _ember <= 0.001 and _emblem <= 0.001 and _beyond <= 0.001 and not _sky_quad.visible and not _dim_used \
+			and _circuit <= 0.001 and not _circuit_used:
+		if current_stage == 0:
+			domain = 0
 		return
 	_apply()
 	var t := _time
@@ -417,10 +364,12 @@ func _apply() -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 3.2)
 	# 筐体の亀裂の光（白飛びしない強さに抑え、段階で少しずつ強める）
 	var power := 0.62 + 0.14 * _armor + 0.10 * _wing + 0.14 * _beyond
-	_awaken_mat.set_shader_parameter("amount", g * power)
-	_awaken_mat.set_shader_parameter("spread", _spread)
+	var lit := _circuit > g * power
+	_circuit_used = _circuit > 0.001
+	_awaken_mat.set_shader_parameter("amount", maxf(g * power, _circuit))
+	_awaken_mat.set_shader_parameter("spread", _circuit_spread if lit else _spread)
 	_awaken_mat.set_shader_parameter("flow", 0.6 + 0.5 * _armor)
-	var c := GOLD.lerp(Color(1.0, 0.93, 0.78), 0.55 * _god)
+	var c := _circuit_color if lit else GOLD.lerp(Color(1.0, 0.93, 0.78), 0.55 * _god)
 	_awaken_mat.set_shader_parameter("color", Vector3(c.r, c.g, c.b))
 	# 水晶（ボタンとレバー）
 	for i in _gem_mats.size():
@@ -440,21 +389,20 @@ func _apply() -> void:
 		_wing_pivots[i].visible = _wing > 0.01 and _wing_dissolve < 0.99
 	_wing_dust.emitting = _wing > 0.6 and _wing_dissolve < 0.3
 	# 空・光・環境
-	var ge := g * _env
-	_sky_quad.visible = ge > 0.005
-	_sky_mat.set_shader_parameter("amount", ge)
+	_sky_quad.visible = g > 0.005
+	_sky_mat.set_shader_parameter("amount", g)
 	_sky_mat.set_shader_parameter("celestial", _god)
 	_sky_mat.set_shader_parameter("platinum", _god)
 	_sky_mat.set_shader_parameter("time_scale", _world_scale)
 	var env := stage.environment
-	env.ambient_light_color = (_base.ambient as Color).lerp(Color(0.86, 0.66, 0.72), ge)
-	env.ambient_light_energy = lerpf(_base.ambient_energy, 0.52, ge)
-	env.background_color = (_base.bg as Color).lerp(Color(0.42, 0.24, 0.50), ge)
-	stage.key_light.light_color = (_base.key as Color).lerp(Color(1.0, 0.72, 0.42), ge)
-	stage.key_light.rotation_degrees = (_base.key_rot as Vector3).lerp(Vector3(-22.0, 18.0, 0.0), ge)
-	stage.sky_fill.light_color = (_base.fill as Color).lerp(Color(0.78, 0.52, 0.92), ge)
-	stage.sky_fill.light_energy = lerpf(_base.fill_energy, 0.42, ge)
-	stage.backdrop.tint = Color.WHITE.lerp(Color(0.92, 0.66, 0.58), ge)
+	env.ambient_light_color = (_base.ambient as Color).lerp(Color(0.86, 0.66, 0.72), g)
+	env.ambient_light_energy = lerpf(_base.ambient_energy, 0.52, g)
+	env.background_color = (_base.bg as Color).lerp(Color(0.42, 0.24, 0.50), g)
+	stage.key_light.light_color = (_base.key as Color).lerp(Color(1.0, 0.72, 0.42), g)
+	stage.key_light.rotation_degrees = (_base.key_rot as Vector3).lerp(Vector3(-22.0, 18.0, 0.0), g)
+	stage.sky_fill.light_color = (_base.fill as Color).lerp(Color(0.78, 0.52, 0.92), g)
+	stage.sky_fill.light_energy = lerpf(_base.fill_energy, 0.42, g)
+	stage.backdrop.tint = Color.WHITE.lerp(Color(0.92, 0.66, 0.58), g)
 	_gold_light.light_energy = g * (0.9 + 0.25 * pulse) + _ember * 0.25
 	# 彩度の低下（STAGE 5）。黄金の光は加算なので相対的に強く残る
 	# 溜めの間は周囲を暗く・色を薄くし、解放の瞬間に明るさと彩度を押し上げる（溜めと解放の落差を作る）
@@ -613,6 +561,7 @@ func _build_sky() -> void:
 		_sky_mat.set_shader_parameter("grade", 0.0)
 	elif ResourceLoader.exists(FAR_TEX):
 		_sky_mat.set_shader_parameter("tex", load(FAR_TEX))
+	_sky_mat.render_priority = -11                  # 上位 RUSH の空（CelebrationFx、-10）より先に描く
 	_sky_quad.material_override = _sky_mat
 	_sky_quad.visible = false
 	add_child(_sky_quad)
@@ -819,21 +768,6 @@ func _build_particles() -> void:
 
 ## 溜めの粒（紋章へ吸い込まれる）と、解放の粒（紋章から外へ弾ける）。
 func _build_charge_particles() -> void:
-	_gather = _particles(90, 0.75, 0.07, Color(1.0, 0.90, 0.60))
-	_gather.position = emblem_position + Vector3(0.0, 0.0, 0.2)
-	var gm := ParticleProcessMaterial.new()
-	gm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
-	gm.emission_sphere_radius = 3.6
-	gm.gravity = Vector3.ZERO
-	gm.initial_velocity_min = 0.0
-	gm.initial_velocity_max = 0.0
-	gm.radial_accel_min = -13.0
-	gm.radial_accel_max = -11.0
-	gm.scale_min = 0.6
-	gm.scale_max = 1.3
-	gm.scale_curve = _fade_curve()
-	_gather.process_material = gm
-	_gather.visibility_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
 	_burst = _particles(130, 1.1, 0.08, Color(1.0, 0.86, 0.45))
 	_burst.position = emblem_position + Vector3(0.0, 0.0, 0.3)
 	_burst.one_shot = true

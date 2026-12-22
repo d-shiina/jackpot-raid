@@ -1,5 +1,5 @@
 extends Node
-## 当たりの演出（WinFx）の見た目の確認。作りものの結果を渡して、段階ごとに画面を撮る。結果のロジックは通らない。
+## 当たりの数字と文字（WinFx）の見た目の確認。大当たりの全画面演出は tests/celebration_look.tscn。作りものの結果を渡して、段階ごとに画面を撮る。結果のロジックは通らない。
 ## 使い方: godot --path . --resolution 1920x1080 res://tests/juice_check.tscn -- <スクリーンショットの出力先>
 
 var _out := "/tmp/juice"
@@ -34,7 +34,7 @@ func _result(symbol: StringName, lines: Array, dealt: int, grade: String, jackpo
 	for l: int in lines:
 		wins.append({"symbol": symbol, "line": l})
 		events.append({"type": &"damage_enemy", "amount": dealt / lines.size(), "blocked": 0, "symbol": symbol, "line": l})
-	return {"wins": wins, "grade_percent": 100, "grade_name": grade, "line_bonus": 1, "jackpot": jackpot,
+	return {"wins": wins, "grade_percent": 100, "grade_name": grade, "line_bonus": 1, "jackpot": jackpot, "bonus": symbol if jackpot else &"",
 			"player_events": events, "enemy_events": [] as Array[Dictionary]}
 
 
@@ -59,7 +59,7 @@ func _run(main: Node) -> void:
 	await _wait(2.0)
 	fx.on_result(_result(&"seven", [0], 80, "PERFECT", true))
 	await _wait(0.5)
-	await _shot("04_jackpot_a")
+	await _shot("04_jackpot_count")
 	await _wait(1.0)
 	await _shot("05_jackpot_b")
 	await _wait(3.5)

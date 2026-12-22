@@ -38,7 +38,7 @@ var _snap: Dictionary = {}
 var _active := false
 var _shown_total := 0.0
 var _shown_chain := -1
-var _has_entry := false
+var _held := false
 ## 文字を保つ時間の倍率（確認用の撮影で長く出しておくためのもの）。
 var hold_scale := 1.0
 
@@ -56,7 +56,7 @@ func setup(p_stage: SlotStage3D, p_world: RushWorldFx) -> void:
 	_sub = _make_label(40)
 	_sub.visible = false
 	_layer.add_child(_sub)
-	for id: StringName in [&"rush_enter", &"rush_end", &"stock_gain", &"stock_use", &"second_wind_fall", &"second_wind_return"]:
+	for id: StringName in [&"rush_end", &"stock_gain", &"stock_use", &"second_wind_fall", &"second_wind_return"]:
 		AudioManager.get_stream(id)
 
 
@@ -72,30 +72,64 @@ func on_changed(snap: Dictionary) -> void:
 		if was_active:
 			world.end()
 		return
-	_refresh_panel()
+	# 上位 RUSH の専用の空（祝福演出の間は、演出が解放の瞬間まで出さない）
+	world.domain = int(snap.get("rank", 0))
+	_refresh_later.call_deferred()
+
+
+## HUD の更新は 1 拍遅らせる（同じ回転で祝福演出が始まるなら、解放の瞬間まで出さないため）。
+func _refresh_later() -> void:
+	if _active and not _held:
+		_refresh_panel()
 
 
 ## RUSH の出来事（SlotGame.rush_event）。ためておき、flush() でまとめて順に見せる。
 func on_event(event: Dictionary) -> void:
 	_queue.append(event)
-	if event.type == &"rush_enter":
-		_has_entry = true
 	_flush_later.call_deferred()
 
 
-## 突入の出来事がたまっているか（当たりの文字と重ねないために、呼び出し側が見る）。
-func has_entry() -> bool:
-	return _has_entry
+## ためた出来事から突入と昇格を抜き出し、いちばん上のランクを返す（なければ -1）。見せるのは祝福演出。
+func take_entry() -> int:
+	var rank := -1
+	var rest: Array[Dictionary] = []
+	for e in _queue:
+		if e.type == &"rush_enter":
+			rank = maxi(rank, int(e.rank))
+		elif e.type == &"rank_up":
+			rank = maxi(rank, int(e.to))
+		else:
+			rest.append(e)
+	_queue = rest
+	return rank
+
+
+## 祝福演出の間は、HUD の更新とほかの出来事を止めておく（解放の前に結果を見せないため）。
+func hold(on: bool) -> void:
+	_held = on
+	if not on and _active:
+		_refresh_panel()
+
+
+## 祝福演出の解放の瞬間: 世界と HUD を、いまの RUSH の姿へ切り替える。
+func enter_world() -> void:
+	if _active and not _in_second_wind():
+		_refresh_panel()
+		world.domain = int(_snap.get("rank", 0))
+		world.set_stage(_want_stage(), 0.15)
+
+
+func _want_stage() -> int:
+	return world.stage_for(int(_snap.get("chain", 0)), int(_snap.get("rank", 0)))
 
 
 func _flush_later() -> void:
-	if not _queue.is_empty():
+	if not _queue.is_empty() and not _held:
 		flush()
 
 
 ## ためた出来事を順に見せ、かかる秒数を返す（呼び出し側が次のレバーまでの待ちに使う）。
-func flush(delay: float = 0.0) -> float:
-	_has_entry = false
+func flush() -> float:
 	if _queue.is_empty():
 		return 0.0
 	var events := _queue.duplicate()
@@ -103,13 +137,9 @@ func flush(delay: float = 0.0) -> float:
 	_kill_seq()
 	_seq = create_tween().set_ignore_time_scale(true)
 	var total := 0.0
-	if delay > 0.0:
-		# 先に見せるもの（大当たりの確定の拍）が終わるまで待つ
-		_seq.tween_interval(delay)
-		total = delay
 	for e: Dictionary in events:
 		total += _add_event(e)
-	if total <= delay:
+	if total <= 0.0:
 		_seq.kill()
 		_seq = null
 	return total
@@ -118,21 +148,20 @@ func flush(delay: float = 0.0) -> float:
 ## レバーを引いた: 文字を片付ける（HUD と世界の状態は残る）。
 func on_lever() -> void:
 	_queue.clear()
-	_has_entry = false
 	_kill_seq()
 	_banner.visible = false
 	_sub.visible = false
 	world.on_lever()
 	# 演出を打ち切ったぶん、世界の段階はいまの状態へ合わせておく
 	if _active and not _in_second_wind():
-		var want := world.stage_for_chain(int(_snap.get("chain", 0)))
+		var want := _want_stage()
 		if world.current_stage != want or world._gold < 0.99:
 			world.set_stage(want, 0.3)
 
 
 func reset() -> void:
 	_queue.clear()
-	_has_entry = false
+	_held = false
 	_kill_seq()
 	_banner.visible = false
 	_sub.visible = false
@@ -142,27 +171,22 @@ func reset() -> void:
 
 ## デバッグ表示用。
 func describe() -> String:
-	return "RUSH の見た目：%s（F9 段階、F10 突入、F11 継続、F12 SECOND WIND と復帰）　品質 %s（Q）" % [world.stage_name(), ["低", "中", "高"][FxSettings.vfx_quality]]
+	return "RUSH の見た目：%s（F9 段階、F10 昇格の祝福演出、F11 継続、F12 SECOND WIND と復帰）　品質 %s（Q）" % [world.stage_name(), ["低", "中", "高"][FxSettings.vfx_quality]]
 
 
 func _add_event(e: Dictionary) -> float:
 	var chain := int(_snap.get("chain", 0))
 	match e.type:
-		&"rush_enter":
-			var d := world.entry_time
+		&"rush_enter", &"rank_up":
+			# ふつうは祝福演出（CelebrationDirector）が受け持ち、ここへは来ない。取りこぼしたときも世界と曲は合わせる
 			_seq.tween_callback(func() -> void:
-				world.play_entry(world.stage_for_chain(0), _rank_name(int(e.rank)), [&"rush_enter", &"heavens_gate", &"gods_domain"][clampi(int(e.rank), 0, 2)]))
-			_seq.tween_interval(d)
-			return d
-		&"rank_up":
-			_seq.tween_callback(func() -> void:
-				world.play_entry(world.stage_for_chain(chain), _rank_name(int(e.to)), [&"rush_enter", &"heavens_gate", &"gods_domain"][clampi(int(e.to), 0, 2)]))
-			_seq.tween_interval(world.entry_time)
-			return world.entry_time
+				enter_world()
+				AudioManager.set_bgm(CelebrationDirector.RUSH_BGM.values()[clampi(int(_snap.get("rank", 0)), 0, 2)], 0.3))
+			return 0.01
 		&"continue_roll":
 			if not bool(e.success) or chain <= 0:
 				return 0.0
-			var want := world.stage_for_chain(chain)
+			var want := world.stage_for(chain, int(_snap.get("rank", 0)))
 			var up := want > world.current_stage
 			var milestone := up or (milestone_every > 0 and chain % milestone_every == 0)
 			var d2 := 1.0 if milestone else 0.4
@@ -192,7 +216,7 @@ func _add_event(e: Dictionary) -> float:
 			_step("残り %d 回" % int(e.left), "", SECOND_WIND_COLOR, 56, pop_hold, &"count")
 			return pop_hold
 		&"second_wind_return":
-			_seq.tween_callback(func() -> void: world.play_revive(world.stage_for_chain(chain)))
+			_seq.tween_callback(func() -> void: world.play_revive(world.stage_for(chain, int(_snap.get("rank", 0)))))
 			_seq.tween_interval(0.8)
 			return 0.8
 		&"rush_end":
