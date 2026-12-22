@@ -386,7 +386,11 @@ func _test_turns() -> void:
 	_spin(m2, g2, t2)
 	_check(g2.spins_left == 0 and acts[0] == 0, "3 回目の結果を見せ終わるまで敵は動かない")
 	g2.finish_player_presentation()
-	_check(g2.phase == SlotGame.Phase.ENEMY_PREPARING and acts[0] == 1, "3 回使い切ると敵の行動へ")
+	_check(g2.phase == SlotGame.Phase.SLOT_TO_BATTLE and acts[0] == 0 and not g2.can_play(), "3 回使い切ると戦闘画面への移行（敵はまだ動かない）")
+	g2.begin_player_battle()
+	_check(g2.phase == SlotGame.Phase.PLAYER_BATTLE and not g2.can_play(), "味方の攻撃中もレバーを引けない")
+	g2.finish_player_battle()
+	_check(g2.phase == SlotGame.Phase.ENEMY_PREPARING and acts[0] == 1, "味方の攻撃を見せ終わると敵の行動へ")
 	var refused := 0
 	for i in 20:
 		if not _spin(m2, g2, t2):
@@ -399,6 +403,7 @@ func _test_turns() -> void:
 	g2.finish_enemy_turn()
 	var turn_after := g2.battle.turn
 	g2.finish_enemy_turn()
+	g2.finish_player_battle()
 	g2.finish_player_presentation()
 	_check(g2.battle.turn == turn_after and turn_after == 2 and acts[0] == 1 and g2.spins_left == 3, "演出の完了を二重に知らせても 1 回しか進まない")
 	_check(g2.can_play(), "敵の行動が終わったらレバーを引ける")
@@ -466,6 +471,7 @@ func _test_turns() -> void:
 	for i in 2:
 		_spin(m5, g5, t5)
 		g5.finish_player_presentation()
+	g5.finish_player_battle()
 	_check(acts5[0] == 1 and g5.phase == SlotGame.Phase.ENEMY_PREPARING, "追加スピンが終わると敵の行動へ")
 
 

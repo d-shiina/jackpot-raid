@@ -100,3 +100,12 @@ func title() -> String:
 	for r in roles():
 		names.append(NAMES.get(r, String(r)))
 	return "・".join(names)
+
+
+## 中身をそのまま文字列にする（ログと、同じ結果かどうかの比較に使う）。
+func _to_string() -> String:
+	var out := {}
+	for p in get_script().get_script_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			out[p.name] = get(p.name)
+	return JSON.stringify(out)

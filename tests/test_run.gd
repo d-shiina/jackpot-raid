@@ -176,6 +176,7 @@ func _test_guard_and_relics_in_game() -> void:
 	var hp_p := gp.battle.player_hp
 	_check(gp.phase == SlotGame.Phase.PLAYER_READY and gp.pass_turn() and gp.spins_left == 0, "回転権を残してパス")
 	_check(gp.phase != SlotGame.Phase.PLAYER_READY and not gp.pass_turn(), "敵の手番中はパスできない")
+	gp.finish_player_battle()
 	gp.finish_enemy_turn()
 	_check(gp.battle.player_hp == hp_p - 4 and gp.phase == SlotGame.Phase.PLAYER_READY and gp.spins_left == gp.rules.spins_per_turn, "パスすると敵が動き、次のターンは回転権が満タン")
 	# 戦闘レリック

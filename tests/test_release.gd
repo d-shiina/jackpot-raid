@@ -131,6 +131,8 @@ func _test_release_timing() -> void:
 	_heal(g)
 	_spin(g, t, 200)
 	g.finish_player_presentation()
+	_check(not g.release_fate(), "戦闘画面の間は発動できない")
+	g.finish_player_battle()
 	_check(g.phase == SlotGame.Phase.ENEMY_PREPARING and not g.release_fate(), "敵のターンは発動できない")
 	g.finish_enemy_turn()
 	_check(g.gauge.mana == 10, "ターンが変わっても魔力は減らない")
