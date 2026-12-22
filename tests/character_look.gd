@@ -153,3 +153,10 @@ func _game() -> void:
 	await get_tree().create_timer(1.5).timeout
 	_check(map._player.position.distance_to(from) > 1.0, "次の部屋へ着く")
 	_check(map._player._base == &"idle", "着いたら待機に戻る")
+	# 戦闘の画面の顔。キャラクターを替えると一緒に替わる
+	for n in PlayerCharacter3D.ROSTER.size():
+		var c: CharacterData = load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected])
+		var faces := main.find_children("*", "PlayerPortrait", true, false)
+		_check(not faces.is_empty() and (faces[0] as PlayerPortrait).texture == c.portrait, "%s の顔が出る" % c.id)
+		await _shot("battle_%s" % c.id)
+		PlayerCharacter3D.cycle(get_tree())

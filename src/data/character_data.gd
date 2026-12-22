@@ -6,6 +6,8 @@ extends Resource
 @export var id: StringName = &""
 @export var display_name: String = ""
 @export var model: PackedScene
+## HUD の顔（512×512、透過）。いまは 3D モデルから撮ったもの（tools/blender/render_portrait.py）。
+@export var portrait: Texture2D
 ## 全高 1.0 のモデルに掛ける大きさの補正（帽子などで背が変わるぶん）。
 @export var scale: float = 1.0
 ## 動力石の発光の強さ（ふだん / RUSH の動きのとき）。

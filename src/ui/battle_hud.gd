@@ -8,7 +8,6 @@ signal restart_requested
 ## ランの中の戦闘か。真なら、決着の表示（勝利・敗北とやり直し）は出さない（ランの画面が引き継ぐ）。
 var run_mode := false
 
-const PORTRAIT := "res://assets/art/portraits/player_01.png"
 const ICONS := "res://assets/art/symbols/%s.png"
 ## 文字の色（明るい象牙色）と、その縁取り。パネルは暗い石板に金の縁。
 const INK := Color(0.97, 0.94, 0.84)
@@ -100,13 +99,9 @@ func _ready() -> void:
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 14)
 	bottom.add_child(bh)
-	if ResourceLoader.exists(PORTRAIT):
-		var pic := TextureRect.new()
-		pic.texture = load(PORTRAIT)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(112, 112)
-		bh.add_child(pic)
+	var pic := PlayerPortrait.new()
+	pic.custom_minimum_size = Vector2(112, 112)
+	bh.add_child(pic)
 	var bv := VBoxContainer.new()
 	bv.alignment = BoxContainer.ALIGNMENT_CENTER
 	bv.add_theme_constant_override("separation", 6)

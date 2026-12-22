@@ -1,6 +1,6 @@
 """Tripo Studio の人型 GLB（A ポーズ）を、骨と動きの付いたゲーム用 GLB にする。
 
-使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage> [三角形数=40000] [テクスチャ幅=2048]
+使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage> [三角形数=80000] [テクスチャ幅=2048]
 
 - 間引き: 頂点をつないでから Decimate。元は約 100 万三角形。
 - 骨: Godot の人型プロファイルと同じ名前（Hips, Spine, Chest, Neck, Head, LeftUpperArm …）。
@@ -58,10 +58,21 @@ def load_mesh(src, tris):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=1e-5, use_sharp_edge_from_normals=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.shade_smooth()
+    # 法線は間引く前の細かい面から写す（間引いた面から作り直すと、陰の境目がギザギザになり、法線マップともずれる）
+    fine = o.copy()
+    fine.data = o.data.copy()
+    bpy.context.scene.collection.objects.link(fine)
     m = o.modifiers.new("d", "DECIMATE")
     m.ratio = min(1.0, tris / len(o.data.polygons))
     bpy.ops.object.modifier_apply(modifier="d")
-    bpy.ops.object.shade_smooth()
+    m = o.modifiers.new("n", "DATA_TRANSFER")
+    m.object = fine
+    m.use_loop_data = True
+    m.data_types_loops = {"CUSTOM_NORMAL"}
+    m.loop_mapping = "POLYINTERP_NEAREST"
+    bpy.ops.object.modifier_apply(modifier="n")
+    bpy.data.objects.remove(fine)
     o.name = "Body"
     o.data.name = "Body"
     return o
@@ -369,7 +380,7 @@ def bake(arm):
 def main():
     a = sys.argv[1:]
     src, dst, kind = a[:3]
-    tris = int(a[3]) if len(a) > 3 else 40000
+    tris = int(a[3]) if len(a) > 3 else 80000
     tex = int(a[4]) if len(a) > 4 else 2048
     c = CHARACTERS[kind]
     o = load_mesh(src, tris)
@@ -378,7 +389,7 @@ def main():
         arm = build_armature(c)
         skin(o, arm, c)
         bake(arm)
-        bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=90,
+        bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=97, export_image_quality=97,
                                   export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_yup=True,
                                   export_tangents=False, export_def_bones=False)
         if os.environ.get("SAVE_BLEND"):
