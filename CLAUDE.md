@@ -20,6 +20,8 @@
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
   敵は 14 体（`data/enemies/`、3D モデルは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
+- **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
+  マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素、協力プレイ。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
@@ -73,6 +75,8 @@ $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  #
 # 注意: build_cabinet_shrine.py は旧版。現行の石の祠と雷神は assets/models/slot_cabinet_{shrine,thunder}.glb が正本。
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [stone|sky|tripo|shrine]   # 筐体単体の撮影
+python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化（要 bpy numpy pillow）。その後 --import
+$GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
 python3 tools/audio/build_sfx.py              # 効果音を合成して assets/audio/sfx/ へ（要 numpy scipy）。その後 --import と set_import_flags.py（docs/AUDIO.md）
 python3 tools/audio/bgm.py                    # BGM 4 曲を合成して audio/bgm/ へ
 $GODOT --path . res://scenes/sound_test.tscn  # サウンドテスト画面（全効果音の試聴・A/B 比較・採用・通し再生）

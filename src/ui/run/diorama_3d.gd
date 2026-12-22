@@ -172,6 +172,11 @@ func _camp() -> void:
 	Prim3D.cyl(_set, 0.2, 0.2, 0.9, Prim3D.flat(Color(0.62, 0.50, 0.34)), Vector3(-1.9, 0.78, -0.2), 10, Vector3(0, 20, 90))
 	# 鍋
 	Prim3D.cyl(_set, 0.3, 0.22, 0.3, Prim3D.flat(Color(0.16, 0.16, 0.18), 0.5, 0.6), Vector3(0.5, 0.15, 0.4))
+	# 焚き火にあたる主人公
+	var hero := PlayerCharacter3D.create(1.9)
+	hero.position = Vector3(-2.0, 0.0, 1.3)
+	hero.rotation_degrees.y = 38.0
+	_set.add_child(hero)
 
 
 ## 古代文明の宝物庫。

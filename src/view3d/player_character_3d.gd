@@ -1,0 +1,213 @@
+class_name PlayerCharacter3D
+extends Node3D
+## 3D のプレイヤーキャラクター。待機・移動・攻撃・被弾・勝利・RUSH の動きと、装備の取り付け位置を持つ。
+## 見せ方だけで、戦闘の結果や入力には関与しない。前は +Z、足元が原点。
+## 使い方: scenes/characters/player_character.tscn を置き、data を差し替えると別のキャラクターになる。
+
+## 1 回きりの動きが終わり、待機（または移動）へ戻った。
+signal action_finished(action: StringName)
+
+const SCENE := "res://scenes/characters/player_character.tscn"
+## いるキャラクターの一覧。増やすときはここへ足す。
+const ROSTER: Array[String] = [
+	"res://data/characters/explorer.tres",
+	"res://data/characters/mage.tres",
+]
+const GROUP := &"player_character"
+
+## 装備を付けられる場所 → 骨の名前。
+const SOCKETS := {
+	&"head": &"Head",
+	&"chest": &"Chest",
+	&"back": &"Chest",
+	&"hips": &"Hips",
+	&"hand_l": &"LeftHand",
+	&"hand_r": &"RightHand",
+	&"forearm_l": &"LeftLowerArm",
+	&"forearm_r": &"RightLowerArm",
+}
+## 歩き・走りの 1 秒あたりの移動量（全高 1.0 のとき）。足が滑って見えないよう再生速度を合わせる。
+const WALK_SPEED := 1.05
+const RUN_SPEED := 2.2
+const BLEND := 0.15
+
+## いま表示しているキャラクター（ROSTER の番号）。見た目だけの状態で、セーブには入れない。
+static var selected := 0
+
+@export var data: CharacterData:
+	set(value):
+		data = value
+		if is_node_ready():
+			_build()
+## 見た目の全高（メートル）。
+@export var height: float = 1.0:
+	set(value):
+		height = value
+		_apply_scale()
+
+var _model: Node3D
+var _anim: AnimationPlayer
+var _skeleton: Skeleton3D
+var _materials: Array[StandardMaterial3D] = []
+var _sockets: Dictionary[StringName, BoneAttachment3D] = {}
+var _base: StringName = &"idle"
+var _base_rate := 1.0
+var _action: StringName = &""
+var _glow_tween: Tween
+
+
+## いま選ばれているキャラクターを作る。
+static func create(p_height: float) -> PlayerCharacter3D:
+	var c: PlayerCharacter3D = (load(SCENE) as PackedScene).instantiate()
+	c.data = load(ROSTER[selected])
+	c.height = p_height
+	return c
+
+
+## 次のキャラクターに切り替え、画面に出ているぶんも差し替える。
+static func cycle(tree: SceneTree) -> void:
+	selected = (selected + 1) % ROSTER.size()
+	tree.set_group(GROUP, &"data", load(ROSTER[selected]))
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	_build()
+
+
+func _build() -> void:
+	if _model != null:
+		remove_child(_model)
+		_model.queue_free()
+	_model = null
+	_anim = null
+	_skeleton = null
+	_materials.clear()
+	_sockets.clear()
+	_action = &""
+	if data == null or data.model == null:
+		push_warning("PlayerCharacter3D: キャラクターのデータがありません")
+		return
+	_model = data.model.instantiate()
+	add_child(_model)
+	_apply_scale()
+	_skeleton = _model.find_children("*", "Skeleton3D", true, false).front()
+	_anim = _model.find_children("*", "AnimationPlayer", true, false).front()
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			mi.set_surface_override_material(i, mat)
+			_materials.append(mat)
+	_set_glow(data.glow)
+	for loop: StringName in [&"idle", &"walk", &"run"]:
+		if _anim.has_animation(loop):
+			_anim.get_animation(loop).loop_mode = Animation.LOOP_LINEAR
+	_anim.animation_finished.connect(_on_animation_finished)
+	_play_base(0.0)
+
+
+func _apply_scale() -> void:
+	if _model != null:
+		_model.scale = Vector3.ONE * height * data.scale
+
+
+# ---- 動き ----
+
+func play_idle() -> void:
+	_set_base(&"idle", 1.0)
+
+
+## 移動。speed は実際の移動の速さ（メートル毎秒）。遅ければ歩き、速ければ走り。
+func play_move(speed: float) -> void:
+	var s := speed / maxf(height, 0.01)
+	if s < (WALK_SPEED + RUN_SPEED) * 0.5:
+		_set_base(&"walk", clampf(s / WALK_SPEED, 0.6, 1.6))
+	else:
+		_set_base(&"run", clampf(s / RUN_SPEED, 0.7, 1.5))
+
+
+func play_attack() -> void:
+	play_action(&"attack")
+
+
+func play_hit() -> void:
+	play_action(&"hit")
+
+
+## 勝利と RUSH は決めの姿で止まる。play_idle() か play_move() で戻る。
+func play_victory() -> void:
+	play_action(&"victory")
+
+
+func play_rush() -> void:
+	play_action(&"rush")
+	_fade_glow(data.glow_rush, 0.7)
+
+
+func has_action(action: StringName) -> bool:
+	return _anim != null and _anim.has_animation(action)
+
+
+## GLB に入っている動きを名前で再生する（動きを足したときは名前を渡すだけでよい）。
+func play_action(action: StringName) -> void:
+	if not has_action(action):
+		push_warning("PlayerCharacter3D: 動きがありません: " + action)
+		action_finished.emit.call_deferred(action)
+		return
+	_action = action
+	_anim.stop(true)
+	_anim.play(action, BLEND)
+
+
+func _set_base(anim: StringName, rate: float) -> void:
+	if _action == &"" and _base == anim and is_equal_approx(_base_rate, rate):
+		return
+	if _action == &"rush":
+		_fade_glow(data.glow, 0.5)
+	_action = &""
+	_base = anim
+	_base_rate = rate
+	_play_base(BLEND)
+
+
+func _play_base(blend: float) -> void:
+	if _anim != null and _anim.has_animation(_base):
+		_anim.play(_base, blend, _base_rate)
+
+
+func _on_animation_finished(anim: StringName) -> void:
+	if anim != _action:
+		return
+	if anim != &"victory" and anim != &"rush":
+		_action = &""
+		_play_base(BLEND)
+	action_finished.emit(anim)
+
+
+# ---- 装備と質感 ----
+
+## 装備の取り付け位置（SOCKETS の名前）。ここへ子として置いた物は骨と一緒に動く。
+## 骨の座標なので、向きと位置は置く側で合わせる。大きさは全高 1.0 が基準。
+func socket(place: StringName) -> BoneAttachment3D:
+	if _skeleton == null or not SOCKETS.has(place):
+		return null
+	if not _sockets.has(place):
+		var at := BoneAttachment3D.new()
+		at.name = "Socket_" + place
+		_skeleton.add_child(at)
+		at.bone_name = SOCKETS[place]
+		_sockets[place] = at
+	return _sockets[place]
+
+
+func _fade_glow(to: float, seconds: float) -> void:
+	if _glow_tween:
+		_glow_tween.kill()
+	var from := _materials[0].emission_energy_multiplier if not _materials.is_empty() else to
+	_glow_tween = create_tween()
+	_glow_tween.tween_method(_set_glow, from, to, seconds)
+
+
+func _set_glow(energy: float) -> void:
+	for mat in _materials:
+		mat.emission_energy_multiplier = energy

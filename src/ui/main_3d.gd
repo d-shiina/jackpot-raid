@@ -286,6 +286,9 @@ func _debug_key(code: Key) -> void:
 		equip_vfx.set_awaken(((equip_vfx.awaken + 1) % 3) as EquipVfx.Awaken)
 	elif code == KEY_E:
 		open_reel_editor()
+	elif code == KEY_C:
+		# プレイヤーキャラクターの見た目: 探索者 → 魔法使い
+		PlayerCharacter3D.cycle(get_tree())
 	elif code == KEY_Y:
 		# 予告: なし → 違和感 → 弱 → 強 → 激熱 → プレミア
 		var next := (fate.cue + 1) % FateFx.Cue.size()

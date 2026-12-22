@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/data/character_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/player_mage.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage"
+display_name = "星読みの魔法使い"
+model = ExtResource("2")

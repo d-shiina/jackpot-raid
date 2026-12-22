@@ -13,6 +13,10 @@ const SPX := 5.2
 const SPZ := 5.0
 const RISE := 0.30
 const ROOM_R := 1.75
+## 旅人の全高、次の部屋まで歩く時間（秒）、カメラへ顔を見せるための傾き（度）。
+const PLAYER_HEIGHT := 3.3
+const TRAVEL_TIME := 1.1
+const PLAYER_TILT := 20.0
 const GOLD := Color(1.0, 0.80, 0.30)
 const TEAL := Color(0.30, 0.95, 0.85)
 const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "石碑", &"treasure": "宝物庫"}
@@ -25,7 +29,12 @@ var instant := false
 var _vp: SubViewport
 var _world: Node3D
 var _cam: Camera3D
-var _player: Node3D
+var _player: PlayerCharacter3D
+## 旅人の顔を手前から照らす光。
+var _player_light: OmniLight3D
+## 旅人の向き（Y の回転。ラジアン）。ここへ滑らかに向き直る。
+var _face := 0.0
+var _yaw := 0.0
 var _rooms: Dictionary = {}     # id -> { root, base_mat, circle_mat, prop, label, pos }
 var _links: Array = []          # { a, b, mat, points }
 var _key := ""
@@ -359,13 +368,14 @@ func _build_prop(prop: Node3D, type: StringName) -> void:
 			_build_gate(prop)
 
 
-func _light(parent: Node3D, color: Color, energy: float, pos: Vector3) -> void:
+func _light(parent: Node3D, color: Color, energy: float, pos: Vector3) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = 4.0
 	l.position = pos
 	parent.add_child(l)
+	return l
 
 
 ## 歯車（歯は箱）。
@@ -557,27 +567,13 @@ func _build_environment() -> void:
 	_cam.current = true
 
 
-## 旅人（プレイヤー）。
+## 旅人（プレイヤーキャラクター）。立ち止まっている間はカメラのほうを向く。
 func _build_player(root: Node3D) -> void:
-	_player = Node3D.new()
+	_player = PlayerCharacter3D.create(PLAYER_HEIGHT)
 	root.add_child(_player)
-	var body := CapsuleMesh.new()
-	body.radius = 0.2
-	body.height = 0.75
-	_mesh(_player, body, _flat(Color(0.36, 0.26, 0.18)), Vector3(0, 0.42, 0))
-	var head := SphereMesh.new()
-	head.radius = 0.19
-	head.height = 0.38
-	_mesh(_player, head, _flat(Color(0.96, 0.80, 0.66)), Vector3(0, 0.95, 0))
-	var hair := SphereMesh.new()
-	hair.radius = 0.21
-	hair.height = 0.3
-	_mesh(_player, hair, _flat(Color(0.88, 0.88, 0.90)), Vector3(0, 1.03, 0.03))
-	_box(_player, Vector3(0.5, 0.7, 0.05), _flat(Color(0.98, 0.72, 0.16)), Vector3(0, 0.5, 0.2), Vector3(-12, 0, 0))
-	_box(_player, Vector3(0.44, 0.12, 0.3), _flat(Color(0.86, 0.26, 0.18)), Vector3(0, 0.78, 0))
-	_cyl(_player, 0.03, 0.03, 1.1, _flat(Color(0.4, 0.26, 0.12)), Vector3(0.3, 0.55, -0.05), 6)
-	_light(_player, Color(1.0, 0.9, 0.6), 0.8, Vector3(0, 1.6, 0.4))
-	_player.scale = Vector3.ONE * 2.0
+	_player_light = _light(root, Color(1.0, 0.95, 0.85), 2.6, Vector3.ZERO)
+	_player_light.omni_range = 7.5
+	_face = 0.0
 	_player.position = _current_pos()
 
 
@@ -644,6 +640,8 @@ func _update_states() -> void:
 	_update_links()
 	if not _busy and _player != null:
 		_player.position = _current_pos()
+		_player.play_idle()
+		_face = 0.0
 		_focus_target = _player.position
 
 
@@ -706,6 +704,7 @@ func travel_to(id: int) -> void:
 	for p in path:
 		total += from.distance_to(p)
 		from = p
+	_player.play_move(total / TRAVEL_TIME)
 	from = _player.position
 	for p in path:
 		var d := from.distance_to(p)
@@ -713,12 +712,13 @@ func travel_to(id: int) -> void:
 			continue
 		var face := p
 		_walk.tween_callback(func() -> void:
-			var flat := Vector3(face.x, _player.position.y, face.z)
-			if flat.distance_to(_player.position) > 0.05:
-				_player.look_at(flat, Vector3.UP, true))
-		_walk.tween_property(_player, "position", p, 1.1 * d / maxf(total, 0.01))
+			var to := face - _player.position
+			if Vector2(to.x, to.z).length() > 0.05:
+				_face = atan2(to.x, to.z))
+		_walk.tween_property(_player, "position", p, TRAVEL_TIME * d / maxf(total, 0.01))
 		from = p
 	_walk.tween_callback(func() -> void:
+		_player.play_idle()
 		picked.emit(id))
 
 
@@ -726,6 +726,9 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree() or _player == null:
 		return
 	_time += delta
+	_yaw = lerp_angle(_yaw, _face, 1.0 - exp(-delta * 14.0))
+	_player.basis = Basis(Vector3.RIGHT, deg_to_rad(-PLAYER_TILT)) * Basis(Vector3.UP, _yaw)
+	_player_light.position = _player.position + Vector3(0, 3.6, 3.2)
 	_focus_target = _player.position
 	_focus = _focus.lerp(_focus_target, 1.0 - exp(-delta * 4.0))
 	var look := Vector3(_focus.x * 0.25, _focus.y, _focus.z - SPZ * 1.7)
@@ -748,8 +751,6 @@ func _process(delta: float) -> void:
 		s.rotation.z += delta * dir * (0.25 if g.has_meta(&"slow") else 0.9)
 	for f in _flames:
 		f.scale = Vector3(1.0 + 0.12 * sin(_time * 13.0 + f.global_position.x), 1.0 + 0.2 * sin(_time * 9.0 + f.global_position.z), 1.0)
-	if _busy:
-		_player.position.y += 0.0
 
 
 func _node_at(pos: Vector2) -> int:
