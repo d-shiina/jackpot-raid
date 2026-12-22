@@ -2,9 +2,9 @@
 
 使い方: python3 tools/audio/bgm.py [曲 ID ...]
   bgm_battle  通常戦闘（D ドリア、116BPM、謎めいた遺跡の賭場）
-  bgm_rush    JACKPOT RUSH（D メジャー、140BPM、四つ打ちと歪んだリード）
-  bgm_heavens HEAVEN'S GATE（D メジャー、140BPM、合唱と鐘を重ねた上位）
-  bgm_gods    GOD'S DOMAIN（D リディア、148BPM、重低音・合唱・鐘・全開のリード）
+  bgm_rush    JACKPOT RUSH（D メジャー、140BPM、硬い四つ打ち・16 分の連打・歪んだリード。残響ほぼなし）
+  bgm_heavens HEAVEN'S GATE（D メジャー、140BPM、サイレンとシンバルを足した上位）
+  bgm_gods    GOD'S DOMAIN（D リディア、148BPM、重低音と 2 本の歪んだリード）
 既存曲のメロディ・音源は使っていない。曲はここで決めた和音進行と音型から合成する。
 """
 from __future__ import annotations
@@ -176,30 +176,77 @@ def _rush_like(bpm, bars, prog, hot_lead, choir=False, bells=False, heavy=False,
     return song.render(0.18, 1.3)
 
 
+def _rush_raw(bpm, bars, prog, lead, top=0, seed=0) -> np.ndarray:
+    """ホール直撃版（2026-12-22 夜「まだ上品すぎる」）。合唱・鐘・長い残響を外し、
+    硬い四つ打ち・裏の連打・16 分の歪んだアルペジオ・前に出た歪んだリードで押し切る。
+    top: 0 = RUSH、1 = HEAVEN'S GATE（サイレンとシンバルを足す）、2 = GOD'S DOMAIN（さらに重低音と 2 本目のリード）。"""
+    song = Song(bpm, bars)
+    for b in range(bars):
+        root, q = prog[b % len(prog)]
+        tones = chord_tones(root, q)
+        t0 = song.at(b)
+        if b % 4 == 0 and top >= 1:
+            song.add(t0, S._crash(1.0, seed + b), 0.22)
+        for beat in range(4):
+            song.add(t0 + beat * song.beat, S._hot_kick(0.3, 170, 45, 0.1, 3.5), 0.75 if top < 2 else 0.85)
+            if beat in (1, 3):
+                song.add(t0 + beat * song.beat, S._snare_raw(0.16, seed + b * 4 + beat), 0.42, -0.05)
+            for s in range(4):                                  # 16 分の機械の連打（裏を強く）
+                g = 0.16 if s == 2 else 0.07
+                song.add(t0 + (beat + s / 4) * song.beat, S._tick(0.016, seed + b * 16 + beat * 4 + s, 4200), g, 0.4 * (-1) ** s)
+        for s16 in range(16):                                   # 16 分で走る歪んだベース
+            f = mf(root - 12 + (12 if s16 % 4 == 2 else 0))
+            song.add(t0 + s16 * song.beat / 4, bass(f, song.beat / 4 * 0.8, hard=True, seed=seed + b * 16 + s16),
+                     0.3 if top < 2 else 0.36)
+        # 16 分の歪んだアルペジオ（和音を上下に駆ける）
+        arp = [mf(m + 24) for m in tones] + [mf(tones[0] + 36)] + [mf(m + 24) for m in tones[::-1][1:-1]]
+        song.add(t0, S._arp(arp, song.bar, song.beat / 4, seed=seed + 500 + b, gain_decay=0.05), 0.07, 0.3)
+        # 裏で刻む歪んだ和音
+        for e in range(8):
+            if e % 2 == 1:
+                ln = song.beat / 2 * 0.6
+                song.add(t0 + e * song.beat / 2, S._stab([mf(m + 12) for m in tones], ln, seed=seed + e, drive=2.5), 0.1,
+                         (-0.35, 0.35)[(e // 2) % 2])
+        if top >= 1 and b % 2 == 1:                             # 2 小節目ごとにサイレンの鳴き
+            sec = song.bar
+            song.add(t0, S._lead(dsp.siren(sec, mf(tones[0] + 24), mf(tones[0] + 26), 6.0), sec, seed=seed + b, drive=3.0)
+                     * adsr(sec, 0.01, 0.05, 0.6, 0.3), 0.04, -0.3)
+        if top >= 2:
+            song.add(t0, dsp.sub(song.bar, mf(root - 24), 0.8, 0.01), 0.32)
+    for start_bar in range(0, bars, 4):                         # リードは最初から鳴らす
+        for i, (beat, m, ln) in enumerate(lead):
+            sec = ln * song.beat
+            f = np.full(n_of(sec), mf(m)) if ln < 1.5 else dsp.vibrato(np.full(n_of(sec), mf(m)), 9.0, 0.45, 0.15)
+            x = S._lead(f, sec, seed=seed + 100 + i, crush=True, drive=3.5) * adsr(sec, 0.002, 0.04, 0.85, min(0.1, sec * 0.3))
+            song.add(song.at(start_bar, beat), x, 0.1, 0.1)
+            if top >= 2:
+                song.add(song.at(start_bar, beat), S._lead(f * 0.5, sec, seed=seed + 200 + i, crush=False, drive=3.0)
+                         * adsr(sec, 0.002, 0.04, 0.85, min(0.1, sec * 0.3)), 0.06, -0.3)
+    return song.render(0.05, 0.5)
+
+
 RUSH_LEAD = [(0, 74, 0.5), (0.5, 78, 0.5), (1, 81, 0.5), (1.5, 86, 2.5), (4, 85, 0.5), (4.5, 81, 0.5), (5, 78, 1.0),
              (6, 81, 2.0), (8, 83, 0.5), (8.5, 81, 0.5), (9, 78, 0.5), (9.5, 76, 0.5), (10, 78, 2.0), (12, 74, 4.0)]
 
 
 def rush():
     # D - A - Bm - G（4 小節を 2 周）
-    return _rush_like(140, 8, [(50, "maj"), (45, "maj"), (47, "min"), (43, "maj")], RUSH_LEAD, seed=1000)
+    return _rush_raw(140, 8, [(50, "maj"), (45, "maj"), (47, "min"), (43, "maj")], RUSH_LEAD, top=0, seed=1000)
 
 
 def heavens():
-    # D - Bm - G - A、合唱と鐘
-    return _rush_like(140, 8, [(50, "maj"), (47, "min"), (43, "maj"), (45, "sus2")], RUSH_LEAD, choir=True, bells=True,
-                      seed=2000)
+    # D - Bm - G - A、サイレンとシンバル
+    return _rush_raw(140, 8, [(50, "maj"), (47, "min"), (43, "maj"), (45, "sus2")], RUSH_LEAD, top=1, seed=2000)
 
 
 def gods():
-    # D(リディア) - E - Bm - A、重低音・合唱・鐘・全開のリード
+    # D(リディア) - E - Bm - A、重低音と 2 本のリード
     lead = [(b, m + 2 if m in (79,) else m, ln) for b, m, ln in RUSH_LEAD]
-    return _rush_like(148, 8, [(50, "lyd"), (52, "maj"), (47, "min"), (45, "maj")], lead, choir=True, bells=True,
-                      heavy=True, seed=3000)
+    return _rush_raw(148, 8, [(50, "lyd"), (52, "maj"), (47, "min"), (45, "maj")], lead, top=2, seed=3000)
 
 
-SONGS = {"bgm_battle": (battle, -20.0), "bgm_rush": (rush, -17.0), "bgm_heavens": (heavens, -17.0),
-         "bgm_gods": (gods, -16.0)}
+SONGS = {"bgm_battle": (battle, -20.0), "bgm_rush": (rush, -15.0), "bgm_heavens": (heavens, -15.0),
+         "bgm_gods": (gods, -14.5)}
 
 
 def finish(x: np.ndarray, target_rms: float) -> np.ndarray:

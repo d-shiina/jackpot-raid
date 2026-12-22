@@ -220,12 +220,12 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
         write_wav(PREVIEW / "compare_announce_all.wav", concat([(rendered[i], 0.8) for i in [
             "announce_normal_a", "announce_strong_a", "announce_premium_a",
             "announce_normal_b", "announce_strong_b", "announce_premium_b"]]))
-    hot = ["announce_normal_c", "announce_strong_c", "announce_premium_c", "jackpot_confirm_g", "rush_enter_e"]
+    hot = ["announce_normal_d", "announce_strong_d", "announce_premium_d", "jackpot_confirm_g", "rush_enter_e"]
     if all(i in rendered for i in hot):
         write_wav(PREVIEW / "hot_pachislot_all.wav", concat([(rendered[i], 0.9) for i in hot]))
     # 通常スピン→大当たり→RUSH 突入 の通し（ゲームと同じ重ね方を近似）
     need = ["lever_on", "reel_start", "reel_spin_3", "reel_spin_2", "reel_spin_1", "stop_button", "reel_stop_1",
-            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_g", "rush_enter_e", "reel_stop_3_win", "announce_strong_c"]
+            "reel_stop_2", "reel_stop_3", "announce_strong_a", "jackpot_confirm_g", "rush_enter_e", "reel_stop_3_win", "announce_strong_d"]
     if all(i in rendered for i in need):
         mix = dsp.Mix(14.0)
 
@@ -246,7 +246,7 @@ def build_previews(rendered: dict[str, np.ndarray]) -> None:
                 mix.add(stops[-1], rendered["reel_stop_3_win"])
 
         spin(0.2, [1.4, 1.85, 2.3], win=True)
-        spin(3.5, [4.7, 5.15, 5.6], announce="announce_strong_c")
+        spin(3.5, [4.7, 5.15, 5.6], announce="announce_strong_d")
         mix.add(5.6, rendered["jackpot_confirm_g"])
         mix.add(8.0, rendered["rush_enter_e"])
         write_wav(PREVIEW / "sequence_spin_jackpot_rush.wav", np.clip(mix.out()[: dsp.n_of(11.0)], -0.98, 0.98))

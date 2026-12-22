@@ -3,13 +3,13 @@
   "id": "lever_on",
   "cat": "通常操作",
   "bus": "Mechanical",
-  "desc": "レバーON。ガコンという噛み合い＋80〜150Hz の重み＋魔力の短い始動音",
+  "desc": "レバー ON。硬いガ・コンの 2 段打ち＋短いギュン（乾いた近い音、残響なし）",
   "group": "lever_on",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.419
+  "hot": true,
+  "length": 0.204
  },
  {
   "id": "reel_spin_3",
@@ -63,61 +63,61 @@
   "id": "reel_stop_1",
   "cat": "通常操作",
   "bus": "Reel",
-  "desc": "第一停止。短く硬い金属クリック（D6 の小さな鳴り）",
+  "desc": "第一停止。カッと乾いた金属音＋D6 の短い電子音（左）",
   "group": "reel_stop",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.265
+  "hot": true,
+  "length": 0.125
  },
  {
   "id": "reel_stop_2",
   "cat": "通常操作",
   "bus": "Reel",
-  "desc": "第二停止。第一停止より高い（A6）。金属の共鳴を少し足す",
+  "desc": "第二停止。カッ＋A6（中央）",
   "group": "reel_stop",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.365
+  "hot": true,
+  "length": 0.131
  },
  {
   "id": "reel_stop_3",
   "cat": "通常操作",
   "bus": "Reel",
-  "desc": "第三停止。いちばん重く気持ちよく止まる（石の胴鳴り＋サブベース＋D5/A5 の鳴りで和音が完成）",
+  "desc": "第三停止。硬いキックと D5/A5 の歪んだ和音で止め、和音が完成する（右）",
   "group": "reel_stop",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.644
+  "hot": true,
+  "length": 0.297
  },
  {
   "id": "reel_stop_3_win",
   "cat": "通常操作",
   "bus": "Jackpot",
-  "desc": "第三停止で役が成立したときに重ねる追加レイヤー（D メジャーの速い上行＋煌めき）",
+  "desc": "第三停止で役が成立したときに重ねる。32 分音符の駆け上がり＋メダルの連打",
   "group": "reel_stop",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.726
+  "hot": true,
+  "length": 0.409
  },
  {
   "id": "stop_button",
   "cat": "通常操作",
   "bus": "Mechanical",
-  "desc": "停止ボタンを押した手応え（真鍮のボタンの軽いクリック）",
+  "desc": "停止ボタンの手応え（乾いた高いカチッ）",
   "group": "stop_button",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.069
+  "hot": true,
+  "length": 0.059
  },
  {
   "id": "button_empty",
@@ -601,61 +601,61 @@
   "id": "rush_continue_1",
   "cat": "RUSH継続",
   "bus": "Rush",
-  "desc": "RUSH 継続 1〜3 連: 基本音。段階内では半音ずつ上げ、上限 +4 半音",
+  "desc": "1〜3 連: キックと歪んだ 2 音。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
   "group": "rush_continue",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.42
+  "hot": true,
+  "length": 0.279
  },
  {
   "id": "rush_continue_2",
   "cat": "RUSH継続",
   "bus": "Rush",
-  "desc": "RUSH 継続 4〜6 連: 和音を追加。段階内では半音ずつ上げ、上限 +4 半音",
+  "desc": "4〜6 連: 32 分音符の駆け上がりを追加。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
   "group": "rush_continue",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.42
+  "hot": true,
+  "length": 0.305
  },
  {
   "id": "rush_continue_3",
   "cat": "RUSH継続",
   "bus": "Rush",
-  "desc": "RUSH 継続 7〜9 連: 高音と翼の展開音。段階内では半音ずつ上げ、上限 +4 半音",
+  "desc": "7〜9 連: スネアと連打を追加。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
   "group": "rush_continue",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.42
+  "hot": true,
+  "length": 0.331
  },
  {
   "id": "rush_continue_4",
   "cat": "RUSH継続",
   "bus": "Rush",
-  "desc": "RUSH 継続 10〜19 連: 荘厳なコーラス調。段階内では半音ずつ上げ、上限 +4 半音",
+  "desc": "10〜19 連: サイレンで鳴き続ける高音と厚い和音。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
   "group": "rush_continue",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.42
+  "hot": true,
+  "length": 0.573
  },
  {
   "id": "rush_continue_5",
   "cat": "RUSH継続",
   "bus": "Rush",
-  "desc": "RUSH 継続 20 連以上: 神域の共鳴音。段階内では半音ずつ上げ、上限 +4 半音",
+  "desc": "20 連以上: 地鳴りとシンバル。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
   "group": "rush_continue",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.5
+  "hot": true,
+  "length": 0.668
  },
  {
   "id": "fate_enter",
@@ -769,73 +769,73 @@
   "id": "win_normal",
   "cat": "役成立",
   "bus": "Battle",
-  "desc": "通常役の成立（軽い 2 音の上行）",
+  "desc": "通常役。ピ・ロ・リンの 3 音とメダルの連打（短く乾いた音）",
   "group": "win_normal",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.536
+  "hot": true,
+  "length": 0.273
  },
  {
   "id": "win_rare",
   "cat": "役成立",
   "bus": "Battle",
-  "desc": "レア役の成立（鐘を重ねた 4 音のアルペジオと煌めき）",
+  "desc": "レア役。キックとスネア、32 分音符の駆け上がり、連打、歪んだ和音で締める",
   "group": "win_rare",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.921
+  "hot": true,
+  "length": 0.79
  },
  {
   "id": "reach",
   "cat": "役成立",
   "bus": "Announcement",
-  "desc": "リーチ（期待が高まる上昇トレモロ＋低い脈動）",
+  "desc": "リーチ。間隔が縮むキックと連打、トレモロで刻む歪んだ高音が上がる",
   "group": "reach",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 1.0
+  "hot": true,
+  "length": 1.001
  },
  {
   "id": "reach_double",
   "cat": "役成立",
   "bus": "Announcement",
-  "desc": "ダブルリーチ（5 度ずれた 2 本の上昇が左右で交互に脈打つ）",
+  "desc": "ダブルリーチ。5 度ずれた 2 本の歪んだ高音が左右で交互に刻み、キックが詰まる",
   "group": "reach_double",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 1.2
+  "hot": true,
+  "length": 1.204
  },
  {
   "id": "aim_perfect",
   "cat": "目押し",
   "bus": "UI",
-  "desc": "目押し PERFECT（オクターブで重なる明るいキン＋煌めき）",
+  "desc": "目押し PERFECT。チッ＋オクターブ上へ跳ねる歪んだキュイン",
   "group": "aim_perfect",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.424
+  "hot": true,
+  "length": 0.276
  },
  {
   "id": "aim_good",
   "cat": "目押し",
   "bus": "UI",
-  "desc": "目押し GOOD（控えめな 1 音）",
+  "desc": "目押し GOOD。チッ＋短い 1 音",
   "group": "aim_good",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.336
+  "hot": true,
+  "length": 0.162
  },
  {
   "id": "aim_miss",
@@ -853,25 +853,25 @@
   "id": "stock_gain",
   "cat": "ストック",
   "bus": "Jackpot",
-  "desc": "ストック獲得（宝石が光り、3 音で上がる）",
+  "desc": "ストック獲得。4 音の連打で上がり、歪んだ和音で光る",
   "group": "stock_gain",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.8
+  "hot": true,
+  "length": 0.488
  },
  {
   "id": "stock_use",
   "cat": "ストック",
   "bus": "Jackpot",
-  "desc": "ストック消費（宝石へ吸い込まれて弾ける）",
+  "desc": "ストック消費。ロールで吸い込み、キックと和音で弾ける",
   "group": "stock_use",
   "loop": false,
   "markers": [],
   "default": false,
-  "hot": false,
-  "length": 0.8
+  "hot": true,
+  "length": 0.606
  },
  {
   "id": "rush_end",
@@ -977,7 +977,7 @@
   "group": "announce_normal",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
   "hot": true,
   "length": 0.668
  },
@@ -989,7 +989,7 @@
   "group": "announce_strong",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
   "hot": true,
   "length": 0.807
  },
@@ -1001,7 +1001,7 @@
   "group": "announce_premium",
   "loop": false,
   "markers": [],
-  "default": true,
+  "default": false,
   "hot": true,
   "length": 1.183
  },
@@ -1322,5 +1322,41 @@
   "default": false,
   "hot": false,
   "length": 2.2
+ },
+ {
+  "id": "announce_normal_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 通常先告知: 乾いたポ→歪んだ束が 2600Hz へ駆け上がり、速いビブラートで鳴く。残響なし",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.555
+ },
+ {
+  "id": "announce_strong_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 強先告知: ポポッ→2 段で 3300Hz、オクターブ下と 5 度を重ね、機械の連打が詰まる",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.744
+ },
+ {
+  "id": "announce_premium_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 プレミア先告知: ポポポポの 4 連打とスネア→サイレンで揺れる 5 声のキュイィン＋32 分音符と連打",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.955
  }
 ]

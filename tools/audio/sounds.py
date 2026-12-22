@@ -1306,3 +1306,291 @@ def run_lost():
     m.add(0.55, thump(0.6, 90, 35, 0.25), 0.5)
     m.add(0.6, metal(D3, 1.5, 1.0, seed=9901, bright=0.5), 0.1)
     return fit(reverb(m.out(), 0.3, 1.5, 3000), sec)
+
+
+# ================================================================ ホール直撃版（2026-12-22 夜 人間の指示「まだ上品すぎる」）
+# 残響と合唱を外し、耳元で鳴る乾いた音にする。主役は 2〜5kHz に張り出した歪んだ電子音（_lead）、
+# 機械の連打（金属のチッ・カッ）、硬いキックとスネア。残響の代わりに 20〜40ms の短い跳ね返り（slap）だけ使う。
+# 既存の部品の音は変えない（他のスレッドも使うため）。この節の関数は新しい名前で足し、
+# 同じ音 ID の中身をここで差し替える（_override）。以前の版は Git の履歴に残る。
+
+def _override(id, fn, desc=None, default=None):
+    """登録済みの音 ID の中身を差し替える（ホール直撃版）。"""
+    for e in REGISTRY:
+        if e["id"] == id:
+            e["fn"] = fn
+            e["hot"] = True
+            if desc:
+                e["desc"] = desc
+            if default is not None:
+                e["default"] = default
+            return
+    raise KeyError(id)
+
+
+def _slap(x, time=0.028, mix=0.18):
+    """残響の代わりの短い跳ね返り（狭い部屋の壁 1 枚ぶん）。"""
+    return delay(x, time, 0.25, mix, tone=7000, taps=2)
+
+
+def _tick(sec=0.018, seed=0, f=3400):
+    """機械のチッ（金属片が当たる、乾いた高い粒）。"""
+    return click(sec, seed, 2500, 11000) * 0.8 + resonator(noise(sec, seed + 1) * decay(sec, 0.002, 0), f, 25) * 0.35
+
+
+def _snare_raw(sec=0.16, seed=0):
+    body = thump(sec, 330, 200, 0.03, 0.008)
+    nz = bp(noise(sec, seed), 1500, 7500) * decay(sec, 0.045, 0.0005)
+    return hardclip(body * 0.6 + nz, 2.5, 10000)
+
+
+def _stab(freqs, sec, seed=0, drive=3.0, rel=0.4):
+    """歪んだ和音の一撃（矩形波とノコギリ波の束）。"""
+    x = np.zeros(n_of(sec))
+    for i, f in enumerate(freqs):
+        x += _lead(np.full(n_of(sec), f), sec, seed=seed + 11 * i, crush=False, drive=drive)
+    return x / max(1, len(freqs)) ** 0.6 * adsr(sec, 0.001, 0.02, 0.75, sec * rel)
+
+
+def _ticks(count, step, seed=0, f=3400, accel=1.0):
+    """連打（メダルが数えられていくチチチチ）。accel < 1 で間隔が縮む。"""
+    out, t, g = [], 0.0, step
+    for k in range(count):
+        out.append((t, _tick(0.018, seed + k, f * (1 + 0.03 * (k % 3)))))
+        t += g
+        g *= accel
+    total = Mix(t + 0.05)
+    for at, x in out:
+        total.add(at, x, 1.0)
+    return total.out().mean(axis=1)
+
+
+# ---- 通常操作
+
+def _lever_raw():
+    m = Mix(0.22)
+    m.add(0.000, _hot_kick(0.14, 240, 70, 0.045, 3.0), 0.9)
+    m.add(0.000, click(0.010, 8001, 1500, 9000), 0.9)
+    m.add(0.026, _tick(0.02, 8002, 2900), 0.8, -0.15)           # 歯車が噛む 2 段目（ガ・コン）
+    m.add(0.026, metal(1180, 0.06, 0.018, seed=8003), 0.3, 0.2)
+    m.add(0.05, _lead(sweep(380, 1500, 0.07, 0.5), 0.07, seed=8004, drive=2.5) * decay(0.07, 0.03), 0.2)  # ギュン
+    return _slap(m.out(), 0.022, 0.12)
+
+
+def _stop_raw(order):
+    """停止音。カッと乾いて止まる。1→2→3 で D6 → A6 → D5+A5（和音の完成）。"""
+    if order == 3:
+        m = Mix(0.3)
+        m.add(0, click(0.012, 8101, 1800, 10000), 1.0, 0.4)
+        m.add(0, _hot_kick(0.22, 200, 52, 0.06, 3.5), 1.0, 0.25)
+        m.add(0, _tick(0.02, 8102, 3000), 0.7, 0.4)
+        m.add(0.002, _stab([D5, A5], 0.09, seed=8103, drive=2.5) * decay(0.09, 0.03), 0.3, 0.3)
+        m.add(0.002, metal(D6, 0.12, 0.03, seed=8104), 0.2, 0.5)
+        return _slap(m.out(), 0.03, 0.16)
+    f = D6 if order == 1 else A6
+    p = -0.45 if order == 1 else 0.0
+    m = Mix(0.16)
+    m.add(0, click(0.010, 8110 + order, 2200, 11000), 1.0, p)
+    m.add(0, _hot_kick(0.08, 320, 140, 0.018, 2.5), 0.5, p)
+    m.add(0, _tick(0.016, 8120 + order, 3600 if order == 1 else 4200), 0.6, p)
+    m.add(0.002, _lead(np.full(n_of(0.05), f), 0.05, seed=8130 + order, crush=False, drive=2.0) * decay(0.05, 0.014), 0.22, p)
+    return _slap(m.out(), 0.024, 0.12)
+
+
+def _button_raw():
+    m = Mix(0.06)
+    m.add(0, click(0.006, 8201, 3000, 11000), 0.9)
+    m.add(0, _tick(0.012, 8202, 4400), 0.4)
+    m.add(0, thump(0.04, 500, 300, 0.008), 0.35)
+    return m.out()
+
+
+def _stop3_win_raw():
+    m = Mix(0.55)
+    m.add(0.01, _arp([D6, Fs6, A6, D7, A6, D7, Fs6 * 2, D7], 0.32, 1 / 32 * 1.1, seed=8301, gain_decay=0.025), 0.4)
+    m.add(0.01, _ticks(6, 0.04, seed=8302, f=4200), 0.3, 0.3)
+    return _slap(m.out(), 0.03, 0.2)
+
+
+# ---- 先告知（ポキュイン）
+
+def _ann_raw(tier):
+    if tier == "normal":
+        m = Mix(0.62)
+        m.add(0, _hot_kick(0.1, 280, 120, 0.025, 3.0), 0.8)                       # ポ
+        m.add(0, click(0.008, 8401, 2000, 9000), 0.5)
+        f = vibrato(glide([(0, 500), (0.035, 1800), (0.075, 2600), (0.5, 2600)], 0.5), 11.0, 0.55, start=0.22, ramp=0.04)
+        m.add(0.018, _lead(f, 0.5, seed=8402, drive=4.0) * adsr(0.5, 0.002, 0.04, 0.9, 0.16), 0.5)
+        m.add(0.018, _lead(f * 2, 0.5, seed=8403, crush=False, drive=3.0) * adsr(0.5, 0.002, 0.04, 0.6, 0.16), 0.12, 0.3)
+        return fit(_slap(m.out(), 0.032, 0.2), 0.7)
+    if tier == "strong":
+        m = Mix(0.82)
+        for i in range(2):                                                          # ポポッ
+            m.add(i * 0.05, _hot_kick(0.09, 260 + 40 * i, 110, 0.022, 3.0), 0.7)
+        m.add(0.1, _hot_kick(0.25, 200, 50, 0.07, 4.0), 0.8)
+        pts = [(0, 500), (0.03, 1500), (0.05, 1300), (0.08, 2000), (0.12, 3300), (0.6, 3300)]
+        f = vibrato(glide(pts, 0.62), 12.0, 0.75, start=0.24, ramp=0.04)
+        m.add(0.1, _lead(f, 0.62, seed=8410, drive=4.5) * adsr(0.62, 0.002, 0.04, 0.9, 0.2), 0.42)
+        m.add(0.1, _lead(f * 0.5, 0.62, seed=8411, drive=4.0) * adsr(0.62, 0.002, 0.04, 0.9, 0.2), 0.28, -0.45)
+        m.add(0.1, _lead(f * 0.75, 0.62, seed=8412, crush=False) * adsr(0.62, 0.002, 0.04, 0.9, 0.2), 0.2, 0.45)
+        m.add(0.12, _ticks(10, 0.045, seed=8413, f=4600, accel=0.9), 0.3, 0.2)       # 機械の連打
+        return fit(_slap(m.out(), 0.03, 0.22), 0.95)
+    # premium: ポポポポ→サイレンで揺れる和音のキュイィン→32 分音符と連打
+    m = Mix(1.05)
+    for i in range(4):
+        m.add(i * 0.042, _hot_kick(0.08, 230 + 50 * i, 110 + 15 * i, 0.02, 3.0), 0.6, -0.45 + 0.3 * i)
+        m.add(i * 0.042, _tick(0.016, 8420 + i, 3000 + 400 * i), 0.4, -0.45 + 0.3 * i)
+    m.add(0.17, _hot_kick(0.35, 170, 40, 0.13, 4.5), 0.9)
+    m.add(0.17, _snare_raw(0.16, 8425), 0.45)
+    sec = 0.72
+    base = glide([(0, 400), (0.04, 1700), (0.09, 2600), (sec, 2600)], sec)
+    wob = siren(sec, 1.0, 2 ** (1.0 / 12), 8.0)
+    tt = tvec(sec)
+    for ratio, g, p in [(1.0, 0.36, 0), (0.5, 0.24, -0.5), (0.75, 0.22, 0.5), (1.25, 0.16, -0.2), (2.0, 0.08, 0.3)]:
+        m.add(0.17, _lead(base * ratio * np.where(tt > 0.22, wob, 1.0), sec, seed=8430 + int(ratio * 10), drive=4.5)
+              * adsr(sec, 0.002, 0.04, 0.9, 0.22), g, p)
+    m.add(0.32, _arp([D6, Fs6, A6, D7, Fs6 * 2, D7, A6, Fs6], 0.55, 1 / 32 * 1.6, seed=8440), 0.22, 0.3)
+    m.add(0.32, _ticks(12, 0.042, seed=8450, f=4800, accel=0.95), 0.25, -0.3)
+    return fit(_slap(m.out(), 0.034, 0.24), 1.15)
+
+
+# ---- リーチ・役成立・目押し・ストック
+
+def _reach_raw(double=False):
+    sec = 1.15 if double else 0.95
+    m = Mix(sec)
+    m.add(0, _hot_kick(0.14, 260, 80, 0.04, 3.0), 0.7)
+    m.add(0, _tick(0.02, 8501, 3000), 0.6)
+    t, g, k = 0.12, 0.14, 0
+    while t < sec - 0.1:                                       # 間隔が縮むキック（ドッ・ドッ・ドドド）
+        m.add(t, _hot_kick(0.08, 200, 70, 0.025, 2.5), 0.45)
+        m.add(t, _tick(0.014, 8510 + k, 3800), 0.3, 0.3 * (-1) ** k)
+        t += g
+        g = max(0.045, g * 0.84)
+        k += 1
+    body = sec - 0.08
+    f = sweep(700, 1760, body, 0.8)
+    trem = 0.55 + 0.45 * (np.sin(2 * np.pi * (12 + 14 * tvec(body) / body) * tvec(body)) > 0)
+    lead = _lead(f, body, seed=8520, drive=4.0) * lp(trem, 120) * adsr(body, 0.01, 0.05, 0.9, 0.08)
+    if double:
+        alt = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 8 * tvec(body)))
+        a = lp(alt, 80)
+        m.add(0.05, lead * a, 0.34, -0.6)
+        m.add(0.05, _lead(f * 1.5, body, seed=8521, drive=4.0) * lp(trem, 120) * (1 - a) * adsr(body, 0.01, 0.05, 0.9, 0.08), 0.3, 0.6)
+    else:
+        m.add(0.05, lead, 0.36)
+    m.add(0.05, roll(body, 10, 40, seed=8530) * ramp(body, 0.2, 1.0, 1.4), 0.3)
+    m.add(0.05, sub(body, 49 if double else 55, body) * ramp(body, 0.4, 1.0), 0.3)
+    return fit(_slap(m.out(), 0.03, 0.18), sec + 0.1)
+
+
+def _win_normal_raw():
+    m = Mix(0.4)
+    for i, f in enumerate([D6, A6, D7]):                          # ピ・ロ・リン
+        ln = 0.045 if i < 2 else 0.16
+        m.add(i * 0.04, _lead(np.full(n_of(ln), f), ln, seed=8601 + i, crush=False, drive=2.5) * adsr(ln, 0.001, 0.01, 0.8, ln * 0.5), 0.33, -0.3 + 0.3 * i)
+    m.add(0.0, _ticks(5, 0.03, seed=8605, f=4200), 0.28, 0.2)
+    m.add(0.0, _hot_kick(0.08, 260, 120, 0.02, 2.0), 0.4)
+    return fit(_slap(m.out(), 0.028, 0.16), 0.45)
+
+
+def _win_rare_raw():
+    m = Mix(0.85)
+    m.add(0, _hot_kick(0.2, 220, 55, 0.06, 3.5), 0.8)
+    m.add(0, _snare_raw(0.16, 8701), 0.4)
+    m.add(0.02, _arp([D6, Fs6, A6, D7, Fs6 * 2, D7, A6, D7], 0.45, 1 / 32 * 1.3, seed=8702), 0.34)
+    m.add(0.02, _ticks(14, 0.032, seed=8703, f=4400), 0.25, 0.3)
+    m.add(0.45, _stab([D6, A6, D7], 0.32, seed=8704, drive=3.5), 0.3)
+    return fit(_slap(m.out(), 0.03, 0.2), 0.9)
+
+
+def _aim_perfect_raw():
+    m = Mix(0.32)
+    m.add(0, _tick(0.018, 8801, 4400), 0.7)
+    f = glide([(0, A6), (0.02, A6 * 2), (0.25, A6 * 2)], 0.25)
+    m.add(0, _lead(f, 0.25, seed=8802, drive=3.0) * adsr(0.25, 0.001, 0.03, 0.7, 0.12), 0.36)
+    m.add(0, _lead(np.full(n_of(0.2), D7), 0.2, seed=8803, crush=False) * decay(0.2, 0.06), 0.16, -0.3)
+    return fit(_slap(m.out(), 0.026, 0.16), 0.36)
+
+
+def _aim_good_raw():
+    m = Mix(0.2)
+    m.add(0, _tick(0.016, 8811, 3800), 0.5)
+    m.add(0, _lead(np.full(n_of(0.12), Fs6), 0.12, seed=8812, crush=False, drive=2.0) * decay(0.12, 0.035), 0.3)
+    return fit(_slap(m.out(), 0.024, 0.12), 0.22)
+
+
+def _stock_gain_raw():
+    m = Mix(0.55)
+    m.add(0, _hot_kick(0.1, 260, 110, 0.025, 2.5), 0.5)
+    for i, f in enumerate([A5, D6, A6, D7]):
+        m.add(i * 0.04, _lead(np.full(n_of(0.06), f), 0.06, seed=8901 + i, crush=False) * decay(0.06, 0.025), 0.32, -0.4 + 0.27 * i)
+        m.add(i * 0.04, _tick(0.014, 8910 + i, 4000), 0.3)
+    m.add(0.16, _stab([D6, Fs6, A6], 0.3, seed=8920, drive=3.0), 0.28)
+    return fit(_slap(m.out(), 0.03, 0.18), 0.6)
+
+
+def _stock_use_raw():
+    m = Mix(0.6)
+    m.add(0, roll(0.22, 14, 64, seed=8951) * ramp(0.22, 0.2, 1.0, 1.5), 0.45)
+    m.add(0, _lead(sweep(600, 2400, 0.22, 1.5), 0.22, seed=8952) * ramp(0.22, 0.1, 1.0, 1.5), 0.2)
+    m.add(0.22, _hot_kick(0.3, 190, 45, 0.1, 4.0), 0.9)
+    m.add(0.22, _stab([D6, A6, D7], 0.3, seed=8953, drive=3.5), 0.32)
+    m.add(0.22, _ticks(6, 0.03, seed=8954, f=4600), 0.25, 0.3)
+    return fit(_slap(m.out(), 0.03, 0.2), 0.65)
+
+
+# ---- RUSH 継続（段階ごとに足す。合唱と鐘は使わない）
+
+def _rush_cont_raw(tier):
+    sec = 0.42 + 0.04 * tier
+    m = Mix(sec)
+    m.add(0, _hot_kick(0.16 + 0.03 * tier, 230, 55 - 3 * tier, 0.05 + 0.01 * tier, 3.0 + 0.3 * tier), 0.75)
+    m.add(0, _tick(0.018, 9000 + tier, 3600), 0.6)
+    m.add(0, _stab([D6, A6], 0.09, seed=9010, drive=3.0) * decay(0.09, 0.04), 0.32)
+    m.add(0.07, _stab([Fs6, D7] if tier >= 2 else [A6], 0.16, seed=9020, drive=3.0), 0.3)
+    if tier >= 2:   # 32 分音符の駆け上がり
+        m.add(0.02, _arp([D6, Fs6, A6, D7], 0.2, 1 / 32 * 1.2, seed=9030), 0.2, 0.3)
+    if tier >= 3:   # スネアと連打
+        m.add(0.07, _snare_raw(0.14, 9040), 0.35)
+        m.add(0.0, _ticks(8, 0.03, seed=9041, f=4400), 0.22, -0.3)
+    if tier >= 4:   # サイレンで鳴き続ける高音
+        h = sec - 0.1
+        m.add(0.08, _lead(siren(h, D7, semi(D7, 2), 9.0), h, seed=9050, drive=4.0) * adsr(h, 0.002, 0.03, 0.8, h * 0.5), 0.2, 0.2)
+        m.add(0.08, supersaw(np.full(n_of(h), D5), h, 7, 0.3, seed=9051) * adsr(h, 0.002, 0.05, 0.7, h * 0.5), 0.16, -0.3)
+    if tier >= 5:   # 地鳴りとシンバル
+        m.add(0.0, sub(0.4, 41, 0.14, drop=1.6), 0.45)
+        m.add(0.07, _crash(sec - 0.07, 9060), 0.3)
+        m.add(0.1, _lead(np.full(n_of(sec - 0.15), D7 * 2), sec - 0.15, seed=9061, crush=True) * adsr(sec - 0.15, 0.002, 0.03, 0.6, 0.15), 0.08, 0.4)
+    return fit(_slap(m.out(), 0.03, 0.18 + 0.02 * tier), sec + 0.06)
+
+
+# ---- 差し替え
+
+_override("lever_on", _lever_raw, "レバー ON。硬いガ・コンの 2 段打ち＋短いギュン（乾いた近い音、残響なし）")
+_override("reel_stop_1", lambda: _stop_raw(1), "第一停止。カッと乾いた金属音＋D6 の短い電子音（左）")
+_override("reel_stop_2", lambda: _stop_raw(2), "第二停止。カッ＋A6（中央）")
+_override("reel_stop_3", lambda: _stop_raw(3), "第三停止。硬いキックと D5/A5 の歪んだ和音で止め、和音が完成する（右）")
+_override("reel_stop_3_win", _stop3_win_raw, "第三停止で役が成立したときに重ねる。32 分音符の駆け上がり＋メダルの連打")
+_override("stop_button", _button_raw, "停止ボタンの手応え（乾いた高いカチッ）")
+_override("reach", lambda: _reach_raw(False), "リーチ。間隔が縮むキックと連打、トレモロで刻む歪んだ高音が上がる")
+_override("reach_double", lambda: _reach_raw(True), "ダブルリーチ。5 度ずれた 2 本の歪んだ高音が左右で交互に刻み、キックが詰まる")
+_override("win_normal", _win_normal_raw, "通常役。ピ・ロ・リンの 3 音とメダルの連打（短く乾いた音）")
+_override("win_rare", _win_rare_raw, "レア役。キックとスネア、32 分音符の駆け上がり、連打、歪んだ和音で締める")
+_override("aim_perfect", _aim_perfect_raw, "目押し PERFECT。チッ＋オクターブ上へ跳ねる歪んだキュイン")
+_override("aim_good", _aim_good_raw, "目押し GOOD。チッ＋短い 1 音")
+_override("stock_gain", _stock_gain_raw, "ストック獲得。4 音の連打で上がり、歪んだ和音で光る")
+_override("stock_use", _stock_use_raw, "ストック消費。ロールで吸い込み、キックと和音で弾ける")
+for _t in range(1, 6):
+    _override(f"rush_continue_{_t}", lambda t=_t: _rush_cont_raw(t),
+              {1: "1〜3 連: キックと歪んだ 2 音", 2: "4〜6 連: 32 分音符の駆け上がりを追加", 3: "7〜9 連: スネアと連打を追加",
+               4: "10〜19 連: サイレンで鳴き続ける高音と厚い和音", 5: "20 連以上: 地鳴りとシンバル"}[_t]
+              + "。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）")
+
+for _tier in ["normal", "strong", "premium"]:
+    _override(f"announce_{_tier}_c", REGISTRY[[e["id"] for e in REGISTRY].index(f"announce_{_tier}_c")]["fn"], default=False)
+for _tier, _jp in [("normal", "直撃 通常先告知: 乾いたポ→歪んだ束が 2600Hz へ駆け上がり、速いビブラートで鳴く。残響なし"),
+                   ("strong", "直撃 強先告知: ポポッ→2 段で 3300Hz、オクターブ下と 5 度を重ね、機械の連打が詰まる"),
+                   ("premium", "直撃 プレミア先告知: ポポポポの 4 連打とスネア→サイレンで揺れる 5 声のキュイィン＋32 分音符と連打")]:
+    sound(f"announce_{_tier}_d", "先告知", "Announcement", _jp, group=f"announce_{_tier}", default=True, hot=True)(
+        lambda t=_tier: _ann_raw(t))
