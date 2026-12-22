@@ -2,9 +2,12 @@ extends Node
 ## 通常のゲーム画面: 3D スロット筐体で戦う1戦ぶん。
 ## SPACE レバーオン / J・K・L 停止 / R やり直し / F1 デバッグ表示 / F2 演出テストへ / F3 次ゲーム大当たり（デバッグ）
 ## デバッグ表示中: 1〜9・0 でカメラ状態の切り替え / F6 敵の攻撃演出 / F7 完全防御の演出 / F8 一部防御の演出
+## PERFECT 魔法陣: F5 でプレビュー画面へ / デバッグ表示中の Shift+1〜7 で、実際の回転を自動で打って再生
 
 const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
 const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
+const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
+const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
 const LOTTERY := preload("res://data/bonus_lottery.tres")
@@ -40,6 +43,16 @@ var celebration: CelebrationDirector
 ## 絵柄マーキング（docs/SYMBOL_MARKING.md）。指定の状態と、筐体の下の一覧。見た目だけで、ロジックには渡さない。
 var marking := SymbolMarking.new()
 var marking_bar: MarkingBar
+## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。
+var gauge_hud: FateGaugeHud
+var release_fx: ReleaseFx
+## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
+var _prompted: StringName = &""
+var sigil: PerfectSigil
+var sigil_demo: SigilDemo
+var _circle_known := false         # 魔法陣を進めてよいかを、判定の側が別に決めているか
+var _circle_perfect := false
+var _after_sigil: Callable         # 魔法陣の解放まで待たせている、結果の表示
 var _on_release: Callable          # 祝福演出の解放の瞬間にすること
 var _on_celebrated: Callable       # 祝福演出が終わったらすること
 ## ランの進行（ロジック側。docs/RUN_SYSTEM.md）と、その画面。
@@ -83,6 +96,7 @@ func _ready() -> void:
 	AudioManager.set_bgm.call_deferred(&"bgm_battle", 1.5)
 	game.enemy_turn_resolved.connect(_on_enemy_turn_resolved)
 	game.phase_changed.connect(_on_phase_changed)
+	game.reel_aimed.connect(_on_reel_aimed)
 	game.reel_graded.connect(_on_reel_graded)
 	game.announce_cue.connect(_on_announce_cue)
 	game.aim_prompt.connect(_on_aim_prompt)
@@ -106,6 +120,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.restart_requested.connect(_restart)
 	_setup_marking()
+	_setup_release(layer)
 	var hint := Label.new()
 	hint.text = "SPACE：レバー　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
 	hint.add_theme_font_size_override("font_size", 20)
@@ -158,6 +173,21 @@ func _ready() -> void:
 	fate = FateFx.new()
 	add_child(fate)
 	fate.setup(stage, time_director, equip_vfx, attack_fx, layer)
+	# PERFECT 魔法陣（docs/PERFECT_SIGIL.md）。判定を聞くだけで、停止の入力も結果も変えない
+	sigil = SIGIL.instantiate()
+	stage.add_child(sigil)
+	sigil.setup(stage, time_director)
+	sigil.is_busy = func() -> bool: return fate.active or fate.divine
+	sigil.struck.connect(func() -> void:
+		if not sigil.expect_celebration:
+			_run_after_sigil())
+	sigil.handed_off.connect(_run_after_sigil)
+	# 魔力は、魔法陣が解放した瞬間にその中心からゲージへ飛ぶ
+	release_fx.is_waiting = sigil.holds_result
+	sigil.released.connect(release_fx.burst_from)
+	sigil_demo = SigilDemo.new()
+	sigil_demo.setup(self)
+	add_child(sigil_demo)
 	reel_editor = ReelEditScreen.new()
 	layer.add_child(reel_editor)
 	reel_editor.closed.connect(func(_r: StringName) -> void: stage.cabinet.input_enabled = true)
@@ -176,7 +206,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　T：ターンを終える　Esc：メニュー"
+		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　T：ターンを終える　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -202,6 +232,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
 		var rush_text := "%s　継続率 %d%%　連 %d　ストック %d/%d　累計 %d　攻撃 ×%.1f　SW %s" % [snap.rush_name, snap.continue_bp / 100, snap.chain, snap.stock, snap.stock_max, snap.total_damage, snap.attack_percent / 100.0, "可" if snap.second_wind_available else "済"] if snap.active else "RUSH なし"
@@ -209,20 +240,28 @@ func _process(_delta: float) -> void:
 				String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
 		_flag_label.text += "\n%s" % rush_fx.describe()
-		_flag_label.text += "\n%s（Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
+		_flag_label.text += "\n%s（G 魔力を最大に、Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　PERFECT 魔法陣（Shift+1〜7、F5 プレビュー）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
 
 
 ## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
 ## 引けないときの入力は捨てる（ためておかない）。長押しのキーリピートは筐体側で無視している。
 func _can_pull_lever() -> bool:
-	var ok := game.can_play() and not _intro_playing and (run == null or _in_battle) and not pause_menu.visible
+	var ok := game.can_play() and _can_operate()
 	if ok:
 		# Shift を押しながら引くと防御回転（ブロックを得るかわりに攻撃が弱まる。docs/RUN_SYSTEM.md 5 章）
 		game.set_guard_spin(Input.is_key_pressed(KEY_SHIFT))
 	return ok
 
 
+## 自分の番の操作（レバー・運命解放）を受け付けてよい画面か。
+func _can_operate() -> bool:
+	return not _intro_playing and (run == null or _in_battle) and not pause_menu.visible and stage.cabinet.input_enabled
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"fate_release") and not event.is_echo():
+		release_fate()
+		return
 	if event.is_action_pressed(&"toggle_debug"):
 		_debug.visible = not _debug.visible
 		_flag_label.visible = _debug.visible
@@ -254,6 +293,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# 祝福演出のプレビュー（戦闘の外の自動セーブから「つづきから」で戻れる）
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(PREVIEW_SCENE)
+		elif event.physical_keycode == KEY_F5:
+			AudioManager.stop_reel_spin()
+			get_tree().change_scene_to_file(SIGIL_PREVIEW_SCENE)
 		elif event.physical_keycode == KEY_F3:
 			game.force_jackpot = true
 		elif _debug.visible:
@@ -264,7 +306,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _debug_key(code: Key) -> void:
 	var states := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 	var index := states.find(code)
-	if index >= 0:
+	if index >= 0 and index < SigilDemo.CASES.size() and Input.is_key_pressed(KEY_SHIFT):
+		sigil_demo.play(index + 1)
+	elif index >= 0:
 		stage.battle_camera.go(index as BattleCameraController.State)
 	elif code == KEY_F6:
 		_play_enemy_turn([{"type": &"damage_player", "amount": 12, "blocked": 0, "self": false}], false)
@@ -325,6 +369,9 @@ func _debug_key(code: Key) -> void:
 			rush_world.play_fade()
 		else:
 			rush_world.play_revive(maxi(_demo_stage, 1))
+	elif code == KEY_G:
+		# 魔力を最大にする（発動の確認用。結果の計算は通常どおり）
+		game.debug_fill_mana()
 	elif code == KEY_Q:
 		FxSettings.vfx_quality = (FxSettings.vfx_quality + 1) % 3
 	elif code == KEY_P:
@@ -504,6 +551,7 @@ func _begin_run_battle() -> void:
 	fate.reset()
 	time_director.reset()
 	rush_fx.reset()
+	release_fx.reset()
 	run.begin_battle(game)
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
 	var enemy: EnemyData = run.current_enemy()
@@ -630,6 +678,69 @@ func _marking_mode() -> MarkingBar.Mode:
 	return MarkingBar.Mode.EDITABLE
 
 
+## ---- 目押しガイド・魔力ゲージ・運命解放 ----
+
+func _setup_release(layer: CanvasLayer) -> void:
+	gauge_hud = FateGaugeHud.new()
+	hud.add_child(gauge_hud)
+	gauge_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	gauge_hud.position += Vector2(-6, -44)
+	gauge_hud.release_pressed.connect(release_fate)
+	release_fx = ReleaseFx.new()
+	add_child(release_fx)
+	var fx_root := Control.new()
+	fx_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fx_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fx_root)
+	release_fx.setup(stage, gauge_hud, fx_root)
+	game.mana_changed.connect(release_fx.on_changed)
+	game.mana_gained.connect(release_fx.on_gained)
+	game.release_started.connect(func(snap: Dictionary) -> void:
+		release_fx.on_started(snap)
+		_show_notice("運命解放", GameTheme.HILITE, 1.2))
+	game.release_ended.connect(release_fx.on_ended)
+	gauge_hud.apply(game.gauge.snapshot())
+	marking.changed.connect(_sync_aim_target)
+	FxSettings.changed.connect(_sync_guide)
+	_sync_aim_target()
+	_sync_guide()
+
+
+## 運命解放を発動する（F・ゲームパッド・ゲージのクリック）。自分のターンのレバーオン前だけ。
+func release_fate() -> bool:
+	return _can_operate() and game.release_fate()
+
+
+## 照準の帯は、実際の判定幅から作る。魔力の条件が &"target" なら狙った絵柄の前後 ±500mk。
+## それ以外は、画面の判定が「止まる絵柄がまだ来ていない」側だけ PERFECT になるので、帯も手前（上）側だけ。
+func _sync_guide() -> void:
+	var guide := stage.cabinet.aim_guide
+	guide.visible = FxSettings.aim_guide
+	var w: int = game.rules.aim_window_mk[0]
+	guide.build(stage.cabinet.reel_views, w, w if game.gauge.rules.perfect_basis == &"target" else 0)
+
+
+## マーキングした絵柄を、狙いの申告としてロジックへ渡す（魔力の条件が &"target" のときだけ使われる）。
+func _sync_aim_target() -> void:
+	var marks := marking.symbols_for(0)
+	game.aim_target = marks[0] if not marks.is_empty() else &""
+	gauge_hud.needs_mark = game.aim_target == &"" and game.gauge.rules.perfect_basis == &"target"
+
+
+## 1 リール止めた直後の判定。マーキングか「狙え！」で狙いが分かるときは、早い・遅いも出す。
+func _on_reel_aimed(info: Dictionary) -> void:
+	var reel: int = info.reel
+	var marks := marking.symbols_for(reel)
+	var target: StringName = marks[0] if not marks.is_empty() else _prompted
+	var fb := AimFeedback.describe(info, stage.cabinet.machine.config.strips[reel], target, game.rules)
+	fb["mana_hit"] = info.mana_perfect and game.gauge.rules.perfect_basis == &"target"
+	var at := stage.camera.unproject_position(stage.cabinet.cell_position(reel, -1)) + Vector2(0, -70)
+	hud.show_grade(at, info.grade_name, fb, FxSettings.aim_detail)
+	# 魔法陣は、魔力が貯まる条件とそろえて進める（このあとの reel_graded で使う）
+	_circle_known = info.has("circle_perfect")
+	_circle_perfect = bool(info.get("circle_perfect", false))
+
+
 func _on_lever_pulled(_t: int, _lock: int) -> void:
 	# 目押しが始まる。順番に見せていた演出は打ち切り、カメラはすぐ操作の構図へ。
 	if _seq:
@@ -640,6 +751,7 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 		hud.sync(game.battle)
 	stage.battle_camera.on_lever()
 	celebration.on_lever()
+	sigil.begin_spin()
 	win_fx.on_lever()
 	rush_fx.on_lever()
 
@@ -653,6 +765,7 @@ func _restart() -> void:
 	fate.reset()
 	time_director.reset()
 	rush_fx.reset()
+	release_fx.reset()
 	game.start_run()   # やり直し = 新しいラン（設定・フラグ・RUSH を初期化）
 	if _seq:
 		_seq.kill()
@@ -669,9 +782,9 @@ func _restart() -> void:
 
 
 func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
-	var at := stage.camera.unproject_position(stage.cabinet.cell_position(reel, -1)) + Vector2(0, -70)
-	hud.show_grade(at, grade)
 	win_fx.on_grade(reel, grade)
+	sigil.on_stop(_circle_perfect if _circle_known else grade == "PERFECT")
+	_circle_known = false
 
 
 ## 2 本止まった時点で、大当たり絵柄が有効ライン上に 2 つ並んでいればテンパイ演出（見せ方だけ）。
@@ -718,6 +831,7 @@ func _on_announce_cue(c: Dictionary) -> void:
 func _on_aim_prompt(info: Dictionary) -> void:
 	var names := {&"seven": "赤7", &"rainbow_seven": "虹7", &"bar": "BAR"}
 	var symbol: StringName = info.get("symbol", &"seven")
+	_prompted = symbol
 	_show_notice("%s を狙え！" % names.get(symbol, String(symbol)), Color(1.0, 0.45, 0.38), 1.4)
 	stage.cabinet.flash_gems(1.0)
 
@@ -756,6 +870,33 @@ func _show_notice(text: String, color: Color, hold: float) -> void:
 
 ## ここから下は見せ方だけ。ゲームの状態は SlotGame がすでに確定させている。
 func _on_turn_resolved(result: Dictionary) -> void:
+	_prompted = &""
+	var tier := win_fx.tier_of(result)
+	var cel := _celebration_for(result, rush_fx.take_entry(), tier)
+	if not sigil.holds_result():
+		_present_result(result, tier, cel)
+		return
+	# 3 リールとも PERFECT: 魔法陣の解放が敵へ届くまで、結果の表示を待たせる（結果はもう確定している）
+	sigil.expect_celebration = not cel.is_empty() and cel[0] != &"normal"
+	win_fx.set_reach(false)
+	fate.reset()
+	time_director.reset()
+	rush_fx.hold(true)
+	_after_sigil = func() -> void:
+		# 祝福演出が続くときは、その解放の瞬間まで RUSH の表示を出さない
+		if not sigil.expect_celebration:
+			rush_fx.hold(false)
+		_present_result(result, tier, cel)
+
+
+func _run_after_sigil() -> void:
+	if _after_sigil.is_valid():
+		var action := _after_sigil
+		_after_sigil = Callable()
+		action.call()
+
+
+func _present_result(result: Dictionary, tier: WinFx.Tier, cel: Array[StringName]) -> void:
 	var cab := stage.cabinet
 	var wins: Array = result.wins
 	if not wins.is_empty():
@@ -767,8 +908,6 @@ func _on_turn_resolved(result: Dictionary) -> void:
 				cab.reel_views[r].set_symbol_glow(cab.strip_index_at(r, payline.rows[r]), 1.0)
 		stage.director.play_lines(lines)
 		cab.flash_gems(1.0)
-	var tier := win_fx.tier_of(result)
-	var cel := _celebration_for(result, rush_fx.take_entry(), tier)
 	if cel.is_empty() or cel[0] == &"normal":
 		if fate.active:
 			fate.resolve_intervention(false)
@@ -826,12 +965,16 @@ func _run_celebrated() -> void:
 func _cancel_celebration() -> void:
 	_on_release = Callable()
 	_on_celebrated = Callable()
+	_after_sigil = Callable()
+	sigil_demo.stop()
+	sigil.clear()
 	celebration.stop()
 
 
 ## 結果の見せ方: 数字・敵の被弾・攻撃・HUD。
 func _show_outcome(result: Dictionary) -> void:
-	win_fx.on_result(result)
+	# ALL PERFECT の文字が出ている間は、当たりの見出しを重ねない（ダメージの数字は出す）
+	win_fx.on_result(result, not sigil.is_active())
 	var dealt := _dealt(result)
 	if dealt > 0:
 		stage.boss.play_hit(clampf(dealt / 40.0, 0.2, 1.0))

@@ -110,6 +110,7 @@ $GODOT --headless --path . res://tests/sound_check.tscn
 - `World`（ゲームの音全体。祝福演出のときに音量とローパスで遠ざける）: `BGM`、`Ambient`、`Mechanical`、`Reel`、`Battle`、`Announcement`、`Jackpot`、`Rush`
 - `UI`: World を通らない
 - `Celebration`（祝福演出の音量。リミッターつき）: `CelImpact`、`CelLow`、`CelHigh`、`CelTone`、`CelReverb`（`docs/CELEBRATION.md`）
+- `Sigil`（PERFECT 魔法陣の音。`Celebration` の下。`docs/PERFECT_SIGIL.md`）。素材は `tools/audio/sigil.py` → `assets/audio/sigil/`
 
 `BGM` と `Ambient` には運命干渉用のローパス（ふだんは無効）。
 
