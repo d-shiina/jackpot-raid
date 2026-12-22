@@ -24,17 +24,17 @@ const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 const REEL_R := 0.4108
 const REEL_W := 0.410
 const REEL_GAP := 0.09
-const REEL_Y := 1.111
+const REEL_Y := 1.155
 const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0
 ## リールの円筒 1 周ぶんのコマ数。
 const DRUM_KOMA := 11
-## 窓の上下の端（リールの中心からの高さ）。
-const WINDOW_HALF := 0.311
+## 円筒を描く範囲（リールの中心からの高さ）。窓より少し広く取り、3 段の外の絵柄をふちにのぞかせる。
+const WINDOW_HALF := 0.385
 ## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。祭壇のモデルの LCD_Z・WIN_* と合わせること。
 const LCD_Z := 0.432
-const LCD_Y := 1.129
+const LCD_Y := 1.169
 const LCD_PITCH := 0.4955
-const LCD_WINDOW := Vector2(0.198, 0.291)
+const LCD_WINDOW := Vector2(0.198, 0.316)
 const RECESS := preload("res://shaders/reel_recess.gdshader")
 ## 押せる範囲の半径（m、祭壇の座標）。
 const CORE_HIT := 0.19

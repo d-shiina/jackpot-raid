@@ -23,7 +23,7 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.111
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.155
 HALF = 49.2                               # リール窓の上下の端（度）
 CORE_X, BTN_X = -.90, (-.468, 0, .468)
 BOARD_X = 1.60
@@ -404,7 +404,7 @@ def arc_path(x, r, a0, a1, n=26):
 # 液晶の面と、リールの窓（Cabinet3D の LCD_* と合わせること）。
 # 液晶はリールの手前の端より少しだけ前にあり、窓を通して奥の円筒が見える。
 LCD_Z = .432
-WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .838, 1.420
+WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .853, 1.485
 
 
 def window_path(x, r, seg):
@@ -441,7 +441,7 @@ def reel_frames(p, s, S):
         elif s == "bastion":
             for sx in (-1, 1):
                 for k in range(4):
-                    p.ball(.007, (x + sx * (WIN_HW + .007), WIN_Y0 + .10 + k * .127, LCD_Z + .008), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
+                    p.ball(.007, (x + sx * (WIN_HW + .007), WIN_Y0 + .10 + k * .144, LCD_Z + .008), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
     crest(p, s, S)
 
 
