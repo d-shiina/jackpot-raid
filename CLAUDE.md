@@ -97,6 +97,10 @@ python3 tools/audio/synergy_sfx.py            # リール編集とシナジー�
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 python3 tools/blender/build_altar.py          # 祭壇の部品 72 個を作り直す（要 bpy numpy、数秒）。その後 --import
+python3 tools/audio/battle_sfx.py             # 3D 戦闘の音 14 種を合成して audio/sfx/ へ。その後 --import
+python3 tools/blender/build_weapons.py        # 戦闘で持つ武器（剣・大槌）を作り直す（要 bpy）。その後 --import
+$GODOT --headless --path . -s tests/test_enemies.gd   # 敵の固有能力・ブレイク・状態異常・複数の敵のテスト（必須・数秒）
+$GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）
 $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> idle,press,spin   # 祭壇の画面の静止画（種類はスクリプトの冒頭）

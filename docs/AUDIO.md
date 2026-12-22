@@ -175,3 +175,8 @@ $GODOT --path . res://scenes/sound_test.tscn
 | `reel_set` | 絵柄をリールへ置いた |
 | `synergy_tick_1`〜`synergy_tick_3` | 3 つの絵柄が順に光る |
 | `synergy_on` | シナジー成立（金属音） |
+
+## 3D 戦闘の音（2026-12-23）
+
+`python3 tools/audio/battle_sfx.py` → `audio/sfx/battle_*.wav`（14 種、Battle バス）。振り（軽・重）、斬撃（軽・重）、大槌の着地、落雷、溜め、駆け込み、武器の呼び出し、防御、強化、受け止め、被弾、大爆発。
+当たりの音は先頭が当たる瞬間。鳴らすのは `BattleHitFx` と `BattlePresenter`。耳での確認はまだ。
