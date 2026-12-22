@@ -30,6 +30,9 @@ var battles_this_act: int = 0
 var relic_ids: Array[StringName] = []
 ## いま戦っている敵（HP の伸びを反映した複製）。
 var enemy: EnemyData
+## いっしょに現れた敵の全員（先頭が enemy）。
+var enemies: Array[EnemyData] = []
+var encounters: EncounterTable = preload("res://data/encounters.tres")
 var _last_enemy_id: StringName = &""
 var _rewards: Array[Dictionary] = []
 var _shop: Array[Dictionary] = []
@@ -245,24 +248,59 @@ func current_enemy() -> EnemyData:
 	return enemy if screen == Screen.BATTLE else null
 
 
+func current_enemies() -> Array[EnemyData]:
+	return enemies if screen == Screen.BATTLE else [] as Array[EnemyData]
+
+
+## 編成（data/encounters.tres）から 1 つ選び、幕と戦った回数に合わせた強さの複製を作る。先頭の敵を返す。
 func _pick_enemy(type: StringName) -> EnemyData:
 	var tier: StringName = &"normal" if type == &"battle" else type
-	var pool: Array[EnemyData] = []
-	for e in _enemies:
-		if e.tier == tier and (e.acts.is_empty() or e.acts.has(act)):
-			pool.append(e)
-	if pool.is_empty():
-		for e in _enemies:
-			if e.tier == tier:
-				pool.append(e)
+	var pool := encounters.pool(act, tier, battles_this_act)
 	if pool.size() > 1:
-		pool = pool.filter(func(e: EnemyData) -> bool: return e.id != _last_enemy_id)
-	var base: EnemyData = pool[rng.randi_range(0, pool.size() - 1)]
-	_last_enemy_id = base.id
+		pool = pool.filter(func(e: EncounterData) -> bool: return e.enemy_ids[0] != _last_enemy_id)
+	var total := 0
+	for e in pool:
+		total += e.weight
+	var roll := rng.randi_range(0, total - 1)
+	var picked := pool[0]
+	for e in pool:
+		roll -= e.weight
+		if roll < 0:
+			picked = e
+			break
+	_last_enemy_id = picked.enemy_ids[0]
+	var growth := 100 if tier == &"boss" else 100 + rules.hp_growth_percent_per_battle * battles_this_act
+	enemies = []
+	for id in picked.enemy_ids:
+		enemies.append(_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * picked.hp_percent / 100 * growth / 100, encounters.act_attack(act, id) * picked.attack_percent / 100))
+	return enemies[0]
+
+
+func _enemy_by_id(id: StringName) -> EnemyData:
+	for e in _enemies:
+		if e.id == id:
+			return e
+	return null
+
+
+## 強さを掛けた複製。元の定義は書き換えない。
+static func _scaled(base: EnemyData, hp_percent: int, attack_percent: int) -> EnemyData:
 	var e: EnemyData = base.duplicate(true)
-	if tier != &"boss":
-		e.max_hp = e.max_hp * (100 + rules.hp_growth_percent_per_battle * battles_this_act) / 100
+	e.set_meta(&"scale", [hp_percent, attack_percent])
+	e.max_hp = maxi(e.max_hp * hp_percent / 100, 1)
+	for list: Array[EnemyActionData] in [e.actions, e.phase_actions]:
+		for a in list:
+			if a.kind in [&"attack", &"multi_attack", &"devour", &"count", &"mimic", &"guard"]:
+				a.value = a.value * attack_percent / 100
 	return e
+
+
+## SlotGame.start_battle が呼ぶ。いっしょに現れた 2 体目以降。
+func other_enemies(first: EnemyData) -> Array[EnemyData]:
+	var out: Array[EnemyData] = []
+	if not enemies.is_empty() and enemies[0] == first:
+		out.assign(enemies.slice(1))
+	return out
 
 
 ## SlotGame.start_battle が呼ぶ。最初の行動を並びのどこから始めるか。
@@ -313,6 +351,8 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	if tier == &"boss":
 		stats.bosses += 1
 	var g := rng.randi_range(enemy.gold_min, maxi(enemy.gold_min, enemy.gold_max))
+	for o in other_enemies(enemy):
+		g += rng.randi_range(o.gold_min, maxi(o.gold_min, o.gold_max)) / 2
 	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
 	if g > 0:
@@ -993,6 +1033,7 @@ func to_dict() -> Dictionary:
 		"map": map.to_array(), "current_id": current_id, "visited": visited.duplicate(), "battles_this_act": battles_this_act,
 		"relics": relic_ids.map(func(x: StringName) -> String: return String(x)),
 		"enemy": String(enemy.id) if enemy != null else "", "enemy_max_hp": enemy.max_hp if enemy != null else 0,
+		"enemies": enemies.map(func(e: EnemyData) -> Dictionary: return {"id": String(e.id), "scale": e.get_meta(&"scale", [100, 100])}),
 		"last_enemy": String(_last_enemy_id), "rewards": _rewards.duplicate(true), "shop": _shop.duplicate(true),
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
@@ -1039,6 +1080,13 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 			if String(e.id) == String(d.enemy):
 				r.enemy = e.duplicate(true)
 				r.enemy.max_hp = int(d.enemy_max_hp)
+		# 以前のセーブには編成が無い（敵 1 体として続ける）
+		for x: Dictionary in d.get("enemies", []):
+			var base := r._enemy_by_id(StringName(x.id))
+			if base != null:
+				r.enemies.append(_scaled(base, int(x.scale[0]), int(x.scale[1])))
+		if not r.enemies.is_empty() and r.enemy != null and r.enemies[0].id == r.enemy.id:
+			r.enemy = r.enemies[0]
 	if p_game != null:
 		p_game.start_run()
 		p_game.outside_battle = true

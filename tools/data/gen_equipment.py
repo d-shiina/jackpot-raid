@@ -52,7 +52,7 @@ UNIQUE_AWAKEN = {
 
 # シリーズ: id, 名前, 説明, 素材, ボス, [(部位数, 説明, 型, {効果})]
 SETS = [
-    ("thunder_legacy", "雷神の遺産", "雷と目押しのシリーズ。", "thunder_core", ["scale_inquisitor"], [
+    ("thunder_legacy", "雷神の遺産", "雷と目押しのシリーズ。", "thunder_core", ["scale_inquisitor", "mol"], [
         (2, "雷の効果 +50%", "B", {"role_power_bonus": {"bolt": 50}}),
         (3, "PERFECT のリールの効果 +20%", "B", {"perfect_effect_add": 20}),
         (5, "1 ターンの回転権 +1", "B", {"spins_per_turn_add": 1}),

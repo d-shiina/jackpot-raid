@@ -59,12 +59,14 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 			m["power_percent"] = int(m.get("power_percent", 100)) * (100 + add) / 100
 		mods.append(m)
 	battle.release_effect = action.release_effect
+	if pick.call(&"sword"):
+		events.append_array(battle.on_action(action, pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ
 	events.append_array(battle.resolve_player(wins, action.grade_percent, action.line_bonus, action.line_multipliers,
 		action.bolt_count, action.attack_percent, mods, false))
 	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える
 	var by_line := {}
 	for e in events:
-		if e.type == &"damage_enemy":
+		if e.type == &"damage_enemy" and int(e.line) >= 0:
 			by_line[e.line] = int(by_line.get(e.line, 0)) + int(e.amount)
 	var trig := []
 	for t: Dictionary in action.triggers:

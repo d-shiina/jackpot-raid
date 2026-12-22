@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 17
+hits = 1
+label = "鉄拳"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+label = "過充電 1/2"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+label = "過充電 2/2"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 52
+hits = 1
+label = "全放出"
+
+[resource]
+script = ExtResource("1")
+id = &"scrap_golem"
+display_name = "スクラップゴーレム"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 245
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 16
+gold_max = 24
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 34
+trait_id = &"overcharge"
+trait_params = {&"stop_percent": 30}
+trait_name = "過充電"
+trait_text = "2 ターン溜めたあと、ふつうの 3 倍の一撃。"
+counter_text = "溜めている間に最大 HP の 30% を削ると中断し、1 ターン動けなくなる。"
+parts = Array[Dictionary]([])
+tint = Color(0.72, 0.6, 0.5, 1)
+scale = 1.05
+glow = Color(1, 0.5, 0.2, 0.5)
+description = "廃材の巨体。2 ターンかけて溜め、3 倍の一撃を放つ。"

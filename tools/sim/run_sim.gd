@@ -59,7 +59,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				run.begin_battle(g)
 				_fight(g, profile, t)
 				run.finish_battle(g)
-				battles.append({"id": String(e.id), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
+				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "spins": int(g.battle_log.spins),
 					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain)})
 			RunState.Screen.REWARD:
@@ -231,7 +231,8 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 			var pv: Dictionary = stock.incoming
 			var hp := mini(g.battle.player_hp + int(stock.heal), g.battle.player_max_hp)
 			var it := g.battle.enemy_intent()
-			var big: bool = it.kind == &"charge" or int(pv.damage) >= 18 or int(pv.damage) * 100 >= hp * 45
+			_pick_target(g)
+			var big: bool = (it.kind == &"charge" and g.battle.target_unit().data.trait_id != &"overcharge") or int(pv.damage) >= 18 or int(pv.damage) * 100 >= hp * 45
 			if big and not g.rush_spin_available():
 				g.set_guard_spin(true)
 			if int(pv.damage) > 0 and big:
@@ -269,6 +270,16 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	g.aim_prompt.disconnect(on_prompt)
 	g.fate_intervention.disconnect(on_fate)
 	g.turn_resolved.disconnect(on_res)
+
+
+## 狙う敵: 回復役がいればそれ、いなければ残り HP が最も少ない敵。
+func _pick_target(g: SlotGame) -> void:
+	var best: EnemyUnit = null
+	for u in g.battle.alive_units():
+		if best == null or (u.data.trait_id == &"life" and best.data.trait_id != &"life") or (u.hp < best.hp and best.data.trait_id != &"life"):
+			best = u
+	if best != null and best.index != g.battle.target:
+		g.set_target(best.index)
 
 
 ## symbol が段 row に来るように、誤差ぶん早めに押す時刻。見つからなければ t0。定速で回っている前提で解析的に求める。

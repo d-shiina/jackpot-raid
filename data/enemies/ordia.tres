@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 37
+hits = 1
+label = "天輪"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 15
+hits = 3
+label = "星の雨"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"guard"
+value = 40
+hits = 1
+label = "軌道の守り"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+label = "天球が揃う"
+
+[sub_resource type="Resource" id="a4"]
+script = ExtResource("2")
+kind = &"attack"
+value = 92
+hits = 1
+label = "運命の裁定"
+
+[resource]
+script = ExtResource("1")
+id = &"ordia"
+display_name = "オルディア"
+tier = &"boss"
+acts = PackedInt32Array(3)
+max_hp = 2000
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 0
+gold_max = 0
+pattern = &"rotation"
+weak_roles = Array[StringName]([])
+break_max = 66
+trait_id = &"cores"
+trait_params = {&"red_percent": 30, &"blue_percent": 40, &"green_percent": 3, &"bare_percent": 200, &"bare_turns": 3, &"fast_hp_percent": 40}
+trait_name = "三相の核"
+trait_text = "赤（攻撃 +30%）・青（被ダメージ −40%）・緑（自己修復）の核がターンごとに入れ替わる。HP 40% 以下で 2 つ同時に働く。"
+counter_text = "働いている核にはダメージが通る。弱点の役（赤=剣、青=雷、緑=ドクロ）なら 2 倍。3 つとも壊すと中央の核が露出し、被ダメージ 200%。"
+parts = Array[Dictionary]([{"id": &"red", "name": "赤の核", "hp_percent": 10, "weak": &"sword"}, {"id": &"blue", "name": "青の核", "hp_percent": 10, "weak": &"bolt"}, {"id": &"green", "name": "緑の核", "hp_percent": 10, "weak": &"skull"}])
+tint = Color(0.95, 0.92, 0.8, 1)
+scale = 1.6
+glow = Color(1, 0.9, 0.6, 0.9)
+description = "運命機関の中枢。3 つの核が入れ替わりながら守る。"

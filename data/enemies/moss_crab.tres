@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 11
+hits = 1
+label = "はさみ"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 11
+hits = 1
+label = "はさみ"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"shell"
+value = 0
+hits = 1
+
+[resource]
+script = ExtResource("1")
+id = &"moss_crab"
+display_name = "コケガニ"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 74
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 10
+gold_max = 16
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"skull"])
+break_max = 22
+trait_id = &"shell"
+trait_params = {&"guard_percent": 80, &"open_percent": 150}
+trait_name = "石殻"
+trait_text = "殻にこもる間は被ダメージ −80%。攻撃した直後は殻が開き、150% になる。"
+counter_text = "殻のあるターンは守りを整え、開いたら攻める。ブレイクで殻がはがれる。"
+parts = Array[Dictionary]([])
+tint = Color(0.66, 0.8, 0.6, 1)
+scale = 0.78
+glow = Color(0, 0, 0, 0)
+description = "石の殻を背負う蟹。攻撃した直後は殻が開く。"

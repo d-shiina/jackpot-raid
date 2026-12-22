@@ -60,8 +60,12 @@ func preview(battle: Battle, with_basic: bool = false) -> Dictionary:
 ## 1 スピンだけの見込み（役の告知に出す数字）。先に貯まっている支援は乗せて計算する。
 func preview_action(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 	var copy := battle.clone()
-	copy.enemy_hp = 1 << 40   # 敵の残り HP で数字が切れないように
-	copy.enemy_block = 0
+	for u in copy.units:
+		if u.alive():
+			u.hp = 1 << 40   # 敵の残り HP で数字が切れないように
+			u.max_hp = 1 << 40
+			u.block = 0
+			u.break_max = 0
 	for a in actions:
 		if a != action:
 			BattleResolver.resolve_support(copy, a.copy_for_preview())
@@ -105,6 +109,8 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 	for a in list:
 		for r in a.roles():
 			has_attack = has_attack or not SpinAction.is_support(r)
+	if not active.is_empty() and battle.outcome == Battle.Outcome.ONGOING:
+		battle.add_break(battle.break_rules.combo_points * active.size(), events)
 	for a in list:
 		if battle.outcome == Battle.Outcome.ONGOING:
 			events.append_array(BattleResolver.resolve_attack(battle, a, bonus))

@@ -19,6 +19,28 @@ extends Resource
 @export var gold_min: int = 10
 @export var gold_max: int = 20
 
+@export_group("固有能力（docs/ENEMIES.md）")
+## 固有能力の種類（EnemyTraits の分岐。&"" なら無し）と、その数値。
+@export var trait_id: StringName = &""
+@export var trait_params: Dictionary = {}
+## 画面に出す名前・説明・対処のしかた。
+@export var trait_name: String = ""
+@export_multiline var trait_text: String = ""
+@export_multiline var counter_text: String = ""
+## 行動の選び方。rotation = 並びどおり / weighted = 条件と重みで選ぶ。
+@export var pattern: StringName = &"rotation"
+## HP がこの割合（%）以下で第 2 段階。0 なら無し。段階が変わると行動の並びも替わる（空なら同じ）。
+@export var phase_hp_percent: int = 0
+@export var phase_actions: Array[EnemyActionData] = []
+## 弱点の役。ダメージとブレイク値が増える。
+@export var weak_roles: Array[StringName] = []
+## ブレイクゲージの長さ。0 ならブレイクしない。
+@export var break_max: int = 0
+## 状態異常の効きにくさ { 状態: % }（100 で無効）。
+@export var status_resist: Dictionary = {}
+## 部位・核（{ id, name, hp_percent, weak }）。
+@export var parts: Array[Dictionary] = []
+
 @export_group("見た目（表示側）")
 ## 3D モデルの種類。いまは石の番人 1 体だけなので色違い・大きさ・発光色で区別する。
 @export var model: StringName = &"stone_guardian"

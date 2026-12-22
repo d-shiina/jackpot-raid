@@ -201,6 +201,7 @@ var _rush_spin: bool = false
 var _guard_this_spin: bool = false
 ## この回転が運命解放中か（レバーオンで決まる）。
 var _released_spin: bool = false
+var _haste_cleared: bool = false
 ## この回転の aim_target（最初の停止で固定する。回っているあいだは狙いを変えられる）。
 var _spin_target: StringName = &""
 
@@ -270,7 +271,10 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	var start_index := 0
 	if run != null and run.has_method("enemy_start_index"):
 		start_index = run.enemy_start_index(enemy)
-	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent, enemy, start_index)
+	var others: Array[EnemyData] = []
+	if run != null and run.has_method("other_enemies"):
+		others = run.other_enemies(enemy)
+	battle = Battle.new(rules, 100 + rush_mods.max_hp_percent, enemy, start_index, others, rng.enemy.randi())
 	battle.player_max_hp = player_max_hp()
 	battle.player_hp = battle.player_max_hp
 	outside_battle = false
@@ -463,13 +467,20 @@ func _end_gauge() -> void:
 
 
 func _begin_turn() -> void:
+	if battle.time_stolen and rush.is_active():
+		battle.spin_penalty = 0   # RUSH の間は時間を盗まれない
+	battle.time_stolen = false
 	spins_left = maxi(rules.spins_per_turn + battle_mods.spins_per_turn_add - battle.spin_penalty, 1)
 	battle.spin_penalty = 0
+	free_spins += battle.bonus_spins
+	battle.bonus_spins = 0
 	stock.clear()
 	battle_log["turns"] = int(battle_log.get("turns", 0)) + 1
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
 	if rush.is_active():
 		rush_phase.begin([0])
+	_haste_cleared = false
+	_apply_haste()
 	_set_phase(Phase.TURN_START)
 	stock_changed.emit()
 	turn_started.emit(battle.turn)
@@ -913,6 +924,9 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		bonus_worst = maxi(bonus_worst, int(a.get("stop_grade", a.grade)))
 		grades.append(a.grade)
 		own = own and bool(a.get("manual", false))
+	# 視覚干渉は、そのリールを正確に止めた回転で解ける（敵への反動はターンの終わりに反映する）
+	if not battle.reel_haste.is_empty() and int((_aims.get(int(battle.reel_haste.reel), {"grade": 9}) as Dictionary).grade) <= 1:
+		_haste_cleared = true
 	var grade_percent := effect_sum / maxi(indices.size(), 1)
 	# ボーナスの発動
 	var bonus: StringName = &""
@@ -1228,6 +1242,25 @@ func _prepare_next_spin() -> void:
 	var total := pct * time_mods.base_speed_percent / 100
 	machine.next_speed_percent = PackedInt32Array([total, total, total])
 	_apply_release_speed()
+	_apply_haste()
+
+
+## 敵の視覚干渉: 予告したリール 1 本だけを速くする。通常の回転だけで、RUSH の回転・減速の効果中・運命解放中には掛けない。
+## そのリールを GREAT 以上で止めると、次の回転から元の速さに戻る。
+func _apply_haste() -> void:
+	if battle == null or battle.reel_haste.is_empty() or _haste_cleared or rush.is_active() or gauge.is_active() or not _assist_next.is_empty():
+		return
+	var speeds := machine.next_speed_percent
+	speeds[int(battle.reel_haste.reel)] = time_mods.base_speed_percent * (100 + int(battle.reel_haste.percent)) / 100
+	machine.next_speed_percent = speeds
+
+
+## 狙う敵を替える（レバーを引ける間だけ。貯めた攻撃は、ターンの終わりに狙っている敵へ向かう）。
+func set_target(i: int) -> bool:
+	if phase != Phase.PLAYER_READY or not battle.set_target(i):
+		return false
+	stock_changed.emit()
+	return true
 
 
 ## 運命逆転を試す。起きたら最後のリールの停止位置を変えて情報を返す。起きなければ {}。
