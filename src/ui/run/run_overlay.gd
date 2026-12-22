@@ -37,6 +37,8 @@ var _map: RunMap3D
 var _shop: ShopView3D
 var _diorama: Diorama3D
 var _camp: CampScreen
+const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
+var _strip: EncounterStrip
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
@@ -150,6 +152,10 @@ func bind(p_run: RunState, p_game: SlotGame) -> void:
 func refresh() -> void:
 	if run == null or not is_inside_tree():
 		return
+	if _strip != null:
+		remove_child(_strip)
+		_strip.queue_free()
+		_strip = null
 	var screen: int = run.screen
 	visible = screen != RunState.Screen.BATTLE
 	if not visible:
@@ -221,7 +227,7 @@ func _scene(theme: StringName) -> void:
 	var on := theme != &""
 	_diorama.visible = on
 	if on:
-		_diorama.show_theme(theme)
+		_diorama.show_theme(theme, theme in [&"vault", &"altar", &"gate"])
 	_panel.anchor_left = 0.47 if on else 0.0
 	_panel.offset_left = 0.0 if on else 130.0
 	_panel.offset_right = -36.0 if on else -130.0
@@ -267,7 +273,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _camp.visible and button == JOY_BUTTON_B:
 		run.leave()
 		get_viewport().set_input_as_handled()
-	elif button == JOY_BUTTON_A and not _camp.visible and press_enter():
+	elif button == JOY_BUTTON_A and not _camp.visible and _strip == null and press_enter():
 		get_viewport().set_input_as_handled()
 
 
@@ -283,7 +289,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var handled := false
 	if code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)
-	elif (code == KEY_ENTER or code == KEY_KP_ENTER) and not _camp.visible:
+	elif (code == KEY_ENTER or code == KEY_KP_ENTER) and not _camp.visible and _strip == null:
 		handled = press_enter()
 	elif _shop.visible and code in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 		_shop.move_selection({KEY_LEFT: -1, KEY_RIGHT: 1}.get(code, 0), {KEY_UP: -1, KEY_DOWN: 1}.get(code, 0))
@@ -565,37 +571,55 @@ func _choose_node(id: int) -> void:
 
 # ---- 報酬 ----
 
+func _encounter(subtitle: String) -> void:
+	_panel.visible = false
+	_strip = EncounterStrip.new()
+	add_child(_strip)
+	_strip.start(_title.text, "第 %d 幕　　%s" % [run.act, subtitle], run.hp, run.max_hp, run.gold)
+	if _message.text != "":
+		_strip.status.text = _message.text
+		_strip.status.visible = true
+
+
+func _skip_rewards() -> void:
+	_message.text = ""
+	run.skip_rewards()
+
+
+func _show_choices(index: int) -> void:
+	_open_reward = index
+	refresh()
+
+
 func _build_reward() -> void:
 	var list: Array = run.rewards()
-	if _open_reward >= 0 and _open_reward < list.size() and not list[_open_reward].get("taken", false):
-		var rw: Dictionary = list[_open_reward]
-		_body.add_child(_label("%s　　1 つ選んでください" % rw.label, 28, GOLD_LIGHT))
+	var direct := list.size() == 1 and not bool(list[0].get("taken", false)) and not (list[0].get("choices", []) as Array).is_empty()
+	var index := 0 if direct else _open_reward
+	if index >= 0 and index < list.size() and not list[index].get("taken", false):
+		var rw: Dictionary = list[index]
 		var choices: Array = rw.get("choices", [])
-		var cards := VBoxContainer.new()
-		cards.add_theme_constant_override("separation", 12)
-		_body.add_child(cards)
+		_encounter("ひとつ選んで受け取る")
+		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
-			var ch: Dictionary = choices[c]
-			cards.add_child(_card("%d　%s" % [c + 1, ch.get("label", "")], str(ch.get("description", "")), "これにする", true, _take.bind(_open_reward, c), true))
-		_footer_button("戻る", func() -> void:
-			_open_reward = -1
-			refresh())
+			_hotkeys.append(_strip.choice(choices[c], str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
+		_enter_button = _strip.finish("受け取らずに進む" if direct else "一覧へ戻る",
+				_skip_rewards if direct else _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 		return
 	var left := 0
+	for rw: Dictionary in list:
+		if not rw.get("taken", false):
+			left += 1
+	_encounter("未受取　%d 件" % left if left else "すべて受け取りました")
 	for i in list.size():
 		var rw: Dictionary = list[i]
-		var taken: bool = rw.get("taken", false)
-		if not taken:
-			left += 1
-		var has_choices: bool = not (rw.get("choices", []) as Array).is_empty()
-		var text := "受け取り済み" if taken else ("選ぶ" if has_choices else "受け取る")
-		var cb := (func() -> void:
-			_open_reward = i
-			refresh()) if has_choices else _take.bind(i, -1)
-		_body.add_child(_card("%d　%s" % [i + 1, rw.label], str(rw.get("description", "")), text, not taken, cb, true))
-	_footer_button("先へ進む" if left == 0 else "残りを置いて先へ進む", func() -> void:
-		_message.text = ""
-		run.skip_rewards())
+		var choices: Array = rw.get("choices", [])
+		var cb := _show_choices.bind(i) if choices.size() > 1 else _take.bind(i, 0 if choices.size() == 1 else -1)
+		var data: Dictionary = rw.duplicate()
+		if choices.size() == 1:
+			data.merge(choices[0], true)
+		_hotkeys.append(_strip.choice(data, str(rw.kind), i + 1, not rw.get("taken", false), cb, list.size()))
+	_enter_button = _strip.finish("先へ進む" if not left else "残りを置いて進む", _skip_rewards,
+			"← →　選択　　　Enter　決定" if left else "")
 
 
 func _take(index: int, choice: int) -> void:
@@ -702,26 +726,22 @@ func _rest(kind: StringName) -> void:
 
 func _build_event() -> void:
 	var ev: Dictionary = run.event_view()
-	_body.add_child(_label(str(ev.get("title", "")), 32, GOLD_LIGHT))
-	var text := _label(str(ev.get("text", "")), 24, INK)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.add_child(text)
+	_encounter("石碑の記憶")
+	_strip.line(str(ev.get("title", "")), &"title", GameTheme.HILITE)
+	_strip.line(str(ev.get("text", "")), &"body", GameTheme.TEXT)
 	var result := str(ev.get("result_text", ""))
-	if result != "":
-		# 選んだあと: 結果を読んでから先へ
-		var res := _label(result, 26, GOOD)
-		res.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_body.add_child(res)
-		_footer_button("先へ進む", func() -> void:
-			_message.text = ""
-			run.leave())
-		return
 	var opts: Array = ev.get("options", [])
+	if result != "":
+		_strip.line(result, &"heading", GameTheme.GOOD)
+	if result != "" or opts.is_empty():
+		_enter_button = _strip.finish("先へ進む", func() -> void:
+			_message.text = ""
+			run.leave(), "")
+		return
 	for i in opts.size():
 		var o: Dictionary = opts[i]
-		_body.add_child(_card("%d　%s" % [i + 1, o.label], str(o.get("description", "")), "選ぶ", o.get("enabled", true), _event.bind(i), true))
-	if opts.is_empty():
-		_footer_button("先へ進む", func() -> void: run.leave())
+		_hotkeys.append(_strip.choice(o, "event", i + 1, o.get("enabled", true), _event.bind(i), opts.size()))
+	_strip.finish("", Callable(), "← →　選択　　　Enter　決定")
 
 
 func _event(index: int) -> void:
@@ -739,30 +759,21 @@ func _event(index: int) -> void:
 # ---- ランの終わり ----
 
 func _build_end(won: bool) -> void:
-	var big := _label("すべての幕を踏破した" if won else "第 %d 幕で力尽きた" % run.act, 44, GOLD_LIGHT if won else BAD)
-	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	big.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_body.add_child(big)
-	# このランの記録
+	_encounter("冒険の記録")
+	var big := _strip.line("すべての幕を踏破した" if won else "第 %d 幕で力尽きた" % run.act,
+			&"title", GameTheme.HILITE if won else GameTheme.BAD)
+	big.add_theme_font_size_override("font_size", 60)
 	var st: Dictionary = run.stats
-	var lines := PackedStringArray([
-		"戦闘 %d 回（強敵 %d、ボス %d）　　回した数 %d" % [int(st.get("battles", 0)), int(st.get("elites", 0)), int(st.get("bosses", 0)), int(st.get("spins", 0))],
-		"与えたダメージ %d　　受けたダメージ %d　　最大の一撃 %d" % [int(st.get("dealt", 0)), int(st.get("taken", 0)), int(st.get("max_hit", 0))],
-		"RUSH の最大連チャン %d　　稼いだゴールド %d　　レリック %d 個" % [int(st.get("max_chain", 0)), int(st.get("gold_earned", 0)), run.relics().size()],
-	])
-	var record := _label("\n".join(lines), 24, INK)
-	record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	record.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	record.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_body.add_child(record)
-	_footer_button("新しいランを始める", func() -> void:
+	_strip.line("戦闘 %d 回　　強敵 %d 体　　ボス %d 体　　被ダメージ %d　　レリック %d 個" % [
+		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relics().size()], &"body", GameTheme.TEXT)
+	_strip.record([["総回転数", st.get("spins", 0)], ["総ダメージ", st.get("dealt", 0)],
+		["最大の一撃", st.get("max_hit", 0)], ["RUSH 最大連チャン", st.get("max_chain", 0)], ["獲得ゴールド", st.get("gold_earned", 0)]])
+	_enter_button = _strip.finish("新しいランを始める", func() -> void:
 		_message.text = ""
-		_start_new())
+		_start_new(), "")
 
 
 # ---- リール改造の対象選び ----
-
 func _build_reel_pick(edit: Dictionary) -> void:
 	var op: StringName = edit.get("op", &"")
 	var verbs := {&"add": "入れる場所（このコマの上に入ります）", &"remove": "取り除くコマ", &"upgrade": "強化するコマ",
@@ -1015,6 +1026,9 @@ func _refresh_relics() -> void:
 func _say(text: String, good: bool) -> void:
 	_message.text = text
 	_message.add_theme_color_override("font_color", GOOD if good else BAD)
+	if _strip != null:
+		_strip.status.text = text
+		_strip.status.visible = true
 	if not good:
 		AudioManager.play(&"ui_cancel")
 

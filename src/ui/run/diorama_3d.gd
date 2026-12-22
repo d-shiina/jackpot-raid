@@ -80,7 +80,12 @@ func show_theme(name: StringName, centered: bool = false) -> void:
 	_set = Node3D.new()
 	_world.add_child(_set)
 	# 情景は画面の左寄りに見せる（右側には選択肢の石板が来る）
-	if centered:
+	if centered and name != &"camp":
+		# 画面下部の選択肢より上に、宝箱・石碑・門の中心を合わせる。
+		var height := 0.0 if name == &"vault" else (0.7 if name == &"altar" else 1.4)
+		_cam.position = Vector3(-0.8, 2.9, 8.6)
+		_cam.look_at(Vector3(-0.8, height, 0.5), Vector3.UP)
+	elif centered:
 		# 主役を画面中央のやや上に（下には操作が来る）
 		_cam.position = Vector3(-0.6, 2.7, 8.6)
 		_cam.look_at(Vector3(-0.6, -0.55, 1.2), Vector3.UP)
