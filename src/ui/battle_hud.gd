@@ -132,7 +132,14 @@ func _ready() -> void:
 	_block_text = _label("", 20)
 	bph.add_child(_block_text)
 	_status = _label("", 18)
-	_status.add_theme_color_override("font_color", GOLD.lightened(0.2))
+	_status.add_theme_color_override("font_color", GOLD.lightened(0.55))
+	# 祭壇の金の線の上に来るので、小さい暗い札を敷いて読めるようにする
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.04, 0.09, 0.11, 0.86)
+	plate.set_corner_radius_all(4)
+	plate.content_margin_left = 8.0
+	plate.content_margin_right = 8.0
+	_status.add_theme_stylebox_override("normal", plate)
 	srow.add_child(_status)
 	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
 	var log_panel := _panel()

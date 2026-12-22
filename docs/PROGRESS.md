@@ -11,10 +11,11 @@
 
 - 確認済み（クラウド、ソフトウェア描画）: ロジックのテスト 10 種、`battle_flow_check`・`sigil_check`・`release_check`・`celebration_check`、
   `input_check` 16・`marking_check` 21・`rush_check` 15（いずれも `fast`）、`run_check` 25。
-  J/K/L の作り直しのあとに再実行したのは `altar_check` 26 と `input_check` 16。4 シリーズ・覚醒・RUSH・大当たりの見た目は 1920×1080 の静止画で確認。
-- `run_check` は、ほかの重い確認を 3 本並行させたときに敗北の部分で 4 件失敗した。単独では全部通る。
+  `sound_check`・`camera_check`・`reel_edit_check`。J/K/L の作り直しのあとに再実行したのは `altar_check` 26・`input_check` 16・`battle_flow_check`・`sigil_check`。
+  4 シリーズ・覚醒・RUSH・大当たりの見た目は 1920×1080 の静止画、待機の画面は 1280×720 と 2560×1440 でも確認。
+- `run_check` は、ほかの重い確認を 3 本並行させたときに敗北の部分で 4 件失敗した。単独では全部通る。`reel_edit_check` も 3 本並行だと時間切れで失敗し、単独では通る。
 - `play_check` は最初の 5 項目が通ったところで時間切れ。最後までは確認していない。
-- 未確認: Mac での速さ（目標 60fps）・手触り・音・走査線のモアレ、2560×1440 と 1280×720 の見た目、Compatibility、ゲームパッドの実機。
+- 未確認: Mac での速さ（目標 60fps）・手触り・音・走査線のモアレ、Compatibility、ゲームパッドの実機。
 - 血の祭壇と城塞は見た目だけで、効果のあるセットはまだ無い。
 
 ## 3 スピン制と 3D 戦闘（2026-12-22、D-047、`docs/BATTLE_PHASE.md`）
