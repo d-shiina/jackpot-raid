@@ -676,13 +676,15 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				BattleVfx.star(stage.field.fx_layer, at, 4.0, BREAK_COLOR, 0.3)
 				stage.field.enemies[i].jolt(0.14, 0.4)
 				AudioManager.play(&"battle_smash", -6.0)
-				wait = 0.40
+				_look_close(i)
+				wait = 0.55
 			&"enemy_phase":
 				_show_title("%s の様子が変わった" % stage_name(i), 0.9, Color(1.0, 0.62, 0.52))
 				BattleVfx.column(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(i) * 0.48, 0), 2.0, 6.0, Color(1.0, 0.36, 0.30), 1.0)
 				AudioManager.play(&"battle_charge", -4.0)
 				stage.camera.shake(0.6, 0.5)
-				wait = 0.60
+				_look_close(i)
+				wait = 0.85
 			&"enemy_status":
 				if int(e.stacks) > 0:
 					var d := StatusSet.def(e.id)
@@ -708,6 +710,14 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 		if wait > 0.0 and not await _wait(wait, token):
 			return false
 	return true
+
+
+## 部位が壊れた・段階が変わった敵の正面へ寄る。次の攻撃や行動が、自分の構図に切り替える。
+func _look_close(i: int) -> void:
+	if FxSettings.battle_tempo == FxSettings.BattleTempo.MINIMAL or fast or not director.in_field():
+		return
+	_focus(i)
+	director.shot(&"BOSS_FACE", 0.12)
 
 
 func stage_name(i: int) -> String:
@@ -1502,6 +1512,18 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 	if rare:
 		if not await _play_intrusion(token):
 			return
+	elif _boss_intro_wanted():
+		if not await _play_boss_intro(token):
+			return
+		director.leave()
+		while token == _token and director.view != BattleCameraDirector.View.SLOT:
+			await get_tree().process_frame
+		if token != _token:
+			return
+		active = false
+		_set_fast(false)
+		done.call()
+		return
 	else:
 		director.jump_to_field(&"ENEMY")
 	fx.warm_up()
@@ -1529,6 +1551,42 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 	active = false
 	_set_fast(false)
 	done.call()
+
+
+func _boss_intro_wanted() -> bool:
+	return FxSettings.boss_intro and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL and game.battle.units[0].data.tier == &"boss"
+
+
+## ボスの登場: 暗い広間を足元から見上げ、降り立つ衝撃と一緒に名前と固有能力を出し、戦場全体へ引く。
+func _play_boss_intro(token: int) -> bool:
+	_focus(0)
+	director.jump_to_field(&"BOSS")
+	fx.warm_up()
+	stage.field.set_dim(0.35, 0.01)
+	var data := game.battle.units[0].data
+	for u in game.battle.units:
+		stage.field.enemies[u.index].play_intro(1.5 + 0.2 * u.index)
+	AudioManager.play(&"battle_charge", -3.0)
+	# 逆光で潰れないよう、手前の低い位置から照らす
+	BattleVfx.light(stage.field.fx_layer, fx.enemy_foot() + fx.forward() * -3.2 + Vector3(-1.2, 1.6, 0), Color(1.0, 0.72, 0.48), 3.2, 11.0, 5.0)
+	if not await _wait(1.0, token):
+		return false
+	var foot := fx.enemy_foot()
+	BattleVfx.dust(stage.field.fx_layer, foot, 4.0, 44, Color(0.46, 0.42, 0.38), 1.4, 0.9)
+	BattleVfx.debris(stage.field.fx_layer, foot + Vector3(0, 0.3, 0), Vector3.UP, 44, 9.0, 0.3, 1.3)
+	BattleVfx.crack(stage.field.fx_layer, foot, 4.6, BREAK_COLOR, 2.4)
+	BattleRing3D.shockwave(stage.field.fx_layer, foot, 6.0, BREAK_COLOR, 0.6)
+	AudioManager.play(&"battle_smash", 0.0)
+	stage.camera.shake(1.0, 0.7)
+	_show_title(data.display_name if data.trait_name == "" else "%s\n%s" % [data.display_name, data.trait_name], 1.5, Color(1.0, 0.80, 0.56))
+	if not await _wait(0.45, token):
+		return false
+	director.shot(&"BOSS_FACE", 0.8)
+	if not await _wait(1.15, token):
+		return false
+	stage.field.set_dim(0.0, 0.7)
+	director.shot(&"WIDE", 1.0)
+	return await _wait(1.0, token)
 
 
 ## 乱入の前ぶれ: BGM が途切れ、起動核がひとりでに鳴り、祭壇が不穏に明滅して、液晶が乱れる。

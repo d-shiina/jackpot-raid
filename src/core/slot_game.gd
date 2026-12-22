@@ -350,6 +350,16 @@ func debug_fill_mana() -> void:
 		mana_changed.emit(gauge.snapshot())
 
 
+## デバッグ用: 役を揃えずに RUSH へ入る（debug_enabled のときだけ）。すでに RUSH 中なら上のランクへ昇格する。
+func debug_enter_rush(rank: int) -> bool:
+	if not debug_enabled or phase != Phase.PLAYER_READY or battle.outcome != Battle.Outcome.ONGOING:
+		return false
+	if not rush.is_active():
+		rush_phase.begin([0])
+	_emit_rush(rush.enter(rank, &"debug"))
+	return true
+
+
 ## 次の回転のリール速度へ運命解放の減速を重ねる。ASSIST_SLOW とは掛け合わせず、遅いほうだけを使う。
 func _apply_release_speed() -> void:
 	if not gauge.is_active():

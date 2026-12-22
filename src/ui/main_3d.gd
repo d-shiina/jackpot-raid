@@ -1,6 +1,7 @@
 extends Node
 ## 通常のゲーム画面: 3D スロット筐体で戦う1戦ぶん。
-## SPACE レバーオン / J・K・L 停止 / R やり直し / F1 デバッグ表示 / F2 演出テストへ / F3 次ゲーム大当たり（デバッグ）
+## SPACE レバーオン / J・K・L 停止 / R やり直し / F1 デバッグ表示 / F2 演出テストへ / F3 次ゲーム大当たり（デバッグ）/ F7 デバッグルーム
+## F1〜F7 は開発用の起動だけで効く（正式版では無効）
 ## Enter・右クリック: 3D 戦闘の早送り（レバーとは別の操作）
 ## デバッグ表示中: 1〜4 でカメラ状態の切り替え / F6 3D 戦場と筐体の行き来
 ## PERFECT 魔法陣: F5 でプレビュー画面へ / デバッグ表示中の Shift+1〜7 で、実際の回転を自動で打って再生
@@ -9,6 +10,7 @@ const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
 const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
 const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
+const DEBUG_ROOM_SCENE := "res://scenes/debug_room.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
 const LOTTERY := preload("res://data/bonus_lottery.tres")
@@ -129,7 +131,7 @@ func _ready() -> void:
 	_setup_marking()
 	_setup_release(layer)
 	var hint := Label.new()
-	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　A / D：狙う敵　E：敵の情報　R：やり直し　F1：デバッグ"
+	hint.text = "SPACE：起動核　J / K / L：停止　← → ↑：刻印　A / D：狙う敵　E：敵の情報　R：やり直し" + ("　F1：デバッグ" if game.debug_enabled else "")
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88, 0.9))
 	hint.add_theme_color_override("font_outline_color", Color(0.2, 0.14, 0.1, 0.9))
@@ -294,11 +296,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"fate_release") and not event.is_echo():
 		release_fate()
 		return
-	if event.is_action_pressed(&"toggle_debug"):
+	# デバッグの操作（F1〜F7）は開発用の起動だけ。正式版では何も起きない
+	if event.is_action_pressed(&"toggle_debug") and game.debug_enabled:
 		_debug.visible = not _debug.visible
 		hud.set_log_visible(_debug.visible)
 		_flag_label.visible = _debug.visible
-	elif event.is_action_pressed(&"toggle_fx_test"):
+	elif event.is_action_pressed(&"toggle_fx_test") and game.debug_enabled:
 		AudioManager.stop_reel_spin()
 		get_tree().change_scene_to_file(FX_TEST_SCENE)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -333,15 +336,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
 				game.set_guard_spin(false)
 				game.pass_turn()
-		elif event.physical_keycode == KEY_F4:
+		elif event.physical_keycode == KEY_F4 and game.debug_enabled:
 			# 祝福演出のプレビュー（戦闘の外の自動セーブから「つづきから」で戻れる）
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(PREVIEW_SCENE)
-		elif event.physical_keycode == KEY_F5:
+		elif event.physical_keycode == KEY_F5 and game.debug_enabled:
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(SIGIL_PREVIEW_SCENE)
-		elif event.physical_keycode == KEY_F3:
+		elif event.physical_keycode == KEY_F3 and game.debug_enabled:
 			game.force_jackpot = true
+		elif event.physical_keycode == KEY_F7 and game.debug_enabled and not get_parent() is DebugRoom:
+			AudioManager.stop_reel_spin()
+			get_tree().change_scene_to_file(DEBUG_ROOM_SCENE)
 		elif _debug.visible:
 			_debug_key(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and presenter.active:

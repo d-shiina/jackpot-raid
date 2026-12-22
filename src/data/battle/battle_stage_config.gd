@@ -15,7 +15,7 @@ extends Resource
 ## 敵の数ごとの大きさ（1 体・2 体・3 体）。
 @export var crowd_scale: PackedFloat32Array = PackedFloat32Array([1.0, 0.86, 0.76])
 ## 中心にしている敵に合わせて動かす構図。
-@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"BEHIND"]
+@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"BEHIND", &"BOSS", &"BOSS_FACE"]
 @export var ally_height: float = 1.75
 @export var enemy_height: float = 4.6
 
@@ -42,6 +42,9 @@ extends Resource
 	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
 	# 敵の大技は見上げる
 	&"ENEMY_LOW": {"pos": Vector3(-1.4, 0.5, 1.6), "target": Vector3(0.9, 2.9, -4.2), "fov": 58.0},
+	# ボスの登場は足元から見上げ、段階が変わる・部位が壊れるときは正面へ寄る
+	&"BOSS": {"pos": Vector3(-0.7, 0.3, -0.2), "target": Vector3(0.9, 3.0, -4.2), "fov": 60.0},
+	&"BOSS_FACE": {"pos": Vector3(3.3, 1.9, 2.4), "target": Vector3(0.75, 2.95, -4.2), "fov": 45.0},
 	&"VICTORY": {"pos": Vector3(-3.0, 1.3, 0.2), "target": Vector3(-1.5, 1.05, 3.6), "fov": 40.0},
 	# 協力: 全員の同時攻撃 / 全員が受ける / 全員の勝利
 	&"PARTY": {"pos": Vector3(-0.9, 3.3, 10.6), "target": Vector3(0.1, 1.75, -2.4), "fov": 45.0},

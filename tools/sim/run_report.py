@@ -10,6 +10,8 @@ profiles = {}
 for f in files:
     d = json.load(open(f))
     profiles.setdefault(d["profile"], []).extend(d["runs"])
+ORDER = ["random", "aim0", "aim25", "aim50", "aim75", "aim100", "casual", "skilled"]
+profiles = dict(sorted(profiles.items(), key=lambda kv: (ORDER.index(kv[0].split()[0]) if kv[0].split()[0] in ORDER else 99, kv[0])))
 LABEL = {"random": "狙わない", "casual": "ふつう（±1000mk）", "skilled": "上手（±500mk）", **{"aim%d" % k: "目押し %d%%" % k for k in (0, 25, 50, 75, 100)}}
 LABEL.update({"%s party%d" % (p, k): "%s・%d 人" % (LABEL[p].split("（")[0], k) for p in ("casual", "skilled") for k in (2, 3, 4)})
 md = ["# ラン全体のシミュレーション（自動生成）", "",
@@ -32,6 +34,27 @@ for p, runs in profiles.items():
     md.append("| %s | %d | %.1f%% | %.1f%% | %.1f%% | %.1f%% | %.1f | %.1f |" % (
         LABEL.get(p, p), n, 100 * won / n, 100 * died[1] / n, 100 * died[2] / n, 100 * died[3] / n,
         sum(r["relics"] for r in runs) / n, sum(len(r["battles"]) for r in runs) / n))
+md.append("")
+md += ["## 戦闘の中身", "",
+       "- 被ダメージ・最大は 1 戦闘あたりの平均と、敵の番 1 回で受けた最大値。妨害はリールの加速・図柄の封印・スピンの減少のどれかがかかったターンの割合。",
+       "- RUSH 突入は 1 戦闘あたりの回数。継続は RUSH 1 回で消化した回転数の平均。上位 RUSH 継続は、上位まで行った RUSH で上位のあいだに消化した回転数の平均。",
+       "- 報酬はラン 1 回で得たゴールド（使ったぶんを引いた残り）・レリック・素材の数の平均。オーバーキルは、倒した敵のうち余剰ダメージが最大 HP の 75% 以上（OVERKILL）だった割合。", "",
+       "| 打ち手 | 雑魚のターン | エリートのターン | ボスのターン | 1 戦のスピン | 被ダメージ | 最大の被ダメージ | ブレイクのあった戦闘 | 妨害のあったターン | PERFECT 率 | RUSH 突入 | RUSH 継続 | 上位 RUSH まで行った割合 | 上位 RUSH 継続 | オーバーキル | ゴールド残 | 素材 |",
+       "| --- |" + " ---: |" * 16]
+for p, runs in profiles.items():
+    bs = [b for r in runs for b in r["battles"]]
+    if not bs or "rush" not in bs[0]:
+        continue
+    av = lambda xs: sum(xs) / max(len(xs), 1)
+    tier = lambda t: "%.1f" % av([b["turns"] for b in bs if b["tier"] == t])
+    rush = [x for b in bs for x in b["rush"]]
+    upper = [x["upper"] for x in rush if x["top"] > 0]
+    kills = [k for b in bs for k in b["overkill"] if k >= 0]
+    md.append("| %s | %s | %s | %s | %.1f | %.1f | %d | %.0f%% | %.0f%% | %.0f%% | %.2f 回 | %.1f | %.0f%% | %.1f | %.0f%% | %.0f | %.1f |" % (
+        LABEL.get(p, p), tier("normal"), tier("elite"), tier("boss"), av([b["spins"] for b in bs]), av([b["taken"] for b in bs]), max(b["worst_turn"] for b in bs),
+        100 * av([b["breaks"] > 0 for b in bs]), 100 * sum(b["jams"] for b in bs) / max(sum(b["turns"] for b in bs), 1),
+        100 * sum(b["perfect"] for b in bs) / max(sum(b["stops"] for b in bs), 1), len(rush) / len(bs), av([x["chain"] for x in rush]),
+        100 * len(upper) / max(len(rush), 1), av(upper), 100 * av([k >= 75 for k in kills]), av([r["gold"] for r in runs]), av([sum(r["materials"].values()) for r in runs])))
 md.append("")
 for p, runs in profiles.items():
     md += ["## 敵ごと（%s）" % LABEL.get(p, p), "",

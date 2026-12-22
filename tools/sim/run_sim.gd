@@ -17,6 +17,8 @@ var ERR := 0
 var AIM := -1
 ## いっしょに戦う人数。
 var PARTY := 1
+## この戦闘の集計（_fight が作り、_run_once が記録する）。
+var _stat: Dictionary = {}
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 
@@ -73,6 +75,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
+					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "perfect": _stat.perfect,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
 					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),
 					"fled": g.battle.units.filter(func(u: EnemyUnit) -> bool: return u.fled).size(),
@@ -231,6 +234,27 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var error := 1000 if profile == &"casual" else 500
 	if ERR > 0:
 		error = ERR
+	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "all_perfect": 0, "stops": 0, "perfect": 0}
+	var on_enemy := func(events: Array) -> void:
+		var sum := 0
+		for e: Dictionary in events:
+			if int(e.get("member", 0)) == g.battle.member and e.type == &"damage_player":
+				sum += int(e.amount)
+		_stat.worst_turn = maxi(_stat.worst_turn, sum)
+		# 次のターンにかかる妨害（リールの加速・図柄の封印・スピンの減少）
+		if not g.battle.reel_haste.is_empty() or not g.battle.sealed.is_empty() or g.battle.spin_penalty > 0:
+			_stat.jams += 1
+	var on_rush := func(e: Dictionary) -> void:
+		if e.type == &"rush_enter":
+			_stat.rush.append({"rank": int(e.rank), "top": int(e.rank), "chain": 0, "upper": 0})
+		elif not _stat.rush.is_empty():
+			var last: Dictionary = _stat.rush[-1]
+			last.top = maxi(last.top, g.rush.state.max_rank)
+			last.chain = maxi(last.chain, g.rush.state.chain)
+			if e.type == &"rush_spin_end" and g.rush.state.rank > 0:
+				last.upper += 1
+	g.enemy_turn_resolved.connect(on_enemy)
+	g.rush_event.connect(on_rush)
 	var spins := 0
 	while g.battle.outcome == Battle.Outcome.ONGOING and spins < 400:
 		if not g.can_play():
@@ -281,12 +305,17 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		g.machine.advance(t[0])
 		t[0] += 200000
 		var r: Dictionary = res[0]
+		for grade: int in r.get("reel_grades", []):
+			_stat.stops += 1
+			_stat.perfect += 1 if grade == 0 else 0
 		if cues.confirm or cues.prompt:
 			guess[0] = 0 if r.get("bonus", &"") != &"" else guess[0] + 1
 	g.announce_cue.disconnect(on_cue)
 	g.aim_prompt.disconnect(on_prompt)
 	g.fate_intervention.disconnect(on_fate)
 	g.turn_resolved.disconnect(on_res)
+	g.enemy_turn_resolved.disconnect(on_enemy)
+	g.rush_event.disconnect(on_rush)
 
 
 ## 狙う敵: 回復役がいればそれ、いなければ残り HP が最も少ない敵。
