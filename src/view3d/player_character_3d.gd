@@ -45,6 +45,13 @@ static var selected := 0
 		height = value
 		_apply_scale()
 
+## 動きの速さの倍率（戦闘の演出の速さに合わせる）。
+var time_scale := 1.0:
+	set(value):
+		time_scale = value
+		if _anim != null:
+			_anim.speed_scale = value
+
 var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
@@ -98,6 +105,7 @@ func _build() -> void:
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
+	_anim.speed_scale = time_scale
 	_set_glow(data.glow)
 	for loop: StringName in [&"idle", &"walk", &"run"]:
 		if _anim.has_animation(loop):

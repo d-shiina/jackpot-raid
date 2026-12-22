@@ -131,6 +131,8 @@ func reset_view(duration: float = 0.6) -> void:
 
 ## 被写界深度。amount 0 で無効。focus_distance より遠くがぼける。
 func set_dof(amount: float, focus_distance: float = 2.6, duration: float = 0.5) -> void:
+	if not FxSettings.dof_enabled:
+		amount = 0.0
 	var attr := attributes as CameraAttributesPractical
 	if _dof_tween:
 		_dof_tween.kill()

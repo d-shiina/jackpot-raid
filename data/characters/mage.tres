@@ -10,3 +10,4 @@ id = &"mage"
 display_name = "星読みの魔法使い"
 model = ExtResource("2")
 portrait = ExtResource("3")
+eye = Vector3(0.0425, 0.749, 0.09)

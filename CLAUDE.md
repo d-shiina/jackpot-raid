@@ -7,7 +7,7 @@
 ## 現在地
 
 - **戦闘は 1 ターン 3 スピンを貯め、全画面の 3D 戦闘でまとめて反映する（D-047、`docs/BATTLE_PHASE.md`）。** `SlotGame.Phase` で進行を管理し、表示側が `finish_player_presentation()` / `finish_player_battle()` / `finish_enemy_turn()` で「見せ終わった」を知らせて進む。
-  結果は `TurnActionBuffer`（`src/core/battle_turn/`）、見せ方は `BattlePresenter`（`src/ui/battle/`）と `BattleCameraDirector`（`src/view3d/battle/`）、構図・時間・光は `data/battle_stage.tres`、組み合わせは `data/turn_rules.tres`。
+  結果は `TurnActionBuffer`（`src/core/battle_turn/`）、見せ方は `BattlePresenter`（`src/ui/battle/`）と `BattleCameraDirector`（`src/view3d/battle/`）、構図・時間・光は `data/battle_stage.tres`、組み合わせは `data/turn_rules.tres`、攻撃ごとの見せ方は `data/attack_presentations.tres`。
 - **1戦を通して遊べる試作（抽選・リール制御・5ライン判定・目押し評価・戦闘・勝敗・やり直し）まで実装済み。人間の試遊待ち。**
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
 - 戦闘と筐体の背景は「暗い遺跡の屋内」（D-047。以前は明るい屋外、D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
@@ -61,6 +61,8 @@ $GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングの�
 $GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 ターンの決まりごとのテスト（必須・数秒）
 $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・やり直し・勝敗・RUSH の撃破の確認（約 40 秒）
 $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
+$GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
+$GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled）

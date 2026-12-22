@@ -124,8 +124,47 @@ func _run() -> void:
 		await _shot("rush_win")
 	else:
 		_check(false, "RUSH 中に撃破できなかった（テストの前提が崩れた）")
+	await _check_rush_end(presenter)
+	await _check_tempo()
 	print("battle_flow_check: %s" % ("すべて通過" if _fail == 0 else "%d 件失敗" % _fail))
 	get_tree().quit(1 if _fail > 0 else 0)
+
+
+## RUSH が敵を倒さずに終わる: 締めの一撃を全画面で見せて筐体へ戻る。合計は見せるだけで、HP は減らない。
+func _check_rush_end(presenter: BattlePresenter) -> void:
+	main._restart()
+	game.battle.enemy_hp = 100000
+	var hp: int = game.battle.enemy_hp
+	var done := [0]
+	presenter.play_rush_end(4321, 1, func() -> void: done[0] += 1)
+	_check(not main.stage.cabinet.pull_lever() or game.battle.spin_count == 0, "RUSH の締めの間はレバーで回転が始まらない")
+	_check(await _until(func() -> bool: return presenter.director.in_field()), "RUSH の終わりは全画面の戦場で見せる")
+	_check(await _until(func() -> bool: return done[0] == 1 and _slot_view()), "RUSH の締めのあと、筐体の画面へ戻る")
+	_check(game.battle.enemy_hp == hp and presenter._enemy_hp == hp, "RUSH の合計を見せても、敵の HP は二重に減らない")
+
+
+## 演出の速さは、同じ攻撃の見せ方の長さだけを変える（戦闘の計算は test_battle_turn が演出なしと比べる）。
+func _check_tempo() -> void:
+	var seen: Array[String] = []
+	var times: Array[int] = []
+	for tempo in [FxSettings.BattleTempo.CINEMATIC, FxSettings.BattleTempo.MINIMAL]:
+		FxSettings.battle_tempo = tempo
+		main.presenter.reset()
+		game.battle.player_max_hp = 60
+		main._restart()
+		game.battle.enemy_hp = 1000
+		var t := Time.get_ticks_msec()
+		main.presenter._token += 1
+		main.presenter.active = true
+		main.presenter._set_fast(false)
+		main.presenter.director.jump_to_field(&"WIDE")
+		var ok: bool = await main.presenter._play_attacks({"events": [{"step": &"attack", "type": &"damage_enemy", "spin": 1, "amount": 30, "symbol": &"seven"}], "basic": false}, main.presenter._token)
+		times.append(Time.get_ticks_msec() - t)
+		seen.append("%s %d %d" % [ok, main.presenter._enemy_hp, game.battle.enemy_hp])
+	FxSettings.battle_tempo = FxSettings.BattleTempo.STANDARD
+	main.presenter.reset()
+	_check(seen[0] == seen[1], "演出の速さを変えても、表示の結果は同じ（%s）" % seen[0])
+	_check(times[1] * 2 < times[0], "最短では必殺技が短くなる（%d ms → %d ms）" % [times[0], times[1]])
 
 
 func _shot(name: String) -> void:

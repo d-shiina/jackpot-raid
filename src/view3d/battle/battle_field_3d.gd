@@ -19,6 +19,9 @@ var enemy_markers: Array[Marker3D] = []
 ## 演出用の時間の倍率（VISUAL_SLOW）。草・葉・歯車に掛かる。
 var time_scale: float = 1.0
 var _time := 0.0
+var _dim := 0.0
+var _dim_tween: Tween
+var _ambient := 0.0
 var _gear: Node3D
 var _motes: GPUParticles3D
 var _lamps: Array[OmniLight3D] = []
@@ -27,6 +30,7 @@ var _lamps: Array[OmniLight3D] = []
 func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	config = p_config
 	environment = base_env.duplicate()
+	_ambient = environment.ambient_light_energy
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = config.fog_color
@@ -88,12 +92,22 @@ func shot(name: StringName) -> Dictionary:
 	return {"pos": to_global(s.pos), "target": to_global(s.target), "fov": s.fov}
 
 
+## 必殺技の間、まわりの光を落とす。amount 0 で元へ戻す。
+func set_dim(amount: float, seconds: float) -> void:
+	if _dim_tween:
+		_dim_tween.kill()
+	_dim_tween = create_tween().set_ignore_time_scale(true)
+	_dim_tween.tween_method(func(v: float) -> void:
+		_dim = v
+		environment.ambient_light_energy = _ambient * (1.0 - v), _dim, amount, maxf(seconds, 0.01))
+
+
 func _process(delta: float) -> void:
 	_time += delta * time_scale
 	_gear.rotation.z = _time * 0.035
 	_motes.speed_scale = time_scale
 	for i in _lamps.size():
-		_lamps[i].light_energy = config.lamp_energy * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
+		_lamps[i].light_energy = config.lamp_energy * (1.0 - _dim) * (1.0 + 0.07 * sin(_time * 7.3 + i * 2.1) + 0.04 * sin(_time * 13.7 + i))
 
 
 func _marker(prefix: String, at: Vector3) -> Marker3D:

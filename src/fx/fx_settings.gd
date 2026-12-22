@@ -35,6 +35,29 @@ var skip_long_fx: bool = false:
 		skip_long_fx = v
 		changed.emit()
 
+## 戦闘の演出の速さ。リールの速さ・目押しの判定・結果には影響しない。
+enum BattleTempo { CINEMATIC, STANDARD, FAST, MINIMAL }
+var battle_tempo: int = BattleTempo.STANDARD:
+	set(v):
+		battle_tempo = clampi(v, 0, 3)
+		changed.emit()
+## 必殺技（大当たりの一撃）の専用演出を、いつ流すか。
+enum SpecialMode { ALWAYS, FIRST_ONLY, NEVER }
+var special_mode: int = SpecialMode.ALWAYS:
+	set(v):
+		special_mode = clampi(v, 0, 2)
+		changed.emit()
+## 戦闘のダメージの数字の大きさ。
+var damage_number_scale: float = 1.0:
+	set(v):
+		damage_number_scale = clampf(v, 0.6, 1.5)
+		changed.emit()
+## 背景のぼかし（被写界深度）を使うか。
+var dof_enabled: bool = true:
+	set(v):
+		dof_enabled = v
+		changed.emit()
+
 ## VFX の品質（0 低 / 1 中 / 2 高）。粒の数・浮遊物の数・模様の細かさを変える。結果には関与しない。
 var vfx_quality: int = 2:
 	set(v):

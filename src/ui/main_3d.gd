@@ -1001,6 +1001,8 @@ func _show_outcome(result: Dictionary) -> void:
 		stage.lcd.pulse(0.5)
 		stage.boss.play_hit(clampf(dealt / 40.0, 0.2, 1.0))
 		# 攻撃の見た目は、成立役と筐体の系統で変える（ダメージは変えない）
+		attack_fx.plain_tint = Color(1.0, 0.92, 0.62)
+		attack_fx.gain = 2.2
 		attack_fx.play(result.wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
@@ -1021,8 +1023,15 @@ func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 	var lead := rush_fx.flush()
 	if game.battle.outcome == Battle.Outcome.WIN:
 		# RUSH の回転で倒した。液晶へ飛び込んで、敵が崩れるところを全画面で見せる
-		presenter.play_finish(game.finish_player_presentation)
+		presenter.play_finish(game.finish_player_presentation, game.rush.state.total_damage if result.get("rush_spin", false) else 0, game.rush.state.max_rank if result.get("rush_spin", false) else 0)
 		return
+	for e: Dictionary in result.get("rush_events", []):
+		if e.type == &"rush_end" and int(e.chain) > 0:
+			# RUSH の終わり: 「RUSH 終了」の文字のあと、全画面の締めの一撃を見せて筐体へ戻る
+			_seq = create_tween().set_ignore_time_scale(true)
+			_seq.tween_interval(maxf(lead, 0.01))
+			_seq.tween_callback(presenter.play_rush_end.bind(int(e.total_damage), int(e.max_rank), game.finish_player_presentation))
+			return
 	# 見せ終わったら進行役へ知らせる。ハズレはすぐ、当たりは演出の長さぶん待つ（その間レバーは引けない）。
 	# ターンの最後の回転は、札に入ったのを見届けてから戦闘へ移る
 	if lead <= 0.0 and tier != WinFx.Tier.JACKPOT and not result.wins.is_empty():

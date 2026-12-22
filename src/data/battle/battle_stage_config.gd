@@ -23,6 +23,19 @@ extends Resource
 	&"IMPACT": {"pos": Vector3(4.9, 2.2, 3.6), "target": Vector3(-0.1, 2.0, -3.2), "fov": 46.0},
 	&"ENEMY": {"pos": Vector3(-2.9, 1.3, 3.0), "target": Vector3(0.7, 2.3, -4.2), "fov": 50.0},
 	&"HIT": {"pos": Vector3(2.6, 2.0, 7.6), "target": Vector3(-1.4, 1.3, 2.4), "fov": 44.0},
+	# 攻撃ごとの構図（AttackPresentation から名前で選ぶ）
+	&"SLASH_L": {"pos": Vector3(-4.4, 1.7, 1.8), "target": Vector3(0.5, 2.0, -3.4), "fov": 48.0},
+	&"SLASH_LOW": {"pos": Vector3(2.6, 0.5, 2.2), "target": Vector3(0.4, 2.3, -3.6), "fov": 56.0},
+	&"CAST": {"pos": Vector3(-0.2, 0.9, 0.6), "target": Vector3(-1.6, 1.15, 3.6), "fov": 44.0},
+	&"SKY": {"pos": Vector3(-3.0, 8.2, 4.4), "target": Vector3(0.7, 1.2, -3.6), "fov": 48.0},
+	&"HEAVY_LOW": {"pos": Vector3(-2.6, 0.45, 1.2), "target": Vector3(0.6, 2.5, -3.8), "fov": 58.0},
+	# 必殺技（顔 → 横 → 背後 → 着弾）
+	&"FACE": {"pos": Vector3(-0.98, 1.30, 2.26), "target": Vector3(-1.7, 1.30, 3.6), "fov": 34.0},
+	&"SIDE": {"pos": Vector3(-4.0, 1.5, 3.2), "target": Vector3(-1.5, 1.3, 3.2), "fov": 42.0},
+	&"BEHIND": {"pos": Vector3(-2.9, 1.25, 6.3), "target": Vector3(0.4, 2.1, -4.2), "fov": 46.0},
+	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
+	# 敵の大技は見上げる
+	&"ENEMY_LOW": {"pos": Vector3(-1.4, 0.5, 1.6), "target": Vector3(0.9, 2.9, -4.2), "fov": 58.0},
 	&"VICTORY": {"pos": Vector3(-3.0, 1.3, 0.2), "target": Vector3(-1.5, 1.05, 3.6), "fov": 40.0},
 	&"DEFEAT": {"pos": Vector3(3.4, 6.4, 10.5), "target": Vector3(-0.6, 0.6, 0.6), "fov": 46.0},
 }
@@ -62,8 +75,11 @@ extends Resource
 @export var return_out_time: float = 0.30
 ## 構図の切り替え。
 @export var cut_time: float = 0.20
-## 演出速度の倍率（1 で標準、2 で倍速）。
+## 全体の速さの倍率。
 @export var speed: float = 1.0
+## 設定「戦闘の演出」ごとの速さ（CINEMATIC / STANDARD / FAST / MINIMAL）。ふだんの攻撃と、必殺技・決着。
+@export var tempo_rates: PackedFloat32Array = [1.0, 1.35, 2.0, 3.2]
+@export var tempo_special_rates: PackedFloat32Array = [1.0, 1.0, 1.5, 3.2]
 
 @export_group("液晶")
 ## 液晶に映す 3D の解像度（縦横比は 16:9 固定）と、筐体の画面での更新の間隔（コマ）。

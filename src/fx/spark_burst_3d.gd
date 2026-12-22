@@ -5,15 +5,16 @@ extends GPUParticles3D
 static var _dot: GradientTexture2D
 
 
-static func spawn(parent: Node, at: Vector3, intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.4, 1.0, 0.85)) -> SparkBurst3D:
+static func spawn(parent: Node, at: Vector3, intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.4, 1.0, 0.85), close: bool = false) -> SparkBurst3D:
 	var fx := SparkBurst3D.new()
 	parent.add_child(fx)
 	fx.global_position = at
-	fx.play(intensity, duration, color)
+	fx.play(intensity, duration, color, close)
 	return fx
 
 
-func play(intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.4, 1.0, 0.85)) -> void:
+func play(intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.4, 1.0, 0.85), close: bool = false) -> void:
+	# close: カメラのすぐ前で出すとき。小さく、色を残して、白い玉に見えないようにする
 	amount = clampi(int(80.0 * intensity), 8, 500)
 	lifetime = maxf(duration, 0.15)
 	one_shot = true
@@ -37,20 +38,20 @@ func play(intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.
 	ct.curve = curve
 	pm.scale_curve = ct
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 1.0, 0.9, 1.0))
+	grad.set_color(0, color if close else Color(1.0, 1.0, 0.9, 1.0))
 	grad.set_color(1, Color(color.r, color.g, color.b, 0.0))
 	var gt := GradientTexture1D.new()
 	gt.gradient = grad
 	pm.color_ramp = gt
 	process_material = pm
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.03, 0.03)
+	quad.size = Vector2.ONE * (0.014 if close else 0.03)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(2.5, 2.5, 2.5)
+	m.albedo_color = Color(1.4, 1.4, 1.4) if close else Color(2.5, 2.5, 2.5)
 	m.albedo_texture = _dot_texture()
 	quad.material = m
 	draw_pass_1 = quad

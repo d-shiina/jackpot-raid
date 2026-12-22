@@ -8,7 +8,8 @@
 - develop（目押しの評価 D-046）を取り込んだ状態で通過（クラウド）: ロジック 10 種（`test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 4058、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`test_lottery` 56、`test_reelbuild` 51、`test_fate` 52）、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25。
 - `play_check` は取り込み前に、決着・やり直しまでの 9 項目が通過したあと時間切れ（描画の遅い環境で 9 分 40 秒）。最後の「F3 の大当たりフラグ」はこの状態では未確認。`camera_check` は運命干渉の 3 項目を通過（`fate` のみ）。取り込み後はどちらも未実行。
 - 未検証: 人間の試遊、Mac の実 GPU での速さ、音の聴こえ方、Compatibility。
-- 次（Phase 2）: 攻撃ごとのカメラと動き、777、RUSH の決着、演出速度の設定。
+- 実装済み（Phase 2 の主要部分）: 攻撃ごとの構図と効果、必殺技、RUSH の締めの一撃、演出の速さ 4 段階と必殺技の設定、設定メニューの 2 列化。
+- Phase 2 で残っているもの: 777 専用の突入、上位 RUSH の筐体の変形、攻撃ごとのキャラクターの動き（いまは 1 種類）、戦闘用の新しい効果音（既存の音を使っている）。
 
 ## 3D の背景・小物・描画品質（2026-12-22、D-045）
 

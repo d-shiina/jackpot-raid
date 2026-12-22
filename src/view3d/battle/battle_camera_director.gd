@@ -88,6 +88,14 @@ func shot(name: StringName, duration: float = -1.0) -> void:
 	stage.camera.set_home(s.pos, s.target, s.fov, time)
 
 
+## いまの構図のまま、狙いへ寄る（着弾の軽いズーム）。amount は距離の割合。
+func push(amount: float, duration: float) -> void:
+	if view != View.FIELD or amount <= 0.0:
+		return
+	var rig := stage.camera
+	rig.set_home(rig.home_position.lerp(rig.home_target, amount), rig.home_target, rig.home_fov, duration / maxf(rate * config.speed, 0.01), Tween.TRANS_CUBIC, Tween.EASE_OUT)
+
+
 ## すぐ戦場を映す（登場演出の始まり）。
 func jump_to_field(name: StringName) -> void:
 	_kill()
