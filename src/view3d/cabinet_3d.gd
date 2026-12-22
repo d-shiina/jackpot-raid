@@ -65,11 +65,14 @@ const LEVER_PULLED := 1.15
 @export var config: SlotConfig = preload("res://data/slot_config.tres")
 @export var fx_config: ReelFxConfig = preload("res://data/reel_fx_config.tres")
 @export var symbol_set: SymbolSet = preload("res://data/symbol_set.tres")
+@export var marking_config: SymbolMarkingConfig = preload("res://data/symbol_marking.tres")
 @export var input_enabled: bool = true
 
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
+var symbol_atlas: SymbolAtlas
 ## _ready の組み立てが終わったら true。それまでは入力を受け付けない。
 var _built: bool = false
 var forced_slip: int = -1
@@ -183,6 +186,12 @@ func strip_index_at(reel: int, row: int) -> int:
 func apply_fx_config() -> void:
 	for v in reel_views:
 		v.apply_fx_config()
+
+
+## マーキングの指定をリールの見た目に反映する（見た目だけ。リール制御には渡さない）。
+func apply_marking(marking: SymbolMarking) -> void:
+	for i in reel_views.size():
+		reel_views[i].set_marks(marking.symbols_for(i))
 
 
 ## 宝石をまとめて光らせる（演出用）。
@@ -350,14 +359,15 @@ func _provide_slip(_reel: int, _press_pos_mk: int, _base_index: int) -> int:
 
 
 func _build_reels() -> void:
-	var atlas := SymbolAtlas.build(symbol_set)
+	symbol_atlas = SymbolAtlas.build(symbol_set)
 	for i in SlotMachine.REEL_COUNT:
 		var reel := Reel3D.new()
 		reel.name = "Reel_%d" % i
 		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, 0.0)
 		add_child(reel)
 		reel.drum_koma = _drum_koma
-		reel.setup(config.strips[i], symbol_set, atlas, fx_config, REEL_R, REEL_W)
+		reel.setup(config.strips[i], symbol_set, symbol_atlas, fx_config, REEL_R, REEL_W)
+		reel.apply_marking_config(marking_config, symbol_atlas)
 		reel_views.append(reel)
 
 

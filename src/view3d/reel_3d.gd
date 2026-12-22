@@ -45,6 +45,12 @@ var _symbol_set: SymbolSet
 var _glow: PackedFloat32Array
 var _dim: PackedFloat32Array
 var _strip_dirty := false
+## マーキング（見た目だけ。docs/SYMBOL_MARKING.md）
+var marking_config: SymbolMarkingConfig
+var _marks: Array[StringName] = []
+var _mark_target := 0.0
+var _mark_mix := 0.0
+var _mark_still := 1.0
 var _time := 0.0
 var _logic_pos := 0.0
 var _logic_vel := 0.0
@@ -195,6 +201,29 @@ func clear_highlights() -> void:
 	_strip_dirty = true
 
 
+## マーキングの見た目の設定を反映する。マテリアルはリールごとに別なので、ほかのリールや絵柄には影響しない。
+func apply_marking_config(cfg: SymbolMarkingConfig, atlas: SymbolAtlas) -> void:
+	marking_config = cfg
+	_mat.set_shader_parameter("mark_sdf", atlas.distance_texture())
+	_mat.set_shader_parameter("mark_sdf_range", SymbolAtlas.SDF_RANGE)
+	_mat.set_shader_parameter("mark_color", Vector3(cfg.outline_color.r, cfg.outline_color.g, cfg.outline_color.b))
+	_mat.set_shader_parameter("mark_ink", Vector3(cfg.ink_color.r, cfg.ink_color.g, cfg.ink_color.b))
+	_mat.set_shader_parameter("mark_width", Vector4(cfg.outline_width, cfg.ink_width, cfg.rim_gap, cfg.rim_width))
+	_mat.set_shader_parameter("mark_level", Vector4(cfg.glow_strength, cfg.rim_strength, cfg.halo_strength, cfg.corner_strength))
+	_mat.set_shader_parameter("mark_symbol_gain", cfg.symbol_brightness)
+	_mat.set_shader_parameter("mark_other", Vector2(cfg.other_brightness, cfg.other_saturation))
+	_mat.set_shader_parameter("mark_blur", cfg.spin_blur)
+
+
+## 強調する絵柄。空なら通常の表示に戻る。同じ絵柄は、この帯のすべての位置が対象になる。
+func set_marks(symbols: Array[StringName]) -> void:
+	_mark_target = 0.0 if symbols.is_empty() else 1.0
+	if not symbols.is_empty():
+		# 解除のときは、薄れて消えるまで前の対象を残す（_process で消す）
+		_marks = symbols.duplicate()
+		_strip_dirty = true
+
+
 ## 段（-1 上段, 0 中段, 1 下段）の中心のローカル座標。
 func row_position(row: int) -> Vector3:
 	var a := -float(row) * koma_angle()
@@ -205,6 +234,7 @@ func _process(delta: float) -> void:
 	if _mat == null:
 		return
 	_time += delta
+	_update_marking(delta)
 	if _strip_dirty:
 		_write_strip_image()
 	var extra := visual_offset
@@ -255,10 +285,25 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("time_sec", _time)
 
 
+func _update_marking(delta: float) -> void:
+	if marking_config == null or (_mark_mix == 0.0 and _mark_target == 0.0):
+		return
+	_mark_mix = move_toward(_mark_mix, _mark_target, delta / maxf(marking_config.fade_time, 0.001))
+	if _mark_mix == 0.0:
+		_marks.clear()
+		_strip_dirty = true
+	# 呼吸は止まっているときだけ。回り出したら一定の明るさへ戻す
+	var still := _logic_vel == 0.0 and not FxSettings.reduce_flashing
+	_mark_still = move_toward(_mark_still, 1.0 if still else 0.0, delta / (0.6 if still else 0.15))
+	var wave := 0.5 - 0.5 * cos(_time * TAU / marking_config.breath_period)
+	_mat.set_shader_parameter("mark_mix", _mark_mix)
+	_mat.set_shader_parameter("mark_breath", 1.0 - marking_config.breath_depth * wave * _mark_still)
+
+
 func _write_strip_image() -> void:
 	for i in strip.length():
 		var sym := maxi(_symbol_set.index_of(strip.symbols[i]), 0)
-		_strip_image.set_pixel(i, 0, Color(sym / 255.0, _glow[i], _dim[i], 1.0))
+		_strip_image.set_pixel(i, 0, Color(sym / 255.0, _glow[i], _dim[i], 1.0 if _marks.has(strip.symbols[i]) else 0.0))
 	if _strip_tex == null:
 		_strip_tex = ImageTexture.create_from_image(_strip_image)
 		_mat.set_shader_parameter("strip_tex", _strip_tex)

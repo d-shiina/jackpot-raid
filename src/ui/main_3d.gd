@@ -36,6 +36,9 @@ var fate: FateFx
 var rush_fx: RushFx
 var rush_world: RushWorldFx
 var celebration: CelebrationDirector
+## 絵柄マーキング（docs/SYMBOL_MARKING.md）。指定の状態と、筐体の下の一覧。見た目だけで、ロジックには渡さない。
+var marking := SymbolMarking.new()
+var marking_bar: MarkingBar
 var _on_release: Callable          # 祝福演出の解放の瞬間にすること
 var _on_celebrated: Callable       # 祝福演出が終わったらすること
 ## ランの進行（ロジック側。docs/RUN_SYSTEM.md）と、その画面。
@@ -101,8 +104,9 @@ func _ready() -> void:
 	hud = BattleHud.new()
 	layer.add_child(hud)
 	hud.restart_requested.connect(_restart)
+	_setup_marking()
 	var hint := Label.new()
-	hint.text = "SPACE：レバー　J / K / L：停止　R：やり直し　F1：デバッグ"
+	hint.text = "SPACE：レバー　J / K / L：停止　← → ↑：刻印　R：やり直し　F1：デバッグ"
 	hint.add_theme_font_size_override("font_size", 20)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88, 0.9))
 	hint.add_theme_color_override("font_outline_color", Color(0.2, 0.14, 0.1, 0.9))
@@ -172,7 +176,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　T：ターンを終える　Esc：メニュー"
+		hint.text = "SPACE：レバー　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　T：ターンを終える　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		layer.add_child(run_overlay)
@@ -351,6 +355,7 @@ func _on_reels_edited(strips: Array) -> void:
 		cab.config.strips[r].symbols = symbols
 		cab.reel_views[r].rebuild_strip()
 		cab.reel_views[r].clear_highlights()
+	_sync_marking()
 	cab.input_enabled = true
 
 
@@ -458,7 +463,9 @@ func _save_run() -> void:
 		return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f != null:
-		f.store_var(run.to_dict())
+		var d := run.to_dict()
+		d["marking"] = marking.to_dict()   # 見た目の設定。無くても読める（古いセーブは未指定になる）
+		f.store_var(d)
 
 
 ## つづきから: セーブからランを戻す。戻せたら true。
@@ -475,6 +482,8 @@ func _load_run() -> bool:
 	run = loaded
 	run.changed.connect(_on_run_changed)
 	_in_battle = false
+	marking.load_dict(d.get("marking", {}))
+	_sync_marking()
 	run_overlay.bind(run, game)
 	_on_run_changed()
 	return true
@@ -570,6 +579,7 @@ func _new_run(bring: StringName = &"") -> void:
 	if _run_seq:
 		_run_seq.kill()
 		_run_seq = null
+	marking.clear()
 	_restart()
 	stage.boss.set_look(Color.WHITE, 1.0, Color(0, 0, 0, 0))
 	run.start(0, game, bring)
@@ -596,6 +606,38 @@ func _on_reel_build_changed(build: ReelBuild) -> void:
 			var lv: int = int(v.upgrade_level) + (1 if v.enchantment_id != &"" else 0)
 			if lv > 0:
 				view.set_symbol_upgrade(i, lv, elements.get(v.element, Color(0.55, 0.9, 1.0)))
+	_sync_marking()
+
+
+## ---- 絵柄マーキング ----
+
+func _setup_marking() -> void:
+	var cab := stage.cabinet
+	marking.follow_machine(cab.machine)
+	marking.changed.connect(func() -> void: cab.apply_marking(marking))
+	marking_bar = MarkingBar.new()
+	marking_bar.setup(marking, cab.marking_config, cab.symbol_atlas, cab.symbol_set)
+	marking_bar.mode_source = _marking_mode
+	marking_bar.info_source = func(symbol: StringName) -> Dictionary:
+		return SymbolMarkInfo.describe(game, cab.symbol_set, symbol, SymbolMarkInfo.sources_of(run))
+	hud.add_child(marking_bar)
+	_sync_marking()
+
+
+## リール構成に合わせて一覧を並べ直し、無くなった絵柄の指定を外す。
+func _sync_marking() -> void:
+	var strips := stage.cabinet.machine.config.strips
+	marking.retain_existing(strips)
+	marking_bar.set_symbols(SymbolMarkInfo.available(strips, stage.cabinet.symbol_set, RULES.blank_symbol))
+
+
+## 一覧を見せるか・変更できるか。変更はリールが止まっていて、操作の構図のときだけ。
+func _marking_mode() -> MarkingBar.Mode:
+	if not stage.battle_camera.is_player_view() or _intro_playing or game.battle.outcome != Battle.Outcome.ONGOING:
+		return MarkingBar.Mode.HIDDEN
+	if marking.locked or not stage.cabinet.input_enabled or pause_menu.visible or (run != null and not _in_battle):
+		return MarkingBar.Mode.LOCKED
+	return MarkingBar.Mode.EDITABLE
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:

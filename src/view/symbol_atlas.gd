@@ -6,8 +6,14 @@ extends RefCounted
 const CELL := 256
 const ART_DIR := "res://assets/art/symbols/"
 
+## 輪郭までの距離の図（マーキングの縁取り用）の 1 絵柄の解像度と、記録する距離の上限（絵柄の一辺に対する比）。
+const SDF_CELL := 80
+const SDF_RANGE := 0.25
+
 var texture: ImageTexture
 var grid: Vector2i
+
+var _sdf: ImageTexture
 
 
 static func build(symbol_set: SymbolSet) -> SymbolAtlas:
@@ -38,3 +44,53 @@ static func build(symbol_set: SymbolSet) -> SymbolAtlas:
 	img.generate_mipmaps()
 	atlas.texture = ImageTexture.create_from_image(img)
 	return atlas
+
+
+## 絵柄の形からの距離の図（L8。0 = 絵柄の上、1 = SDF_RANGE 以上離れている）。並びは texture と同じ。初めて使うときに作る。
+func distance_texture() -> ImageTexture:
+	if _sdf != null:
+		return _sdf
+	var n := SDF_CELL
+	var w := grid.x * n
+	var src := texture.get_image()
+	src.clear_mipmaps()
+	src.resize(w, grid.y * n, Image.INTERPOLATE_LANCZOS)
+	var bytes := src.get_data()
+	var out := PackedByteArray()
+	out.resize(w * grid.y * n)
+	var far := float(n)
+	var d := PackedFloat32Array()
+	d.resize(n * n)
+	for cell in grid.x * grid.y:
+		var ox := (cell % grid.x) * n
+		var oy := (cell / grid.x) * n
+		for y in n:
+			for x in n:
+				var a := bytes[((oy + y) * w + ox + x) * 4 + 3] / 255.0
+				d[y * n + x] = maxf(0.5 - a, 0.0) if a > 0.02 else far
+		# 左上から・右下からの 2 回の走査で、いちばん近い絵柄までの距離を広げる
+		for y in n:
+			for x in n:
+				var i := y * n + x
+				var v := d[i]
+				if v > 0.0:
+					if x > 0: v = minf(v, d[i - 1] + 1.0)
+					if y > 0:
+						v = minf(v, d[i - n] + 1.0)
+						if x > 0: v = minf(v, d[i - n - 1] + 1.4142)
+						if x < n - 1: v = minf(v, d[i - n + 1] + 1.4142)
+					d[i] = v
+		for y in range(n - 1, -1, -1):
+			for x in range(n - 1, -1, -1):
+				var i := y * n + x
+				var v := d[i]
+				if v > 0.0:
+					if x < n - 1: v = minf(v, d[i + 1] + 1.0)
+					if y < n - 1:
+						v = minf(v, d[i + n] + 1.0)
+						if x > 0: v = minf(v, d[i + n - 1] + 1.4142)
+						if x < n - 1: v = minf(v, d[i + n + 1] + 1.4142)
+					d[i] = v
+				out[(oy + y) * w + ox + x] = int(clampf(v / (n * SDF_RANGE), 0.0, 1.0) * 255.0)
+	_sdf = ImageTexture.create_from_image(Image.create_from_data(w, grid.y * n, false, Image.FORMAT_L8, out))
+	return _sdf

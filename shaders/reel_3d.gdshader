@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // 内側から照らされている想定なのでライトは受けず、陰影は自前で付ける（目押しの視認性を一定に保つため）。
 
 uniform sampler2D symbol_atlas : filter_linear_mipmap, repeat_disable;
-// R: 絵柄番号/255, G: 発光量, B: 減光量
+// R: 絵柄番号/255, G: 発光量, B: 減光量, A: マーキングの対象なら 1
 uniform sampler2D strip_tex : filter_nearest, repeat_disable;
 uniform int strip_len = 21;
 uniform int drum_len = 21;          // 円筒1周ぶんのコマ数（strip_len と違ってもよい）
@@ -37,7 +37,58 @@ uniform float engrave = 0.45;
 // 強化（行 1: RGB = 系統の色、A = 強化値/3）
 uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
+// ---- マーキング（docs/SYMBOL_MARKING.md。見た目だけ）----
+// 対象の絵柄: 金の輪郭・途切れた細い縁取り・四隅の飾り。対象外: 明るさと鮮やかさを少し下げる。
+// 位置の情報（k = 判定ラインからの距離）は使わない。どの段を通っても同じ強さで光る。
+uniform sampler2D mark_sdf : filter_linear, repeat_disable;   // 絵柄の形からの距離（SymbolAtlas.distance_texture）
+uniform float mark_sdf_range = 0.25;
+uniform float mark_mix = 0.0;        // 0 = マーキングなし
+uniform float mark_breath = 1.0;     // 停止中の呼吸（回転中は 1 で一定）
+uniform vec3 mark_color = vec3(1.0, 0.76, 0.22);
+uniform vec3 mark_ink = vec3(0.30, 0.17, 0.04);
+uniform vec4 mark_width = vec4(0.030, 0.010, 0.036, 0.006);  // 輪郭・締め線・縁取りまでの隙間・縁取り
+uniform vec4 mark_level = vec4(1.0, 0.75, 0.45, 1.0);        // 輪郭・縁取り・石板の染まり・四隅
+uniform float mark_symbol_gain = 1.12;
+uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
+uniform float mark_blur = 0.35;
+
 const int BLUR_TAPS = 12;
+
+float mark_flag(float s) {
+	return texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).a;
+}
+
+// x: 金の線（輪郭と四隅）, y: 締め線, z: 縁取り, w: 石板の染まり
+vec4 mark_layers(float s, float u) {
+	if (mark_flag(s) < 0.5) {
+		return vec4(0.0);
+	}
+	float sc = s + 0.5;
+	int sym = int(texelFetch(strip_tex, ivec2(int(mod(floor(sc), float(strip_len))), 0), 0).r * 255.0 + 0.5);
+	vec2 q = vec2((u - 0.5) * aspect, 0.5 - fract(sc));   // コマの中心からの位置（コマの高さ = 1、+ が下）
+	vec2 local = q / symbol_scale + 0.5;
+	vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
+	vec2 cell = vec2(float(sym % atlas_grid.x), float(sym / atlas_grid.x));
+	float dist = texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range * symbol_scale;
+	dist += length(local - inside) * symbol_scale;
+	const float AA = 0.007;
+	float w = mark_width.x;
+	float line = smoothstep(w + AA, w - AA, dist);
+	float ink = smoothstep(w + mark_width.y + AA, w + mark_width.y - AA, dist);
+	float rim = smoothstep(mark_width.w + AA, mark_width.w - AA * 0.5, abs(dist - w - mark_width.z));
+	rim *= smoothstep(-0.55, -0.25, sin(atan(q.y, q.x) * 14.0));
+	float halo = exp(-max(dist - w, 0.0) * 14.0);
+	// 四隅: かぎ形の線と小さな菱形
+	vec2 c = vec2(min(aspect * 0.5 - rim_uv * aspect - 0.10, 0.70), 0.5 - slab_gap * 0.5 - 0.075);
+	vec2 a = abs(q);
+	vec2 e = c - a;
+	float legs = min(max(abs(e.y), max(-e.x, e.x - 0.15)), max(abs(e.x), max(-e.y, e.y - 0.15)));
+	float gem = (abs(e.x) + abs(e.y)) * 0.7071 - 0.030;
+	float corner = min(legs - 0.011, gem);
+	line = max(line, smoothstep(AA, -AA, corner) * mark_level.w);
+	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, corner) * mark_level.w);
+	return vec4(line, ink, rim, halo);
+}
 
 vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	float n = float(strip_len);
@@ -67,11 +118,17 @@ void fragment() {
 	float s = pos - k;
 
 	float smear = velocity * blur_strength / 60.0;
+	float marked = mark_mix > 0.0 ? mark_flag(s) * mark_mix : 0.0;
+	smear *= mix(1.0, mark_blur, marked);   // 対象の絵柄だけ、にじみを抑える（光が帯状に伸びないように）
+	vec4 mark = vec4(0.0);
 	vec4 sym = vec4(0.0);
 	float glow = 0.0;
 	float dim = 0.0;
 	if (abs(smear) < 0.02) {
 		sym = sample_strip(s, UV.x, 0.0, glow, dim);
+		if (marked > 0.0) {
+			mark = mark_layers(s, UV.x);
+		}
 	} else {
 		float g;
 		float dm;
@@ -84,10 +141,14 @@ void fragment() {
 			glow += g * w;
 			dim += dm * w;
 			wsum += w;
+			if (marked > 0.0) {
+				mark += mark_layers(s + f * smear, UV.x) * w;
+			}
 		}
 		sym /= wsum;
 		glow /= wsum;
 		dim /= wsum;
+		mark /= wsum;
 		sym.rgb = sym.a > 0.0001 ? sym.rgb / sym.a : vec3(0.0);
 	}
 
@@ -147,6 +208,7 @@ void fragment() {
 		// 石に染み込んだ顔料: 少し石の色へ寄せる（色の識別は保つ）
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
 	}
+	sym_lit *= mix(1.0, mark_symbol_gain, marked);
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
 	col += vec3(1.0, 0.97, 0.90) * carve_light * 0.22 * lit;
@@ -163,6 +225,16 @@ void fragment() {
 		}
 	}
 	col *= 1.0 - dim * 0.72;
+	if (mark_mix > 0.0) {
+		// 対象外のコマ。成立して光っている絵柄（glow）は暗くしない
+		float other = mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0));
+		col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, mix(1.0, mark_other.y, other)) * mix(1.0, mark_other.x, other);
+		// 対象のコマ: 輪郭の周りの石板を金色に染め、締め線を引く（金の線は円筒の陰影のあとに乗せる）
+		float open = marked * (1.0 - smoothstep(0.10, 0.60, sym.a));   // 絵柄の色の上には重ねない（半透明の判子絵なので、早めに切る）
+		col = mix(col, col * mark_color * 1.12, mark.w * mark_level.z * mark_breath * open);
+		col = mix(col, mark_ink, clamp(mark.y - mark.x, 0.0, 1.0) * 0.85 * open);
+		col = mix(col, mark_color * 0.62, mark.z * mark_level.y * open);
+	}
 
 	if (glow > 0.003) {
 		float g2;
@@ -188,6 +260,11 @@ void fragment() {
 	shade = mix(shade, banded, 0.6);
 	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, abs(k));
 	col *= shade;
+	if (marked > 0.0) {
+		// 金の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
+		vec3 gold = mark_color * mark_level.x * mark_breath * mix(shade, 1.0, 0.5);
+		col = mix(col, gold, mark.x * marked * (1.0 - smoothstep(0.10, 0.60, sym.a)));
+	}
 	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);
 	col *= mix(0.30, 1.0, side);
 
