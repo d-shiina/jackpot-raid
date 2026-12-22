@@ -59,7 +59,24 @@ func _run(main: Node, symbols: Array[StringName]) -> void:
 			marking.toggle(s)
 		for i in 12:
 			for r in 3:
-				cab.reel_views[r].display(1.3 + r * 0.45, cab.config.reel_speed)
+				cab.reel_views[r].display(0.3 + r * 0.25, cab.config.reel_speed)
 			await get_tree().process_frame
 		await _shot("spin_%s" % (s if s != &"" else &"off"))
+	# 何種類も指定した場合（将来の能力）と、同じ絵柄が並んだ場合の見分け。見た目だけをリールに渡す
+	var many: Array[StringName] = [&"sword", &"shield", &"heart"]
+	for v in cab.reel_views:
+		v.set_marks(many)
+	for speed: float in [cab.config.reel_speed, 0.0]:
+		for i in 12:
+			for r in 3:
+				cab.reel_views[r].display(1.3 + r * 0.45 if speed > 0.0 else 2.0 + r, speed)
+			await get_tree().process_frame
+		await _shot("spin_many" if speed > 0.0 else "stop_many")
+	# 成立の発光（中段）。絵柄が白く飛ばないこと
+	var none: Array[StringName] = []
+	for r in 3:
+		cab.reel_views[r].set_marks(none)
+		cab.reel_views[r].set_symbol_glow(2 + r, 1.0)
+	await _wait(0.6)
+	await _shot("stop_glow")
 	get_tree().quit()
