@@ -19,6 +19,9 @@ extends Resource
 @export var upgrade_effects: Array[Resource] = []
 ## upgrade_effects の各要素が何段目の効果か（upgrade_effects と同じ並び）。
 @export var upgrade_levels: PackedInt32Array = PackedInt32Array()
+## ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）で加わる効果。単品の装備だけ。
+@export var unique_awaken_effects: Array[Resource] = []
+@export var unique_awaken_text: String = ""
 ## 永続の制作に要る素材 { 素材 ID: 個数 }（空なら制作できない。ラン内の入手だけ）。
 @export var recipe: Dictionary = {}
 

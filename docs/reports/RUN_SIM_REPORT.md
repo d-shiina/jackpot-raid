@@ -11,62 +11,63 @@
 
 | 打ち手 | ラン数 | クリア | 第 1 幕で終了 | 第 2 幕で終了 | 第 3 幕で終了 | 平均レリック | 平均の戦闘数 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ふつう（±1000mk） | 500 | 54.4% | 0.0% | 16.4% | 29.2% | 9.9 | 20.8 |
-| 狙わない | 500 | 0.6% | 97.0% | 2.4% | 0.0% | 0.5 | 3.9 |
-| 上手（±500mk） | 500 | 46.4% | 0.4% | 24.4% | 28.8% | 9.3 | 20.1 |
+| ふつう（±1000mk） | 500 | 50.6% | 0.0% | 19.8% | 29.6% | 9.4 | 20.5 |
+| 狙わない | 500 | 0.8% | 96.2% | 2.8% | 0.2% | 0.6 | 4.0 |
+| 上手（±500mk） | 500 | 41.2% | 0.2% | 26.0% | 32.6% | 9.2 | 20.0 |
 
 ## 敵ごと（ふつう（±1000mk））
 
 | 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 1018 | 100.0% | 2.7 | 5.2 | 11.0 |
-| moss_guardian | normal | 1 | 1048 | 100.0% | 3.3 | 6.7 | 10.7 |
-| rusty_counter | normal | 1 | 1031 | 100.0% | 3.7 | 5.1 | 11.0 |
-| vault_colossus | elite | 1 | 338 | 100.0% | 5.8 | 6.4 | 11.6 |
-| dusk_warden | boss | 1 | 500 | 100.0% | 6.7 | 11.2 | 14.5 |
-| iron_collector | normal | 2 | 947 | 99.8% | 5.7 | 6.5 | 18.4 |
-| poison_steward | normal | 2 | 966 | 95.2% | 4.1 | 8.3 | 20.5 |
-| twin_dealers | normal | 2 | 989 | 99.9% | 4.8 | 3.8 | 18.9 |
-| silver_tongue | elite | 2 | 295 | 94.2% | 5.8 | 5.1 | 21.8 |
-| scale_inquisitor | boss | 2 | 434 | 96.3% | 6.9 | 10.3 | 26.2 |
-| halo_sentinel | normal | 3 | 1117 | 99.6% | 5.3 | 3.6 | 35.2 |
-| time_eater | normal | 3 | 1133 | 94.8% | 4.6 | 8.5 | 40.6 |
-| seven_eyed_beast | elite | 3 | 278 | 84.2% | 5.0 | 5.4 | 56.5 |
-| moth_masked_lord | boss | 3 | 311 | 87.5% | 6.0 | 11.5 | 71.1 |
+| dice_imp | normal | 1 | 1014 | 100.0% | 2.7 | 5.0 | 11.0 |
+| moss_guardian | normal | 1 | 1051 | 100.0% | 3.3 | 6.9 | 10.4 |
+| rusty_counter | normal | 1 | 1038 | 100.0% | 3.8 | 5.5 | 10.8 |
+| vault_colossus | elite | 1 | 330 | 100.0% | 5.9 | 5.9 | 11.4 |
+| dusk_warden | boss | 1 | 500 | 100.0% | 6.6 | 10.4 | 14.5 |
+| iron_collector | normal | 2 | 956 | 99.9% | 5.7 | 6.8 | 18.5 |
+| poison_steward | normal | 2 | 953 | 95.0% | 4.1 | 8.4 | 20.4 |
+| twin_dealers | normal | 2 | 982 | 100.0% | 4.8 | 4.1 | 18.6 |
+| silver_tongue | elite | 2 | 284 | 92.3% | 5.8 | 4.6 | 22.0 |
+| scale_inquisitor | boss | 2 | 429 | 93.5% | 6.8 | 10.6 | 25.9 |
+| halo_sentinel | normal | 3 | 1063 | 99.4% | 5.3 | 3.3 | 36.4 |
+| time_eater | normal | 3 | 1080 | 94.2% | 4.7 | 8.1 | 40.2 |
+| seven_eyed_beast | elite | 3 | 266 | 82.0% | 5.6 | 8.0 | 50.3 |
+| moth_masked_lord | boss | 3 | 284 | 89.1% | 6.0 | 10.4 | 70.7 |
 
 ## 敵ごと（狙わない）
 
 | 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 557 | 81.0% | 4.5 | 14.6 | 5.2 |
-| moss_guardian | normal | 1 | 597 | 75.0% | 5.4 | 19.4 | 5.1 |
-| rusty_counter | normal | 1 | 585 | 81.7% | 6.2 | 14.3 | 5.5 |
-| vault_colossus | elite | 1 | 110 | 28.2% | 4.8 | 22.2 | 6.6 |
-| dusk_warden | boss | 1 | 55 | 27.3% | 6.5 | 32.8 | 8.1 |
-| iron_collector | normal | 2 | 14 | 50.0% | 2.9 | 24.4 | 29.4 |
-| poison_steward | normal | 2 | 12 | 83.3% | 2.8 | 15.8 | 30.5 |
-| twin_dealers | normal | 2 | 14 | 78.6% | 3.5 | 13.7 | 38.2 |
-| silver_tongue | elite | 2 | 3 | 100.0% | 2.0 | -0.7 | 87.8 |
-| scale_inquisitor | boss | 2 | 3 | 100.0% | 1.7 | 1.0 | 137.2 |
-| halo_sentinel | normal | 3 | 10 | 100.0% | 1.2 | 3.5 | 425.1 |
-| time_eater | normal | 3 | 9 | 100.0% | 1.4 | -3.1 | 191.4 |
-| moth_masked_lord | boss | 3 | 3 | 100.0% | 1.3 | 0.7 | 556.6 |
+| dice_imp | normal | 1 | 565 | 80.9% | 4.4 | 14.1 | 5.4 |
+| moss_guardian | normal | 1 | 598 | 74.6% | 5.4 | 19.5 | 5.1 |
+| rusty_counter | normal | 1 | 583 | 83.2% | 6.4 | 14.3 | 5.4 |
+| vault_colossus | elite | 1 | 117 | 30.8% | 4.8 | 22.3 | 7.7 |
+| dusk_warden | boss | 1 | 58 | 32.8% | 6.3 | 31.9 | 9.0 |
+| iron_collector | normal | 2 | 17 | 58.8% | 2.3 | 18.2 | 40.3 |
+| poison_steward | normal | 2 | 17 | 88.2% | 2.5 | 10.9 | 37.2 |
+| twin_dealers | normal | 2 | 20 | 75.0% | 3.4 | 17.1 | 28.2 |
+| silver_tongue | elite | 2 | 6 | 100.0% | 2.8 | 1.3 | 61.6 |
+| scale_inquisitor | boss | 2 | 5 | 100.0% | 1.8 | 0.2 | 172.5 |
+| halo_sentinel | normal | 3 | 16 | 100.0% | 1.8 | 8.9 | 137.9 |
+| time_eater | normal | 3 | 13 | 92.3% | 1.5 | 1.3 | 158.6 |
+| seven_eyed_beast | elite | 3 | 3 | 100.0% | 2.3 | 0.0 | 143.4 |
+| moth_masked_lord | boss | 3 | 4 | 100.0% | 2.0 | -1.0 | 347.0 |
 
 ## 敵ごと（上手（±500mk））
 
 | 敵 | 区分 | 幕 | 戦闘数 | 勝率 | 平均ターン | 平均被ダメージ | 1 回転の与ダメージ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| dice_imp | normal | 1 | 1038 | 100.0% | 2.5 | 4.7 | 12.3 |
-| moss_guardian | normal | 1 | 1054 | 100.0% | 2.9 | 6.2 | 12.1 |
-| rusty_counter | normal | 1 | 1031 | 100.0% | 3.4 | 4.9 | 12.0 |
-| vault_colossus | elite | 1 | 332 | 100.0% | 5.5 | 6.5 | 12.2 |
-| dusk_warden | boss | 1 | 500 | 99.6% | 6.0 | 10.7 | 16.1 |
-| iron_collector | normal | 2 | 935 | 97.8% | 6.0 | 8.0 | 17.2 |
-| poison_steward | normal | 2 | 934 | 96.1% | 3.7 | 7.2 | 23.2 |
-| twin_dealers | normal | 2 | 973 | 100.0% | 4.4 | 5.1 | 20.5 |
-| silver_tongue | elite | 2 | 277 | 88.1% | 5.6 | 7.6 | 22.5 |
-| scale_inquisitor | boss | 2 | 408 | 92.2% | 6.9 | 12.2 | 26.5 |
-| halo_sentinel | normal | 3 | 1021 | 99.2% | 5.5 | 4.4 | 34.8 |
-| time_eater | normal | 3 | 1010 | 96.1% | 4.1 | 6.6 | 46.9 |
-| seven_eyed_beast | elite | 3 | 266 | 83.1% | 4.8 | 7.9 | 54.6 |
-| moth_masked_lord | boss | 3 | 284 | 81.7% | 5.8 | 12.0 | 71.2 |
+| dice_imp | normal | 1 | 1040 | 100.0% | 2.5 | 4.8 | 12.2 |
+| moss_guardian | normal | 1 | 1043 | 100.0% | 2.9 | 6.0 | 12.1 |
+| rusty_counter | normal | 1 | 1037 | 100.0% | 3.4 | 4.9 | 11.9 |
+| vault_colossus | elite | 1 | 336 | 100.0% | 5.5 | 7.2 | 12.3 |
+| dusk_warden | boss | 1 | 500 | 99.8% | 6.0 | 11.1 | 16.0 |
+| iron_collector | normal | 2 | 928 | 98.1% | 5.9 | 8.4 | 17.6 |
+| poison_steward | normal | 2 | 921 | 94.0% | 3.7 | 7.4 | 22.3 |
+| twin_dealers | normal | 2 | 974 | 100.0% | 4.8 | 5.1 | 19.0 |
+| silver_tongue | elite | 2 | 270 | 91.5% | 5.4 | 6.8 | 23.4 |
+| scale_inquisitor | boss | 2 | 403 | 91.6% | 7.0 | 11.8 | 25.4 |
+| halo_sentinel | normal | 3 | 1005 | 99.2% | 5.7 | 4.2 | 31.6 |
+| time_eater | normal | 3 | 1003 | 95.2% | 4.5 | 7.9 | 40.7 |
+| seven_eyed_beast | elite | 3 | 251 | 84.1% | 6.0 | 9.1 | 42.9 |
+| moth_masked_lord | boss | 3 | 273 | 75.5% | 6.7 | 17.6 | 56.9 |

@@ -17,6 +17,8 @@ func _initialize() -> void:
 	_test_save_load()
 	_test_determinism()
 	_test_equipment()
+	_test_awakening()
+	_test_lottery_boards()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -428,7 +430,7 @@ func _test_equipment() -> void:
 	for id in cat.ids:
 		var e := cat.get_item(id)
 		kinds[e.slot_kind] = int(kinds.get(e.slot_kind, 0)) + 1
-		_check(e.base_effects.all(func(x: Resource) -> bool: return x is BattleRelicData or x is TimeRelicData or x is RushRelicData), "%s の効果の型" % id)
+		_check(e.base_effects.all(func(x: Resource) -> bool: return x is BattleRelicData or x is TimeRelicData or x is RushRelicData or x is LotteryRelicData), "%s の効果の型" % id)
 	_check(int(kinds.get(&"cabinet", 0)) >= 4 and kinds.has(&"lever") and kinds.has(&"button") and kinds.has(&"core_board"), "全部位に装備がある")
 	# 装備なしなら結果は同じ（空の効果を入れても変わらない）
 	var ga := _game(77)
@@ -545,14 +547,17 @@ func _test_equipment() -> void:
 	var brw := rb.rewards()
 	var eq_r := brw.filter(func(x: Dictionary) -> bool: return x.kind == &"equipment")
 	_check(eq_r.size() == 1 and (eq_r[0].choices as Array).size() == rb.equipment_rules.boss_choices, "ボスは装備 3 択")
-	_check(col.materials.get(&"blood_crystal", 0) == 1, "宵の番人から血の結晶（永続）")
-	# 制作
+	_check(col.materials.get(&"blood_crystal", 0) == 2, "宵の番人から血の結晶（永続、持ち込みなしで +1）")
+	_check(col.blueprints == [&"blood_altar_cabinet"] and rb.last_battle.get("blueprint", &"") == &"blood_altar_cabinet", "ボスを倒すと設計図")
+	# 制作: 設計図（消えない）＋素材（消費）
 	var altar := cat.get_item(&"blood_altar_cabinet")
-	_check(not col.can_craft(altar), "素材が足りなければ作れない")
+	var lever := cat.get_item(&"blood_lever")
 	col.add_material(&"blood_crystal", 1)
-	_check(col.craft(altar).ok and col.owned.get(&"blood_altar_cabinet", 0) == 1 and col.materials[&"blood_crystal"] == 0, "素材で血の祭壇を作る")
+	_check(not col.can_craft(lever) and col.craft(lever).error == "設計図が無い", "設計図が無ければ作れない")
+	_check(col.craft(altar).ok and col.owned.get(&"blood_altar_cabinet", 0) == 1 and col.materials[&"blood_crystal"] == 1, "設計図と素材で血の祭壇を作る")
+	_check(not col.can_craft(altar) and col.blueprints.has(&"blood_altar_cabinet"), "素材が足りなければ作れない。設計図は残る")
 	var col2 := Collection.from_dict(JSON.parse_string(JSON.stringify(col.to_dict())))
-	_check(col2.owned == col.owned and col2.materials == col.materials and col2.codex == col.codex, "永続の所持品の保存と読み込み")
+	_check(col2.owned == col.owned and col2.materials == col.materials and col2.codex == col.codex and col2.blueprints == col.blueprints, "永続の所持品の保存と読み込み")
 	# セーブ
 	var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
 	var gr2 := _game(93)
@@ -562,3 +567,102 @@ func _test_equipment() -> void:
 	# 戦闘中は付け替えられない
 	run.screen = RunState.Screen.BATTLE
 	_check(not run.equip(0, &"cabinet").ok, "戦闘中は付け替えない")
+
+
+func _maxed(lo: Loadout, ids: Array) -> void:
+	var slots := [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]
+	for i in ids.size():
+		lo.equip(lo.add_item(ids[i]), slots[i])
+		for k in 3:
+			lo.upgrade(slots[i])
+
+
+func _test_awakening() -> void:
+	var lo := Loadout.new()
+	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"thunder_button", &"thunder_button"])
+	_check(lo.awakening().type == &"true" and lo.awakening().main_set == &"thunder_legacy", "同じシリーズ 5 部位・全部最大で真覚醒")
+	var with_true := lo.active_effects().size()
+	lo.upgrades[&"button_right"] = 2
+	_check(lo.awakening().type == &"none" and lo.active_effects().size() < with_true, "最大でない部位があれば覚醒しない")
+	lo = Loadout.new()
+	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"fang_button", &"fang_button"])
+	var aw := lo.awakening()
+	_check(aw.type == &"fusion" and aw.main_set == &"thunder_legacy" and aw.sub_set == &"blood_pact", "3 + 2 で融合覚醒（主 雷・副 血）")
+	lo = Loadout.new()
+	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"fang_button", &"fang_button", &"stone_button"])
+	aw = lo.awakening()
+	_check(aw.type == &"unique" and aw.unique_slot == &"button_right", "2 + 2 + 単品でユニーク覚醒")
+	lo = Loadout.new()
+	_maxed(lo, [&"shrine_cabinet", &"iron_lever", &"stone_button", &"sword_button", &"heart_button"])
+	_check(lo.awakening().type == &"enchant", "すべて単品はエンチャント覚醒")
+	# 鍛冶屋のシリーズ変更で型が変わる
+	var r := lo.change_series(1, &"blood_pact")
+	lo.change_series(2, &"blood_pact")
+	_check(r.ok and lo.set_counts().get(&"blood_pact", 0) == 2 and lo.awakening().type == &"enchant", "シリーズ変更は数に入る")
+	lo.change_series(3, &"thunder_legacy")
+	lo.change_series(4, &"thunder_legacy")
+	_check(lo.awakening().type == &"unique", "シリーズ変更で 2 + 2 + 単品（筐体）に変わる")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(lo.to_dict()))
+	var lo2 := Loadout.new()
+	lo2.load_dict(d)
+	_check(lo2.set_of(1) == &"blood_pact" and lo2.awakening().type == &"unique", "シリーズ変更がセーブから戻る")
+	# ラン: 強化で覚醒すると結果に載る
+	var g := _game(95)
+	var run := RunState.new()
+	run.start(58, g)
+	for id in [&"thunder_lever", &"thunder_button", &"thunder_button", &"thunder_button"]:
+		run._gain_equipment(id)
+	run.equip(run.loadout.add_item(&"thunder_eye_cabinet"), &"cabinet")
+	run.screen = RunState.Screen.SHOP
+	run.gold = 100000
+	var last := {}
+	for s in [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]:
+		for k in 3:
+			last = run.buy_upgrade(s)
+	_check(last.has("awakening") and last.awakening.type == &"true", "最後の強化で真覚醒が結果に載る")
+	_check(g.battle_mods.spins_per_turn_add == 2 and run.equipment_view().awakening.type == &"true", "真覚醒の効果（回転権 +1、セット 5 部位と合わせて +2）")
+	var ok := run.change_series(1, &"blood_pact")
+	_check(ok.ok and run.gold == 100000 - 60 * 5 - 90 * 5 - 130 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
+
+
+func _test_lottery_boards() -> void:
+	var cat := EquipmentCatalog.load_default()
+	var g := _game(96)
+	var base := g.lottery_table()
+	var eff: Array[Resource] = []
+	eff.assign(cat.get_item(&"reverse_board").effects_at(0))
+	g.set_equipment_effects(eff)
+	var rev := g.lottery_table()
+	_check(rev[0] == base[0] * 3 and rev[1] == base[1] * 3, "裏基板で成立確率 3 倍")
+	_check(g.lot_mods.normal_power_percent == 50, "裏基板で通常の与ダメージ半減")
+	eff.clear()
+	g.set_equipment_effects(eff)
+	_check(g.lottery_table() == base, "外すと元に戻る")
+	# 天井: フラグなしが 12 回転続くと確定
+	var gc := _game(97)
+	gc.auto_advance = true
+	eff.assign(cat.get_item(&"ceiling_board").effects_at(0))
+	gc.set_equipment_effects(eff)
+	gc.start_battle(_enemy([[&"attack", 0]], 999999))
+	var hit := false
+	var max_run := 0
+	for i in 60:
+		if gc.battle.outcome != Battle.Outcome.ONGOING:
+			break
+		var res := _spin(gc)
+		max_run = maxi(max_run, gc.pity_count)
+		hit = hit or res.get("pity_hit", false)
+	_check(max_run <= 12 and hit, "天井の数は 12 を超えず、天井で確定が起きる（最大 %d）" % max_run)
+	# 確変: ボーナスのあとの回転は確率 2 倍
+	var gk := _game(98)
+	eff.assign(cat.get_item(&"kakuhen_board").effects_at(0))
+	gk.set_equipment_effects(eff)
+	var b0 := gk.lottery_table()
+	gk.after_bonus_left = 5
+	var b1 := gk.lottery_table()
+	_check(b1[0] == b0[0] * 2, "確変中は 2 倍")
+	# 天井を外すと数は消える（付け直しで引き継がない）
+	gc.pity_count = 7
+	eff.clear()
+	gc.set_equipment_effects(eff)
+	_check(gc.pity_count == 0, "天井基板を外すと数が消える")

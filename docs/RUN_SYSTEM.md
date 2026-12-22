@@ -171,3 +171,8 @@ class_name EnemyActionData extends Resource
 - ランが終わると `collection.runs` / `clears` が増え、手持ちの装備が図鑑（`codex`）に載る。`Collection` の保存は表示側（`to_dict` / `from_dict`、例 `user://collection.dat`）。
   制作は `collection.craft(EquipmentData)`（ランの外の画面から。設計図は未決 U-125 のため、いまは素材だけで作れる）。
 - `SlotGame.pass_turn()`: 回転権を残してターンを終える（U-207）。RUSH 中はできない。
+- 覚醒（2026-12-22 朝）: `equipment_view().awakening = { type: none/enchant/true/fusion/unique, label, texts }`。
+  `equip` / `buy_upgrade` / `rest(&"forge")` / `change_series` の結果に、新しく覚醒したときだけ `awakening` が載る（覚醒の演出の合図）。
+- 鍛冶屋のシリーズ変更: ショップで `change_series(index, set_id)`（`series_change_cost` ゴールド）。候補は `equipment_view().series`。手持ちの `set_id` / `series_changed` に反映。
+- ボスを倒すと設計図を 1 枚得る（`last_battle.blueprint` / `blueprint_label`。素材は `material_label`・`material_count`）。制作は設計図＋素材。
+- 抽選を変える基板: 結果の `pity_hit`（天井で確定した回転）、`player_events` の `{ type: free_spin, source: chain_board }`（連鎖の追加回転）。

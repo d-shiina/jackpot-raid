@@ -49,6 +49,9 @@ var equipment_rules: EquipmentRules
 ## ランをまたぐ所持品（永続）。表示側が読み書きして渡す。null なら永続の処理（素材・図鑑・持ち込み）をしない。
 var collection: Collection
 var _run_end_recorded: bool = false
+var _awakening_type: StringName = &"none"
+## 持ち込みなしで始めたか（U-129 の見返り）。
+var no_bring: bool = true
 
 var _enemies: Array[EnemyData] = []
 var _events: Array[EventData] = []
@@ -96,11 +99,14 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	_pending_edit = {}
 	stats = {"battles": 0, "elites": 0, "bosses": 0, "dealt": 0, "taken": 0, "gold_earned": 0, "max_chain": 0, "max_hit": 0, "spins": 0}
 	_run_end_recorded = false
+	_awakening_type = &"none"
 	loadout.clear()
 	var starter := loadout.add_item(equipment_rules.starter_cabinet, &"starter")
 	if starter >= 0:
 		loadout.equip(starter, &"cabinet")
+	no_bring = true
 	if bring != &"" and collection != null and int(collection.owned.get(bring, 0)) > 0:
+		no_bring = false
 		var bi := loadout.add_item(bring, &"brought")
 		var be := loadout.catalog.get_item(bring)
 		if bi >= 0:
@@ -591,7 +597,7 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 			for i in equipment_rules.rest_upgrade_levels:
 				if loadout.can_upgrade(slot):
 					loadout.upgrade(slot)
-			_apply_equipment()
+			_with_awakening(res, _apply_equipment())
 			res["level"] = loadout.upgrades[slot]
 		&"heal":
 			hp = mini(hp + max_hp * rules.rest_heal_percent / 100, max_hp)
@@ -752,6 +758,11 @@ func equipment_view() -> Dictionary:
 	var v := loadout.view()
 	v["can_change"] = can_change_equipment()
 	v["can_buy_upgrade"] = screen == Screen.SHOP
+	v["series_change_cost"] = equipment_rules.series_change_gold
+	var series := []
+	for sid in loadout.catalog.sets:
+		series.append({"id": sid, "label": (loadout.catalog.sets[sid] as EquipmentSetData).display_name})
+	v["series"] = series
 	return v
 
 
@@ -765,8 +776,31 @@ func equip(index: int, slot: StringName) -> Dictionary:
 		return {"ok": false, "error": "いまは付け替えられない"}
 	var r := loadout.equip(index, slot)
 	if r.ok:
-		_apply_equipment()
+		_with_awakening(r, _apply_equipment())
 		changed.emit()
+	return r
+
+
+func _with_awakening(r: Dictionary, aw: Dictionary) -> Dictionary:
+	if not aw.is_empty():
+		r["awakening"] = aw
+	return r
+
+
+## 鍛冶屋のシリーズ変更（ショップで、ゴールド。ラン内だけ）。
+func change_series(index: int, set_id: StringName) -> Dictionary:
+	if screen != Screen.SHOP:
+		return {"ok": false, "error": "シリーズの変更はショップで"}
+	var cost := equipment_rules.series_change_gold
+	if gold < cost:
+		return {"ok": false, "error": "ゴールドが足りない"}
+	var r := loadout.change_series(index, set_id)
+	if not r.ok:
+		return r
+	gold -= cost
+	r["cost"] = cost
+	_with_awakening(r, _apply_equipment())
+	changed.emit()
 	return r
 
 
@@ -776,6 +810,7 @@ func unequip(slot: StringName) -> Dictionary:
 	if slot == &"cabinet":
 		return {"ok": false, "error": "筐体は外せない（付け替えはできる）"}
 	loadout.unequip(slot)
+	_awakening_type = loadout.awakening().type
 	_apply_equipment()
 	changed.emit()
 	return {"ok": true}
@@ -803,9 +838,10 @@ func buy_upgrade(slot: StringName) -> Dictionary:
 		return {"ok": false, "error": "ゴールドが足りない"}
 	gold -= cost
 	loadout.upgrade(slot)
-	_apply_equipment()
+	var r := {"ok": true, "level": loadout.upgrades[slot], "cost": cost}
+	_with_awakening(r, _apply_equipment())
 	changed.emit()
-	return {"ok": true, "level": loadout.upgrades[slot], "cost": cost}
+	return r
 
 
 ## 装備を手持ちに入れる。空いている合うスロットがあれば付ける（筐体は付け替えない）。
@@ -835,15 +871,23 @@ func _free_slot(kind: StringName) -> StringName:
 	return first
 
 
-func _apply_equipment() -> void:
+## 効果を SlotGame へ入れる。覚醒の型が変わって新しく覚醒したら、その覚醒 { type, label, texts } を返す（演出の合図）。
+func _apply_equipment() -> Dictionary:
+	var aw := loadout.awakening()
+	var changed_aw: Dictionary = {}
+	if aw.type != _awakening_type:
+		_awakening_type = aw.type
+		if aw.type != &"none":
+			changed_aw = {"type": aw.type, "label": aw.label, "texts": aw.texts}
 	if game == null:
-		return
+		return changed_aw
 	game.set_equipment_effects(loadout.active_effects())
 	var after := game.player_max_hp()
 	if after > max_hp:
 		hp += after - max_hp
 	max_hp = after
 	hp = clampi(hp, 1, max_hp)
+	return changed_aw
 
 
 func _equipment_choice_reward(n: int, weights: Dictionary, prefer_set: StringName) -> Dictionary:
@@ -874,8 +918,16 @@ func _gain_material(set_id: StringName) -> void:
 	var mat := equipment_rules.default_material
 	if set_id != &"":
 		mat = (loadout.catalog.sets[set_id] as EquipmentSetData).material_id
-	collection.add_material(mat, equipment_rules.boss_material)
+	var n := equipment_rules.boss_material + (equipment_rules.no_bring_material_bonus if no_bring else 0)
+	collection.add_material(mat, n)
 	last_battle["material"] = mat
+	last_battle["material_count"] = n
+	last_battle["material_label"] = equipment_rules.material_names.get(mat, String(mat))
+	var bp := collection.next_blueprint(loadout.catalog, mat)
+	if bp != &"":
+		collection.blueprints.append(bp)
+		last_battle["blueprint"] = bp
+		last_battle["blueprint_label"] = loadout.catalog.get_item(bp).display_name
 
 
 func _record_run_end() -> void:
@@ -940,7 +992,7 @@ func to_dict() -> Dictionary:
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
-		"slot": _slot_dict(), "loadout": loadout.to_dict(),
+		"slot": _slot_dict(), "loadout": loadout.to_dict(), "no_bring": no_bring,
 	}
 
 
@@ -1006,6 +1058,8 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 			r.relic_ids.append(StringName(id))
 	if d.has("loadout"):
 		r.loadout.load_dict(d.loadout)
+	r.no_bring = bool(d.get("no_bring", true))
+	r._awakening_type = r.loadout.awakening().type
 	if p_game != null:
 		p_game.set_equipment_effects(r.loadout.active_effects())
 	r.max_hp = int(d.max_hp)

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
@@ -27,6 +27,13 @@ role_power_bonus = {
 &"shield": 12
 }
 
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_stone_button_unique"
+role_power_bonus = {
+&"shield": 60
+}
+
 [resource]
 script = ExtResource("E")
 id = &"stone_button"
@@ -38,3 +45,5 @@ set_id = &""
 base_effects = Array[Resource]([SubResource("e1")])
 upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
 upgrade_levels = PackedInt32Array(1, 2, 3)
+unique_awaken_effects = Array[Resource]([SubResource("e5")])
+unique_awaken_text = "石の覚醒: 盾 +60%"

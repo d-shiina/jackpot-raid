@@ -7,7 +7,7 @@ signal changed
 
 var rules: EquipmentRules
 var catalog: EquipmentCatalog
-## 手持ち。{ id, origin: &"brought"（持ち込み。分解できない）/ &"run"（ラン内限定） }
+## 手持ち。{ id, origin: &"starter"（初期の筐体）/ &"brought"（持ち込み。分解できない）/ &"run"（ラン内限定）, set?: 鍛冶屋で変えたシリーズ }
 var items: Array[Dictionary] = []
 ## スロット → 手持ちの番号（-1 で空）。
 var slots: Dictionary = {}
@@ -102,13 +102,91 @@ func equipped(slot: StringName) -> EquipmentData:
 	return catalog.get_item(items[i].id) if i >= 0 and i < items.size() else null
 
 
-## シリーズ → 付けている部位数。
+## 手持ちの index 番のシリーズ（鍛冶屋で変えていればそちら）。
+func set_of(index: int) -> StringName:
+	if index < 0 or index >= items.size():
+		return &""
+	if items[index].has("set"):
+		return StringName(items[index].set)
+	var e := catalog.get_item(items[index].id)
+	return e.set_id if e != null else &""
+
+
+## 鍛冶屋のシリーズ変更（U-121 推奨: ラン内だけ。永続の装備は書き換えない）。魔導基板は対象外。
+func change_series(index: int, set_id: StringName) -> Dictionary:
+	if index < 0 or index >= items.size():
+		return {"ok": false, "error": "その装備は無い"}
+	if not catalog.sets.has(set_id):
+		return {"ok": false, "error": "そのシリーズは無い"}
+	var e := catalog.get_item(items[index].id)
+	if e.slot_kind == &"core_board":
+		return {"ok": false, "error": "魔導基板はシリーズに入らない"}
+	if set_of(index) == set_id:
+		return {"ok": false, "error": "すでにそのシリーズ"}
+	items[index]["set"] = set_id
+	changed.emit()
+	return {"ok": true}
+
+
+## シリーズ → 付けている部位数（魔導基板は数えない）。
 func set_counts() -> Dictionary:
 	var out := {}
 	for s in rules.slots:
-		var e := equipped(s)
-		if e != null and e.set_id != &"":
-			out[e.set_id] = int(out.get(e.set_id, 0)) + 1
+		var i := int(slots[s])
+		if i < 0 or s == &"core_board":
+			continue
+		var sid := set_of(i)
+		if sid != &"":
+			out[sid] = int(out.get(sid, 0)) + 1
+	return out
+
+
+## 覚醒の型（7 章）。状態は持たず、装備構成と強化値から毎回計算する。
+## { type: none / enchant / true / fusion / unique, main_set, sub_set, unique_slot, label, texts: [...] }
+func awakening() -> Dictionary:
+	var none := {"type": &"none", "label": "", "texts": []}
+	var singles: Array[StringName] = []
+	for s in rules.upgradable_slots:
+		if equipped(s) == null or int(upgrades.get(s, 0)) < rules.max_upgrade:
+			return none
+		if set_of(int(slots[s])) == &"":
+			singles.append(s)
+	var out := {"type": &"enchant", "label": "エンチャント覚醒", "texts": [rules.enchant_awaken_text], "main_set": &"", "sub_set": &"", "unique_slot": &""}
+	var counts := set_counts()
+	var shape: Array = counts.values()
+	shape.sort()
+	var by_count := {}
+	for sid in counts:
+		by_count[int(counts[sid])] = by_count.get(int(counts[sid]), []) + [sid]
+	if shape == [5]:
+		var sd: EquipmentSetData = catalog.sets[by_count[5][0]]
+		out.merge({"type": &"true", "label": "真覚醒・%s" % sd.display_name, "main_set": sd.id}, true)
+		out.texts.append(sd.true_awaken_text)
+	elif shape == [2, 3]:
+		var a: EquipmentSetData = catalog.sets[by_count[3][0]]
+		var b: EquipmentSetData = catalog.sets[by_count[2][0]]
+		out.merge({"type": &"fusion", "label": "融合覚醒・%s×%s" % [a.display_name, b.display_name], "main_set": a.id, "sub_set": b.id}, true)
+		out.texts.append_array([a.fusion_main_text, b.fusion_sub_text])
+	elif shape == [2, 2] and singles.size() == 1:
+		var u := equipped(singles[0])
+		out.merge({"type": &"unique", "label": "ユニーク覚醒・%s" % u.display_name, "unique_slot": singles[0]}, true)
+		out.texts.append(u.unique_awaken_text)
+	return out
+
+
+func _awaken_effects(aw: Dictionary) -> Array[Resource]:
+	var out: Array[Resource] = []
+	if aw.type == &"none":
+		return out
+	out.append_array(rules.enchant_awaken_effects)
+	match aw.type:
+		&"true":
+			out.append_array((catalog.sets[aw.main_set] as EquipmentSetData).true_awaken_effects)
+		&"fusion":
+			out.append_array((catalog.sets[aw.main_set] as EquipmentSetData).fusion_main_effects)
+			out.append_array((catalog.sets[aw.sub_set] as EquipmentSetData).fusion_sub_effects)
+		&"unique":
+			out.append_array(equipped(aw.unique_slot).unique_awaken_effects)
 	return out
 
 
@@ -129,6 +207,7 @@ func active_effects() -> Array[Resource]:
 		for i in sd.bonus_counts.size():
 			if int(counts[sid]) >= sd.bonus_counts[i] and i < sd.bonus_effects.size():
 				out.append(sd.bonus_effects[i])
+	out.append_array(_awaken_effects(awakening()))
 	return out
 
 
@@ -145,6 +224,10 @@ func view() -> Dictionary:
 		d["index"] = i
 		d["origin"] = items[i].origin
 		d["equipped"] = slots.values().has(i)
+		d["set_id"] = set_of(i)
+		if d.set_id != &"" and catalog.sets.has(d.set_id):
+			d["set_label"] = (catalog.sets[d.set_id] as EquipmentSetData).display_name
+		d["series_changed"] = items[i].has("set")
 		inv.append(d)
 	var sets := []
 	var counts := set_counts()
@@ -152,13 +235,17 @@ func view() -> Dictionary:
 		var sd: EquipmentSetData = catalog.sets.get(sid)
 		if sd != null:
 			sets.append({"id": sid, "label": sd.display_name, "count": counts[sid], "counts": sd.bonus_counts, "texts": sd.bonus_texts})
-	return {"slots": sl, "items": inv, "sets": sets}
+	var aw := awakening()
+	return {"slots": sl, "items": inv, "sets": sets, "awakening": {"type": aw.type, "label": aw.label, "texts": aw.texts}}
 
 
 func to_dict() -> Dictionary:
 	var it := []
 	for x in items:
-		it.append({"id": String(x.id), "origin": String(x.origin)})
+		var d := {"id": String(x.id), "origin": String(x.origin)}
+		if x.has("set"):
+			d["set"] = String(x.set)
+		it.append(d)
 	var sl := {}
 	var up := {}
 	for s in slots:
@@ -170,7 +257,10 @@ func to_dict() -> Dictionary:
 func load_dict(d: Dictionary) -> void:
 	clear()
 	for x: Dictionary in d.get("items", []):
-		items.append({"id": StringName(x.id), "origin": StringName(x.origin)})
+		var it := {"id": StringName(x.id), "origin": StringName(x.origin)}
+		if x.has("set"):
+			it["set"] = StringName(x.set)
+		items.append(it)
 	for s in d.get("slots", {}):
 		slots[StringName(s)] = int(d.slots[s])
 	for s in d.get("upgrades", {}):

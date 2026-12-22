@@ -12,5 +12,15 @@ extends Resource
 @export var bonus_texts: PackedStringArray = PackedStringArray()
 ## このシリーズのボスが落とす素材の ID（永続の制作に使う）。
 @export var material_id: StringName = &""
+@export_group("覚醒（7 章）")
+## 真覚醒（同じシリーズ 5 部位・全部位が最大強化）。
+@export var true_awaken_effects: Array[Resource] = []
+@export var true_awaken_text: String = ""
+## 融合覚醒（3 部位 + 2 部位）の主（3 部位側）と副（2 部位側）の効果。融合覚醒 = 主 A + 副 B。
+@export var fusion_main_effects: Array[Resource] = []
+@export var fusion_main_text: String = ""
+@export var fusion_sub_effects: Array[Resource] = []
+@export var fusion_sub_text: String = ""
+
 ## このシリーズを落とすボス（EnemyData.id）。ボス報酬の装備はこのシリーズを優先する。
 @export var boss_ids: Array[StringName] = []

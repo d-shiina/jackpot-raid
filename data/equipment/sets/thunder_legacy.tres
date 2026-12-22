@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
@@ -20,6 +20,27 @@ script = ExtResource("B")
 id = &"eq_thunder_legacy_5"
 spins_per_turn_add = 1
 
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_true_awaken"
+spins_per_turn_add = 1
+role_power_bonus = {
+&"bolt": 100
+}
+perfect_effect_add = 30
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_fusion_main"
+role_power_bonus = {
+&"bolt": 60
+}
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("B")
+id = &"eq_thunder_legacy_fusion_sub"
+perfect_effect_add = 15
+
 [resource]
 script = ExtResource("S")
 id = &"thunder_legacy"
@@ -30,3 +51,9 @@ bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResour
 bonus_texts = PackedStringArray("雷の効果 +50%", "PERFECT のリールの効果 +20%", "1 ターンの回転権 +1")
 material_id = &"thunder_core"
 boss_ids = Array[StringName]([&"scale_inquisitor"])
+true_awaken_effects = Array[Resource]([SubResource("e4")])
+true_awaken_text = "雷神の最終形態: 1 ターンの回転権 +1、雷 +100%、PERFECT のリール +30%"
+fusion_main_effects = Array[Resource]([SubResource("e5")])
+fusion_main_text = "雷が主: 雷 +60%"
+fusion_sub_effects = Array[Resource]([SubResource("e6")])
+fusion_sub_text = "雷が副: PERFECT のリール +15%"
