@@ -104,6 +104,7 @@ func _run(main: Node) -> void:
 	var before := game.build.to_dict()
 	_offer(run, &"add", &"bolt", "雷を追加")
 	_check(scr.visible and not ov._panel.visible, "改造待ちで画面が開く")
+	scr.set_mode(&"best")   # 手で置くを選んで入ると、仮置きなしの「手動」から始まる
 	_check(await _until(func() -> bool: return scr.suggestions.size() == 3), "おすすめが 3 つ出る")
 	await _wait(0.6)
 	_check(not scr._pinned.is_empty() and game.build.to_dict() == before, "おすすめは仮置きで見せるだけ（本物は変わらない）")
