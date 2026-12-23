@@ -48,7 +48,8 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def load_mesh(src, tris):
+def load_mesh(src, tris, before=None, after=None):
+    """before: 間引く前の手直し　after: 間引いたあと、法線を写す前の手直し（どちらもオブジェクトを受け取る）。"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
     o = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
@@ -59,6 +60,8 @@ def load_mesh(src, tris):
     bpy.ops.mesh.remove_doubles(threshold=1e-5, use_sharp_edge_from_normals=False)
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.shade_smooth()
+    if before:
+        before(o)
     # 法線は間引く前の細かい面から写す（間引いた面から作り直すと、陰の境目がギザギザになり、法線マップともずれる）
     fine = o.copy()
     fine.data = o.data.copy()
@@ -66,6 +69,8 @@ def load_mesh(src, tris):
     m = o.modifiers.new("d", "DECIMATE")
     m.ratio = min(1.0, tris / len(o.data.polygons))
     bpy.ops.object.modifier_apply(modifier="d")
+    if after:
+        after(o)
     m = o.modifiers.new("n", "DATA_TRANSFER")
     m.object = fine
     m.use_loop_data = True
@@ -222,12 +227,12 @@ def new_image(name, arr, tmp, data):
 
 
 def uv_mask(o, box, size):
-    """box = (z の下, z の上, y の上限) に入る面を、テクスチャ上で 1 にした画像。"""
+    """box = (z の下, z の上, y の上限[, 左右の幅の半分]) に入る面を、テクスチャ上で 1 にした画像。"""
     im = Image.new("L", (size, size), 0)
     d = ImageDraw.Draw(im)
     uv = o.data.uv_layers.active.data
     for f in o.data.polygons:
-        if box[0] < f.center.z < box[1] and f.center.y < box[2]:
+        if box[0] < f.center.z < box[1] and f.center.y < box[2] and (len(box) < 4 or abs(f.center.x) < box[3]):
             pts = [tuple(uv[i].uv * size) for i in f.loop_indices]
             d.polygon(pts, fill=1)
             d.line(pts + pts[:1], fill=1, width=5)

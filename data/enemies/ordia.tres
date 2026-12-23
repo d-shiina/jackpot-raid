@@ -60,7 +60,8 @@ trait_name = "三相の核"
 trait_text = "赤（攻撃 +30%）・青（被ダメージ −40%）・緑（自己修復）の核がターンごとに入れ替わる。HP 40% 以下で 2 つ同時に働く。"
 counter_text = "働いている核にはダメージが通る。弱点の役（赤=剣、青=雷、緑=ドクロ）なら 2 倍。3 つとも壊すと中央の核が露出し、被ダメージ 200%。"
 parts = Array[Dictionary]([{"id": &"red", "name": "赤の核", "hp_percent": 10, "weak": &"sword"}, {"id": &"blue", "name": "青の核", "hp_percent": 10, "weak": &"bolt"}, {"id": &"green", "name": "緑の核", "hp_percent": 10, "weak": &"skull"}])
-tint = Color(0.95, 0.92, 0.8, 1)
+model = &"ordia"
+tint = Color(1, 1, 1, 1)
 scale = 1.6
 glow = Color(1, 0.9, 0.6, 0.9)
 description = "運命機関の中枢。3 つの核が入れ替わりながら守る。"
