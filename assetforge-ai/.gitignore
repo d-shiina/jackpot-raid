@@ -1,0 +1,11 @@
+/var/
+.venv/
+node_modules/
+/studio/dist/
+__pycache__/
+*.pyc
+.env*
+!.env.example
+.DS_Store
+*.blend1
+.pytest_cache/

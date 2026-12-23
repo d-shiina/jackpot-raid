@@ -1,0 +1,312 @@
+{
+ "engine": "0.1.0",
+ "blender": "5.1.2",
+ "results": {
+  "detail.scroll_panel": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 2596
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 2596
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 2596
+    }
+   ]
+  },
+  "detail.gear": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 1774
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 474
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 5578
+    }
+   ]
+  },
+  "detail.rivet_path": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 2496
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 24512
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 256
+    }
+   ]
+  },
+  "core.slot_reel_bay": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 4620
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 4620
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 4620
+    }
+   ]
+  },
+  "shell.fate_loom": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 62702
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 55148
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 64842
+    }
+   ]
+  },
+  "crown.loom_harp": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 30322
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 29854
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 30634
+    }
+   ]
+  },
+  "deck.loom": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 11170
+    }
+   ]
+  },
+  "lever.shuttle": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 2760
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 2760
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 2760
+    }
+   ]
+  },
+  "shell.abyss_bell": {
+   "version": "1.0.1",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 57534
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 48134
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 64274
+    }
+   ]
+  },
+  "crown.reliquary": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 34658
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 9722
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 42926
+    }
+   ]
+  },
+  "deck.bell": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 11458
+    }
+   ]
+  },
+  "lever.valve": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 3316
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 3316
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 3316
+    }
+   ]
+  },
+  "shell.obsidian_tribunal": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 25770
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 25802
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 25578
+    }
+   ]
+  },
+  "crown.blade_halo": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 21980
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 17796
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 26164
+    }
+   ]
+  },
+  "deck.tribunal": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 1756
+    }
+   ]
+  },
+  "lever.verdict_blade": {
+   "version": "1.0.0",
+   "ok": true,
+   "cases": [
+    {
+     "case": "default",
+     "ok": true,
+     "triangles": 1636
+    },
+    {
+     "case": "min",
+     "ok": true,
+     "triangles": 1636
+    },
+    {
+     "case": "max",
+     "ok": true,
+     "triangles": 1636
+    }
+   ]
+  }
+ }
+}

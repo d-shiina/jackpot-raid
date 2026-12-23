@@ -1,0 +1,110 @@
+{
+ "schema": "assetforge.spec/1",
+ "id": "obsidian_tribunal",
+ "title": "黒曜の裁定座",
+ "concept": "黒曜石の一枚岩を割って、運命を裁く光が漏れ出した。背の刃は RUSH で翼として開き、光輪が回る。白大理石と淡い金。",
+ "category": "slot_cabinet",
+ "interface": "AF-SLOT-1",
+ "seed": 37,
+ "parts": {
+  "core": {
+   "component": "core.slot_reel_bay",
+   "params": {}
+  },
+  "shell": {
+   "component": "shell.obsidian_tribunal",
+   "params": {}
+  },
+  "crown": {
+   "component": "crown.blade_halo",
+   "params": {}
+  },
+  "deck": {
+   "component": "deck.tribunal",
+   "params": {}
+  },
+  "lever": {
+   "component": "lever.verdict_blade",
+   "params": {}
+  }
+ },
+ "materials": {
+  "primary": {
+   "preset": "obsidian",
+   "overrides": {}
+  },
+  "secondary": {
+   "preset": "white_marble",
+   "overrides": {}
+  },
+  "metal": {
+   "preset": "pale_gold",
+   "overrides": {}
+  },
+  "accent": {
+   "preset": "dark_iron",
+   "overrides": {}
+  },
+  "inlay": {
+   "preset": "ivory",
+   "overrides": {}
+  },
+  "leather": {
+   "preset": "leather",
+   "overrides": {}
+  },
+  "void": {
+   "preset": "void_black",
+   "overrides": {}
+  }
+ },
+ "glow": {
+  "glow_main": {
+   "color": [
+    0.56,
+    0.14,
+    1.0
+   ],
+   "strength": 1.3
+  },
+  "glow_accent": {
+   "color": [
+    1.0,
+    0.06,
+    0.14
+   ],
+   "strength": 1.2
+  },
+  "glow_stop": {
+   "color": [
+    0.56,
+    0.14,
+    1.0
+   ],
+   "strength": 1.0
+  },
+  "glow_ultimate": {
+   "color": [
+    1.0,
+    0.05,
+    0.12
+   ],
+   "strength": 1.0
+  },
+  "glow_reel": {
+   "color": [
+    1.0,
+    0.93,
+    0.86
+   ],
+   "strength": 2
+  },
+  "reel_backlight": 0.22
+ },
+ "detail": {
+  "density": 1.0
+ },
+ "output": {
+  "texture": 2048
+ }
+}

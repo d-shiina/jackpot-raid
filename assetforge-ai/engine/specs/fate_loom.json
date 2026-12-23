@@ -1,0 +1,106 @@
+{
+ "schema": "assetforge.spec/1",
+ "id": "fate_loom",
+ "title": "運命の織機",
+ "concept": "リールは運命を巻く糸車。天の巻き軸から降りた光の糸が、綜絖を通ってリールへ織り込まれる。黒胡桃と古い真鍮、象牙の銘板。",
+ "category": "slot_cabinet",
+ "interface": "AF-SLOT-1",
+ "seed": 11,
+ "parts": {
+  "core": {
+   "component": "core.slot_reel_bay",
+   "params": {}
+  },
+  "shell": {
+   "component": "shell.fate_loom",
+   "params": {}
+  },
+  "crown": {
+   "component": "crown.loom_harp",
+   "params": {}
+  },
+  "deck": {
+   "component": "deck.loom",
+   "params": {}
+  },
+  "lever": {
+   "component": "lever.shuttle",
+   "params": {}
+  }
+ },
+ "materials": {
+  "primary": {
+   "preset": "walnut",
+   "overrides": {}
+  },
+  "secondary": {
+   "preset": "dark_bronze",
+   "overrides": {}
+  },
+  "metal": {
+   "preset": "aged_brass",
+   "overrides": {}
+  },
+  "accent": {
+   "preset": "polished_gold",
+   "overrides": {}
+  },
+  "inlay": {
+   "preset": "ivory",
+   "overrides": {}
+  },
+  "void": {
+   "preset": "void_black",
+   "overrides": {}
+  }
+ },
+ "glow": {
+  "glow_main": {
+   "color": [
+    0.16,
+    0.72,
+    1.0
+   ],
+   "strength": 1.2
+  },
+  "glow_accent": {
+   "color": [
+    1.0,
+    0.46,
+    0.1
+   ],
+   "strength": 1.3
+  },
+  "glow_stop": {
+   "color": [
+    0.16,
+    0.72,
+    1.0
+   ],
+   "strength": 0.9
+  },
+  "glow_ultimate": {
+   "color": [
+    1.0,
+    0.3,
+    0.04
+   ],
+   "strength": 1.0
+  },
+  "glow_reel": {
+   "color": [
+    1.0,
+    0.9,
+    0.74
+   ],
+   "strength": 2
+  },
+  "reel_backlight": 0.22
+ },
+ "detail": {
+  "density": 1.0
+ },
+ "output": {
+  "texture": 2048
+ }
+}

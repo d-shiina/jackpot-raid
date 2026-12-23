@@ -1,0 +1,110 @@
+{
+ "schema": "assetforge.spec/1",
+ "id": "abyss_bell",
+ "title": "託宣の潜鐘",
+ "concept": "運命の深みへ潜るための圧力殻。緑青の銅の鐘を爪が支え、頂の籠の結晶が答えを告げる。背後の伝声管が託宣を街へ届ける。",
+ "category": "slot_cabinet",
+ "interface": "AF-SLOT-1",
+ "seed": 23,
+ "parts": {
+  "core": {
+   "component": "core.slot_reel_bay",
+   "params": {}
+  },
+  "shell": {
+   "component": "shell.abyss_bell",
+   "params": {}
+  },
+  "crown": {
+   "component": "crown.reliquary",
+   "params": {}
+  },
+  "deck": {
+   "component": "deck.bell",
+   "params": {}
+  },
+  "lever": {
+   "component": "lever.valve",
+   "params": {}
+  }
+ },
+ "materials": {
+  "primary": {
+   "preset": "verdigris_copper",
+   "overrides": {}
+  },
+  "secondary": {
+   "preset": "dark_bronze",
+   "overrides": {}
+  },
+  "metal": {
+   "preset": "aged_brass",
+   "overrides": {}
+  },
+  "accent": {
+   "preset": "polished_copper",
+   "overrides": {}
+  },
+  "inlay": {
+   "preset": "ivory",
+   "overrides": {}
+  },
+  "leather": {
+   "preset": "leather",
+   "overrides": {}
+  },
+  "void": {
+   "preset": "void_black",
+   "overrides": {}
+  }
+ },
+ "glow": {
+  "glow_main": {
+   "color": [
+    1.0,
+    0.42,
+    0.07
+   ],
+   "strength": 1.2
+  },
+  "glow_accent": {
+   "color": [
+    1.0,
+    0.42,
+    0.07
+   ],
+   "strength": 1.2
+  },
+  "glow_stop": {
+   "color": [
+    1.0,
+    0.42,
+    0.07
+   ],
+   "strength": 0.9
+  },
+  "glow_ultimate": {
+   "color": [
+    0.1,
+    1.0,
+    0.55
+   ],
+   "strength": 0.9
+  },
+  "glow_reel": {
+   "color": [
+    1.0,
+    0.88,
+    0.7
+   ],
+   "strength": 2
+  },
+  "reel_backlight": 0.22
+ },
+ "detail": {
+  "density": 1.0
+ },
+ "output": {
+  "texture": 2048
+ }
+}
