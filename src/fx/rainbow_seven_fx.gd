@@ -13,7 +13,6 @@ static var _quad: QuadMesh
 var stage: SlotStage3D
 var _edge: ColorRect
 var _edge_mat: ShaderMaterial
-var _grains: Node3D                     # 粒の置き場。粒がある間だけ見える（液晶の中に映る）
 var _on := false
 var _level := 0.0
 var _time := 0.0
@@ -30,10 +29,6 @@ func setup(p_stage: SlotStage3D) -> void:
 	_edge.material = _edge_mat
 	_edge.visible = false
 	stage.lcd.add_overlay(_edge)
-	_grains = Node3D.new()
-	_grains.visible = false
-	add_child(_grains)
-	stage.lcd.show_inside(_grains)
 	stage.cabinet.machine.reel_stopped.connect(_on_reel_stopped)
 	stage.cabinet.machine.lever_pulled.connect(func(_t: int, _lock: int) -> void: _seen = 0)
 	for id: StringName in [&"rainbow_stop", &"rainbow_reach", &"rainbow_reach_loop"]:
@@ -47,7 +42,6 @@ func set_reach(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	_grains.visible = _grains.get_child_count() > 0
 	var goal := 1.0 if _on else 0.0
 	if _level == 0.0 and not _on:
 		return
@@ -68,14 +62,13 @@ func _on_reel_stopped(reel: int, _index: int) -> void:
 	for row: int in [-1, 0, 1]:
 		if cab.reel_views[reel].strip.symbols[cab.strip_index_at(reel, row)] == CONFIG.symbol:
 			# リールの後ろの上の縁から湧いて、液晶の中を舞い上がる。絵柄にも、まだ回っているリールにも重ならない
-			spawn(_grains, cab.window_top(reel), BattleLcd3D.INSIDE_LAYER)
-			_grains.visible = true
+			spawn(stage.lcd.inside_fx(), cab.window_top(reel))
 			AudioManager.play(&"rainbow_stop", CONFIG.stop_volume_db + 2.0 * _seen, pow(2.0, [0, 4, 7][mini(_seen, 2)] / 12.0))
 			_seen += 1
 
 
 ## 虹色の光の粒が、ふわりと広がって舞い上がる。
-static func spawn(parent: Node, at: Vector3, layers: int = 1) -> void:
+static func spawn(parent: Node, at: Vector3) -> void:
 	_prepare()
 	var fx := GPUParticles3D.new()
 	fx.amount = maxi(int(CONFIG.stop_grains * [0.4, 0.7, 1.0][clampi(FxSettings.vfx_quality, 0, 2)]), 8)
@@ -86,7 +79,6 @@ static func spawn(parent: Node, at: Vector3, layers: int = 1) -> void:
 	fx.process_material = _grain
 	fx.draw_pass_1 = _quad
 	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fx.layers = layers
 	parent.add_child(fx)
 	fx.global_position = at
 	fx.emitting = true
@@ -101,8 +93,8 @@ static func _prepare() -> void:
 	pm.emission_box_extents = Vector3(0.19, 0.03, 0.01)
 	pm.direction = Vector3(0, 1, 0.1)
 	pm.spread = 40.0     # 上へ舞わせ、まだ回っている隣のリールへ流さない
-	pm.initial_velocity_min = 0.18
-	pm.initial_velocity_max = 0.50
+	pm.initial_velocity_min = 0.35
+	pm.initial_velocity_max = 0.95
 	pm.gravity = Vector3(0, 0.10, 0)
 	pm.damping_min = 0.25
 	pm.damping_max = 0.60

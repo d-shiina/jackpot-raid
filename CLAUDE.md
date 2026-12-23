@@ -47,6 +47,7 @@
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
+- **演出はリールの上に重ねず、液晶の中だけに出す（D-077）。** 光は `BattleLcd3D.show_inside()` / `inside_fx()`、題字は `show_front()`、画面全体の 2D の効果は `add_overlay()`。`docs/CELEBRATION.md`。
 - **虹 7 だけの演出（D-076、`docs/CELEBRATION.md`）。** リール上の見た目は `rainbow_seven.gdshaderinc`、停止の粒とテンパイの縁の光は `RainbowSevenFx`、成立は `CelebrationFx._seven_at()`。値は `data/rainbow_seven.tres`。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。回転中も変えられ、「狙え！」の絵柄は自動で付く（D-064）。評価へ渡すのは見えている刻印ではなく `SymbolMarking.basis`。

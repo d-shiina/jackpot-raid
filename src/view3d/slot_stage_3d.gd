@@ -124,6 +124,7 @@ func _ready() -> void:
 
 	flash = FlashOverlay.new()
 	add_child(flash)
+	flash.use_lcd(lcd)
 	hud_fx = CanvasLayer.new()
 	hud_fx.layer = 5
 	add_child(hud_fx)

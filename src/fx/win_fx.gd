@@ -91,7 +91,7 @@ func on_grade(reel: int, grade: String) -> void:
 		# 世界の音の側から鳴らす（3 本目の PERFECT のあと、魔法陣と祝福演出の無音にこの音の余韻が残らないように）
 		p.bus = &"Mechanical"
 	cab.flash_gems(0.8)
-	SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(reel, 0) + Vector3(0, 0, 0.12), 0.7, 0.5, Color(1.0, 0.9, 0.45))
+	SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(reel), 0.7, 0.5, Color(1.0, 0.9, 0.45))
 
 
 ## テンパイ（大当たり絵柄が 2 本そろって、残り 1 本が回っている）。リールは隠さない。seven_rainbow は虹 7 のテンパイ（専用の音と縁の虹）。
@@ -166,12 +166,11 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 		return tier
 	var cab := stage.cabinet
 	var color: Color = SYMBOL_COLOR.get(wins[0].symbol, Color(1.0, 0.9, 0.6))
-	# 成立した絵柄の位置で火花。大当たりは液晶の中の祝福演出に任せ、リールの上には何も重ねない
+	# リールの後ろから上がる火花（液晶の中。リールの上には何も重ねない）。大当たりは祝福演出に任せる
 	for w: Dictionary in wins if tier != Tier.JACKPOT else []:
-		var payline: Payline = cab.config.paylines[w.line]
 		var c: Color = SYMBOL_COLOR.get(w.symbol, color)
 		for r in cab.reel_views.size():
-			SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(r, payline.rows[r]) + Vector3(0, 0, 0.15),
+			SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(r),
 					0.5 + 0.35 * tier, 0.55 + 0.15 * tier, c)
 	match tier:
 		Tier.HIT:

@@ -6,7 +6,8 @@
 
 - 上下 0.5 コマ＋中央 3 コマ、幅 117%、共通フレーム、刻印 A・B・C、PERFECT のルーン、役のラインの光を液晶の中へ。
 - 確認済み（クラウド）: `reel_window_check`（画面座標の検査）、停止・PERFECT・役成立の静止画を目視、`altar_check`・`battle_flow_check`・`aim_practice_check`・`sigil_check`・`resonance_check`・`celebration_check`。
-- **残り: 縦役・複合役・PERFECT 魔法陣・運命解放・祝福の演出は、まだリールの上に重なる所がある（作業中）。**
+- 祝福演出・虹 7・RUSH の題字と雷・当たりの火花・フラッシュも液晶の中だけにした（`docs/CELEBRATION.md`「演出は液晶の中だけ」）。確認済み（クラウド）: 7 段階の静止画を目視、`celebration_check`・`battle_flow_check`・`release_check`・`test_logic`。
+- **残り: 縦役・複合役・PERFECT 魔法陣・運命解放の演出は、まだリールの上に重なる所がある（作業中）。**
 - **未確認: Mac での 60fps と見え方、人間の目での追いやすさ。**
 
 ## マップの見渡し・線の書き込み・行き先のじゃんけん（2026-12-23、D-073、`docs/RUN_SYSTEM.md` の末尾）
