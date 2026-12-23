@@ -194,6 +194,9 @@ func flurry(symbol: StringName, color: Color, i: int) -> void:
 func finale(symbol: StringName, color: Color) -> void:
 	var foot := enemy_foot()
 	var at := contact_point()
+	if symbol == &"bar":
+		_bar_finale(at)
+		return
 	BattleVfx.star(_root(), at, 9.0, color, 0.42, 1.1)
 	BattleVfx.star(_root(), at, 6.0, color.lerp(Color.WHITE, 0.4), 0.30, 1.0, 0.09)
 	BattleVfx.glow(_root(), at, 10.0, color, 0.7)
@@ -213,40 +216,70 @@ func finale(symbol: StringName, color: Color) -> void:
 	_punch(at, 1.5, 0.9, color, 0.5)
 
 
-## BAR: 金の延べ板が 1 枚ずつ降って敵を潰す。i = 0〜2。落ちる長さを返す。
+## BAR の紋章を左右、中央の順に封じる。既存の三拍と同期。
+func _seal_point(i: int) -> Vector3:
+	var offset := float([-0.96, 0.96, 0.0][i])
+	return contact_point() + camera.global_basis.x * offset + camera.global_basis.z * (0.35 + 0.06 * i)
+
+
 func drop_slab(i: int, tex: Texture2D) -> float:
 	var fall := 0.15
-	var slab := Node3D.new()
-	_root().add_child(slab)
-	var body := RuinProps.add(slab, RuinProps.bevel_box(Vector3(2.3, 0.66, 1.15), 0.09), RuinProps.toon(Color(0.52, 0.30, 0.08), {"metal": 0.85, "shade_strength": 0.6, "light_rim": 0.5, "emission": Color(0.9, 0.45, 0.10), "emission_energy": 0.10}), Vector3.ZERO)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var face := Sprite3D.new()
-	face.texture = tex
-	face.pixel_size = 1.05 / maxf(tex.get_width(), 1.0)
-	face.position = Vector3(0, 0, 0.60)
-	slab.add_child(face)
-	var top := field.enemy_center() + Vector3(0, field.enemy_size() * 0.02 + 0.54 * i, 0) + Vector3([-0.18, 0.22, 0.0][i], 0, 0) - forward() * 0.75
-	var yaw: float = atan2(-forward().x, -forward().z) + [0.18, -0.24, 0.06][i]
-	slab.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, [0.5, -0.6, 0.3][i]), top + Vector3(0, 9.0, 0))
-	var tw := slab.create_tween().set_ignore_time_scale(true)
-	tw.tween_property(slab, "global_position", top, fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(slab, "rotation", Vector3(0, yaw, [0.05, -0.06, 0.03][i]), fall)
-	tw.tween_interval(0.62 - 0.14 * i)
-	tw.tween_property(slab, "scale", Vector3.ONE * 0.01, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(slab.queue_free)
+	if tex == null:
+		return fall
+	var seal := Sprite3D.new()
+	seal.texture = tex
+	seal.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	seal.no_depth_test = true
+	seal.render_priority = 2 + i
+	seal.pixel_size = (2.65 if i == 2 else 1.85) / maxf(tex.get_width(), 1.0)
+	_root().add_child(seal)
+	var target := _seal_point(i)
+	var axis := camera.global_basis.x * (-1.0 if i == 0 else 1.0)
+	if i == 2:
+		axis = camera.global_basis.y
+	seal.global_position = target + axis * 3.5
+	var tw := seal.create_tween().set_ignore_time_scale(true)
+	tw.tween_property(seal, "global_position", target, fall).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.61 - 0.23 * i)
+	tw.tween_property(seal, "scale", Vector3(1.3, 0.01, 1.0), 0.12)
+	tw.tween_callback(seal.queue_free)
 	return fall
 
 
 func slab_land(i: int, color: Color) -> void:
-	var foot := enemy_foot()
-	var top := field.enemy_center() + Vector3(0, 0.1 + 0.54 * i, 0)
-	BattleVfx.star(_root(), top, 3.6 + i, color, 0.24)
-	BattleVfx.sparks(_root(), top, Vector3.UP, 44, 11.0, color, 85.0, 0.6)
-	BattleVfx.crack(_root(), foot, 2.8 + 1.2 * i, color, 2.0)
-	BattleVfx.dust(_root(), foot, 2.2 + 0.7 * i, 20)
-	BattleVfx.debris(_root(), foot + Vector3(0, 0.2, 0), Vector3.UP, 16 + 6 * i, 8.0, 0.24)
-	BattleRing3D.shockwave(_root(), foot, 3.4 + 1.4 * i, color, 0.45)
-	_punch(top, 0.7 + 0.2 * i, 0.3, color)
+	var at := _seal_point(i)
+	BattleVfx.ring(_root(), at, 1.9 + i * 0.5, color, 0.22)
+	BattleVfx.sparks(_root(), at, Vector3.UP, 20, 7.0, color, 80.0, 0.32)
+	_punch(at, 0.7 + 0.2 * i, 0.3, color)
+
+
+func _bar_finale(at: Vector3) -> void:
+	var gold := Color(1.0, 0.70, 0.18)
+	var beam := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 0.09)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.albedo_color = Color(1.0, 0.89, 0.48)
+	mat.emission_enabled = true
+	mat.emission = gold
+	mat.emission_energy_multiplier = 2.0
+	quad.material = mat
+	beam.mesh = quad
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root().add_child(beam)
+	beam.global_position = at + camera.global_basis.z * 0.6
+	var tw := beam.create_tween().set_ignore_time_scale(true)
+	tw.tween_property(beam, "scale", Vector3(8.0, 2.0, 1.0), 0.055)
+	tw.tween_property(beam, "scale", Vector3(11.0, 0.01, 1.0), 0.19)
+	tw.tween_callback(beam.queue_free)
+	for side in [-1.0, 1.0]:
+		BattleVfx.sparks(_root(), at, camera.global_basis.x * float(side), 36, 15.0, gold, 12.0, 0.46)
+	BattleVfx.star(_root(), at, 4.2, gold, 0.3)
+	BattleRing3D.shockwave(_root(), enemy_foot(), 6.0, gold, 0.48)
+	_punch(at, 1.5, 0.9, gold, 0.42)
 
 
 # ---------------------------------------------------------------- 支援・敵の攻撃・撃破
