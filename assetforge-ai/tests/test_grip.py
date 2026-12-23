@@ -1,0 +1,47 @@
+"""握る手の形（grip）が、元のモデルを壊さずに足されているか。"""
+import json
+import struct
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+BLENDER = Path("/Applications/Blender.app/Contents/MacOS/Blender")
+MODELS = ROOT.parent / "assets/models"
+pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists() or not MODELS.exists(), reason="Blender かモデルがない")]
+
+
+def _load(path):
+    d = path.read_bytes()
+    n = struct.unpack("<I", d[12:16])[0]
+    return json.loads(d[20:20 + n]), d[28 + n:]
+
+
+def _vec3(doc, data, i):
+    a = doc["accessors"][i]
+    at = doc["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+    return list(struct.iter_unpack("<3f", data[at:at + a["count"] * 12]))
+
+
+@pytest.mark.parametrize("name", ["explorer", "mage"])
+def test_grip_only_moves_the_right_hand(name, tmp_path):
+    src, dst = MODELS / f"player_{name}.glb", tmp_path / "out.glb"
+    run = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", ROOT / "engine/grip.py", "--", src, dst], capture_output=True, text=True, timeout=120)
+    line = [x for x in run.stdout.splitlines() if x.startswith("GRIP ")]
+    assert line and dst.exists(), run.stdout[-1500:] + run.stderr[-1500:]
+    handle = json.loads(line[0][5:])["model"]
+    old, old_bin = _load(src)
+    new, new_bin = _load(dst)
+    assert new_bin[:old["buffers"][0]["byteLength"]] == old_bin[:old["buffers"][0]["byteLength"]]   # 元の形・骨・動き・塗りはそのまま
+    assert new["animations"] == old["animations"] and new["skins"] == old["skins"]
+    assert new["meshes"][0]["extras"]["targetNames"] == ["grip"]
+    moved = 0
+    for p in new["meshes"][0]["primitives"]:
+        for pos, d in zip(_vec3(new, new_bin, p["attributes"]["POSITION"]), _vec3(new, new_bin, p["targets"][0]["POSITION"])):
+            size = sum(x * x for x in d) ** .5
+            if size > 1e-6:
+                moved += 1
+                assert size < .08
+                assert sum((a - b) ** 2 for a, b in zip(pos, handle)) ** .5 < .12     # 手のまわりだけ
+    assert 300 < moved < 2500
