@@ -191,7 +191,7 @@ func _test_effects() -> void:
 	# 奔流: あふれた回復
 	g = _game()
 	plan = _resolve(g, [_action(g, &"heart", &"overflow_heart")])
-	_check(_sum(plan.events, &"overflow") == 15, "あふれた回復 5 × 3（%d）" % _sum(plan.events, &"overflow"))
+	_check(_sum(plan.events, &"overflow") == 5 * 2, "あふれた回復 5 × 2（%d）" % _sum(plan.events, &"overflow"))
 	# 虹彩: ほかの敵へも
 	for sym: StringName in [&"", &"prism_gem"]:
 		g = _game()

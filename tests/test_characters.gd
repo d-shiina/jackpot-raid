@@ -342,7 +342,7 @@ func _test_gear() -> void:
 		b.player_hp = 10
 	var u := CharacterKit.load_id(&"mage").with_gear(t.get_item(&"prayer_staff"), null).ultimate.pack(0)
 	var ev := g.battle.cast_ultimate(u, 100)
-	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 14 and b.player_block == 4), "祈りの杖: 味方全員が回復してブロックを得る")
+	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 13 and b.player_block == 3), "祈りの杖: 味方全員が回復してブロックを得る")
 	_check(ev.filter(func(e: Dictionary) -> bool: return e.type == &"heal" and e.from == 0).size() == 3, "回復は使った人の貢献になる")
 
 

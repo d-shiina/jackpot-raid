@@ -79,12 +79,12 @@ id = &"prayer_staff"
 hero = &"mage"
 slot = &"weapon"
 display_name = "祈りの杖"
-gain_text = "メテオと一緒に、味方全員を 4 回復しブロック 4"
+gain_text = "メテオと一緒に、味方全員を 3 回復しブロック 3"
 cost_text = "メテオの威力が下がる"
 unlock = {"blocked": 40}
 unlock_text = "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ"
 ability = {}
-ultimate = {"power": 24, "party_heal": 4, "party_block": 4, "description": "魔力 6。隕石を落とし、星の光で味方全員を 4 回復してブロック 4 を与える。"}
+ultimate = {"power": 20, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。"}
 creed = {}
 
 [sub_resource type="Resource" id="g6"]
