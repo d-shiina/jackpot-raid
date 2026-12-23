@@ -82,5 +82,5 @@ func _members() -> void:
 		draw_texture_rect(d.portrait, Rect2(r.position + Vector2(5, 5), Vector2(48, 48)), false, NetParty.seat_tint(s) * Color(dim, dim, dim))
 		var title := str(who.name) + ("（あなた）" if s == online.session.my_seat else "")
 		OrnateDraw.text(self, GameTheme.serif(), r.position + Vector2(64, 25), title, OrnateDraw.fit(GameTheme.serif(), title, 19, CHIP.x - 72), Color(GameTheme.TEXT, dim))
-		var line: String = "部屋を出た" if not who.here else ("%s へ行きたい" % online.main.run_overlay.node_text(online.session.votes[s]) if voted else str(who.where))
+		var line: String = "部屋を出た" if not who.here else ("%sへ行きたい" % online.main.run_overlay.node_text(online.session.votes[s]) if voted else str(who.where))
 		OrnateDraw.text(self, sans, r.position + Vector2(64, 48), line, OrnateDraw.fit(sans, line, 17, CHIP.x - 72), Color(GameTheme.MANA if voted else GameTheme.SUB, dim))

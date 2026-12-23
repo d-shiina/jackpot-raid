@@ -74,6 +74,9 @@ func open_lobby(message: String = "") -> void:
 func _on_started(seed_value: int) -> void:
 	lobby.close()
 	party = null
+	# 部屋で選んだ主人公を、自分の見た目にする
+	PlayerCharacter3D.selected = maxi(LobbyScreen.CHARACTERS.find(str(session.roster.get(session.my_seat, {}).get("character", ""))), 0)
+	get_tree().set_group(PlayerCharacter3D.GROUP, &"data", load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]))
 	main.start_online_run(seed_value, session.my_seat)
 
 
