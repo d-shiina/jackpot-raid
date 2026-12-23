@@ -53,7 +53,6 @@ func open(list: Array[EnemyData], collection: Collection, rules: EquipmentRules)
 	if not _built:
 		_build()
 	visible = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	set_process(true)
 	_fill_list()
 	var first := enemies.find_custom(func(e: EnemyData) -> bool: return known(e))
@@ -65,7 +64,6 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
 	AudioManager.play(&"ui_cancel", -4.0)
 	closed.emit()
