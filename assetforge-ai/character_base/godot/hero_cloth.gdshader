@@ -57,6 +57,6 @@ void light() {
 	vec3 tone = mix(vec3(0.30, 0.27, 0.31), vec3(1.0), lit);
 	DIFFUSE_LIGHT += LIGHT_COLOR * mix(0.35, 1.0, ATTENUATION) * tone * 0.92 / PI;
 	vec3 h = normalize(LIGHT + VIEW);
-	float s = pow(max(dot(NORMAL, h), 0.0), mix(160.0, 14.0, rough));
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * s * mix(0.02, 0.30, 1.0 - rough) * mix(vec3(1.0), ALBEDO * 2.2, metal);
+	float s = pow(max(dot(NORMAL, h), 0.0), mix(160.0, 7.0, rough));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * s * mix(0.02, 0.30, 1.0 - rough) * mix(ALBEDO * 1.6 + 0.03, ALBEDO * 2.2, metal) * (1.0 + 1.5 * (1.0 - metal));
 }

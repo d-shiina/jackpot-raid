@@ -13,7 +13,7 @@ import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from charbase import body, dress, fill, head, split, thin
+from charbase import body, dress, fill, garment, head, split, thin
 from charbase.glb import Glb
 from charbase.meshkit import WHORL, Part, mix, near, relief, smooth, streaks, strands, true_normals, unit, weld
 
@@ -240,7 +240,9 @@ def main(src, work):
         a = clip(Q2, Nn, F[touch], g)
         a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 400)]
         return thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT[k])
-    cloth = {k: [wear(k)] for k in ('scarf', 'top', 'belt', 'arms', 'legs', 'boots', 'pack')}
+    cloth = {k: [wear(k)] for k in ('scarf', 'belt', 'arms', 'legs', 'boots', 'pack')}
+
+    made, dye = {}, []
 
     def add(k, P_, N_, F_, colours):
         near_c = c[lab == I(k)]
@@ -250,29 +252,24 @@ def main(src, work):
         one = np.sort(pick[F_], 1)[:, 1]                 # 面ごとに 1 色
         i, inv = np.unique(F_ + one[:, None] * len(P_), return_inverse=True)
         cloth[k].append((P_[i % len(P_)], N_[i % len(P_)], tiny(P_[i % len(P_)], us[i // len(P_)]), inv.reshape(-1, 3)))
-    # 上着の胸・肩・背中
-    region = (y > .485) & ((y < .668) | ((x > .045) & (y < .7))) & (x < .115) & ~((x > .085) & (y < .60)) & ~hand
-    hh, kn = fill.shell(V, T, N, region, (Q, F[lab == I('top')]), .010, reach=.045)
-    over, kb = fill.shell(V, T, N, region, (Q, F[lab == I('belt')]), .010, reach=.045)
-    hh = np.where(kn, hh, np.minimum(hh, np.where(kb | ((y > .505) & (y < .55)), over - .005, 9)))
-    add('top', *fill.patch(V, T, N, hh, kn, region), (white, green))
+        made[k] = made.get(k, 0) + len(i)
+    # 上着は、体に沿った面で作り直す
+    m = lab == I('top')
+    hems = dress.Hems(c[m], fn[m])
+    cloth['top'] = []
+    for P_, N_, F_, name in garment.top((V, T, N), (Q, F[m]), c[m], fn[m], col[m], c[lab == I('belt')][::3], hems.low):
+        cloth['top'].append((P_, N_, np.zeros((len(P_), 2)), F_))
+        dye.append(np.full(len(P_), -1 if name is None else 100 + dress.S('green') if name == 'cape' else dress.S(name)))
     # ズボンの腰
     region = (y > .315) & (y < .478) & ~hand
     hh, kn = fill.shell(V, T, N, region, (Q, F[lab == I('legs')]), .010)
     add('legs', *fill.patch(V, T, N, hh, kn, region, top=.468), (green,))
-    # 帯の下の裾
-    W = fill.Wrap(.025, .335, .520)
     out_n = np.stack([c[:, 0], 0 * c[:, 1], c[:, 2] - .025], 1)
-    m = (lab == I('top')) & ((fn * unit(out_n)).sum(1) > .15)
-    r, kn = W.solve(c[m])
-    over, kb = W.solve(c[(lab == I('belt')) & ((fn * unit(out_n)).sum(1) > .15)])
-    r = np.where(kb & ~kn, np.minimum(r, over - .004), r)
-    want = fill.ring_fill(np.where(W.y[:, None] > .505, True, kn)) & (W.y[:, None] < .507)
-    add('top', *W.patch(r, kn, want), (white,))
     # マフラーの後ろ
     W = fill.Wrap(.01, .575, .748)
     m = (lab == I('scarf')) & ((fn * unit(out_n + [0, 0, .015])).sum(1) > .15)
     r, kn = W.solve(c[m])
+    r = np.maximum(r, W.solve(V[(y > .56) & (x < .10)])[0] + .006)       # 首より外を通す
     add('scarf', *W.patch(r, kn, fill.ring_fill(kn)), (red,))
     # 荷物の、背中に当たる側と、巻いた布の内側
     s = np.linspace(-1, 1, 15)
@@ -285,8 +282,10 @@ def main(src, work):
     add('pack', *grid(roll, 25, 12), (leather, white))
     for k, v in cloth.items():
         a = join(*v)
-        a = a[0], unit(mix(*near(a[0], a[1], .0015), a[1])), a[2], a[3]
-        out[k] = dict(POSITION=a[0], NORMAL=a[1], TEXCOORD_0=a[2]), a[3]
+        if k != 'top':
+            a = a[0], unit(mix(*near(a[0], a[1], .0015), a[1])), a[2], a[3]
+        new_ = np.arange(len(a[0])) >= len(a[0]) - made.get(k, 0)
+        out[k] = dict(POSITION=a[0], NORMAL=a[1], TEXCOORD_0=a[2], MADE=new_, DYE=np.concatenate(dye) if k == 'top' else np.full(len(a[0]), -1)), a[3]
     for k, (a, T) in out.items():
         print(k, len(T), len(a['POSITION']))
     np.save(work + '/R.npy', R)

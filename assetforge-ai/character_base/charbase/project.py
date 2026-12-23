@@ -81,7 +81,7 @@ class Source:
         self.tree = cKDTree(np.c_[self.c, self.fn * .003])
 
     def sample(self, P, N):
-        """返り値: 色 0〜1、粗さと金属、細かい凹凸を足した法線、距離"""
+        """返り値: 色 0〜1、粗さと金属、細かい凹凸を足した法線、距離、写した元の面"""
         cand = self.tree.query(np.c_[P, N * .003], 6, workers=-1)[1]
         f, b, d = closest(P, N, self.P, self.F, self.fn, cand)
         w = np.c_[1 - b.sum(1), b]
@@ -96,4 +96,4 @@ class Source:
         m = bilinear(self.normal, uv) / 127.5 - 1
         out = tan * m[:, :1] + bit * m[:, 1:2] + n * np.maximum(m[:, 2:], .05)
         out /= np.linalg.norm(out, axis=1)[:, None]
-        return bilinear(self.colour, uv) / 255, bilinear(self.rm, uv)[:, 1:3] / 255, out, d
+        return bilinear(self.colour, uv) / 255, bilinear(self.rm, uv)[:, 1:3] / 255, out, d, f

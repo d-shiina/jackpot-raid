@@ -78,6 +78,7 @@ def ring_fill(known):
 def shell(V, F, N, region, cloth, floor=.012, stiff=.3, pull=.004, reach=.075):
     """体の面を、着ている布の高さまでふくらませた面。cloth: 布の (点, 面)。
     返り値は 高さ（体の点ごと）と、布がそこにあったか"""
+    import bpy  # noqa: F401  mathutils を使えるようにする
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     P, T = cloth

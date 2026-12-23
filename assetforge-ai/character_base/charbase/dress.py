@@ -10,6 +10,7 @@ from scipy import ndimage
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from . import garment
 from .split import PARTS, hsv
 
 # 素材: 色（sRGB）, 粗さ, 金属
@@ -153,13 +154,7 @@ class Hems:
         self.skirt = self.edge(th[m], c[m, 1], 1)
         flap = abs(abs(self.deg) - 95) < 16
         self.skirt[flap] = .3505
-        self.arm = {}
-        for side in (1, -1):
-            w, ph, rr, out = self.along(c, n, side)
-            m = (c[:, 0] * side > .06) & (c[:, 1] > .5) & (w > .05) & (w < .110) & (rr < .10) & out
-            e = -self.edge(ph[m], -w[m], 1)
-            bad = (self.deg > -44) & (self.deg < 24)
-            self.arm[side] = np.interp(self.deg, self.deg[~bad], ndimage.gaussian_filter1d(ndimage.median_filter(e[~bad], 31), 3))
+        self.end = {s: garment.ends(c, n, s) for s in (1, -1)}
 
     def round(self, c):
         return np.degrees(np.arctan2(c[:, 0], c[:, 2] - .025)), np.hypot(c[:, 0], c[:, 2] - .025)
@@ -180,7 +175,11 @@ class Hems:
     def at(self, deg, table):
         return np.interp(deg, np.r_[self.deg, 180], np.r_[table, table[0]])
 
-    def measure(self, P, N):
+    def low(self, deg):
+        """裾の下の縁の高さ"""
+        return self.at((deg + 180) % 360 - 180, self.skirt)
+
+    def measure(self, P, N, cape):
         """点ごとの (縁からの距離, 縁に沿った長さ, 帯を緑にするか)。縁の無い所の距離は 9"""
         d = np.full(len(P), 9., np.float32)
         s = np.zeros(len(P), np.float32)
@@ -195,20 +194,16 @@ class Hems:
             w, ph, rr, out = self.along(P, N, side)
             m = (P[:, 0] * side > .082) & (P[:, 1] > .5) & (rr < .10) & out
             if side == 1:
-                m &= (ph < -52) | (ph > 24) | (P[:, 0] > .11)
-            e = self.at(ph, self.arm[side]) - w
+                m &= ~cape
+            e = self.end[side] - w
             # 腕の前側から測った長さ
             a = np.radians(np.mod(ph + 46, 360)) * .047 + .004
             d[m], s[m] = e[m], a[m]
             band[m] = True
-        # 肩かけの前の辺: 胸の留め具から先のとがりまで
-        a, b = np.array([.0127, .5805]), np.array([.0860, .5240])
-        t = (b - a) / np.linalg.norm(b - a)
-        q = P[:, :2] - b
-        e = q @ np.array([-t[1], t[0]])
-        m = (P[:, 2] > .045) & (N[:, 2] > .1) & (P[:, 0] > -.01) & (P[:, 0] < .125) & (P[:, 1] > .5) & (e > -.004)
-        use = m & (e < d)
-        d[use], s[use] = e[use], -(q @ t)[use] + .004
+        # 肩かけの前の辺と、そこから後ろへ回る辺
+        e, t, _ = garment.cape_edge(P)
+        use = cape & (e < d)
+        d[use], s[use] = e[use], t[use] + .004
         band[use] = True
         return d, s, band
 
@@ -264,7 +259,7 @@ def hard(x, width):
     return np.clip(.5 - x / width, 0, 1)
 
 
-def colour(part, P, N, prob, hems, gems, px):
+def colour(part, P, N, prob, hems, gems, px, cape=None):
     """点の素材の割合 (n, 素材)"""
     top2 = np.sort(prob, 1)[:, -2:]
     W = np.clip((prob - top2.mean(1, keepdims=True)) * 14 + .5, 0, 1)
@@ -275,7 +270,7 @@ def colour(part, P, N, prob, hems, gems, px):
         W[:, S(name)] += a
     trimmed = np.zeros(len(P))         # 柄を描き直した所。元の絵の凹凸は写さない
     if part == 'top':
-        d, s, band = hems.measure(P, N)
+        d, s, band = hems.measure(P, N, cape)
         skirt = P[:, 1] < .43
         W[skirt] = 0
         W[skirt, S('canvas')] = 1
@@ -383,9 +378,14 @@ def paint(parts, raw, source, size=4096):
             e, kk = tree.query(np.c_[P, N * .010], 8, workers=-1)
             g = np.exp(-(e / np.maximum(e[:, 3:4], .0012)) ** 2) + 1e-9
             pr = (prob[kk] * g[..., None]).sum(1) / g.sum(1)[:, None]
-            x, trimmed = colour(part, P, N, pr, hems, gems, .00055)
-            c1, rm, n1, dist = source.sample(P, N)
-            hit = (np.clip(2 - dist / .003, 0, 1) * (1 - trimmed))[:, None]      # 作り足した面には、元の凹凸が無い
+            dye = a['DYE'][f].max(1)
+            cape, dye = dye >= 100, np.where(dye >= 100, dye - 100, dye)      # 100 以上は肩かけ
+            pr[dye >= 0] = np.eye(len(NAMES), dtype=pr.dtype)[dye[dye >= 0]]
+            x, trimmed = colour(part, P, N, pr, hems, gems, .00055, cape)
+            c1, rm, n1, dist, src = source.sample(P, N)
+            # 作り足した面には、元の凹凸が無い。ほかの部位の面からも写さない
+            hit = np.clip(2 - dist / .003, 0, 1) * (1 - trimmed) * (1 - (w * a['MADE'][f]).sum(1)) * m[src]
+            hit = hit[:, None]
             # 素材の色に、元の絵の明暗（縫い目・くぼみ）だけを重ねる
             flat = (x @ tone)
             lum = c1 @ np.array([.3, .59, .11], np.float32)
