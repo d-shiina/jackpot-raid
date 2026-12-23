@@ -13,11 +13,11 @@ func _ready() -> void:
 	var ids: PackedStringArray = args[1].split(",") if args.size() > 1 else PackedStringArray(["three_cards", "iron_coffin"])
 	var main: Node = load("res://scenes/main_3d.tscn").instantiate()
 	main.save_path = "user://event_look.dat"   # 遊んでいる人のセーブに触らない
+	main.show_title = false
+	main.play_intro = false
 	add_child(main)
 	await get_tree().create_timer(0.3).timeout
 	var ov: RunOverlay = main.run_overlay
-	ov.press_enter()
-	ov.character_screen.confirm()
 	var run: RunState = main.run
 	while run.screen == RunState.Screen.REWARD:
 		run.skip_rewards()
