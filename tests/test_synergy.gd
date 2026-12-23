@@ -171,7 +171,7 @@ func _test_battle_effects() -> void:
 	var with_syn: Dictionary = _spin(g)
 	var line_dmg := 0
 	for e: Dictionary in with_syn.player_events:
-		if e.type == &"damage_enemy" and e.line >= 0:
+		if e.type == &"damage_enemy" and not e.has("synergy"):
 			line_dmg += e.amount
 	var g0 := _game()
 	g0.synergies = SynergyCatalog.new()
@@ -193,7 +193,7 @@ func _test_battle_effects() -> void:
 		var sword := 0
 		var extra := 0
 		for e: Dictionary in r.player_events:
-			if e.type == &"damage_enemy" and e.symbol == &"sword":
+			if e.type == &"damage_enemy" and e.symbol == &"sword" and e.get("source", &"") != &"resonance":
 				sword += e.amount + e.blocked
 			if e.get("synergy", &"") == &"magic_sword":
 				extra += e.amount + e.blocked
@@ -336,6 +336,9 @@ func _test_hit_rate() -> void:
 		g.battle.enemy_block = 0
 		g.battle.player_hp = 30
 		g.battle.gem_stacks = 0
+		g.battle.resonance_healed = 0
+		g._next_role_percent = 0
+		g._full_boards = 0
 		g.bonus_flag = &""
 		g.machine.lever_on(t)
 		t += 900000 + rng.randi_range(0, 900000)

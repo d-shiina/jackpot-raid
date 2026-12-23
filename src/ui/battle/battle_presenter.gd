@@ -271,7 +271,12 @@ func on_spin_stocked(result: Dictionary) -> void:
 		return
 	var i := stage.stock_panel.entries.size() - 1
 	var to := stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i))
-	var color: Color = ROLE_COLOR.get(action.wins[0].symbol, Color(0.6, 1.0, 0.9))
+	var color: Color = ROLE_COLOR.get(action.lead_role(), Color(0.6, 1.0, 0.9))
+	if action.wins.is_empty():
+		for v: Dictionary in action.resonances:
+			for row in [-1, 0, 1]:
+				energy.launch(stage.cabinet.cell_position(v.reel, row) + Vector3(0, 0, 0.1), to, color, (row + 1) * 0.03, 0.22)
+		return
 	for r in 3:
 		var row: int = stage.cabinet.config.paylines[action.wins[0].line].rows[r]
 		energy.launch(stage.cabinet.cell_position(r, row) + Vector3(0, 0, 0.1), to, color, r * 0.03, 0.22)

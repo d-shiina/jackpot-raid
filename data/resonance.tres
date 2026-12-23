@@ -1,0 +1,147 @@
+[gd_resource type="Resource" script_class="ResonanceRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/resonance/resonance_rules.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/resonance/resonance_effect.gd" id="2"]
+[ext_resource type="Script" path="res://src/data/resonance/formation_data.gd" id="3"]
+
+[sub_resource type="Resource" id="e_sword"]
+script = ExtResource("2")
+symbol = &"sword"
+description = "剣の役の 40% の追加攻撃"
+attack_percent = 40
+full_attack = 360
+
+[sub_resource type="Resource" id="e_bolt"]
+script = ExtResource("2")
+symbol = &"bolt"
+description = "雷の役の 40% の追加雷撃、魔力 +1"
+attack_percent = 40
+mana = 1
+full_attack = 480
+full_others_percent = 100
+full_mana = 3
+
+[sub_resource type="Resource" id="e_skull"]
+script = ExtResource("2")
+symbol = &"skull"
+description = "HP を 3 払い、ドクロの役と同じ威力の攻撃"
+attack_percent = 100
+self_damage = 3
+full_attack = 640
+full_self_damage = 12
+
+[sub_resource type="Resource" id="e_shield"]
+script = ExtResource("2")
+symbol = &"shield"
+description = "盾の役の 40% の追加ブロック"
+block_percent = 40
+full_block = 300
+
+[sub_resource type="Resource" id="e_heart"]
+script = ExtResource("2")
+symbol = &"heart"
+description = "最大 HP の 8% を回復"
+heal_percent = 8
+full_heal_percent = 100
+full_block = 60
+
+[sub_resource type="Resource" id="e_gem"]
+script = ExtResource("2")
+symbol = &"gem"
+description = "この戦闘で得るゴールド +4%"
+gold_percent = 4
+full_gem = 12
+full_gold_percent = 40
+full_attack = 120
+
+[sub_resource type="Resource" id="e_wild"]
+script = ExtResource("2")
+symbol = &"wild"
+description = "次に成立する通常役の威力 +30%"
+next_role_percent = 30
+
+[sub_resource type="Resource" id="e_bar"]
+script = ExtResource("2")
+symbol = &"bar"
+description = "この回転の攻撃力 +50%"
+spin_attack_percent = 50
+full_attack = 800
+
+[sub_resource type="Resource" id="e_seven"]
+script = ExtResource("2")
+symbol = &"seven"
+description = "RUSH 中はストック +1、通常時は次の RUSH をストック 1 つで始める"
+rush_stock = 1
+full_attack = 1200
+
+[sub_resource type="Resource" id="e_rainbow_seven"]
+script = ExtResource("2")
+symbol = &"rainbow_seven"
+description = "威力 60 の虹の一撃、魔力 +3"
+strike_power = 60
+mana = 3
+full_attack = 1600
+full_others_percent = 100
+
+[sub_resource type="Resource" id="f_full_board"]
+script = ExtResource("3")
+id = &"full_board"
+label = "FULL BOARD"
+description = "9 マスすべてが同じ絵柄。ラインの代わりに専用の報酬"
+percent = 100
+full = true
+
+[sub_resource type="Resource" id="f_x"]
+script = ExtResource("3")
+id = &"x"
+label = "X FORMATION"
+description = "斜め 2 本"
+percent = 200
+all_of = 24
+
+[sub_resource type="Resource" id="f_cross"]
+script = ExtResource("3")
+id = &"cross"
+label = "CROSS"
+description = "中段の横と、中央リールの縦"
+percent = 175
+all_of = 66
+
+[sub_resource type="Resource" id="f_t"]
+script = ExtResource("3")
+id = &"t"
+label = "T FORMATION"
+description = "中央リールの縦と、上段または下段の横"
+percent = 150
+all_of = 64
+any_of = 5
+
+[sub_resource type="Resource" id="f_triple"]
+script = ExtResource("3")
+id = &"triple"
+label = "TRIPLE LINE"
+description = "同じ絵柄が 3 ライン"
+percent = 150
+min_lines = 3
+
+[sub_resource type="Resource" id="f_double"]
+script = ExtResource("3")
+id = &"double"
+label = "DOUBLE LINE"
+description = "同じ絵柄が 2 ライン"
+percent = 120
+min_lines = 2
+
+[resource]
+script = ExtResource("1")
+effects = Array[ExtResource("2")]([SubResource("e_sword"), SubResource("e_bolt"), SubResource("e_skull"), SubResource("e_shield"), SubResource("e_heart"), SubResource("e_gem"), SubResource("e_wild"), SubResource("e_bar"), SubResource("e_seven"), SubResource("e_rainbow_seven")])
+formations = Array[ExtResource("3")]([SubResource("f_full_board"), SubResource("f_x"), SubResource("f_cross"), SubResource("f_t"), SubResource("f_triple"), SubResource("f_double")])
+perfect_add_percent = 50
+perfect_mana = 1
+vertical_max_wild = 1
+full_max_wild = 1
+mana_turn_cap = 3
+heal_turn_cap_percent = 30
+gold_battle_cap = 40
+rush_stock_battle_cap = 2
+full_repeat_percent = PackedInt32Array(100, 70, 50)

@@ -4,7 +4,8 @@ extends RefCounted
 ## 人は席の番号で並べるので、どの端末で作っても同じ中身になる。
 
 const PLAYER: Array[String] = ["player_max_hp", "player_hp", "player_block", "gem_stacks", "turn", "charge_percent", "reflect_percent",
-	"counter_percent", "gem_bonus_add", "skull_self_add", "role_power_bonus", "fallen", "absent", "last_down", "last_role", "reel_haste", "sealed", "role_boost", "player_poison", "_fresh_status"]
+	"counter_percent", "gem_bonus_add", "skull_self_add", "role_power_bonus", "fallen", "absent", "last_down", "last_role", "reel_haste", "sealed", "role_boost", "player_poison", "_fresh_status",
+	"resonance_healed", "resonance_gold"]
 
 
 static func snapshot(battle: Battle) -> Dictionary:

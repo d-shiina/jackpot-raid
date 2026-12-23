@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Resource_s6cpf"]
 script = ExtResource("1_pra71")
 id = &"triple"
-label = "三重共鳴"
+label = "三連の呼応"
 description = "同じ役を 3 回そろえた。その役の効果 +25%"
 same_role = 3
 group = &"same"
@@ -17,7 +17,7 @@ heal_add = 25
 [sub_resource type="Resource" id="Resource_2orx6"]
 script = ExtResource("1_pra71")
 id = &"twin"
-label = "共鳴"
+label = "呼応"
 description = "同じ役を 2 回そろえた。その役の効果 +10%"
 same_role = 2
 group = &"same"

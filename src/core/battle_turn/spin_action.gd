@@ -40,6 +40,12 @@ var heal_to_block_id: StringName = &""
 var slow_hits: Array = []
 ## 連撃の段階（表示用。増加は attack_percent に入っている）。
 var chain_stage: int = 0
+## 縦役（共鳴）。リールごとに [{ reel, symbol, perfect, strength: 強さ %, formation: 複合役の倍率 % }]。FULL BOARD のときは空。
+var resonances: Array = []
+## 複合役 [{ id, label, symbol, percent, lines, mask }]（表示用。倍率は line_mods と resonances に入っている）。
+var formations: Array = []
+## FULL BOARD { symbol, percent: 繰り返しによる強さ }。空でなければ、その絵柄のラインの代わりに専用の報酬を出す。
+var full_board: Dictionary = {}
 ## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
 var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。
@@ -94,19 +100,30 @@ func copy_for_preview() -> SpinAction:
 	return c
 
 
+## 色や光の出どころに使う役（横・斜めの役がなければ縦役の絵柄。何も無ければ &""）。
+func lead_role() -> StringName:
+	if not wins.is_empty():
+		return wins[0].symbol
+	return resonances[0].symbol if not resonances.is_empty() else &""
+
+
 func is_miss() -> bool:
-	return wins.is_empty() and ultimate.is_empty()
+	return wins.is_empty() and resonances.is_empty() and ultimate.is_empty()
 
 
 ## 表示用の見出し（「剣・盾」「ハズレ」など）。
 func title() -> String:
 	if not ultimate.is_empty():
 		return str(ultimate.name)
-	if wins.is_empty():
-		return "防御" if guard_spin else "ハズレ"
 	var names := PackedStringArray()
 	for r in roles():
 		names.append(NAMES.get(r, String(r)))
+	for r: Dictionary in resonances:
+		var text: String = NAMES.get(r.symbol, String(r.symbol)) + "の共鳴"
+		if not names.has(text):
+			names.append(text)
+	if names.is_empty():
+		return "防御" if guard_spin else "ハズレ"
 	return "・".join(names)
 
 
