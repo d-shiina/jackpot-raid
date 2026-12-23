@@ -91,3 +91,16 @@ BAR・赤 7・虹 7 は 1 リールに 1〜2 枚しか無く、ふつうの改�
 ## 7. 通信
 
 `SpinAction` の `resonances`・`formations`・`full_board` は自動で送られる。上限の途中経過（`resonance_healed`・`resonance_gold`）は `BattleSync` に入っている。`NetSession.PROTOCOL` は 3。
+
+## 8. 演出と音
+
+`ResonanceFx`（`src/fx/resonance/`）が `SlotGame.resonance_ready` と確定済みの `result.resonance` を見せるだけで、抽選・停止・入力には触れない。値は `data/resonance_fx.tres`。
+
+1. リールが止まった瞬間: 3 つの絵柄が点火し、上下の光が中央へ集まって柱が立つ。「共鳴」の文字、停止結晶の外周の光、結晶からリールへ昇る魔力。光はそのリールの幅から出ない。ほかのリールが回っている間は 72% の明るさ・-5dB にする。
+2. PERFECT 共鳴: 金の縁・金の文字・停止結晶の数珠状の輪と、和音の層（`resonance_perfect`）。
+3. 全停止のあと: ラインの光 → 複合役の魔法陣 → 名前 → 倍率の数え上げ。魔法陣の腕は成立したラインそのものなので、CROSS は十字、T は T 字、X は斜め十字になる（`resonance_sigil.gdshader`）。
+4. FULL BOARD: `ResonanceFullStage`。暗転 0.35 秒 → 静寂 0.45 秒 → GRAND CROSS 1.0 秒 → カットイン 1.1 秒 → 爆発。Enter・右クリックで爆発まで飛ばせる。同じ戦闘の 2 回目からと短縮設定では、カットインを省いて縮める。静寂は縮めない。
+5. 3D 戦闘では、共鳴を含む攻撃の名前が「剣＋共鳴」「剣の極致」になる。
+
+音は `tools/audio/resonance_sfx.py`（22 種、`audio/sfx/`）。確認は `tests/resonance_check.tscn`（進行）と `tests/resonance_look.tscn`（静止画）。
+耳での良し悪しと、実機での速さは未確認。

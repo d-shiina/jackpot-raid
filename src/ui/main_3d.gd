@@ -45,6 +45,8 @@ var rush_fx: RushFx
 var presenter: BattlePresenter
 var rush_world: RushWorldFx
 var celebration: CelebrationDirector
+## 共鳴（縦役）と複合役の演出。
+var resonance_fx: ResonanceFx
 ## 絵柄マーキング（docs/SYMBOL_MARKING.md）。指定の状態と、筐体の下の一覧。見た目だけで、ロジックには渡さない。
 var marking := SymbolMarking.new()
 var marking_bar: MarkingBar
@@ -189,6 +191,10 @@ func _ready() -> void:
 	rush_fx = RushFx.new()
 	add_child(rush_fx)
 	rush_fx.setup(stage, rush_world)
+	resonance_fx = ResonanceFx.new()
+	add_child(resonance_fx)
+	resonance_fx.setup(stage)
+	game.resonance_ready.connect(resonance_fx.on_ready_cue)
 	celebration = CelebrationDirector.new()
 	add_child(celebration)
 	celebration.setup(stage, rush_world, time_director)
@@ -714,6 +720,7 @@ func _begin_run_battle() -> void:
 	rush_fx.reset()
 	release_fx.reset()
 	run.begin_battle(game)
+	resonance_fx.begin_battle()
 	_shard_count = -1
 	AudioManager.set_bgm(&"bgm_battle", 1.0)
 	hud.clear_log()
@@ -995,6 +1002,7 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 		_seq = null
 	stage.battle_camera.on_lever()
 	celebration.on_lever()
+	resonance_fx.on_lever()
 	sigil.begin_spin()
 	win_fx.on_lever()
 	rush_fx.on_lever()
@@ -1138,11 +1146,30 @@ func _run_after_sigil() -> void:
 
 
 func _present_result(result: Dictionary, tier: WinFx.Tier, cel: Array[StringName]) -> void:
+	if not ResonanceFx.is_full(result):
+		_present_board(result, tier, cel)
+		return
+	# FULL BOARD: 全画面の演出が爆発した瞬間から、いつもの結果の表示へつなぐ
+	win_fx.set_reach(false)
+	fate.reset()
+	time_director.reset()
+	rush_fx.hold(true)
+	resonance_fx.play_full(result, _portrait(), func() -> void:
+		rush_fx.hold(false)
+		_present_board(result, tier, cel))
+
+
+func _portrait() -> Texture2D:
+	return (load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]) as CharacterData).portrait
+
+
+func _present_board(result: Dictionary, tier: WinFx.Tier, cel: Array[StringName]) -> void:
 	var cab := stage.cabinet
 	var wins: Array = result.wins
 	if not wins.is_empty():
 		stage.director.play_win(wins)
 		cab.flash_gems(1.0)
+	resonance_fx.on_result(result)
 	if cel.is_empty() or cel[0] == &"normal":
 		if fate.active:
 			fate.resolve_intervention(false)
@@ -1204,12 +1231,13 @@ func _cancel_celebration() -> void:
 	sigil_demo.stop()
 	sigil.clear()
 	celebration.stop()
+	resonance_fx.clear()
 
 
 ## 結果の見せ方: 数字・敵の被弾・攻撃・HUD。
 func _show_outcome(result: Dictionary) -> void:
 	# ALL PERFECT の文字が出ている間は、当たりの見出しを重ねない（ダメージの数字は出す）
-	win_fx.on_result(result, not sigil.is_active())
+	win_fx.on_result(result, not sigil.is_active() and not ResonanceFx.has_title(result))
 	var dealt := _dealt(result)
 	if result.get("stocked", false):
 		# 通常の回転: まだ戦闘には反映していない。札にして貯め、ターンの終わりに 3D の戦場で見せる
@@ -1254,6 +1282,7 @@ func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 	# ターンの最後の回転は、札に入ったのを見届けてから戦闘へ移る
 	if lead <= 0.0 and tier != WinFx.Tier.JACKPOT and not result.wins.is_empty():
 		lead = 0.55 if tier == WinFx.Tier.BIG else 0.30
+	lead = maxf(lead, resonance_fx.lead())
 	if lead <= 0.0:
 		game.finish_player_presentation()
 		return
