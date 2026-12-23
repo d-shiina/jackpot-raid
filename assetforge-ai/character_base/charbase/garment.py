@@ -135,10 +135,11 @@ def bodice(body, raw, arm_end):
     kn2 &= ~pit
     h3 = even(P, f, np.clip(h2, .003, .030), kn2, .6, .008, .05)
     for _ in range(3):
-        lim = np.where(pit, .007, .034)
+        # 腰は帯の下に収める
+        lim = np.where(pit, .007, np.interp(P[:, 1], [.548, .575], [.0040, .034]))
         h3 = np.minimum(h3, lim)
         h3 = even(P, f, h3, np.ones(len(P), bool), .8, 0, 0)
-    h3 = np.maximum(h3, .0035)
+    h3 = np.maximum(np.minimum(h3, np.interp(P[:, 1], [.548, .575], [.0040, .034])), .0035)
     Q = P + n * h3[:, None]
     # 肩かけの高さ（上着の面から）。袖の側では上着の中へ消える
     on = good & (P[:, 0] > .0) & ((t < .02) | (P[:, 0] < .078)) & (cape_edge(P + n * np.clip(h, 0, .03)[:, None])[0] > -.002)
@@ -189,6 +190,7 @@ def panel(c, foot, head, y1, low, centre, stiff, step=(1.5, .0028)):
             known = known & ~bad
     Y = bottom[None] + v[:, None] * (y1 - bottom[None])
     a = np.radians(A[None] * wide(Y) + mid)
+    R = R - .008 * np.clip((Y - .502) / .012, 0, 1)            # 上は帯の下へ
     P = np.stack([np.sin(a) * R, Y, np.cos(a) * R + centre], -1)
     q = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4)
     F = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
@@ -255,9 +257,9 @@ def top(body, raw, c, n, col, belt, hem_low):
     # 裾 4 枚
     far = cKDTree(belt).query(c)[0] > .010
     o = np.stack([c[:, 0], 0 * c[:, 1], c[:, 2] - .025], 1)
-    use = c[far & ((n * unit(o)).sum(1) > .15) & (c[:, 1] < .515)]
+    use = c[far & ((n * unit(o)).sum(1) > .15) & (c[:, 1] < .506)]
     for a, b, a1, b1, st in ((-66, 66, -79, 79, .05), (114, 246, 109, 251, .05), (84, 108, 80, 111, .02), (-108, -84, -111, -80, .02)):
-        P, N, f, rim, d, _ = panel(use, (a, b), (a1, b1), .507, hem_low, .025, st)
+        P, N, f, rim, d, _ = panel(use, (a, b), (a1, b1), .520, hem_low, .025, st)
         out.append((*lighter(*hem(P, N, f, rim, d, .003, .010), 4200 if b - a > 90 else 1500), 'canvas'))
     # 胸の留め具
     k, f = sub(Q, F, np.isin(np.arange(len(Q)), F[metal]))

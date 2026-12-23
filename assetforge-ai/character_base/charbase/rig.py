@@ -118,6 +118,13 @@ def blur(P, F, W, n):
     return U[inv]
 
 
+def follow(P, F, P0, W0, n):
+    """下に着ている布と同じ動きをさせる"""
+    d, j = cKDTree(P0).query(P, k=6)
+    w = 1 / (d + .003) ** 2
+    return blur(P, F, np.einsum('ij,ijk->ik', w / w.sum(1, keepdims=True), W0[j]), n)
+
+
 def norm(W):
     keep = np.argsort(-W, 1)[:, :4]
     out = np.zeros_like(W)
@@ -177,8 +184,13 @@ class Skin:
         W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         return blur(P, F, W, n)
 
-    def skirt(self, P, W, top=.462, low=.405):
+    def skirt(self, P, W, top=.485, low=.385):
         """腰から下の布を、向きの近い裾の骨 2 本へ"""
+        # 裾のすぐ横に手があっても、腕には付けない
+        arm = np.array([any(k in n for k in ('Arm', 'Hand', 'Shoulder')) for n in self.names])
+        m = step(-P[:, 1], -.530, -.505) * (W[:, arm].sum(1))
+        W = W * np.where(arm, 1 - step(-P[:, 1], -.530, -.505)[:, None], 1)
+        W[:, self.i('Hips')] += m
         th = np.degrees(np.arctan2(P[:, 0] / 1.15, P[:, 2] - .014)) % 360
         ang = np.array([d % 360 for _, d in SKIRT])
         o = np.argsort(ang)

@@ -202,7 +202,7 @@ class Hems:
             band[m] = True
         # 肩かけの前の辺と、そこから後ろへ回る辺
         e, t, _ = garment.cape_edge(P)
-        use = cape & (e < d)
+        use = cape & (e < d) & (P[:, 2] > .0) & (P[:, 1] < .605)
         d[use], s[use] = e[use], t[use] + .004
         band[use] = True
         return d, s, band
@@ -356,6 +356,11 @@ def paint(parts, raw, source, size=4096):
         m = raw['lab'] == PARTS.index(part)
         c, n = raw['c'][m], raw['n'][m]
         F0 = raw['F'][m]
+        if part == 'top':
+            # 隠れていた所との境目では、元の凹凸をだんだん消す
+            whole = np.clip((cKDTree(raw['c'][~m]).query(raw['c'], workers=-1)[0] - .003) / .009, 0, 1)
+        else:
+            whole = np.ones(len(m))
         k = read(part, c, n, raw['col'][m], raw['metal'][m])
         gems = None
         if part in ('arms', 'pack'):
@@ -384,7 +389,7 @@ def paint(parts, raw, source, size=4096):
             x, trimmed = colour(part, P, N, pr, hems, gems, .00055, cape)
             c1, rm, n1, dist, src = source.sample(P, N)
             # 作り足した面には、元の凹凸が無い。ほかの部位の面からも写さない
-            hit = np.clip(2 - dist / .003, 0, 1) * (1 - trimmed) * (1 - (w * a['MADE'][f]).sum(1)) * m[src]
+            hit = np.clip(2 - dist / .003, 0, 1) * (1 - trimmed) * (1 - (w * a['MADE'][f]).sum(1)) * m[src] * whole[src]
             hit = hit[:, None]
             # 素材の色に、元の絵の明暗（縫い目・くぼみ）だけを重ねる
             flat = (x @ tone)
@@ -394,7 +399,7 @@ def paint(parts, raw, source, size=4096):
             plain = 1 - x[:, S('trim')] - x[:, S('gem')]
             if part == 'top':
                 plain = plain * np.where((lum > base * 1.12) & (x[:, S('green')] > .3), 0, 1)   # 古い柄は写さない
-            line = 1 + (line - 1) * plain * hit[:, 0] * .8
+            line = 1 + (line - 1) * plain * hit[:, 0] * (.45 if part == 'top' else .8)
             C[j, i] = np.round(np.clip(flat * line[:, None] ** 2.2, 0, 1) ** (1 / 2.2) * 255)
             M[j, i] = np.round((x @ look) * 255)
             n1 = n1 * hit + N * (1 - hit)

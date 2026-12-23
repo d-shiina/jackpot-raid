@@ -16,7 +16,7 @@ const FIST_THUMB := [30.0, 34.0, 40.0]
 ## 腕を上げたとき、肩が付いていく割合
 @export_range(0.0, 1.0) var shoulder_follow := 0.28
 ## 脚を上げたとき、裾が付いていく割合
-@export_range(0.0, 1.5) var skirt_follow := 0.92
+@export_range(0.0, 1.5) var skirt_follow := 1.0
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -68,13 +68,13 @@ func _skirt(sk: Skeleton3D) -> void:
 		var a := deg_to_rad(SKIRT[name])
 		var out := Vector3(sin(a), 0.0, cos(a))
 		var near := 0 if a > 0.0 else 1
-		var tilt := maxf(_tilt(legs[near], out), 0.45 * _tilt(legs[1 - near], out))
+		var tilt := maxf(_tilt(legs[near], out), 0.6 * _tilt(legs[1 - near], out))
 		_bend(sk, name, rad_to_deg(tilt) * skirt_follow)
 
 
 ## 脚が out の向きへ、真下から何ラジアン倒れているか（基本の姿の開きは引く）
 static func _tilt(leg: Vector3, out: Vector3) -> float:
-	return clampf(atan2(leg.dot(out), maxf(-leg.y, 0.0) + 0.05) - 0.18, 0.0, 1.75)
+	return clampf(atan2(leg.dot(out), maxf(-leg.y, 0.0) + 0.05) - 0.10, 0.0, 1.75)
 
 
 static func _bend(sk: Skeleton3D, bone: String, degrees: float) -> void:

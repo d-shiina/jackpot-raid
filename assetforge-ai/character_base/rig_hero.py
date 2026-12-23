@@ -14,7 +14,7 @@ from PIL import Image
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial.transform import Rotation
 
-from charbase import facepaint, rig
+from charbase import facepaint, garment, rig
 from charbase.meshkit import relief
 
 MATERIAL = dict(face='face', hair='hair', ear='skin', body='skin')
@@ -85,7 +85,8 @@ def weights(parts, rows):
     a, F = parts['body']
     skin = rig.Skin(a['POSITION'], F, rows)
     out = dict(body=skin.body())
-    for k, (a, F) in parts.items():
+    for k in sorted(parts, key=lambda k: k != 'top'):       # 帯とひもは上着に付いていくので、上着が先
+        a, F = parts[k]
         P = a['POSITION']
         if k in ('face', 'hair', 'ear'):
             W = skin.rigid(len(P), 'Head')
@@ -95,12 +96,14 @@ def weights(parts, rows):
                 skin.move(W, s + 'UpperArm', s + 'Shoulder', .6)
         elif k == 'pack':
             # 荷は胸に固定。肩ひもだけ体に沿わせる
-            W = skin.cloth(P, F, ('Spine', 'Chest', 'Shoulder'), 30)
-            m = rig.step(P[:, 2], -.045, -.005)[:, None]
+            W = rig.follow(P, F, parts['top'][0]['POSITION'], out['top'], 8)
+            m = rig.step(P[:, 2], -.022, -.008)[:, None]
             W = W * m + skin.rigid(len(P), 'Chest') * (1 - m)
-        elif k in ('top', 'belt'):
-            W = skin.cloth(P, F, ('Hips', 'Spine', 'Chest', 'Neck', 'Shoulder', 'Arm') if k == 'top' else ('Hips', 'Spine'), 12)
+        elif k == 'top':
+            W = skin.cloth(P, F, ('Hips', 'Spine', 'Chest', 'Neck', 'Shoulder', 'Arm'), 12)
             W = rig.blur(P, F, skin.skirt(P, W), 6)
+        elif k == 'belt':
+            W = rig.follow(P, F, parts['top'][0]['POSITION'], out['top'], 10)
         elif k == 'arms':
             W = skin.cloth(P, F, ('Arm', 'Hand'))
         elif k == 'legs':
@@ -121,6 +124,26 @@ def crumbs(P, F, least):
     return np.bincount(k)[k] < least
 
 
+# 素体の部位: 名前 → それを隠す服。境目は、服の中に十分入った所で切る
+BODY = dict(body_neck=(), body_torso=('top',), body_arms=('top',), body_hands=(), body_legs=('legs',), body_knees=(), body_feet=('boots',), legs_waist=('top',))
+
+
+def regions(a, F):
+    """素体を、服で隠れる部位ごとに分ける。面の番号を返す"""
+    c = a['POSITION'][F].mean(1)
+    x, y = abs(c[:, 0]), c[:, 1]
+    t = np.maximum(garment.along(c, 1)[0] * (c[:, 0] > 0), garment.along(c, -1)[0] * (c[:, 0] < 0))
+    limb = (x > .078) & (y > .30) & (t > -.012) & ((x > .125) | (y > .56))
+    out = np.full(len(F), 'body_torso', dtype='U12')
+    out[(y > .672) & (x < .06)] = 'body_neck'
+    out[limb] = 'body_arms'
+    out[limb & (t > .066)] = 'body_hands'
+    out[~limb & (y < .468)] = 'body_legs'
+    out[~limb & (y < .235)] = 'body_knees'
+    out[~limb & (y < .165)] = 'body_feet'
+    return {k: np.nonzero(out == k)[0] for k in BODY if k.startswith('body')}
+
+
 def build(work, old, target):
     parts = pickle.load(open(f'{work}/dressed.pkl', 'rb'))
     old = Old(old)
@@ -128,7 +151,12 @@ def build(work, old, target):
     names = [r[0] for r in rows]
     W = weights(parts, rows)
     a, F = parts['belt']
-    parts['belt'] = a, F[~crumbs(a['POSITION'], F, 200)]
+    F = F[~crumbs(a['POSITION'], F, 700)]
+    # 垂れと帯は、曲げても上着に埋もれないように少し浮かせる
+    P = a['POSITION']
+    out = P * [1, 0, 1] - [0, 0, .020]
+    out = out / np.linalg.norm(out, axis=1)[:, None]
+    parts['belt'] = {**a, 'POSITION': P + out * (.0015 + .0035 * (P[:, 1] < .50))[:, None]}, F
     g = Writer()
     d = g.doc
     png = lambda n: g.image(n, open(f'{work}/{n}.png', 'rb').read())
@@ -138,7 +166,8 @@ def build(work, old, target):
     d['materials'] = [
         dict(name='cloth', doubleSided=True, pbrMetallicRoughness=dict(baseColorTexture=png('cloth'), metallicRoughnessTexture=png('cloth_m')), normalTexture=png('cloth_n')),
         dict(name='skin', pbrMetallicRoughness=flat), dict(name='face', pbrMetallicRoughness=dict(baseColorTexture=g.image('face', buf.getvalue()), **flat)),
-        dict(name='hair', doubleSided=True, pbrMetallicRoughness=flat)]
+        dict(name='hair', doubleSided=True, pbrMetallicRoughness=flat),
+        dict(name='inner', pbrMetallicRoughness=dict(baseColorFactor=[.50, .47, .42, 1.], metallicFactor=0, roughnessFactor=.95))]
     mat = [m['name'] for m in d['materials']]
     # 骨
     for n, p, at, R, _ in rows:
@@ -168,9 +197,18 @@ def build(work, old, target):
         j = np.argsort(-W[k], 1)[:, :4]
         at['JOINTS_0'] = g.put(j.astype('u1'), 'VEC4', 34962)
         at['WEIGHTS_0'] = g.put(np.take_along_axis(W[k], j, 1).astype('f4'), 'VEC4', 34962)
-        d['meshes'].append(dict(name=k, primitives=[dict(attributes=at, indices=g.put(np.asarray(F, 'u4').ravel(), 'SCALAR', 34963), material=mat.index(MATERIAL.get(k, 'cloth')))]))
-        kids.append(len(d['nodes']))
-        d['nodes'].append(dict(name=k, mesh=len(d['meshes']) - 1, skin=0))
+        cut = {n: F[i] for n, i in regions(a, F).items()} if k == 'body' else {k: F}
+        if k == 'legs':
+            # ズボンの腰まわり。上着を着ているときは隠す（深くかがむと裾を突き抜けるため）。脇のすき間から見える所は残す
+            c = P[F].mean(1)
+            up = (c[:, 1] > .385) & (abs(c[:, 0]) < .082 + (c[:, 1] > .470) * 9)
+            cut = dict(legs=F[~up], legs_waist=F[up])
+        for name, f in cut.items():
+            # 服を脱いでも、胴と脚の上は無地の肌着
+            m = 'inner' if name in ('body_torso', 'body_legs') else MATERIAL.get(k, 'cloth')
+            d['meshes'].append(dict(name=name, primitives=[dict(attributes=at, indices=g.put(np.asarray(f, 'u4').ravel(), 'SCALAR', 34963), material=mat.index(m))]))
+            kids.append(len(d['nodes']))
+            d['nodes'].append(dict(name=name, mesh=len(d['meshes']) - 1, skin=0, extras=dict(hidden_by=BODY.get(name, ()))))
     d['nodes'].append(dict(name='Rig', children=kids))
     d['scenes'], d['scene'] = [dict(name='Scene', nodes=[len(d['nodes']) - 1])], 0
     # 動き: 回転と、腰の移動だけ

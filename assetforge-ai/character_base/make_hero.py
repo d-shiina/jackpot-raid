@@ -189,7 +189,7 @@ def main(src, work):
     print('切り分け', round(time.time() - t0, 1))
     out = {}
     V, N, U, T = head.mesh(R)
-    bare = c[(lab == I('head')) & (h < .004)]
+    bare = c[(lab == I('head')) & ((h < .004) | ((abs(c[:, 0]) > .066) & (c[:, 2] > .005) & (c[:, 1] < .835)))]
     deep = smooth(.004, .022, cKDTree(bare).query(V)[0]) * smooth(.760, .785, V[:, 1])
     out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[np.full(len(V), .5), deep, np.zeros(len(V)), np.ones(len(V))]), T)
 
@@ -206,9 +206,12 @@ def main(src, work):
         return thin.reduce(X, F[m], uv[p.F[m]], n, WANT[k])
     skinny = (abs(c[:, 0]) > .074) & (c[:, 2] < .03)
     m = grow(lab == I('hair'), F, len(Q), 5) & ((lab == I('hair')) | ((lab == I('head')) & ~skinny))
+    # 耳の前で肌とほぼ同じ高さの切れはしは、ちらつくので外す
+    flat_ = (hv[F] < .0024).all(1) & (abs(c[:, 0]) > .066) & (c[:, 1] > .775) & (c[:, 1] < .845) & (c[:, 2] > .010)
+    m = largest(m & ~flat_, F, len(Q), 300)
     a = cut(m, 'hair', S2)
     out['hair'] = paint_hair(a[0], a[1], a[3]), a[3]
-    m = (lab == I('head')) & (abs(c[:, 0]) > .066) & (c[:, 2] < .045) & (c[:, 1] > .755) & (c[:, 1] < .86)
+    m = (lab == I('head')) & (abs(c[:, 0]) > .066) & (c[:, 2] < .045) & (c[:, 1] > .755) & (c[:, 1] < .86) & ~((c[:, 2] > .0265) & (c[:, 1] > .806))
     a = cut(m, 'ear', S)
     r, q = head.sample(R, a[0])
     e = 1e-3
@@ -236,6 +239,8 @@ def main(src, work):
     def wear(k):
         m = lab == I(k)
         g = Hv[:, I(k)] - np.delete(Hv, I(k), 1).max(1) + .04
+        if k == 'belt':
+            g = np.minimum(g, .563 - Q2[:, 1])       # 荷物のひもの切れはしは入れない
         touch = grow(m, F, len(Q), 2) & (lab != I('hair')) & (lab != I('head'))
         a = clip(Q2, Nn, F[touch], g)
         a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 400)]
