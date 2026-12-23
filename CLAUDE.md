@@ -67,6 +67,7 @@
   支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **報酬と自動配置（D-081、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 通常戦は `BattleBoost`（`src/core/run/`）の強化を 1 つ選ぶだけで、配置画面は開かない。絵柄を足すときは `AutoPlacer`（均等・連続、`src/core/reelcustom/`）と `AutoPlaceDialog`。整備所の並べ替えは、つながりを増やすぶんだけ有料。試算は `docs/reports/REWARD_BALANCE_REPORT.md`。
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
+  帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
