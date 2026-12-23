@@ -23,7 +23,7 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.155     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.258     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
 HALF = 49.2                               # リール窓の上下の端（度）
 CORE_X, BTN_X = -.90, (-.468, 0, .468)
 BOARD_X = 1.60
@@ -463,7 +463,7 @@ def arc_path(x, r, a0, a1, n=26):
 # 液晶の面と、リールの窓（Cabinet3D の LCD_* と合わせること）。
 # 液晶はリールの手前の端より少しだけ前にあり、窓を通して奥の円筒が見える。
 LCD_Z = .432
-WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .832, 1.655     # 上の 1 コマぶんは、これから来る絵柄の予告
+WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .832, 1.679     # 3 段の上下に 0.5 コマずつ見える高さ
 
 
 def window_path(x, r, seg):

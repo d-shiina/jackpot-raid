@@ -57,9 +57,9 @@ uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
 uniform float mark_blur = 0.0;
 
-// ---- 予告の領域（上段よりさらに上。有効ラインにも縦役にも入らない）----
+// ---- 3 段の外（上は予告、下は通り過ぎたコマ。0.5 コマずつ見える。有効ラインにも縦役にも入らない）----
 uniform float preview_level = 0.62;                          // 対象外のコマの明るさ
-uniform vec3 preview_line = vec3(0.10, 0.34, 0.33);          // 上段との境目の線
+uniform vec3 preview_line = vec3(0.10, 0.34, 0.33);          // 3 段との境目の線
 
 // ---- 役が揃ったコマ（data/win_line.tres）。発光量 G が 0 から 1 へ上がる途中で点火の閃光が出る ----
 uniform vec3 win_colors[32];
@@ -336,9 +336,9 @@ void fragment() {
 	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
 	float banded = 0.50 + 0.28 * smoothstep(0.24, 0.28, shade) + 0.22 * smoothstep(0.52, 0.56, shade);
 	shade = mix(shade, banded, 0.6);
-	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, k);        // 下の端だけ。上は予告として見せる
-	float ahead = smoothstep(-1.46, -1.54, k);
+	float ahead = smoothstep(1.46, 1.54, abs(k));
 	shade = mix(shade, mix(preview_level, 0.92, marked), ahead);
+	shade *= 1.0 - edge_shadow * 0.7 * smoothstep(1.80, 2.25, abs(k));   // 窓の上下の端で奥へ回り込む影
 	col *= shade;
 	if (marked > 0.0) {
 		// 金の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
@@ -347,8 +347,8 @@ void fragment() {
 		vec3 bright = mix(gold, vec3(1.0, 0.92, 0.58) * mark_level.x * mix(shade, 1.0, 0.5), smoothstep(0.55, 1.0, mark.z) * 0.45);
 		col = mix(col, bright, mark.z * marked);
 	}
-	// 3 段と予告の境目。回転しても動かない
-	col = mix(col, preview_line, smoothstep(0.030, 0.018, abs(k + 1.5)) * mix(0.85, 0.35, marked));
+	// 3 段と、その外の境目。回転しても動かない
+	col = mix(col, preview_line, smoothstep(0.030, 0.018, abs(abs(k) - 1.5)) * mix(0.85, 0.35, marked));
 	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);
 	col *= mix(0.30, 1.0, side);
 	// 白飛び止め: 色合いを保ったまま明るさの上限で抑える。成立の発光だけ、グローにわずかに掛かるところまで許す
