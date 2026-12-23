@@ -7,10 +7,10 @@
 - 2〜4 人の部屋、行き先の投票、全員同時の 3 スピン、ターンの同期、抜けた人の扱い、時間切れ、一言。1 人用と「仲間はコンピューター」はそのまま残る。
 - つなぎ方は、直接（同じ Wi-Fi・Tailscale・ポートが開いたとき）と、合言葉の中継（`server/relay/`）。**中継は公開前で、どの方法にするかは Daiki さんの返事待ち。**
 - 確認済み（クラウドの 1 台の中）: `test_net_party` 136（2〜4 人 × 敵 6 種で計算が一致、ずれの合わせ直し）、`net_session_check` 26（直接と、手元で動かした中継の両方）、
-  `online_play.sh` でゲームを 2・3・4 人ぶん起動した自動の通し（途中で抜ける、部屋の主が切れる、放置して時間切れ、RUSH つき、中継越し）。通した範囲で合わせ直しは 0 回。
+  `online_play.sh` でゲームを 2・3・4 人ぶん起動した自動の通し（途中で抜ける、部屋の主が切れる、放置して時間切れ、RUSH つき、中継越し）。最長は 2 人で 10 戦・23 ターン（第 1 幕のボスを越えて第 2 幕の 1 戦目まで、制限時間で終了）で、食い違いは無し。
   4 人の画面の静止画（部屋・マップの投票・報酬・筐体）。
-- これまでのテスト: `test_party` 143・`test_battle_turn` 308・`test_enemies` 167・`test_run` 153・`test_logic` 235・`test_rush` 69・`test_hunt` 163・`test_release` 4058・`test_marking` 91・`test_synergy` 171・`test_lottery` 56・`test_reelbuild` 51、`party_check`・`battle_flow_check`、実画面の `run_check`・`play_check`。
-- **未確認: 離れた 2 台のパソコンの間、Windows と Mac の組み合わせ、回線が悪いとき、ルーターの自動設定（UPnP）、公開した中継サーバー、第 2 幕から先のオンライン、人間の試遊。**
+- これまでのテスト: `test_party` 143・`test_battle_turn` 308・`test_enemies` 167・`test_run` 153・`test_logic` 235・`test_rush` 69・`test_hunt` 163・`test_release` 4058・`test_marking` 91・`test_synergy` 171・`test_lottery` 56・`test_reelbuild` 51・`test_fate` 52、`party_check`・`battle_flow_check`、実画面の `run_check`・`play_check`。
+- **未確認: 離れた 2 台のパソコンの間、Windows と Mac の組み合わせ、回線が悪いとき、ルーターの自動設定（UPnP）、公開した中継サーバー、第 2 幕の途中から先のオンライン、人間の試遊。**
 - 仮のもの: 時間切れ 60 秒、一言の文、席の色（主人公 2 人の色違い）、4 人の数値（コンピューターの仲間で試算したもの）。
 
 ## 大規模アップデートの仕上げ（2026-12-23、D-052、`docs/BATTLE_UPDATE.md`）
@@ -77,7 +77,7 @@
 ## 3 スピン制と 3D 戦闘（2026-12-22、D-047、`docs/BATTLE_PHASE.md`）
 
 - 実装済み（Phase 1）: 役のストックと組み合わせ、上部液晶と左右の石板、暗い遺跡の広間の戦場、液晶への突入から復帰まで、勝利・敗北・RUSH の撃破、早送り、レバーの入力制御。
-- develop（目押しの評価 D-046）を取り込んだ状態で通過（クラウド）: ロジック 10 種（`test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 4058、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`test_lottery` 56、`test_reelbuild` 51、`test_fate` 52）、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25。
+- develop（目押しの評価 D-046）を取り込んだ状態で通過（クラウド）: ロジック 10 種（`test_battle_turn` 180、`test_logic` 235、`test_run` 147、`test_release` 4058、`test_rush` 69、`test_marking` 91、`test_synergy` 171、`test_lottery` 56、`test_reelbuild` 51・`test_fate` 52、`test_fate` 52）、`battle_flow_check`・`release_check`・`sigil_check`・`celebration_check`、実画面の `input_check` 16・`rush_check` 15・`run_check` 25。
 - `play_check` は取り込み前に、決着・やり直しまでの 9 項目が通過したあと時間切れ（描画の遅い環境で 9 分 40 秒）。最後の「F3 の大当たりフラグ」はこの状態では未確認。`camera_check` は運命干渉の 3 項目を通過（`fate` のみ）。取り込み後はどちらも未実行。
 - 未検証: 人間の試遊、Mac の実 GPU での速さ、音の聴こえ方、Compatibility。
 - 実装済み（Phase 2 の主要部分）: 攻撃ごとの構図と効果、必殺技、RUSH の締めの一撃、演出の速さ 4 段階と必殺技の設定、設定メニューの 2 列化。
