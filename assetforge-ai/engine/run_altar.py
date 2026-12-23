@@ -18,7 +18,7 @@ import numpy as np  # noqa: E402
 from afengine import bake, core, paint, render  # noqa: E402
 from afengine.components import altar, ruin  # noqa: E402
 
-GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow", "crystal", "crystal_v", "rune_v", "leaf_gold", "leaf_green", "leaf_grass"}   # 塗りを焼かず、ゲームが光らせる材質
+GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow", "crystal", "crystal_v", "rune_v", "ember", "glow_w", "link", "floor", "leaf_gold", "leaf_green", "leaf_grass"}   # 塗りを焼かず、ゲームが光らせる材質
 
 
 def main(spec_path, part, out, px):
@@ -36,12 +36,12 @@ def main(spec_path, part, out, px):
     groups = {}
     for ob in ctx.objects:
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        me.transform(ob.matrix_world)      # 焼くあいだは位置をずらすので、向きと大きさは頂点に入れておく
         new = bpy.data.objects.new(ob.name, me)
-        new.matrix_world = ob.matrix_world
         slot = ob["af_slot"]
         me.materials.clear()
         if slot in GAME:
-            key = {"mark": "gem", "glow": "af_glow", "flow": "af_flow", "rune_v": "af_glow", "crystal": "af_crystal", "crystal_v": "af_crystal", "leaf_gold": "af_foliage", "leaf_green": "af_foliage", "leaf_grass": "af_foliage"}.get(slot, slot)
+            key = {"mark": "gem", "glow": "af_glow", "flow": "af_flow", "rune_v": "af_glow", "ember": "af_glow", "link": "map_link", "floor": "af_floor", "glow_w": "af_glow", "crystal": "af_crystal", "crystal_v": "af_crystal", "leaf_gold": "af_foliage", "leaf_green": "af_foliage", "leaf_grass": "af_foliage"}.get(slot, slot)
             me.materials.append(bpy.data.materials.get(key) or bpy.data.materials.new(key))
             col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
             c = spec["colors"].get("glow" if slot == "flow" else slot, (1, 1, 1))

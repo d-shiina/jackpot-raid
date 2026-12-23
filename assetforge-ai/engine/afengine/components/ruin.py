@@ -3,6 +3,7 @@
 単位は m。足元の中心が原点、手前が -Y（輪・旗だけは中心・吊り元が原点）。
 形の決まり: 小さな煉瓦を積まず、大きな丸みのある石を少なく組む。彫りは渦と羽根だけにする。
 """
+import sys
 from math import cos, pi, radians, sin
 
 from mathutils import Vector
@@ -22,10 +23,12 @@ GROUPS = {
 
 
 def build(ctx, style, part):
-    for name in GROUPS[part]:
-        ctx.begin_part(name)
-        ctx.node(name)
-        globals()[name](ctx)
+    from . import ruin_goods, ruin_site   # この 2 つも、このファイルの形を使う
+    for mod in (sys.modules[__name__], ruin_goods, ruin_site):
+        for name in mod.GROUPS.get(part, ()):
+            ctx.begin_part(name)
+            ctx.node(name)
+            getattr(mod, name)(ctx)
 
 
 # ---- 石 ----

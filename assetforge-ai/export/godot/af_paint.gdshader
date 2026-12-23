@@ -6,6 +6,7 @@ uniform int kind = 0;             // 0 石 / 1 金属 / 2 七宝 / 3 葉 / 4 布
 uniform vec3 shade = vec3(0.50, 0.60, 0.80);
 uniform vec3 sun = vec3(1.0, 0.96, 0.86);
 uniform float lift = 1.0;
+uniform vec3 tint = vec3(1.0);     // 全体に掛ける色（マップで、通れる部屋と通れない部屋を分ける）
 uniform float moss = 0.0;          // 上を向いた石に付く苔（遺跡の背景だけで使う）
 varying vec3 world;
 varying vec3 facing;
@@ -48,6 +49,7 @@ void fragment() {
 		vec3 g = mix(vec3(0.080, 0.150, 0.042), vec3(0.150, 0.230, 0.060), smoothstep(0.35, 0.65, vnoise(world * 5.0)));
 		c = mix(c, g, m * 0.92);
 	}
+	c *= tint;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = c * mix(vec3(0.05, 0.07, 0.10), vec3(0.10, 0.11, 0.11), up);
