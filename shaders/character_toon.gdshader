@@ -17,6 +17,8 @@ uniform float normal_depth = 0.35;     // 凹凸の地図の効き。強いと�
 uniform float flatten = 0.0;           // 質感の細かい模様をならす量（ミップの段）
 uniform float steps = 0.0;             // 1 で、画像に描き込まれた濃淡も段に切る（敵の細かい質感を塗りにする）
 uniform float paint = 0.0;             // 1 で、描かれた線や柄は残し、面の中の細かいむらだけを平らな色にする（主人公）
+uniform float paint_lod = 2.5;         // 平らな色を取るミップの段
+uniform vec2 paint_keep = vec2(0.03, 0.09);   // もとの絵を残す差の範囲。大きいほど模様が消える
 uniform float hair_shine = 0.0;        // 髪に描く輪のハイライト。head を渡したモデルだけ
 uniform float glow = 0.0;
 uniform vec3 glow_color = vec3(0.0);
@@ -52,9 +54,9 @@ float skin_of(vec3 c) {
 void fragment() {
 	vec3 base = texture(tex, UV, flatten).rgb;
 	if (paint > 0.0) {
-		vec3 flat_c = textureLod(tex, UV, 2.5).rgb;
+		vec3 flat_c = textureLod(tex, UV, paint_lod).rgb;
 		vec3 gap = abs(sqrt(base) - sqrt(flat_c));
-		base = mix(flat_c, base, max(smoothstep(0.03, 0.09, max(gap.r, max(gap.g, gap.b))), 1.0 - paint));
+		base = mix(flat_c, base, max(smoothstep(paint_keep.x, paint_keep.y, max(gap.r, max(gap.g, gap.b))), 1.0 - paint));
 	}
 	vec3 c = base * tint.rgb * mix(vec3(1.0), COLOR.rgb, vertex_paint);
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));

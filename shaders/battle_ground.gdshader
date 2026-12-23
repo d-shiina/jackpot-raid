@@ -33,10 +33,28 @@ void fragment() {
 	vec2 q = abs(fract(pos.xz * tex_scale * 0.5) * 2.0 - 1.0);
 	vec3 c = texture(tex, q).rgb;
 	if (toon_scene > 0.5) {
-		// 石ごとの色はぼかした絵から、目地はもとの絵の暗い筋から取り、平らな塗りとくっきりした線にする
-		vec3 flat_c = texture(tex, q, 4.5).rgb;
-		float ratio = dot(texture(tex, q, 0.8).rgb, vec3(0.333)) / max(dot(flat_c, vec3(0.333)), 1e-3);
-		c = flat_c * (0.95 - 0.62 * smoothstep(0.70, 0.60, ratio) + 0.10 * smoothstep(1.12, 1.18, ratio));
+		// 石畳を 1 枚ずつ平らに塗り、目地と手前の縁だけを線で描く（写真のような模様は使わない）
+		vec2 u = pos.xz / vec2(1.55, 0.86);
+		float row = floor(u.y);
+		u.x += hash(vec2(row, 3.0)) * 0.8 + mod(row, 2.0) * 0.5;
+		vec2 id = vec2(floor(u.x), row);
+		vec2 f = fract(u);
+		if (hash(id + 17.0) > 0.62) {      // 何枚かは半分に割る
+			id.x += 0.5 * floor(f.x * 2.0) + 0.25;
+			f.x = fract(f.x * 2.0);
+			u.x *= 2.0;
+		}
+		vec2 wide = fwidth(u);
+		vec2 m = min(f, 1.0 - f) * vec2(1.55, 0.86) * vec2(fract(id.x * 2.0) > 0.1 ? 0.5 : 1.0, 1.0);
+		float edge = min(m.x, m.y) + (vnoise(pos.xz * 6.0) - 0.5) * 0.020;
+		float soft = length(fwidth(pos.xz)) * 0.7;
+		vec3 paint = mix(vec3(0.20, 0.235, 0.255), vec3(0.31, 0.33, 0.325), floor(hash(id) * 4.0) / 3.0);
+		paint = mix(paint, vec3(0.36, 0.31, 0.25), step(0.80, hash(id + 5.0)) * 0.6);
+		// 手描きの筆のむらを 1 段だけ
+		paint *= 1.0 - 0.10 * smoothstep(0.55, 0.57, vnoise(pos.xz * vec2(1.3, 3.1) + id * 7.0));
+		float lip = (1.0 - smoothstep(0.050, 0.055 + soft, edge)) * smoothstep(0.35, 0.65, f.y);
+		paint *= 1.0 + 0.28 * lip;
+		c = mix(vec3(0.055, 0.070, 0.095), paint, smoothstep(0.018 - soft * 0.5, 0.024 + soft, edge)) * 1.25;
 	}
 	c = toon_vivid(c * stone_tint, 0.25);
 	float n = vnoise(pos.xz * 0.45) * 0.6 + vnoise(pos.xz * 1.7 + 4.0) * 0.4;
@@ -81,7 +99,7 @@ void light() {
 	float att = 0.55 * smoothstep(0.03, 0.12, ATTENUATION) + 0.45 * smoothstep(0.40, 0.60, ATTENUATION);
 	if (!LIGHT_IS_DIRECTIONAL) {
 		// 灯火と結晶は、距離でなめらかに暗くなる
-		DIFFUSE_LIGHT += LIGHT_COLOR * toon_steps(ATTENUATION) * mix(0.35, 1.0, lit) / PI;
+		DIFFUSE_LIGHT += mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.333))), 0.35 * toon_scene) * mix(1.0, 0.7, toon_scene) * toon_steps(ATTENUATION) * mix(0.35, 1.0, lit) / PI;
 	} else {
 	DIFFUSE_LIGHT += LIGHT_COLOR * mix(shade_tint * 0.52 * (0.35 + 0.65 * att), vec3(1.0), lit * att) / PI;
 	}
