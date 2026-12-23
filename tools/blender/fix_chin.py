@@ -54,7 +54,7 @@ def main(path, name):
 # 肌の色だけ（赤いスカーフ・金の髪留め・髪を除く）
             skin = (c[:, 0] > 140) & (c[:, 0] - c[:, 1] > 8) & (c[:, 1] > c[:, 0] * .62) & (c[:, 1] > c[:, 2]) & (c[:, 2] > c[:, 0] * .42)
             x, y, z = pos.T
-            want = skin * (np.abs(x) < .10) * smooth(.015, .05, z) * smooth(chin - .035, chin - .012, y)
+            want = skin * (np.abs(x) < .075) * smooth(.015, .05, z) * smooth(chin - .035, chin - .012, y)
             w = weights.astype(float)
             w /= w.sum(1, keepdims=True)
             changed = 0
