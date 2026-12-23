@@ -121,6 +121,7 @@ func sync(hold_player: bool = false) -> void:
 		if fresh:
 			_downed[u.index] = false
 		stage.field.enemies[u.index].slumped = u.broken > 0
+		stage.field.enemies[u.index].set_charge(_charge_of(u))
 		if not active and u.hp <= 0 and not _downed[u.index] and units.size() > 1:
 			_fall(u.index)   # RUSH の回転で倒れた敵は、筐体の画面のまま崩れる
 	if not active:
@@ -165,11 +166,20 @@ func _line_up() -> void:
 	for u in units:
 		var e := stage.field.enemies[u.index]
 		e.reset_pose()
+		e.set_model(u.data.model)
 		e.set_look(u.data.tint, u.data.scale, u.data.glow)
 		_downed.append(not u.alive())
 		e.visible = u.alive()
 		stage.field.auras[u.index].setup(u.data, stage.BATTLE_CONFIG.enemy_height * e.look_scale)
 		_shell(u.index, u.barrier)
+
+
+## 敵のモデルに見せる溜まり具合（0〜1）。固有ゲージのある敵はその値、蓄積する敵は次の大技までの近さ。
+func _charge_of(u: EnemyUnit) -> float:
+	if u.data.trait_id == &"stockpile":
+		return u.intent_index % u.data.actions.size() / maxf(u.data.actions.size() - 1.0, 1.0)
+	var g := EnemyTraits.gauge(game.battle, u)
+	return 0.0 if g.is_empty() else float(g.value) / maxf(float(g.max), 1.0)
 
 
 ## 構図と演出の中心にする敵を替える。
@@ -608,6 +618,7 @@ func _flush_pending() -> void:
 			&"break_gain": hud.show_break(int(e.value), int(e.max), i)
 			&"trait_gauge":
 				hud.show_gauge(int(e.value), int(e.max), i)
+				stage.field.enemies[i].set_charge(float(e.value) / maxf(float(e.max), 1.0))
 				_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
 
 

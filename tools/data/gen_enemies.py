@@ -131,7 +131,7 @@ ROSTER = {
         trait=("countdown", "刻限", "カウントが 0 になると大技。それまでは軽く攻撃してくる。", "PERFECT 5 回で 1 ターン延び、15 回で止まって追加スピン +1。", {"count": 3, "delay_marks": 5, "cancel_marks": 15}),
         actions=[("count", 21, 1, "刻む"), ("attack", 89, 1, "刻限の裁き")]),
     "mol": dict(
-        name="モル", tier="boss", home=2, hp=1200, gold=(80, 100), tint=(.40, .30, .45), scale=1.45, glow=(1, .55, .25, .8),
+        name="モル", tier="boss", home=2, hp=1200, gold=(80, 100), tint=(.40, .30, .45), scale=1.0, glow=(1, .55, .25, .8),
         desc="何でも喰らう大食らい。満腹になると暴れ、そのあと眠くなる。", weak=["sword", "bolt"], brk=58, start_random=False,
         trait=("gluttony", "暴食", "役が成立するほど満腹度が増え（強い役ほど多く、RUSH 中は 2 倍）、100% で次のターンに大技。大技のあとは消化で被ダメージ 200%。HP 50% 以下で、最後に成立した図柄を奪う。",
                "満腹の前に盾を用意し、消化のターンに攻める。奪われた図柄は弱点の役（剣・雷）かブレイクで取り返せ、効果 +50% になる。放っておいても 2 ターンで戻る。",
@@ -148,6 +148,9 @@ ROSTER = {
         parts=[("red", "赤の核", 10, "sword"), ("blue", "青の核", 10, "bolt"), ("green", "緑の核", 10, "skull")],
         actions=[("attack", 32, 1, "天輪"), ("multi_attack", 13, 3, "星の雨"), ("guard", 40, 1, "軌道の守り"), ("charge", 0, 1, "天球が揃う"), ("attack", 80, 1, "運命の裁定")]),
 }
+
+# 専用の 3D モデルがある敵。色は付けず、モデルの色のまま見せる
+OWN_MODEL = {"mosslim", "mimic", "mol"}
 
 # レア敵（乱入）。ROSTER と同じ書き方。home = 数値の基準の幕
 RARES = {
@@ -276,7 +279,8 @@ def write_roster(out_dir):
                   'trait_id = &"%s"' % tid, "trait_params = {%s}" % ", ".join('&"%s": %d' % kv for kv in params.items()),
                   'trait_name = "%s"' % tname, 'trait_text = "%s"' % ttext, 'counter_text = "%s"' % counter,
                   "parts = Array[Dictionary]([%s])" % ", ".join('{"id": &"%s", "name": "%s", "hp_percent": %d, "weak": &"%s"}' % p for p in e.get("parts", [])),
-                  "tint = %s" % color(e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
+                  *(['model = &"%s"' % eid] if eid in OWN_MODEL else []),
+                  "tint = %s" % color((1, 1, 1) if eid in OWN_MODEL else e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
                   "rare = %s" % str(e.get("rare", False)).lower(), "flee_turns = %d" % e.get("flee", 0), "mutations = " + names(e.get("mutations", [])),
                   "spoils = {%s}" % ", ".join('&"%s": %d' % kv for kv in e.get("spoils", {}).items()), ""]
         with open(os.path.join(out_dir, eid + ".tres"), "w", encoding="utf-8") as f:

@@ -398,4 +398,5 @@ def main():
     print("書き出し", dst, os.path.getsize(dst) // 1024, "KB 三角形", len(o.data.polygons))
 
 
-main()
+if __name__ == "__main__":
+    main()
