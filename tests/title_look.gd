@@ -112,7 +112,11 @@ func _operate(main: Node, ov: RunOverlay, saved: bool) -> void:
 	await _key(KEY_ENTER)
 	ov.character_screen.confirm()
 	await get_tree().process_frame
-	_check(not t.visible and t.stage == null and not get_window().disable_3d and main.run.screen == RunState.Screen.REWARD, "出発すると、タイトルの 3D を手放してランが始まる")
+	_check(not t.visible and t.stage == null and main.run.screen == RunState.Screen.REWARD, "出発すると、タイトルの 3D を手放してランが始まる")
+	# 奥の 3D が休んでよいのは、次の画面の情景が前に出ている間だけ（D-059）
+	var scenes := main.find_children("*", "SceneView3D", true, false).filter(func(v: Node) -> bool: return (v as SceneView3D).is_visible_in_tree())
+	print("     出ている情景: ", scenes)
+	_check(get_window().disable_3d == not scenes.is_empty(), "奥の 3D は、情景が出ている間だけ休む")
 
 
 func _shot(path: String) -> void:
