@@ -61,6 +61,7 @@ var _walls := {}               # 敵ごとの、見せているバリア
 ## 協力の仲間の見せ方（1 人のときは何もしない）。
 var party: PartyStage
 var ultimate: UltimateStage
+var finishers: FinisherStage
 var _player_hp := 0
 var _block := 0
 
@@ -101,6 +102,7 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	hud.plate_point = _plate_point
 	party = PartyStage.new()
 	ultimate = UltimateStage.new(self)
+	finishers = FinisherStage.new(self)
 	add_child(party)
 	party.setup(self)
 	attack_fx.target = Vector3.ZERO
@@ -335,8 +337,10 @@ func _play_player(plan: Dictionary) -> void:
 		return
 	if not await _play_attacks(plan, token):
 		return
+	if not party.on() and not await party.prayer(plan.events, token):
+		return
 	if party.on():
-		if not await party.fell(plan.events, true, token) or not await party.attacks(plan, token) or not await party.links(plan, token):
+		if not await party.fell(plan.events, true, token) or not await party.attacks(plan, token) or not await party.prayer(plan.events, token) or not await party.links(plan, token):
 			return
 		var over_kills: Array[Dictionary] = []
 		over_kills.assign(plan.events.filter(func(e: Dictionary) -> bool: return e.type == &"overkill"))
@@ -527,6 +531,7 @@ func _play_support(events: Array, token: int) -> bool:
 	if s.block + s.heal + s.gem > 0:
 		stage.field.ally.play_battle(&"cast")
 	if others:
+		party.lend(events)
 		party.support(events)
 	if not await _wait(0.26, token):
 		return false
@@ -549,6 +554,11 @@ func _play_support(events: Array, token: int) -> bool:
 	hud.show_player(_player_hp, _block)
 	if not await _wait(0.42, token):
 		return false
+	for e: Dictionary in events:
+		if e.type == &"rescue":
+			party.rescue(e, false)
+			if not await _wait(0.75, token):
+				return false
 	stage.field.show_all_mates = false
 	if not game.battle.fallen:
 		stage.field.ally.play_stance()
@@ -567,7 +577,7 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	for e: Dictionary in plan.events:
 		if e.get("step", &"attack") != &"attack" or not _mine(e) or (party.on() and e.type == &"overkill"):
 			continue
-		if e.type == &"damage_enemy" or e.type == &"damage_player" or EXTRAS.has(e.type):
+		if e.type == &"damage_enemy" or e.type == &"damage_player" or EXTRAS.has(e.type) or (e.has("finisher") and (e.type == &"heal" or e.type == &"max_hp_gain")):
 			var k: int = e.get("spin", 0)
 			if not groups.has(k):
 				groups[k] = []
@@ -593,6 +603,14 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			closed = not ally.is_magic()
 			if closed:
 				ally.position = near
+			continue
+		if hits.any(func(e: Dictionary) -> bool: return e.has("finisher")):
+			if closed:
+				field.reset_ally()
+				closed = false
+			if not await finishers.play(hits, token):
+				return false
+			near = _near_point()
 			continue
 		var total := 0
 		var amounts: Array[int] = []
@@ -1289,6 +1307,11 @@ func _play_down(token: int) -> bool:
 	director.shot(&"PARTY_WIN" if party.on() else &"VICTORY", 0.0)
 	stage.field.ally.play_victory()
 	party.victory()
+	if party.on():   # この戦いの貢献。早送りできる
+		party.show_board()
+		var ok := await _wait(1.8, token)
+		party.board.close()
+		return ok
 	return await _wait(0.5, token)
 
 
@@ -1391,6 +1414,12 @@ func _play_enemy(events: Array) -> void:
 	game.begin_enemy_resolving()
 	if not await _play_turn_end(split.tail, token):
 		return
+	for e: Dictionary in events:
+		if e.type == &"rescue" and party.on():
+			party.rescue(e, true)
+			if not await _wait(0.85, token):
+				return
+			stage.field.show_all_mates = false
 	if before_sync.is_valid():
 		before_sync.call("敵の番")
 	hud.sync(game.battle)

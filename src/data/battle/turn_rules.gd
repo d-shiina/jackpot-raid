@@ -26,6 +26,7 @@ func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
 			ok = ok and int(count.get(t, 0)) >= int(c.requires[t])
 		for t in c.excludes:
 			ok = ok and not count.has(t)
+		ok = ok and _left_in(c, actions).is_empty()
 		if not ok:
 			continue
 		if c.same_role > 0:
@@ -37,6 +38,63 @@ func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
 			continue
 		out.append({"data": c, "role": &""})
 		used[c.group] = true
+	return out
+
+
+## 順番のある条件の、まだ満たしていない残り。
+func _left_in(c: TurnComboData, actions: Array[SpinAction]) -> Array[StringName]:
+	var i := 0
+	for a in actions:
+		if i < c.sequence.size() and TurnComboData.fits(a.tags(), c.sequence[i]):
+			i += 1
+	return c.sequence.slice(i)
+
+
+## 残り spins 回で完成させられる組み合わせの案内（結果には関わらない）。近いものから。
+## [{ id, label, description, steps: これから成立させるタグ（順番どおり）, role }]。まだ 1 歩も進んでいないものは出さない。
+func guide(actions: Array[SpinAction], spins: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if actions.is_empty() or spins <= 0:
+		return out
+	var count := {}
+	for a in actions:
+		for t: StringName in a.tags():
+			count[t] = int(count.get(t, 0)) + 1
+	var used := {}
+	for a in active_combos(actions):
+		used[(a.data as TurnComboData).id] = true
+		if (a.data as TurnComboData).group == &"finisher":
+			used[&"finisher"] = true   # 締めの一撃は 1 ターンに 1 つ
+	for c in combos:
+		if used.has(c.id) or (c.group != &"" and used.has(c.group)) or c.excludes.any(func(t: StringName) -> bool: return count.has(t)):
+			continue
+		var rows := []   # [役, 残り]
+		if c.same_role > 0:
+			for role in SpinAction.ROLES:
+				var have := int(count.get(role, 0))
+				if have > 0 and have < c.same_role:
+					var left: Array[StringName] = []
+					left.resize(c.same_role - have)
+					left.fill(role)
+					rows.append([role, left])
+		elif not c.sequence.is_empty():
+			rows.append([&"", _left_in(c, actions)])
+		else:
+			var left: Array[StringName] = []
+			for t: StringName in c.requires:
+				for i in maxi(int(c.requires[t]) - int(count.get(t, 0)), 0):
+					left.append(t)
+			rows.append([&"", left])
+		for r: Array in rows:
+			var steps: Array[StringName] = r[1]
+			var total := c.same_role if c.same_role > 0 else c.sequence.size() if not c.sequence.is_empty() else int(c.requires.values().reduce(func(s: int, v: int) -> int: return s + v, 0))
+			if steps.is_empty() or steps.size() > spins or steps.size() >= total:
+				continue
+			out.append({"id": c.id, "label": c.label, "description": c.description, "steps": steps, "role": r[0], "finisher": c.is_finisher()})
+	# 近いもの → 締めの一撃 → 表の順
+	var order := out.duplicate()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return [a.steps.size(), int(not a.finisher), order.find(a)] < [b.steps.size(), int(not b.finisher), order.find(b)])
 	return out
 
 

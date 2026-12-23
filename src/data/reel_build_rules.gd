@@ -24,6 +24,10 @@ extends Resource
 @export var golden_power: int = 20
 @export var golden_gold: int = 3
 
+@export_group("進化")
+## 1 回の進化で変わるコマの数（選んだコマと、同じリールの同じ絵柄のうち近いもの）。
+@export var evolve_cells: int = 2
+
 @export_group("強化")
 @export var max_upgrade: int = 3
 ## 強化 1 段階あたりの効果の増加（%）。

@@ -1,15 +1,19 @@
 [gd_resource type="Resource" script_class="SymbolData" format=3]
 
 [ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/symbols/gem.svg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/symbols/gem.png" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = &"greed_gem"
 display_name = "強欲の宝石"
 texture = ExtResource("2")
+glow_color = Color(0.35, 1, 0.88, 1)
 base_symbol = &"gem"
 rarity = &"rare"
 element = &"none"
+evolves_from = &"gem"
+evolved_only = false
+evolve_path = "富"
 description = "宝石として成立。ゴールド獲得量増加"
 effect = {&"gold_percent": 20}

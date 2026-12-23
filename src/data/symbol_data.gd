@@ -17,6 +17,12 @@ extends Resource
 @export var rarity: StringName = &"common"
 ## 属性（none / fire / ice / thunder / blood / light / time など）。見た目（VFX）の手がかり。
 @export var element: StringName = &"none"
+## 進化（報酬の「進化」）の元になる絵柄。&"" なら進化では手に入らない。1 つの絵柄から複数へ枝分かれしてよい。
+@export var evolves_from: StringName = &""
+## 進化でしか手に入らないか（「絵柄を足す」には出さない）。
+@export var evolved_only: bool = false
+## 系譜の名前（「連撃」「血」など）。進化を選ぶときに、戦い方の向きを短く示す。
+@export var evolve_path: String = ""
 @export_multiline var description: String = ""
 ## 効果の部品（SymbolEffects.KEYS）。例: { "lifesteal_percent": 10 }
 @export var effect: Dictionary = {}

@@ -28,6 +28,12 @@ var footer := "":
 			footer = v
 			_refresh()
 
+## 空いた札に出す「次の狙い」。[{ step: タグ, label, more: 続きのタグ, color }]
+var _guide: Array[Dictionary] = []
+## タグを代表する絵柄（種類で指定された狙い）。
+const TAG_ROLE := {&"attack": &"sword", &"guard": &"shield", &"heal": &"heart", &"boost": &"gem"}
+const TAG_ROLES := {&"attack": [&"sword", &"bolt", &"skull"], &"guard": [&"shield"], &"heal": [&"heart"], &"boost": [&"gem"]}
+
 var _pop := {}
 var _glow := 0.0
 var _flash := 0.0
@@ -43,6 +49,51 @@ func clear(p_total: int) -> void:
 	entries.clear()
 	current = 0
 	_refresh()
+
+
+## 完成させられる組み合わせ（TurnRules.guide）から、次の狙いを最大 3 つ選ぶ。次に狙う役が同じものは 1 つにまとめる。
+func set_guide(list: Array[Dictionary]) -> void:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	for g in list:
+		var step: StringName = g.steps[0]
+		if step == &"miss" or seen.has(step) or (not g.finisher and g.steps.size() > 1):
+			continue
+		seen[step] = true
+		var role: StringName = TAG_ROLE.get(step, step)
+		out.append({"step": step, "role": role, "label": g.label, "more": g.steps.slice(1), "color": CATEGORY_COLOR.get(SpinAction.category(role), GameTheme.HILITE), "finisher": g.finisher})
+		if out.size() == 3:
+			break
+	if out != _guide:
+		_guide = out
+		_refresh()
+
+
+## 刻印の一覧で印を付ける絵柄 { 役: 色 }（締めの一撃に進むものだけ）。
+func hinted_roles() -> Dictionary:
+	var out := {}
+	for g in _guide:
+		if g.finisher:
+			for r: StringName in TAG_ROLES.get(g.step, [g.step]):
+				out[r] = g.color
+	return out
+
+
+## 次の狙いの札: 絵柄と、完成する組み合わせの名前。
+func _draw_guide(r: Rect2) -> void:
+	var sans := GameTheme.sans(true)
+	var w := (r.size.x - 46.0) / 3.0
+	for k in _guide.size():
+		var g := _guide[k]
+		var x := r.position.x + 46.0 + w * k
+		var s := 28.0
+		var c := Vector2(x + w * 0.5, r.position.y + 17.0)
+		_symbol(g.role, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)))
+		if (g.more as Array).size() > 0:   # まだ続きがある
+			OrnateDraw.text(self, sans, c + Vector2(s * 0.5 + 2.0, 6.0), "＋", 15, GameTheme.SUB)
+		var fs := OrnateDraw.fit(sans, g.label, 16, w - 4.0)
+		var tw := sans.get_string_size(g.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		OrnateDraw.text(self, sans, Vector2(x + (w - tw) * 0.5, r.end.y - 6.0), g.label, fs, GameTheme.HILITE if g.finisher else GameTheme.TEXT)
 
 
 ## 1 スピンの成立結果を札にする。events はその役だけで見込める効果（TurnActionBuffer.preview_action）。
@@ -134,6 +185,9 @@ func _draw() -> void:
 			draw_line(Vector2(r.position.x, r.end.y), r.end, Color(edge, 0.55), 1.2)
 		_number(r.position + Vector2(24, ROW * 0.5), i + 1, edge)
 		var y := r.get_center().y + 8.0
+		if not filled and i == current and not _guide.is_empty():
+			_draw_guide(r)
+			continue
 		if not filled:
 			OrnateDraw.text(self, sans, Vector2(r.position.x + 58, y), "この回転" if i == current else "―", 21, Color(GameTheme.MANA, 0.95) if i == current else Color(GameTheme.SUB, 0.5))
 			continue

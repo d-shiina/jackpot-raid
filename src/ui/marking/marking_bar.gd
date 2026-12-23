@@ -178,6 +178,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## 3 スピンの組み合わせを進める絵柄に、小さな印を付ける（狙いの指定は変えない）。roles: { 役: 色 }
+func set_hints(roles: Dictionary) -> void:
+	for icon in icons:
+		var c: Color = roles.get(icon.symbol, Color.TRANSPARENT)
+		if icon.hint != c:
+			icon.hint = c
+			icon.queue_redraw()
+
+
 func _move_cursor(step: int) -> void:
 	var from := _cursor
 	if from < 0:

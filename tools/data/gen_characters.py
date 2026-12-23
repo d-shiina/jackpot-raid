@@ -49,6 +49,49 @@ CHARACTERS = {
 }
 
 
+# 武器と心得（data/characters/gear.tres）。数値の成長ではなく、戦い方を変える。得るものと失うものを必ず対にする。
+# id, キャラクター（"" = 全員）, 枠, 名前, 得ること, 失うこと, 達成条件, 条件の説明, 固有能力, 必殺技, 心得
+GEAR = [
+    ("ruin_sword", "explorer", "weapon", "遺跡の剣", "いつもの連撃と天翔斬", "なし", {}, "", {}, {}, {}),
+    ("twin_fang", "explorer", "weapon", "双牙の剣", "連撃が 1 段、次のターンへ残る", "連撃 1 段ごとの増加が小さい", {"tier_boss": 1}, "剣士でボスを倒す",
+     {"chain_percent": [0, 5, 12, 16], "chain_carry": 1, "description": "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+5%→+12%→+16%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}, {}, {}),
+    ("cliff_blade", "explorer", "weapon", "断崖の大剣", "天翔斬が重い 1 発になり、ブレイク値が大きい", "連撃で天翔斬の回数が増えない", {"ultimates": 2}, "剣士で 1 戦に天翔斬を 2 回放って勝つ",
+     {}, {"hits": 1, "hits_per_chain": 0, "power": 50, "break_points": 26, "description": "魔力 5。跳び上がり、重い 1 撃を叩きつける。ブレイク値が大きい。"}, {}),
+    ("star_staff", "mage", "weapon", "星見の杖", "いつもの魔力共鳴とメテオ", "なし", {}, "", {}, {}, {}),
+    ("storm_rod", "mage", "weapon", "避雷の杖", "雷を揃えるたび、メテオがほかの敵へ届く割合 +10%。狙った敵への威力も上がる", "宝石では魔力を得られない", {"tier_boss": 1}, "魔法使いでボスを倒す",
+     {"mana_roles": ["bolt"], "bolt_spread_percent": 10, "description": "雷が成立した回転で魔力を 2 得る（1 ターン 4 まで）。その戦闘の間、メテオがほかの敵へ届く割合も +10%。"}, {"power": 48}, {}),
+    ("prayer_staff", "mage", "weapon", "祈りの杖", "メテオと一緒に、味方全員を 3 回復しブロック 3", "メテオの威力が下がる", {"blocked": 40}, "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ",
+     {}, {"power": 20, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。"}, {}),
+    ("calm", "", "creed", "平常心", "外した次の回転の攻撃 +25%", "続けて成立させると働かない", {}, "", {}, {}, {"kind": "calm", "percent": 25}),
+    ("closing", "", "creed", "締めの構え", "ターンの 3 回転目の攻撃 +15%", "1・2 回転目には働かない", {"perfects": 6}, "1 戦に PERFECT を 6 回決めて勝つ", {}, {}, {"kind": "closing", "percent": 15}),
+    ("backs", "", "creed", "背水", "HP が 40% 以下のとき攻撃 +15%", "HP が多いと働かない", {"low_hp": 1}, "HP 25% 以下で勝つ", {}, {}, {"kind": "backs", "percent": 15}),
+    ("breath", "", "creed", "守りの呼吸", "防御回転の次の回転の攻撃 +25%", "防御回転をしないと働かない", {"unhurt": 1, "tier_elite": 1}, "強敵に無傷で勝つ", {}, {}, {"kind": "breath", "percent": 25}),
+    ("focus", "", "creed", "一点集中", "直前と同じ役を続けた攻撃 +15%", "役が変わると働かない", {"max_hit": 150}, "1 撃で 150 以上のダメージを出して勝つ", {}, {}, {"kind": "focus", "percent": 15}),
+    ("variety", "", "creed", "千変万化", "このターンでまだ出ていない役の攻撃 +15%", "1 回転目と、同じ役では働かない", {"tier_elite": 1}, "強敵に勝つ", {}, {}, {"kind": "variety", "percent": 15}),
+]
+
+
+def plain(v):
+    if isinstance(v, dict):
+        return "{%s}" % ", ".join('"%s": %s' % (k, plain(x)) for k, x in v.items())
+    if isinstance(v, list):
+        return "[%s]" % ", ".join(plain(x) for x in v)
+    return lit(v)
+
+
+def write_gear():
+    t = ['[gd_resource type="Resource" script_class="CharacterGearTable" format=3]', "",
+         '[ext_resource type="Script" path="res://src/data/character_gear_table.gd" id="1"]',
+         '[ext_resource type="Script" path="res://src/data/character_gear.gd" id="2"]', ""]
+    for i, (gid, hero, slot, name, gain, cost, unlock, unlock_text, ability, ultimate, creed) in enumerate(GEAR):
+        t += ['[sub_resource type="Resource" id="g%d"]' % i, 'script = ExtResource("2")', 'id = &"%s"' % gid, 'hero = &"%s"' % hero, 'slot = &"%s"' % slot,
+              'display_name = "%s"' % name, 'gain_text = "%s"' % gain, 'cost_text = "%s"' % cost, "unlock = " + plain(unlock), 'unlock_text = "%s"' % unlock_text,
+              "ability = " + plain(ability), "ultimate = " + plain(ultimate), "creed = " + plain(creed), ""]
+    t += ["[resource]", 'script = ExtResource("1")', 'items = Array[ExtResource("2")]([%s])' % ", ".join('SubResource("g%d")' % i for i in range(len(GEAR)))]
+    (OUT.parent / "gear.tres").write_text("\n".join(t) + "\n", encoding="utf-8")
+    print("武器と心得", len(GEAR))
+
+
 def describe(c):
     """能力と必殺技の説明は、数値から作る（表を直したときに説明が古くならないように）。"""
     a, u = c["ability"], c["ultimate"]
@@ -90,6 +133,7 @@ def fields(d):
 
 
 def main():
+    write_gear()
     OUT.mkdir(parents=True, exist_ok=True)
     for cid, c in CHARACTERS.items():
         describe(c)

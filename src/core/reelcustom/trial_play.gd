@@ -35,6 +35,7 @@ static func create(source: SlotGame, build: ReelBuild, seed_value: int = 0) -> T
 		g.add_battle_relic(r)
 	for r in source._lottery_relics:
 		g.add_lottery_relic(r)
+	g.awaken_styles = source.awaken_styles
 	g.set_equipment_effects(source.equipment_effects.duplicate())
 	if g.setting.value() != source.setting.value():
 		g.setting.change(source.setting.value() - g.setting.value(), &"load")

@@ -42,6 +42,14 @@ extends Resource
 
 @export_group("レア改造")
 ## 強敵・宝箱で出る確率（%）。ボスは必ず出る。ふつうの戦闘では出ない。
+## 図柄の進化: リール改造の報酬に、いまのリールで進化できる絵柄を混ぜる確率（%）。枝分かれがあれば 2 つ並べて選ばせる。
+@export var evolve_normal_percent: int = 25
+@export var evolve_elite_percent: int = 70
+## 2 段目へ進める絵柄があるとき、それだけから選ぶ確率（%）。
+@export var evolve_deep_percent: int = 70
+## ショップのリール改造の 1 枠が進化になる確率（%）と値段（1 段目・2 段目）。
+@export var evolve_shop_percent: int = 40
+@export var evolve_price: PackedInt32Array = PackedInt32Array([90, 140])
 @export var rare_reel_elite_percent: int = 30
 @export var rare_reel_treasure_percent: int = 25
 @export var rare_reel_choices: int = 2

@@ -161,7 +161,7 @@ func _build() -> void:
 	UiKit.check(right, "背景のぼかし", FxSettings.dof_enabled, func(on: bool) -> void: FxSettings.dof_enabled = on)
 	UiKit.heading(root, "操作")
 	var help := Label.new()
-	help.text = "SPACE：起動核　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　← → ↑（Z X S）：刻印（回転中も可）　　T：ターンを終える　　F：運命解放\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
+	help.text = "SPACE：起動核　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　← → ↑（Z X S）：刻印（回転中も可）　　T：ターンを終える　　F：運命解放　　C：協力の支援先\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
 	help.add_theme_font_size_override("font_size", 20)
 	help.add_theme_color_override("font_color", INK)
 	root.add_child(help)

@@ -88,7 +88,8 @@ func cell_visual(reel: int, index: int) -> Dictionary:
 		elem = def.element
 	return {"instance_id": c.instance_id, "symbol_id": c.symbol_id, "role": catalog.role_of(c.symbol_id) if catalog != null else c.symbol_id,
 		"upgrade_level": c.upgrade_level, "element": elem, "enchantment_id": c.enchantment_id,
-		"rarity": def.rarity if def != null else &"common", "is_locked": c.is_locked, "seal": c.seal, "golden": c.golden}
+		"rarity": def.rarity if def != null else &"common", "is_locked": c.is_locked, "seal": c.seal, "golden": c.golden,
+		"stage": 0 if def == null or def.evolves_from == &"" else 2 if def.evolved_only else 1, "path": def.evolve_path if def != null else "", "glow": def.glow_color if def != null else Color.WHITE}
 
 
 ## 表示用: コマの絵柄 ID の配列（特殊絵柄はそのまま。判定用は role_strips）。

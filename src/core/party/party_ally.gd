@@ -51,6 +51,14 @@ func join_battle(lead: SlotGame, seed_value: int, act: int) -> void:
 	timeline.clear()
 
 
+## 支援を渡す相手を決める: 自分より傷ついている仲間が目安を下回っていたら、その人へ。
+func choose_aid(rules: PartyRules) -> void:
+	var b := game.battle
+	var mate := b.neediest_mate()
+	var low := mate != null and mate.player_hp * 100 < mate.player_max_hp * rules.ally_aid_hp_percent and mate.player_hp * b.player_max_hp < b.player_hp * mate.player_max_hp
+	b.aid = mate.order() if low else -1
+
+
 func standing() -> bool:
 	return game.battle.standing()
 

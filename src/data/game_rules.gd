@@ -49,6 +49,13 @@ extends Resource
 	&"sword": 6, &"shield": 6, &"heart": 5, &"bolt": 3, &"skull": 14, &"gem": 1, &"seven": 40, &"wild": 12,
 	&"bar": 20, &"rainbow_seven": 60,
 }
+## 追撃の剣: 1 ターンに数える「先に成立した回数」の上限。
+@export var chase_cap: int = 3
+## 電力: たまると敵全体へ放電する量と、電力 1 あたりの放電の威力（雷の強化・宝石が乗る）。
+@export var volt_cap: int = 6
+@export var volt_power: int = 7
+## 感電で付ける脆弱が続くターン数。
+@export var shock_turns: int = 2
 ## ドクロ成立時に自分が受けるダメージ。
 @export var skull_self_damage: int = 4
 ## 宝石1段階あたりの与ダメージ増加（%）。戦闘中ずっと残る。

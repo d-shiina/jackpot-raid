@@ -75,6 +75,7 @@ func close() -> void:
 
 
 func assemble(lead: SlotGame) -> void:
+	contribution = Contribution.new()
 	lead.battle.seat = my_seat
 	lead.battle.party_rules = rules
 	lead.rush_phase = RushPhase.new(lead.rush_rules.spins_per_phase_multi)
@@ -109,6 +110,16 @@ func ally_at(s: int) -> NetAlly:
 		if a.seat == s:
 			return a
 	return null
+
+
+## 部屋で選んだキャラクター（どの端末でも同じ値を見る）。
+func character_of(lead: SlotGame, m: int) -> StringName:
+	return StringName(str(members[my_seat].get("character", "explorer"))) if m == 0 else super(lead, m)
+
+
+## 支援を渡す相手を、まだ替えられるか（行動を送ったあとは替えられない）。
+func can_change_aid() -> bool:
+	return not _submitted
 
 
 ## ほかの全員がスピンを終えて、自分を待っているか。
@@ -156,6 +167,7 @@ func _before_resolve(lead: SlotGame, events: Array[Dictionary]) -> void:
 	for b in lead.battle.everyone():
 		var c: Dictionary = seats.get(b.order(), {})
 		b.target = clampi(int(c.get("target", b.target)), 0, b.units.size() - 1)
+		b.aid = int(c.get("aid", -1))
 		if b.member == 0:
 			continue   # 自分のぶんは、もう手元に貯まっている
 		var stock := (allies[b.member - 1] as NetAlly).game.stock
@@ -207,4 +219,4 @@ func _on_phase(p: SlotGame.Phase) -> void:
 	_submitted = true
 	var lead: SlotGame = _lead.get_ref()
 	_send({"k": "done"})
-	_send({"k": "submit", "actions": ActionCodec.encode_all(lead.stock.actions), "target": lead.battle.target, "sum": _sum})
+	_send({"k": "submit", "actions": ActionCodec.encode_all(lead.stock.actions), "target": lead.battle.target, "aid": lead.battle.aid, "sum": _sum})

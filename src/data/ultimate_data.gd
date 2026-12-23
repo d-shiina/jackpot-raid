@@ -29,8 +29,13 @@ extends Resource
 ## 当たった敵にためるブレイク値（1 発ごと）。
 @export var break_points: int = 0
 
+## 味方全員（自分も含む）の回復とブロック（武器「祈りの杖」）。
+@export var party_heal: int = 0
+@export var party_block: int = 0
+
 
 ## SpinAction に載せる確定した値。ほかの端末にもこのまま送るので、数値と文字だけにする。
-func pack(chain: int) -> Dictionary:
+func pack(chain: int, spread: int = 0) -> Dictionary:
 	return {"id": id, "name": display_name, "style": style, "role": role, "power": power, "hits": hits + hits_per_chain * chain,
-		"others": others_percent, "gem": gem_percent, "gem_cap": gem_cap_percent, "break": break_points, "chain": chain}
+		"others": others_percent if spread <= 0 else mini(others_percent + spread, 100), "gem": gem_percent, "gem_cap": gem_cap_percent, "break": break_points, "chain": chain,
+		"heal": party_heal, "block": party_block}

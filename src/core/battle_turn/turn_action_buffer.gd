@@ -27,6 +27,11 @@ func combos() -> Array[Dictionary]:
 	return rules.active_combos(actions.filter(func(a: SpinAction) -> bool: return not a.rush))
 
 
+## 残り spins 回で完成させられる組み合わせの案内（TurnRules.guide）。
+func guide(spins: int) -> Array[Dictionary]:
+	return rules.guide(actions.filter(func(a: SpinAction) -> bool: return not a.rush), spins)
+
+
 ## RUSH へ入る前に、貯めた支援（宝石・盾・回復）を先に反映する。RUSH の攻撃に宝石の倍率が乗り、
 ## RUSH 中に敵を倒しても回復が無駄にならない。攻撃は貯めたまま残す。
 func commit_support(battle: Battle) -> Array[Dictionary]:
@@ -106,6 +111,11 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 	return plan
 
 
+func _settle(battle: Battle, plan: Dictionary) -> void:
+	battle._action_add = 0
+	BattleFinishers.settle_turn(battle, plan.active, plan.events)
+
+
 ## 前半: 支援（宝石・盾・回復）と反撃の準備。協力では、全員の前半を済ませてから後半へ進む（PartyResolver）。
 func begin_plan(battle: Battle, list: Array[SpinAction]) -> Dictionary:
 	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush))
@@ -121,7 +131,7 @@ func begin_plan(battle: Battle, list: Array[SpinAction]) -> Dictionary:
 	var names: Array[Dictionary] = []
 	for c in active:
 		names.append({"id": c.data.id, "label": c.data.label, "role": c.role, "description": c.data.description})
-	return {"events": events, "combos": names, "actions": list.duplicate(), "bonus": bonus, "basic": false, "damage": 0, "killed": false}
+	return {"events": events, "active": active, "combos": names, "actions": list.duplicate(), "bonus": bonus, "basic": false, "damage": 0, "killed": false}
 
 
 ## 後半: 組み合わせのブレイク値、貯めた順の攻撃、攻撃役が無いときの基本攻撃。
@@ -134,12 +144,18 @@ func finish_plan(battle: Battle, plan: Dictionary, with_basic: bool = true) -> v
 			has_attack = has_attack or not SpinAction.is_support(r)
 	if not (plan.combos as Array).is_empty() and battle.outcome == Battle.Outcome.ONGOING:
 		battle.add_break(battle.break_rules.combo_points * (plan.combos as Array).size(), events)
+	var settled := false
 	for a: SpinAction in plan.actions:
+		if not a.ultimate.is_empty() and not settled:
+			settled = true   # 必殺技はいつも最後。締めの一撃はその前に出し切る
+			_settle(battle, plan)
 		if battle.outcome == Battle.Outcome.ONGOING:
 			events.append_array(BattleResolver.resolve_attack(battle, a, plan.bonus))
 		else:
 			BattleResolver.add_surplus(battle, a, plan.bonus)
 			events.append_array(BattleResolver.salvage(battle, a))
+	if not settled:
+		_settle(battle, plan)
 	plan.basic = with_basic and not has_attack and rules.basic_attack_power > 0
 	if plan.basic:
 		for e in battle.strike(rules.basic_attack_power, &"basic"):
