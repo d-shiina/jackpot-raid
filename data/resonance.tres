@@ -87,7 +87,7 @@ full_others_percent = 100
 script = ExtResource("3")
 id = &"full_board"
 label = "FULL BOARD"
-description = "9 マスすべてが同じ絵柄。ラインの代わりに専用の報酬"
+description = "9 マスすべてが同じ絵柄（ワイルド混じりも可）。ラインの代わりに専用の報酬"
 percent = 100
 full = true
 
@@ -139,7 +139,7 @@ formations = Array[ExtResource("3")]([SubResource("f_full_board"), SubResource("
 perfect_add_percent = 50
 perfect_mana = 1
 vertical_max_wild = 1
-full_max_wild = 1
+full_max_wild = 6
 mana_turn_cap = 3
 heal_turn_cap_percent = 30
 gold_battle_cap = 40

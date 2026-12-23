@@ -164,6 +164,7 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 		r.max_turn = maxi(r.max_turn, count.call(plan.events)))
 	var t := 0
 	var guess := 0
+	var held := 0   # ボーナスを持ち越している回転数。告知がなくても 3 回転続けば、止まり方で気づいて狙いはじめる
 	var in_battle := 0
 	var in_rush := false
 	var rush_run := 0
@@ -185,7 +186,7 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 			r.releases += 1
 		elif g.use_ultimate():
 			r.ultimates += 1
-		cue.on = false
+		cue.on = held >= 3 or (cue.on and held > 0)
 		g.aim_target = main
 		if not m.lever_on(t):
 			t += 100000
@@ -218,6 +219,7 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 		r.mana += maxi(g.gauge.mana - mana0, 0)
 		if cue.on:
 			guess = 0 if res.bonus != &"" else guess + 1
+		held = held + 1 if g.bonus_flag != &"" else 0
 		r.bonus += int(res.bonus != &"")
 		r.all_perfect += int(res.all_perfect)
 		r.hit += int(not res.wins.is_empty())
@@ -267,11 +269,15 @@ func _press(g: SlotGame, player: StringName, reel: int, t0: int, target: StringN
 				best_score = score
 				best = b
 		return from + posmod(best * ReelModel.MK - 250 - pos, span) * 1000000 / speed
-	var wait := span * 2
+	var wait := span * 3
 	for i in strip.length():
 		if strip.symbols[i] == target:
 			var d := posmod(i * ReelModel.MK - pos, span)
-			if ResonanceJudge.vertical_at(strip, i, g.rules, RES) != target:
-				d += span   # 並んでいる場所を優先
+			# 並んでいる場所を優先。中級者からは、滑って外れる場所（その回転でボーナスが揃ってしまう所など）を避ける
+			var at := i
+			if player != &"beginner":
+				at += ReelControl.choose_slip(g.machine.config, g.rules, g._stopped, reel, i, &"")
+			if ResonanceJudge.vertical_at(strip, at, g.rules, RES) != target:
+				d += span * (1 if strip.symbol_at(at) == target else 2)
 			wait = mini(wait, d)
 	return maxi(from + (wait % span) * 1000000 / speed + int(_rng.randfn(0.0, SIGMA[player]) * 1000.0), t0)

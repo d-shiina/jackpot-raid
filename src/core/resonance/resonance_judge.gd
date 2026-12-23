@@ -60,6 +60,8 @@ static func evaluate(config: SlotConfig, rules: GameRules, res: ResonanceRules, 
 		full = &""   # 内部成立していないボーナスの 9 マス
 	var formations: Array[Dictionary] = []
 	for s: StringName in masks:
+		if full != &"" and s != full:
+			continue   # FULL BOARD のときは専用の報酬だけ。ワイルドだけのライン・縦役は数えない
 		var f := res.formation_for(masks[s], counts[s], s == full)
 		if f != null:
 			formations.append({"id": f.id, "label": f.label, "symbol": s, "percent": f.percent, "lines": counts[s], "mask": masks[s]})

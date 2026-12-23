@@ -82,7 +82,7 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		var w: Dictionary = action.wins[i]
 		if not pick.call(w.symbol):
 			continue
-		if w.symbol == action.full_board.get("symbol", &""):
+		if not action.full_board.is_empty():
 			continue   # FULL BOARD: ラインごとの効果の代わりに、専用の報酬を 1 回だけ出す
 		wins.append(w)
 		var m: Dictionary = (action.line_mods[i] as Dictionary).duplicate() if i < action.line_mods.size() else {}

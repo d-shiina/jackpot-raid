@@ -22,7 +22,7 @@ EFFECTS = [
 TOP, CENTER, BOTTOM, DOWN, UP, V0, V1, V2 = (1 << i for i in range(8))
 # 並びが優先順。id, 名称, 説明, 倍率 %, 条件
 FORMATIONS = [
-    ("full_board", "FULL BOARD", "9 マスすべてが同じ絵柄。ラインの代わりに専用の報酬", 100, {"full": "true"}),
+    ("full_board", "FULL BOARD", "9 マスすべてが同じ絵柄（ワイルド混じりも可）。ラインの代わりに専用の報酬", 100, {"full": "true"}),
     ("x", "X FORMATION", "斜め 2 本", 200, {"all_of": DOWN | UP}),
     ("cross", "CROSS", "中段の横と、中央リールの縦", 175, {"all_of": CENTER | V1}),
     ("t", "T FORMATION", "中央リールの縦と、上段または下段の横", 150, {"all_of": V1, "any_of": TOP | BOTTOM}),
@@ -30,7 +30,7 @@ FORMATIONS = [
     ("double", "DOUBLE LINE", "同じ絵柄が 2 ライン", 120, {"min_lines": 2}),
 ]
 RULES = {
-    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 1,
+    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 6,
     "mana_turn_cap": 3, "heal_turn_cap_percent": 30, "gold_battle_cap": 40, "rush_stock_battle_cap": 2,
     "full_repeat_percent": "PackedInt32Array(100, 75)",
 }

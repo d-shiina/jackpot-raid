@@ -79,7 +79,7 @@ func _spin(g: SlotGame, indices: Array, off_mk: int = 400) -> Dictionary:
 		var model := g.machine.reels[reel]
 		var span: int = g.machine.config.strips[reel].length() * ReelModel.MK
 		var d := posmod(int(indices[reel]) * ReelModel.MK - off_mk - model.pos_mk_at(_t), span)
-		_t += (d * 1000 + 27) / 28
+		_t += d * 1000000 / model.cruise_speed() + 1
 		g.machine.stop_reel(reel, _t)
 	_t += 3000000
 	g.machine.advance(_t)
@@ -376,7 +376,8 @@ func _test_sim() -> void:
 	var t := 0
 	var spins := 6000
 	for i in spins:
-		g.battle.player_hp = 30
+		g.battle.player_max_hp = 1000   # 途中で倒れて回転が止まらないように
+		g.battle.player_hp = 900
 		g.battle.gem_stacks = 0
 		g.battle.units[0].break_value = 0
 		g.battle.units[0].broken = 0

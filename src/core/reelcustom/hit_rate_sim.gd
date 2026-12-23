@@ -114,7 +114,13 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 			for d in [-1, 0, 1]:
 				n += 1 if s.symbol_at(i + d) == rules.wild_symbol else 0
 			v.append(ids.find(sym) if sym != &"" else -1)
-			mo.append(ids.find(sym) if sym != &"" and sym != rules.wild_symbol and n <= res.full_max_wild else -1)
+			# 9 マスそろい用: この 3 マスが 1 種類の絵柄（とワイルド）だけなら、その絵柄
+			var only: StringName = &""
+			for d in [-1, 0, 1]:
+				var x := s.symbol_at(i + d)
+				if x != rules.wild_symbol:
+					only = x if only == &"" or only == x else rules.blank_symbol
+			mo.append(ids.find(only) if only != &"" and only != rules.blank_symbol and not (n > 0 and rules.is_bonus(only)) else -1)
 			wi.append(n)
 		vert.append(v)
 		mono.append(mo)
@@ -325,7 +331,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					full = mono[0][a]
 				if has_vert or count >= 2:
 					for m in k:
-						if masks[m] != 0:
+						if masks[m] != 0 and (full < 0 or m == full):
 							var fi := form_index[masks[m] + (256 if m == full else 0)]
 							if fi >= 0:
 								form_p[fi] += p
@@ -399,7 +405,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					if seen[m] == 0:
 						seen[m] = 1
 						role_p[m] += p
-					if m == full:
+					if full >= 0:
 						continue
 					var form := form_percent[masks[m]] - 100
 					var i0 := posmod(a - rows[l * 3], n0)

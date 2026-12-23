@@ -82,7 +82,7 @@ func _spin(g: SlotGame, indices: Array, off_mk: int = 400) -> Dictionary:
 		var model := g.machine.reels[reel]
 		var span: int = g.machine.config.strips[reel].length() * ReelModel.MK
 		var d := posmod(int(indices[reel]) * ReelModel.MK - off_mk - model.pos_mk_at(_t), span)
-		_t += (d * 1000 + 27) / 28
+		_t += d * 1000000 / model.cruise_speed() + 1
 		g.machine.stop_reel(reel, _t)
 	_t += 3000000
 	g.machine.advance(_t)
@@ -127,7 +127,8 @@ func _test_formations() -> void:
 		[["SSS", "SHS", "SBS"], {&"sword": &"triple"}],
 		[["SSS", "SSS", "SSS"], {&"sword": &"full_board"}],
 		[["SSS", "SWS", "SSS"], {&"sword": &"full_board"}],
-		[["WSS", "SWS", "SSS"], {&"sword": &"x"}],        # ワイルド 2 枚は FULL BOARD にならない
+		[["WSS", "SWS", "SSS"], {&"sword": &"full_board"}],
+		[["WSW", "SWS", "WSW"], {&"sword": &"full_board"}],   # ワイルド混じりも同じ（25 倍 × 5 ラインの抜け道にしない）
 		[["SBH", "SBD", "SBH"], {}],
 		[["BBB", "BHB", "BDB"], {&"bolt": &"triple"}],
 		[["SSS", "SSS", "SSB"], {&"sword": &"cross"}],
@@ -435,7 +436,7 @@ func _test_report() -> void:
 
 ## 編集画面の試算（HitRateSim）と、本番の 1 回転を全押し位置で比べる。刻印なしの等確率。
 func _test_sim() -> void:
-	for texts: Array in [["SSSWDH-G", "SSS-DHBG", "SSSBDH-K"], ["BBBW-HD", "BBBDH-S", "BBBHS-G"], ["HHHKKK", "HHHDDD", "HHHGGG"]]:
+	for texts: Array in [["SSSWDH-G", "SSS-DHBG", "SSSBDH-K"], ["BBBW-HD", "BBBDH-S", "BBBHS-G"], ["HHHKKK", "HHHDDD", "HHHGGG"], ["SSWDHSW-", "WSSWBH-G", "SWSHDB-S"]]:
 		var g := _game(texts)
 		var input := HitRateSim.make_input(g.build, {"rules": rules, "template": g.base_config, "battle_mods": g.battle_mods, "gear_power": {},
 			"attack_percent": 100, "synergies": g.synergies, "upgrade_percent": g.build_rules.upgrade_power_percent})
@@ -481,7 +482,8 @@ func _test_sim() -> void:
 					hold[1] += int(e.amount))
 		var t := 0
 		for i in spins:
-			g.battle.player_hp = 30
+			g.battle.player_max_hp = 1000   # 途中で倒れて回転が止まらないように
+			g.battle.player_hp = 900
 			g.battle.gem_stacks = 0
 			g.battle.resonance_healed = 0
 			g.battle.units[0].break_value = 0

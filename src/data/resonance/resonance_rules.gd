@@ -23,7 +23,7 @@ const VERTICAL := 32   # << リール番号
 ## 縦役で通常の絵柄の代わりになれるワイルドの枚数。これより多ければワイルドの共鳴になる。
 @export var vertical_max_wild: int = 1
 ## FULL BOARD に含まれてよいワイルドの枚数（9 マスの合計）。
-@export var full_max_wild: int = 1
+@export var full_max_wild: int = 6
 
 @export_group("上限")
 ## 共鳴で得る魔力（1 ターン）、共鳴による回復（1 ターン、最大 HP の %）、ゴールド（1 戦闘、+%）、RUSH のストック（1 戦闘）。
