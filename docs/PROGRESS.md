@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-24
 
-## キャラクターの吹き出し（2026-12-24、D-083、`docs/REACTIONS.md`）
+## キャラクターの吹き出し（2026-12-24、D-084、`docs/REACTIONS.md`）
 
 - 主人公と仲間が、リーチ・大当たり・惜しい外れ・被弾・勝利などで吹き出しを出す。場面は 20、言葉は `tools/data/gen_reactions.py` の表。
 - 確認済み（クラウド）: `reaction_look`（決まりごと、リールの窓と画面の端に重ならないこと、筐体・RUSH・敵 3 体・戦場・4 人協力の静止画を目視）、`test_logic`・`test_battle_turn`、画面なしの確認 12 種（`battle_flow_check`・`party_check`・`celebration_check` など）、`menu_look`。

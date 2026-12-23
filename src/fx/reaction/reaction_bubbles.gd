@@ -1,6 +1,6 @@
 class_name ReactionBubbles
 extends Node
-## キャラクターが吹き出しで反応する（D-083、docs/REACTIONS.md）。BattlePresenter と main_3d が、画面に見せた出来事を say() で知らせる。
+## キャラクターが吹き出しで反応する（D-084、docs/REACTIONS.md）。BattlePresenter と main_3d が、画面に見せた出来事を say() で知らせる。
 ## 見せ方だけ。まだ見せていない結果は渡さないこと（吹き出しが先に当たりを教えてしまうため）。
 ##
 ## 場所: 戦場では頭のそば。筐体の画面では、リールの左にある背景の中の頭のそば。頭が映っていなければ、顔を付けて左に出す。
