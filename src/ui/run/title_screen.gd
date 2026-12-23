@@ -8,6 +8,7 @@ signal start_requested
 signal continue_requested
 signal online_requested
 signal bestiary_requested
+signal practice_requested
 signal settings_requested
 signal party_changed(count: int)
 
@@ -166,6 +167,7 @@ func _fill(can_continue: bool) -> void:
 	party.value = _party_text()
 	party.stepped.connect(change_party)
 	_item("オンラインで遊ぶ", "部屋を作るか、友達の部屋に入って協力する", online_requested.emit, &"ui_open")
+	_item("目押しの練習", "敵のいない筐体で、リールの速さを試しながら好きなだけ回す", practice_requested.emit, &"ui_open")
 	_item("敵の図鑑", "これまでに出会った敵と、その能力を見る", bestiary_requested.emit, &"")
 	_item("設定", "音量・演出・操作の一覧", settings_requested.emit, &"ui_open")
 	_item("ゲームを終了", "デスクトップへ戻る", func() -> void: get_tree().quit(), &"")

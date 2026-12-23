@@ -133,6 +133,16 @@ func set_reel_speed_percent(reel: int, t: int, percent: int) -> bool:
 	return false
 
 
+## 回っているリールを、いまの base_koma_per_sec の速さへすぐに変える（練習モード用）。位置は t で連続し、リールごとの % は保つ。
+func apply_base_speed(t: int) -> void:
+	var speed := int(round(koma_per_sec() * ReelModel.MK))
+	if state == State.IDLE or speed == _base_speed:
+		return
+	_base_speed = speed
+	for i in REEL_COUNT:
+		reels[i].change_speed(t, _base_speed * _speed_percent[i] / 100)
+
+
 ## リールのいまの速度（%）。
 func reel_speed_percent(reel: int) -> int:
 	return _speed_percent[reel]

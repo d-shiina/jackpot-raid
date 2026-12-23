@@ -256,5 +256,32 @@ func _test_frames() -> void:
 		_check(got == [drawn], "%dfps: 描いた時刻なら、判定の位置 = 描いた位置" % fps)
 
 
+## 練習モードの記録: 評価は SlotGame のものを数え、ずれの平均・傾向・補正の提案は本人の記録だけから出す。
 func _test_practice() -> void:
-	pass
+	var s := AimStats.new()
+	_check(s.suggested_offset_ms(10) == 10 and AimStats.mean_abs_usec(s.records) == -1, "記録が無ければ何も勧めない")
+	var g := _game(18.0)
+	g.aim_target = &"seven"
+	var clock := [0]
+	for i in 8:
+		for a: Dictionary in _spin(g, clock, &"seven", [32.0, 42.0, 60.0][i % 3]):
+			s.add(a)
+	_check(s.count() == 24, "3 本 × 8 回転 = 24 回（%d）" % s.count())
+	_check(AimStats.grades(s.records) == PackedInt32Array([0, 18, 6, 0]), "32ms・42ms は GREAT、60ms は GOOD（%s）" % AimStats.grades(s.records))
+	var relaxed := AimStats.grades_with(s.records, g.rules, true)
+	_check(relaxed == PackedInt32Array([9, 15, 0, 0]), "緩和案の幅なら 32ms は PERFECT、60ms は GREAT（%s）" % relaxed)
+	_check(absi(AimStats.tendency_usec(s.records) - 42000) < 200, "傾向は遅い 42ms（%d）" % AimStats.tendency_usec(s.records))
+	_check(AimStats.early_late(s.records) == PackedInt32Array([0, 24]), "すべて遅い")
+	_check(s.suggested_offset_ms(0) == 40 and s.suggested_offset_ms(-20) == 20, "補正は、いまの値に傾向を足した 5ms 刻み（%d）" % s.suggested_offset_ms(0))
+	# 勧めた補正を使うと、同じ押し方の傾向が 0 に近づく（向きが正しい）
+	g.aim_offset_usec = 40000
+	var after := AimStats.new()
+	for a: Dictionary in _spin(g, clock, &"seven", 42.0):
+		after.add(a)
+	_check(absi(AimStats.tendency_usec(after.records) - 2000) < 200 and after.streak == 3, "補正 +40ms で、42ms の遅れが 2ms になる（%d）" % AimStats.tendency_usec(after.records))
+	after.add({"grade": 3, "grade_name": "MISS", "error_mk": 9000, "aim_symbol": &"seven", "cruise_speed": 18000, "distance_mk": 9000})
+	_check(after.streak == 0 and after.best_streak == 3 and AimStats.mean_abs_usec(after.records) < 2200, "遠すぎる停止は、数には入れるがずれの平均には入れない")
+	var scattered := AimStats.new()
+	for i in 24:
+		scattered.add({"grade": 2, "grade_name": "GOOD", "error_mk": -1400 if i % 2 == 0 else 1100, "aim_symbol": &"seven", "cruise_speed": 18000, "distance_mk": 1400})
+	_check(scattered.suggested_offset_ms(0) == 0, "早い遅いがばらついているだけなら、補正を勧めない（%d）" % scattered.suggested_offset_ms(0))

@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 signal new_run_requested
+signal practice_requested
 
 const PATH := "user://settings.cfg"
 const VOLUME_BUSES: Array[String] = ["Master", "BGM", "Celebration"]
@@ -13,6 +14,8 @@ const INK := Color(0.97, 0.94, 0.84)
 
 ## 「新しいランを始める」を出すか（1 戦だけのモードでは出さない）。
 var show_new_run := true
+## 「目押しの練習」を出すか（戦闘の外だけ。画面を移るため）。
+var show_practice := false
 ## オンラインのランの途中か（「新しいラン」のかわりに「部屋を出る」を出す）。
 var online := false
 var _confirm_new := false
@@ -165,6 +168,10 @@ func _build() -> void:
 	root.add_child(buttons)
 	root.add_child(UiSkin.glyph_strip(0.38))
 	UiSkin.style_button(UiKit.button(buttons, "閉じる（Esc）", close))
+	if show_practice:
+		UiSkin.style_button(UiKit.button(buttons, "目押しの練習", func() -> void:
+			save_settings()
+			practice_requested.emit()))
 	if show_new_run:
 		_new_button = UiKit.button(buttons, "部屋を出る" if online else "新しいランを始める", _on_new_run)
 		UiSkin.style_button(_new_button)
@@ -173,13 +180,13 @@ func _build() -> void:
 		get_tree().quit()))
 
 
-## 目押しの設定の並び。練習モードも同じものを使う。
-static func aim_options(box: Node) -> void:
+## 目押しの設定の並び。練習モードも同じものを使う（at_once: 速さがすぐ変わる）。
+static func aim_options(box: Node, at_once: bool = false) -> void:
 	var speeds := []
 	for i in SlotConfig.SPEED_MODES.size():
 		speeds.append("%s（%d コマ/秒）" % [SlotConfig.SPEED_NAMES[i], SlotConfig.SPEED_MODES[i]])
 	UiKit.option(box, "リールの速さ", speeds, FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
-	_note(box, "次の回転から変わる。どの速さでも報酬は同じ。")
+	_note(box, ("すぐに変わる。" if at_once else "次の回転から変わる。") + "どの速さでも報酬は同じ。")
 	UiKit.option(box, "判定の幅", ["現行", "緩和案（比較用）"], int(FxSettings.aim_relaxed), func(i: int) -> void: FxSettings.aim_relaxed = i == 1)
 	var offset := UiKit.slider(box, "入力の補正", -FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_STEP, FxSettings.input_offset_ms,
 		func(v: float) -> void: FxSettings.input_offset_ms = int(v))
