@@ -8,6 +8,7 @@ extends RefCounted
 ## その場で 1 スピンぶんをすべて反映する（RUSH の回転）。
 static func resolve_now(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 	var events := _run(battle, action, func(_s: StringName) -> bool: return true, {}, &"attack", true)
+	BattleFinishers.settle_spin(battle, events)
 	tell_overkill(battle, events)
 	return events
 
@@ -104,12 +105,18 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		action.bolt_count, action.attack_percent, mods, false))
 	# 縦役（共鳴）と FULL BOARD。横・斜めの役のあとに、リールの順で反映する
 	if not action.full_board.is_empty():
-		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
+		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword"), action.line_mods))
 	for r: Dictionary in action.resonances:
 		events.append_array(battle.resonate(r, action.bolt_count, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
 	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える
 	var by_line := {}
+	var block_line := {}
+	var over_line := {}
 	for e in events:
+		if e.type == &"block" and int(e.get("line", -1)) >= 0:
+			block_line[e.line] = int(block_line.get(e.line, 0)) + int(e.amount)
+		if e.type == &"heal" and e.has("over"):
+			over_line[e.line] = int(over_line.get(e.line, 0)) + int(e.over)
 		if e.type == &"damage_enemy" and int(e.line) >= 0:
 			by_line[e.line] = int(by_line.get(e.line, 0)) + int(e.amount)
 	var trig := []
@@ -118,9 +125,16 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 			continue
 		var d := t.duplicate()
 		var dmg := 0
+		var guard := 0
+		var over := 0
 		for wi: int in t.lines:
-			dmg += int(by_line.get(action.wins[wi].line, 0))
+			var line: int = action.wins[wi].line
+			dmg += int(by_line.get(line, 0))
+			guard += int(block_line.get(line, 0))
+			over += int(over_line.get(line, 0))
 		d["line_damage"] = dmg
+		d["line_block"] = guard
+		d["line_over"] = over
 		trig.append(d)
 	events.append_array(battle.apply_triggers(trig))
 	# シナジーの追撃と、回復 → ブロック

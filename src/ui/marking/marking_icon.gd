@@ -19,6 +19,8 @@ var others_selected := false
 ## キーボード・ゲームパッドのカーソルがここにある。
 var cursor := false
 var hovered := false
+## 3 スピンの組み合わせを進める絵柄の印の色（透明なら無し）。
+var hint := Color.TRANSPARENT
 
 var _tween: Tween
 var _slab := StyleBoxFlat.new()
@@ -108,6 +110,11 @@ func _draw() -> void:
 		var cell := Vector2(SymbolAtlas.CELL, SymbolAtlas.CELL)
 		var at := Vector2(atlas_index % atlas.grid.x, atlas_index / atlas.grid.x) * cell
 		draw_texture_rect_region(atlas.texture, rect.grow(-1.0), Rect2(at, cell).grow(-14.0), Color(lit, lit, lit))
+	if hint.a > 0.0:   # 下向きの三角（選択の菱形とは形を変える）
+		var tip := Vector2(size.x * 0.5, 7.0)
+		var tri := PackedVector2Array([tip + Vector2(-9.0, -13.0), tip + Vector2(9.0, -13.0), tip])
+		draw_colored_polygon(tri, hint)
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.05, 0.08, 0.08, 0.9), 1.5, true)
 	if selected:
 		draw_style_box(_ring, rect.grow(2.0))
 		# 色に頼らない目印: 四隅の菱形

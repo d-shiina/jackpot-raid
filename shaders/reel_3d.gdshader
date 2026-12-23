@@ -215,7 +215,9 @@ void fragment() {
 
 	float dcell = fract(s + 0.5) - 0.5;   // コマの中での縦位置（+ が上）
 	vec4 up = texelFetch(upgrade_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0);
-	float level = up.a * 3.0;
+	int up_code = int(up.a * 15.0 + 0.5);   // 強化 0〜3 ＋ 進化の段階 × 4
+	float level = float(up_code % 4);
+	int evo = up_code / 4;
 	float still = step(abs(smear), 0.02);
 	float carve_dark = 0.0;
 	float carve_light = 0.0;
@@ -264,6 +266,20 @@ void fragment() {
 		if (level > 2.5) {
 			float run = pow(0.5 + 0.5 * sin((UV.x * 2.0 + dcell * 3.0) * 3.14159 - time_sec * 2.2), 10.0);
 			col += up.rgb * run * (1.0 - sym.a) * 0.16 * still;
+		}
+	}
+	if (evo > 0) {
+		// 進化した絵柄: 左右の帯を系譜の色に。絵柄そのものと背景は変えないので、読みやすさは同じ
+		float side = min(UV.x, 1.0 - UV.x);
+		float band = smoothstep(0.125, 0.105, side) * smoothstep(0.5 - slab_gap * 0.5, 0.47 - slab_gap * 0.5, abs(dcell));
+		vec3 deep = up.rgb * 0.50 * (0.4 + 0.6 * lit);
+		col = mix(col, deep, band * 0.88);
+		if (still > 0.5) {
+			for (int i = 0; i < evo; i++) {
+				float cy = (float(i) - float(evo - 1) * 0.5) * 0.26;
+				float d = abs(side - 0.078) * aspect + abs(dcell - cy) * 0.75;
+				col = mix(col, mix(up.rgb, vec3(1.0), 0.55) * 1.05, smoothstep(0.075, 0.060, d));
+			}
 		}
 	}
 	col *= 1.0 - dim * 0.72;

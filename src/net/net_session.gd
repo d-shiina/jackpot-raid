@@ -24,7 +24,7 @@ signal left(seat: int, display_name: String)
 signal ended(reason: String)
 
 ## 中身のやりとりの版。変えたら必ず増やす（違う版どうしは入れない）。
-const PROTOCOL := 5   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化（別ブランチ）、5: マップの書き込みと行き先のじゃんけん
+const PROTOCOL := 5   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん
 const MAX_SEATS := 4
 const PING_EVERY := 5.0
 const SILENCE_LIMIT := 30.0

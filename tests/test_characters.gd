@@ -21,6 +21,9 @@ func _initialize() -> void:
 	_test_save()
 	_test_codec()
 	_test_allies()
+	_test_gear()
+	_test_creeds()
+	_test_gear_run()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -289,3 +292,103 @@ func _test_allies() -> void:
 	for a in r.game.party.allies:
 		_check(a.game.hero.kit != null and a.game.hero.kit.id == a.data.character, "仲間 %s も自分のキャラクターの性能で戦う" % a.data.display_name)
 		_check(a.game.machine.config.strips[0].symbols == a.game.hero.kit.strips[0].symbols, "仲間 %s の初期リール" % a.data.display_name)
+
+
+# ---------------------------------------------------------------- 武器と心得
+
+func _test_gear() -> void:
+	var t := CharacterGearTable.table()
+	for id: StringName in [&"explorer", &"mage"]:
+		var kit := CharacterKit.load_id(id)
+		for slot: StringName in [CharacterGear.WEAPON, CharacterGear.CREED]:
+			var list := t.list(id, slot)
+			_check(list.size() >= 3 and list[0].unlock.is_empty(), "%s の %s は 3 つ以上あり、先頭は最初から持っている" % [id, slot])
+			for g in list:
+				_check(g.display_name != "" and g.gain_text != "" and g.cost_text != "" and (g.unlock.is_empty() == (g.unlock_text == "")), "%s の説明と条件がある" % g.id)
+				for key: String in g.ability:
+					_check(key in kit.ability, "%s が替える値 %s がある" % [g.id, key])
+				for key: String in g.ultimate:
+					_check(key in kit.ultimate, "%s が替える値 %s がある" % [g.id, key])
+				var made := kit.with_gear(g, null)
+				_check(made.max_hp == kit.max_hp and made.role_power == kit.role_power, "%s は HP や役の効果を増やさない" % g.id)
+		var plain := kit.with_gear(t.list(id, CharacterGear.WEAPON)[0], null)
+		_check(plain.ultimate.pack(2) == kit.ultimate.pack(2) and plain.ability.chain_percent == kit.ability.chain_percent, "%s の初期の武器は今の性能のまま" % id)
+	# 双牙の剣: 段階が 1 つ残る。もとの性能は変わらない
+	var twin := CharacterState.new(CharacterKit.load_id(&"explorer").with_gear(t.get_item(&"twin_fang"), null))
+	twin.begin_battle()
+	for i in 3:
+		twin.advance_chain([&"sword"], false)
+	twin.begin_turn()
+	_check(twin.chain_stage == 1, "双牙の剣: 次のターンに 1 段残る")
+	twin.begin_battle()
+	_check(twin.chain_stage == 0, "戦闘をまたいでは残らない")
+	_check(CharacterKit.load_id(&"explorer").ability.chain_carry == 0, "もとの性能は変わらない")
+	# 断崖の大剣: 連撃で回数が増えない
+	var cliff := CharacterKit.load_id(&"explorer").with_gear(t.get_item(&"cliff_blade"), null)
+	_check(cliff.ultimate.pack(4).hits == 1 and cliff.ultimate.pack(0).hits == 1, "断崖の大剣は 1 発")
+	# 避雷の杖: 雷の回転で広がる
+	var storm := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(t.get_item(&"storm_rod"), null))
+	storm.begin_battle()
+	var before: int = storm.kit.ultimate.pack(0, storm.spread()).others
+	for i in 6:
+		storm.creed_percent([&"bolt"], false, 45, 45)
+	_check(storm.kit.ultimate.pack(0, storm.spread()).others == 100 and before == 60, "避雷の杖: 雷でメテオが広がり、100%% で止まる")
+	_check(storm.mana_for([&"gem"], false) == 0 and storm.mana_for([&"bolt"], false) > 0, "避雷の杖: 宝石では魔力を得ない")
+	# 祈りの杖: 仲間も回復する
+	var g := _game(&"mage")
+	g.party = Party.create(g, 3)
+	g.start_battle(load("res://data/enemies/scrap_golem.tres"))
+	for b in g.battle.everyone():
+		b.player_hp = 10
+	var u := CharacterKit.load_id(&"mage").with_gear(t.get_item(&"prayer_staff"), null).ultimate.pack(0)
+	var ev := g.battle.cast_ultimate(u, 100)
+	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 13 and b.player_block == 3), "祈りの杖: 味方全員が回復してブロックを得る")
+	_check(ev.filter(func(e: Dictionary) -> bool: return e.type == &"heal" and e.from == 0).size() == 3, "回復は使った人の貢献になる")
+
+
+func _test_creeds() -> void:
+	var cases := [
+		["calm", [[], [&"sword"]], [0, 25]], ["calm", [[&"sword"], [&"sword"]], [0, 0]],
+		["closing", [[&"sword"], [&"sword"], [&"sword"], [&"sword"]], [0, 0, 15, 0]],
+		["focus", [[&"sword"], [&"sword"], [&"bolt"]], [0, 15, 0]],
+		["variety", [[&"sword"], [&"bolt"], [&"sword"]], [0, 15, 0]], ["variety", [[&"shield"], [&"heart"]], [0, 0]],
+	]
+	for c: Array in cases:
+		var s := CharacterState.new(CharacterKit.load_id(&"explorer").with_gear(null, CharacterGearTable.table().get_item(StringName(c[0]))))
+		s.begin_battle()
+		var got := []
+		for r: Array in c[1]:
+			got.append(s.creed_percent(r, false, 60, 60))
+		_check(got == c[2], "心得 %s: %s → %s（実際 %s）" % [c[0], c[1], c[2], got])
+	var b := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"backs")))
+	b.begin_battle()
+	_check(b.creed_percent([&"bolt"], false, 18, 45) == 15 and b.creed_percent([&"bolt"], false, 19, 45) == 0, "背水は HP 40%% 以下だけ")
+	var h := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"breath")))
+	h.begin_battle()
+	h.creed_percent([&"shield"], true, 45, 45)
+	_check(h.creed_percent([&"bolt"], false, 45, 45) == 25, "守りの呼吸は防御回転の次だけ")
+
+
+## 所持品への保存、ランへの反映、解放前のものは付けられないこと、解放の条件。
+func _test_gear_run() -> void:
+	var c := Collection.new()
+	c.choose_gear(&"explorer", CharacterGear.WEAPON, &"cliff_blade")
+	_check(c.chosen_gear(&"explorer", CharacterGear.WEAPON).id == &"ruin_sword", "解放前の武器は初期の武器になる")
+	c.gear.append(&"cliff_blade")
+	c = Collection.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	_check(c.chosen_gear(&"explorer", CharacterGear.WEAPON).id == &"cliff_blade", "解放と選択は保存して戻る")
+	_check(Collection.from_dict({"runs": 3}).chosen_gear(&"mage", CharacterGear.WEAPON).id == &"star_staff", "以前のセーブは初期の装備")
+	var r := RunState.new()
+	r.character_id = &"explorer"
+	r.collection = c
+	r.start(77, _game(&""))
+	_check(r.game.hero.kit.ultimate.hits == 1 and r.gear.weapon == "cliff_blade", "ランに反映される")
+	c.choose_gear(&"explorer", CharacterGear.WEAPON, &"ruin_sword")
+	var back := RunState.from_dict(r.to_dict(), _game(&""))
+	_check(back != null and back.game.hero.kit.ultimate.hits == 1, "ランの途中では替わらず、続きからでも同じ武器")
+	var t := CharacterGearTable.table()
+	var names := func(hero: StringName, facts: Dictionary, own: Array) -> Array: return t.earned(hero, facts, own).map(func(g: CharacterGear) -> StringName: return g.id)
+	_check(names.call(&"explorer", {"win": 1, "tier_boss": 1}, []) == [&"twin_fang"], "剣士でボスを倒すと双牙の剣")
+	_check(names.call(&"mage", {"win": 1, "tier_boss": 1}, []) == [&"storm_rod"], "魔法使いでボスを倒すと避雷の杖")
+	_check(names.call(&"mage", {"win": 1, "tier_boss": 1}, [&"storm_rod"]) == [], "持っているものは二重に解放しない")
+	_check(names.call(&"mage", {"unhurt": 1}, []) == [], "条件が 2 つなら、両方満たしたときだけ")

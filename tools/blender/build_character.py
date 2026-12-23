@@ -52,7 +52,34 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def load_mesh(src, tris, before=None, after=None):
+def thin_out(o, tris, detail):
+    """detail の範囲は決めた細かさで残し、ほかを tris まで間引く。"""
+    me = o.data
+    P = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", P)
+    done = np.zeros(len(me.vertices), bool)
+    groups = []
+    for inside, count in detail:
+        k = inside(P.reshape(-1, 3)) & ~done
+        done |= k
+        groups.append((k, count))
+    groups.append((~done, tris))
+    for i, (k, _) in enumerate(groups):
+        o.vertex_groups.new(name="d%d" % i).add(np.nonzero(k)[0].tolist(), 1.0, "REPLACE")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="VERT")
+    for i, (_, count) in enumerate(groups):
+        bpy.ops.mesh.select_all(action="DESELECT")
+        o.vertex_groups.active_index = i
+        bpy.ops.object.vertex_group_select()
+        faces = o.data.count_selected_items()[2]
+        bpy.ops.mesh.decimate(ratio=min(1.0, count / max(faces, 1)))
+        print("間引き", i, faces, "→", count)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.vertex_groups.clear()
+
+
+def load_mesh(src, tris, before=None, after=None, detail=()):
     """before: 間引く前の手直し　after: 間引いたあと、法線を写す前の手直し（どちらもオブジェクトを受け取る）。"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
@@ -70,9 +97,12 @@ def load_mesh(src, tris, before=None, after=None):
     fine = o.copy()
     fine.data = o.data.copy()
     bpy.context.scene.collection.objects.link(fine)
-    m = o.modifiers.new("d", "DECIMATE")
-    m.ratio = min(1.0, tris / len(o.data.polygons))
-    bpy.ops.object.modifier_apply(modifier="d")
+    if detail:
+        thin_out(o, tris, detail)
+    else:
+        m = o.modifiers.new("d", "DECIMATE")
+        m.ratio = min(1.0, tris / len(o.data.polygons))
+        bpy.ops.object.modifier_apply(modifier="d")
     if after:
         after(o)
     m = o.modifiers.new("n", "DATA_TRANSFER")
@@ -236,7 +266,7 @@ def uv_mask(o, box, size):
     d = ImageDraw.Draw(im)
     uv = o.data.uv_layers.active.data
     for f in o.data.polygons:
-        if box[0] < f.center.z < box[1] and f.center.y < box[2] and (len(box) < 4 or abs(f.center.x) < box[3]):
+        if f.material_index == 0 and box[0] < f.center.z < box[1] and f.center.y < box[2] and (len(box) < 4 or abs(f.center.x) < box[3]):
             pts = [tuple(uv[i].uv * size) for i in f.loop_indices]
             d.polygon(pts, fill=1)
             d.line(pts + pts[:1], fill=1, width=5)
@@ -388,10 +418,10 @@ def bake(arm):
 def main():
     a = sys.argv[1:]
     src, dst, kind = a[:3]
-    tris = int(a[3]) if len(a) > 3 else 88000 if kind in part_hair.HAIR else 80000   # 髪の裏側と額のぶん
+    tris = int(a[3]) if len(a) > 3 else 88000 if kind in part_hair.HAIR else 80000   # 髪の裏側と額のぶん。顔は part_hair.DETAIL で別に足す
     tex = int(a[4]) if len(a) > 4 else 2048
     c = CHARACTERS[kind]
-    o = load_mesh(src, tris, before=(lambda m: part_hair.part_hair(m, kind)) if kind in part_hair.HAIR else None)
+    o = load_mesh(src, tris, before=(lambda m: part_hair.part_hair(m, kind)) if kind in part_hair.HAIR else None, detail=part_hair.DETAIL.get(kind, ()))
     with tempfile.TemporaryDirectory() as tmp:
         build_material(o, "player_" + kind, tex, tmp, c["no_glow"])
         arm = build_armature(c)

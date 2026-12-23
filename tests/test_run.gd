@@ -294,6 +294,12 @@ func _test_run_flow() -> void:
 	var op: StringName = tr.reel_edit.op
 	var len0 := g.build.length(0)
 	var target := {"reel": 0, "index": _plain_index(g, 0), "at": 3}
+	if op == &"evolve":   # 進化は、元の絵柄のコマだけが対象
+		var from := g.catalog.get_symbol(tr.reel_edit.arg).evolves_from
+		for reel in 3:
+			for i in g.build.length(reel):
+				if g.build.cell_at(reel, i).symbol_id == from:
+					target = {"reel": reel, "index": i}
 	var ap := run.apply_reel_edit(g, target)
 	_check(ap.ok, "改造を施す（%s %s）" % [op, str(ap)])
 	var want_len := len0 + (1 if op == &"add" else (-1 if op == &"remove" else 0))

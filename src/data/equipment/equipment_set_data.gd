@@ -22,5 +22,8 @@ extends Resource
 @export var fusion_sub_effects: Array[Resource] = []
 @export var fusion_sub_text: String = ""
 
+## 真覚醒・融合覚醒の戦い方。
+@export var style: AwakenStyleData
+
 ## このシリーズを落とすボス（EnemyData.id）。ボス報酬の装備はこのシリーズを優先する。
 @export var boss_ids: Array[StringName] = []

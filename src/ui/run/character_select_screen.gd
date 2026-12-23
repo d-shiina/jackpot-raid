@@ -12,6 +12,12 @@ const SYMBOLS: SymbolSet = preload("res://data/symbol_set.tres")
 
 var stage: CharacterStage3D
 var index := 0
+## 永続の所持品（武器と心得の解放と、選んだもの）。null なら初期の装備だけを見せる。
+var collection: Collection
+## いま変えている枠（↑ ↓ で選び、Z / C で替える）。
+var _slot: StringName = CharacterGear.WEAPON
+## 見ている装備（解放前のものも見られるが、選んだことにはならない）。{ 枠: 番号 }
+var _shown := {}
 
 var _symbols: SymbolSet
 var _atlas: SymbolAtlas
@@ -69,7 +75,7 @@ func _build() -> void:
 		b.add_theme_color_override("icon_hover_color", Color.WHITE)
 		b.add_theme_color_override("icon_pressed_color", Color.WHITE)
 		_tabs.append(b)
-	var hint := GameTheme.label("← →　選ぶ　　V　必殺技を見る　　Enter　決める　　Backspace　もどる", &"note", GameTheme.SUB)
+	var hint := GameTheme.label("← →　主人公　　↑ ↓　武器と心得の枠　　Z / C　替える　　V　必殺技　　Enter　決める", &"note", GameTheme.SUB)
 	add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -100,6 +106,7 @@ func open(id: StringName) -> void:
 	for i in PlayerCharacter3D.ROSTER.size():
 		if stage.heroes[i].data.id == id:
 			index = i
+	_shown.clear()
 	stage.pick(index, true)
 	_show_info()
 	_transition.reveal()
@@ -120,6 +127,7 @@ func select(i: int) -> void:
 		preview()
 		return
 	index = i
+	_shown.clear()
 	AudioManager.play(&"ui_select")
 	stage.pick(index)
 	_show_info()
@@ -153,13 +161,79 @@ func cancel() -> void:
 	canceled.emit()
 
 
+## 選んだ武器を付けたあとの性能（説明も武器に合わせて替わる）。
 func _kit() -> CharacterKit:
-	return CharacterKit.load_id(stage.heroes[index].data.id)
+	return CharacterKit.load_id(stage.heroes[index].data.id).with_gear(_gear(CharacterGear.WEAPON), _gear(CharacterGear.CREED))
+
+
+func _gear(slot: StringName) -> CharacterGear:
+	var hero := stage.heroes[index].data.id
+	if collection == null:
+		return CharacterGearTable.table().pick(hero, slot, &"", [])
+	return collection.chosen_gear(hero, slot)
+
+
+## 枠 slot の装備を替える。まだ解放していないものは、条件だけ見せる。
+func cycle_gear(slot: StringName, step: int) -> void:
+	var hero := stage.heroes[index].data.id
+	var list := CharacterGearTable.table().list(hero, slot)
+	_slot = slot
+	_shown[slot] = posmod(int(_shown.get(slot, list.find(_gear(slot)))) + step, list.size())
+	var g := list[_shown[slot]]
+	if collection != null and _unlocked(g):
+		collection.choose_gear(hero, slot, g.id)
+		AudioManager.play(&"ui_select")
+	else:
+		AudioManager.play(&"ui_cancel")
+	_show_info(false)
+
+
+func _unlocked(g: CharacterGear) -> bool:
+	return g.unlock.is_empty() or (collection != null and collection.gear.has(g.id))
+
+
+## 枠 1 つの行: ◀ 名前 ▶ と、得るもの・失うもの（解放前は条件）。
+func _gear_row(slot: StringName, caption: String, ink: Color) -> void:
+	var list := CharacterGearTable.table().list(stage.heroes[index].data.id, slot)
+	var at := int(_shown.get(slot, list.find(_gear(slot))))
+	var g := list[at]
+	var open := _unlocked(g)
+	var h := _row(10)
+	var c := _caption(("▸ " if slot == _slot else "　") + caption)
+	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	v.add_child(top)
+	for step: int in [-1, 1]:
+		var b := Button.new()
+		b.text = "◀" if step < 0 else "▶"
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_color_override("font_color", GameTheme.GOLD)
+		b.custom_minimum_size = Vector2(38, 28)
+		b.pressed.connect(cycle_gear.bind(slot, step))
+		top.add_child(b)
+		if step < 0:
+			var name_label := GameTheme.label(g.display_name, &"heading", ink if open else GameTheme.SUB)
+			name_label.custom_minimum_size.x = 210
+			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			top.add_child(name_label)
+	top.add_child(GameTheme.label("%d / %d" % [at + 1, list.size()] + ("" if open else "　未解放"), &"note", GameTheme.SUB))
+	var text := "＋ %s　／　− %s" % [g.gain_text, g.cost_text] if open else "解放の条件：%s\n%s" % [g.unlock_text, "＋ " + g.gain_text]
+	var l := GameTheme.label(text, &"note", GameTheme.TEXT if open else GameTheme.SUB)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.y = 46
+	v.add_child(l)
 
 
 # ---- 性能 ----
 
-func _show_info() -> void:
+func _show_info(fade: bool = true) -> void:
 	for i in _tabs.size():
 		_tabs[i].modulate = Color.WHITE if i == index else Color(0.58, 0.64, 0.68)
 		_tabs[i].add_theme_stylebox_override("normal", GameTheme.patch("button_hover" if i == index else "button_normal", 14, 12, Vector2(20, 8)))
@@ -201,7 +275,11 @@ func _show_info() -> void:
 		n.custom_minimum_size.x = 44
 		reel.add_child(n)
 	_rule()
-	_block("おすすめ", k.build_name, k.build_text, ink)
+	_gear_row(CharacterGear.WEAPON, "武器", ink)
+	_gear_row(CharacterGear.CREED, "心得", ink)
+	_info.modulate.a = 1.0
+	if not fade:
+		return
 	_info.modulate.a = 0.0
 	create_tween().tween_property(_info, "modulate:a", 1.0, GameTheme.PANEL_TIME)
 
@@ -301,6 +379,12 @@ func _reel_counts(k: CharacterKit) -> Array:
 
 # ---- 入力 ----
 
+func _swap_slot() -> void:
+	_slot = CharacterGear.CREED if _slot == CharacterGear.WEAPON else CharacterGear.WEAPON
+	AudioManager.play(&"ui_select")
+	_show_info(false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
 		return
@@ -310,6 +394,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_LEFT, KEY_A: act = select.bind(index - 1)
 			KEY_RIGHT, KEY_D: act = select.bind(index + 1)
 			KEY_V: act = preview
+			KEY_UP, KEY_DOWN, KEY_W, KEY_S: act = _swap_slot
+			KEY_Z: act = cycle_gear.bind(_slot, -1)
+			KEY_C: act = cycle_gear.bind(_slot, 1)
 			KEY_ENTER, KEY_KP_ENTER: act = confirm
 			KEY_BACKSPACE, KEY_ESCAPE: act = cancel
 	elif event is InputEventJoypadButton:
@@ -317,6 +404,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_LEFT: act = select.bind(index - 1)
 			JOY_BUTTON_DPAD_RIGHT: act = select.bind(index + 1)
 			JOY_BUTTON_X: act = preview
+			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN: act = _swap_slot
+			JOY_BUTTON_LEFT_SHOULDER: act = cycle_gear.bind(_slot, -1)
+			JOY_BUTTON_RIGHT_SHOULDER: act = cycle_gear.bind(_slot, 1)
 			JOY_BUTTON_A: act = confirm
 			JOY_BUTTON_B: act = cancel
 	if act.is_valid():

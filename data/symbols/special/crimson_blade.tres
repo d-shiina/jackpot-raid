@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/sword.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"crimson_blade"
+display_name = "鮮血の剣"
+texture = ExtResource("2")
+glow_color = Color(1, 0.36, 0.34, 1)
+base_symbol = &"sword"
+rarity = &"epic"
+element = &"blood"
+evolves_from = &"vampire_sword"
+evolved_only = true
+evolve_path = "血"
+description = "剣として成立。与ダメージの10%を回復。HPを失っているほど威力が上がる（最大3倍）"
+effect = {&"lifesteal_percent": 10, &"wound_percent": 200}

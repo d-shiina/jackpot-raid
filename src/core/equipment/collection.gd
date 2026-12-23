@@ -14,6 +14,9 @@ var blueprints: Array[StringName] = []
 var codex: Array[StringName] = []
 ## 敵の図鑑 { 敵 ID: { seen, kills, max_hit, overkill, mutations: { id: true }, parts: { id: true } } }。
 var bestiary: Dictionary = {}
+## 解放した武器と心得、キャラクターごとに選んだもの { キャラクター: { weapon, creed } }。
+var gear: Array[StringName] = []
+var gear_choice: Dictionary = {}
 ## ランの記録。
 var runs: int = 0
 var clears: int = 0
@@ -46,6 +49,18 @@ func record_enemy(id: StringName, killed: bool, max_hit: int, mutations: Array, 
 	for p in parts:
 		r.parts[StringName(p)] = true
 	bestiary[id] = r
+
+
+## このキャラクターが選んでいる装備（持っていなければ初期のもの）。
+func chosen_gear(hero: StringName, slot: StringName) -> CharacterGear:
+	var c: Dictionary = gear_choice.get(String(hero), {})
+	return CharacterGearTable.table().pick(hero, slot, StringName(str(c.get(String(slot), ""))), gear)
+
+
+func choose_gear(hero: StringName, slot: StringName, id: StringName) -> void:
+	if not gear_choice.has(String(hero)):
+		gear_choice[String(hero)] = {}
+	gear_choice[String(hero)][String(slot)] = String(id)
 
 
 func can_craft(e: EquipmentData) -> bool:
@@ -82,7 +97,8 @@ func to_dict() -> Dictionary:
 		b[String(k)] = {"seen": r.seen, "kills": r.kills, "max_hit": r.max_hit, "overkill": r.overkill,
 			"mutations": r.mutations.keys().map(func(x: StringName) -> String: return String(x)), "parts": r.parts.keys().map(func(x: StringName) -> String: return String(x))}
 	return {"version": 1, "bestiary": b, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
-		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears}
+		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears,
+		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true)}
 
 
 ## まだ持っていない設計図のうち、素材 material を使う最初の装備（ID 順）。無ければ &""。
@@ -104,6 +120,9 @@ static func from_dict(d: Dictionary) -> Collection:
 		c.codex.append(StringName(k))
 	for k in d.get("blueprints", []):
 		c.blueprints.append(StringName(k))
+	for k in d.get("gear", []):   # 以前のセーブには無い（初期の装備だけから始まる）
+		c.gear.append(StringName(k))
+	c.gear_choice = (d.get("gear_choice", {}) as Dictionary).duplicate(true)
 	# 以前のセーブには敵の図鑑が無い（空から始まる）
 	for k in d.get("bestiary", {}):
 		var r: Dictionary = d.bestiary[k]

@@ -15,6 +15,10 @@ var used: int = 0
 var paid: int = 0
 ## 複合役でたまった、次の必殺技の威力（+%）。使うと 0 に戻る。
 var ultimate_boost: int = 0
+## この戦闘で雷が成立した回転の数（必殺技の広がり）。
+var bolt_spins: int = 0
+## このターンの回転ごとの { roles, guard }（心得が見る）。
+var history: Array = []
 
 
 func _init(p_kit: CharacterKit = null) -> void:
@@ -24,12 +28,15 @@ func _init(p_kit: CharacterKit = null) -> void:
 func begin_battle() -> void:
 	used = 0
 	ultimate_boost = 0
+	bolt_spins = 0
+	chain_stage = 0
 	begin_turn()
 
 
 func begin_turn() -> void:
 	chain_count = 0
-	chain_stage = 0
+	chain_stage = mini(chain_stage, kit.ability.chain_carry) if kit != null and kit.ability != null else 0
+	history = []
 	resonance = 0
 	paid = 0
 
@@ -45,6 +52,31 @@ func advance_chain(roles: Array, all_perfect: bool) -> int:
 	chain_count += 1
 	chain_stage = mini(chain_stage + 1 + (kit.ability.chain_perfect_steps if all_perfect else 0), max_stage())
 	return chain_bonus()
+
+
+## 心得: この回転の与ダメージの増加（%）。通常の回転ごとに 1 回だけ、advance_chain のあとに呼ぶ。
+func creed_percent(roles: Array, guard: bool, hp: int, max_hp: int) -> int:
+	var before := history.duplicate()
+	history.append({"roles": roles, "guard": guard})
+	if roles.has(&"bolt"):
+		bolt_spins += 1
+	if kit == null or kit.creed.is_empty() or not is_attack_spin(roles):
+		return 0
+	var last: Dictionary = before.back() if not before.is_empty() else {"roles": [], "guard": false}
+	var on := false
+	match StringName(kit.creed.kind):
+		&"calm": on = not before.is_empty() and (last.roles as Array).is_empty()
+		&"closing": on = before.size() == 2
+		&"backs": on = hp * 100 <= max_hp * 40
+		&"breath": on = last.guard
+		&"focus": on = roles.any(func(r: StringName) -> bool: return (last.roles as Array).has(r))
+		&"variety": on = not before.is_empty() and not roles.any(func(r: StringName) -> bool: return before.any(func(b: Dictionary) -> bool: return (b.roles as Array).has(r)))
+	return int(kit.creed.percent) if on else 0
+
+
+## 必殺技がほかの敵へ届く割合に足す値。
+func spread() -> int:
+	return bolt_spins * kit.ability.bolt_spread_percent if kit != null and kit.ability != null else 0
 
 
 ## 攻撃役の複合役: 連撃を余分に進め、増えたぶんの与ダメージ（%）を返す。連撃が始まっている回転だけ。

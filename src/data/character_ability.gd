@@ -15,6 +15,11 @@ extends Resource
 ## そのターンの n 回目の攻撃役で得る魔力。先頭が 1 回目。
 @export var chain_mana: PackedInt32Array = []
 
+## 次のターンへ持ち越す連撃の段階（武器「双牙の剣」）。
+@export var chain_carry: int = 0
+## 雷の成立した回転ごとに、必殺技がほかの敵へ届く割合が増える（%。武器「避雷の杖」）。
+@export var bolt_spread_percent: int = 0
+
 @export_group("縦役（共鳴）・複合役との相性")
 ## 得意な絵柄の共鳴に続く追撃（共鳴の威力の %）。
 @export var chase_role: StringName = &""

@@ -24,6 +24,10 @@ func _initialize() -> void:
 	_test_all_fallen()
 	_test_revive()
 	_test_links()
+	_test_pair_links()
+	_test_aid()
+	_test_rescue()
+	_test_contribution()
 	_test_link_after_leader_down()
 	_test_break_shared()
 	_test_ally_rush_is_kept()
@@ -295,7 +299,7 @@ func _test_revive() -> void:
 func _test_links() -> void:
 	var cases := [
 		[[[&"bolt"], [&"bolt"], [], []], ["linked_bolt"]],
-		[[[&"shield"], [&"heart"], [&"shield"], []], ["joint_guard"]],
+		[[[&"shield"], [&"heart"], [&"shield"], []], ["sanctified_guard", "joint_guard"]],
 		[[[&"sword"], [&"sword"], [&"sword"], [&"sword"]], ["resonance"]],
 		[[[&"bolt"], [&"bolt"], [&"bolt"], [&"bolt"]], ["resonance"]],
 		[[[&"seven"], [&"seven"], [], []], ["double_jackpot"]],
@@ -315,6 +319,89 @@ func _test_links() -> void:
 		_check(strikes.size() <= 1, "連携の追撃は 1 回だけ")
 		if ids.has("joint_guard"):
 			_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_block >= 4), "共同防衛は全員にブロック")
+
+
+func _test_pair_links() -> void:
+	# 仲間は 星読み（魔法使い）・盾守（剣士）・治療師（魔法使い）。代表は剣士
+	for c in [[[[&"sword"], [&"bolt"], [], []], "spellblade"], [[[&"shield"], [], [], [&"heart"]], "sanctified_guard"], [[[], [&"gem"], [&"skull"], []], "star_offering"],
+			[[[&"bolt"], [&"sword"], [], []], ""], [[[&"sword", &"bolt"], [], [], []], ""]]:
+		var g := _game(4, "scrap_golem", 3)
+		g.battle.units[0].max_hp = 100000
+		g.battle.units[0].hp = 100000
+		_stock(g, c[0])
+		var ids: Array = g.party.resolve(g).links.map(func(l: Dictionary) -> String: return String(l.id))
+		_check(ids == ([c[1]] if c[1] != "" else []), "キャラクターの組 %s → %s（実際 %s）" % [c[0], c[1], ids])
+
+
+## 支援を渡す: 自分には残らず、相手に 125% が入る。倒れた相手には渡さない。
+func _test_aid() -> void:
+	var own := _game(3, "scrap_golem", 3)
+	_stock(own, [[&"shield"], [], []])
+	own.party.resolve(own)
+	var base := own.battle.player_block
+	var g := _game(3, "scrap_golem", 3)
+	g.battle.aid = 1
+	_stock(g, [[&"shield"], [], []])
+	var plan := g.party.resolve(g)
+	var mate := g.party.allies[0].game.battle
+	_check(base > 0 and g.battle.player_block == 0 and mate.player_block == (base * 125 + 99) / 100, "盾を渡すと相手に 125%%（%d → %d）" % [base, mate.player_block])
+	_check(plan.events.any(func(e: Dictionary) -> bool: return e.type == &"block" and e.member == 1 and e.from == 0), "出来事も相手のものになる")
+	var h := _game(3, "scrap_golem", 3)
+	h.party.allies[0].game.battle.player_hp = 5
+	h.battle.player_hp -= 30
+	var hp := h.battle.player_hp
+	h.battle.aid = 1
+	_stock(h, [[&"heart"], [], []])
+	plan = h.party.resolve(h)
+	_check(h.battle.player_hp == hp and h.party.allies[0].game.battle.player_hp > 5, "回復を渡す")
+	_check(plan.events.any(func(e: Dictionary) -> bool: return e.type == &"rescue" and e.member == 1 and e.by == 0), "瀕死の仲間への回復は救援")
+	var d := _game(3, "scrap_golem", 3)
+	d.party.allies[0].game.battle.player_hp = 0
+	d.party.allies[0].game.battle.fallen = true
+	d.battle.aid = 1
+	_stock(d, [[&"shield"], [], []])
+	d.party.resolve(d)
+	_check(d.battle.player_block == base, "倒れた相手には渡さず、自分に使う")
+	# 宝石: 仲間のダメージが増え、増えたぶんが自分の貢献になる
+	var dmg := []
+	for aid in [-1, 1]:
+		var x := _game(3, "scrap_golem", 3)
+		x.battle.units[0].hp = 90000
+		x.battle.aid = aid
+		_stock(x, [[&"gem"], [&"sword"], []])
+		x.party.resolve(x)
+		dmg.append(x.party.contribution.value(1, &"damage"))
+		if aid == 1:
+			_check(x.party.contribution.value(0, &"assist") == dmg[1] - dmg[0], "宝石で増えたぶんは渡した人の貢献（%d）" % x.party.contribution.value(0, &"assist"))
+	_check(dmg[1] > dmg[0], "渡した宝石で仲間の攻撃が強くなる（%d → %d）" % dmg)
+
+
+## 仲間の盾が無ければ倒れていた攻撃は、救援として数える。
+func _test_rescue() -> void:
+	var g := _game(2, "scrap_golem", 3)
+	var mate := g.party.allies[0].game.battle
+	mate.player_hp = 6
+	mate.player_block = 20
+	mate.lent_block = 20
+	mate.lent_by = 0
+	var e := mate._hit_player(24, false)
+	_check(mate.player_hp == 2 and e.saved and int(e.lent) == 20, "渡した盾で踏みとどまった")
+	var list: Array[Dictionary] = [e]
+	e["member"] = 1
+	g.battle._tell_rescues(list)
+	_check(list.size() == 2 and list[1].type == &"rescue" and list[1].by == 0, "救援の出来事")
+	g.party.contribution = Contribution.new()
+	g.party.contribution.tally(list)
+	_check(g.party.contribution.value(0, &"guard") == 20 and g.party.contribution.value(1, &"guard") == 0, "防いだダメージは盾を渡した人の貢献")
+	_check(g.party.contribution.title(0) == "守りの要" or g.party.contribution.title(0) == "救い手", "攻撃しなくても役割が付く")
+
+
+func _test_contribution() -> void:
+	var c := Contribution.new()
+	c.tally([{"type": &"damage_enemy", "amount": 100, "member": 0}, {"type": &"damage_enemy", "amount": 60, "member": -1, "link": &"x"}, {"type": &"heal", "amount": 30, "member": 0, "from": 2},
+		{"type": &"break_gain", "amount": 25, "member": 1}], [{"id": &"x", "members": [0, 1]}])
+	_check(c.value(0, &"damage") == 100 and c.value(0, &"assist") == 30 and c.value(1, &"assist") == 30, "連携の追撃は組んだ人で分ける")
+	_check(c.value(2, &"heal") == 30 and c.best(2) == &"heal" and c.best(0) == &"damage" and c.best(3) == &"", "回復役は回復で光る")
 
 
 func _test_link_after_leader_down() -> void:

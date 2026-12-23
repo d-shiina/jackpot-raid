@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+[ext_resource type="Script" path="res://src/data/equipment/awaken_style_data.gd" id="A"]
 
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("B")
@@ -25,21 +26,46 @@ script = ExtResource("B")
 id = &"eq_thunder_legacy_true_awaken"
 spins_per_turn_add = 1
 role_power_bonus = {
-&"bolt": 100
+&"bolt": 40
 }
-perfect_effect_add = 30
 
 [sub_resource type="Resource" id="e5"]
 script = ExtResource("B")
 id = &"eq_thunder_legacy_fusion_main"
 role_power_bonus = {
-&"bolt": 60
+&"bolt": 30
 }
 
 [sub_resource type="Resource" id="e6"]
 script = ExtResource("B")
 id = &"eq_thunder_legacy_fusion_sub"
-perfect_effect_add = 15
+perfect_effect_add = 10
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("A")
+id = &"thunder_legacy"
+display_name = "雷神"
+burst_name = "神鳴"
+color = Color(1, 0.86, 0.3, 1)
+cap = 9
+gain = {
+&"bolt": 3,
+&"perfect": 1,
+&"rush": 1
+}
+burst = {
+&"power_all": 45,
+&"shock": 1
+}
+passive = {
+&"block_percent": 70,
+&"rush_burst_percent": 150
+}
+affinity = &"mage"
+affinity_cap = 2
+sub_flavor = {
+&"volt": 3
+}
 
 [resource]
 script = ExtResource("S")
@@ -52,8 +78,9 @@ bonus_texts = PackedStringArray("雷の効果 +50%", "PERFECT のリールの効
 material_id = &"thunder_core"
 boss_ids = Array[StringName]([&"scale_inquisitor"])
 true_awaken_effects = Array[Resource]([SubResource("e4")])
-true_awaken_text = "雷神の最終形態: 1 ターンの回転権 +1、雷 +100%、PERFECT のリール +30%"
+true_awaken_text = "雷神の最終形態: 雷と PERFECT で電光をため、満ちると敵全体へ「神鳴」。得るブロック -30%。雷 +40%、1 ターンの回転権 +1"
 fusion_main_effects = Array[Resource]([SubResource("e5")])
-fusion_main_text = "雷が主: 雷 +60%"
+fusion_main_text = "雷が主: 電光をためて「神鳴」（威力 6 割）。得るブロック -30%。雷 +30%"
 fusion_sub_effects = Array[Resource]([SubResource("e6")])
-fusion_sub_text = "雷が副: PERFECT のリール +15%"
+fusion_sub_text = "雷が副: 一撃のたびに電力 +3。PERFECT のリール +10%"
+style = SubResource("e7")

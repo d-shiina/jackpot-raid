@@ -38,7 +38,7 @@ func take() -> Dictionary:
 	var out := {"b": battle_no, "t": turn, "seats": {}, "gone": gone.duplicate()}
 	var sums := {}
 	for s: int in up:
-		out.seats[s] = {"actions": _got[s].get("actions", []), "target": int(_got[s].get("target", 0))}
+		out.seats[s] = {"actions": _got[s].get("actions", []), "target": int(_got[s].get("target", 0)), "aid": int(_got[s].get("aid", -1))}
 		sums[int(_got[s].get("sum", 0))] = true
 	if sums.size() > 1 and snapshot.is_valid():
 		out["snap"] = snapshot.call()

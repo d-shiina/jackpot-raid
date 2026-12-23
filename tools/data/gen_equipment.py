@@ -15,6 +15,7 @@ SCRIPTS = {
     "R": "res://src/data/rush_relic_data.gd",
     "L": "res://src/data/lottery_relic_data.gd",
     "Q": "res://src/data/equipment/equipment_rules.gd",
+    "A": "res://src/data/equipment/awaken_style_data.gd",
 }
 CLASS = {"E": "EquipmentData", "S": "EquipmentSetData", "Q": "EquipmentRules"}
 
@@ -29,30 +30,48 @@ MATERIALS = {
 ENCHANT_AWAKEN = ("全部位が目覚める: 敵へのダメージ +10%、最大 HP +10", [("B", {"attack_bonus_percent": 10, "max_hp_add": 10})])
 
 # シリーズの覚醒: id → (真覚醒, 融合の主, 融合の副)。各 (説明, [(型, {効果})])
+# 倍率は控えめにし、戦い方の違いは STYLES（覚醒ゲージ・一撃・代償）で出す。
 SET_AWAKEN = {
     "thunder_legacy": (
-        ("雷神の最終形態: 1 ターンの回転権 +1、雷 +100%、PERFECT のリール +30%",
-         [("B", {"spins_per_turn_add": 1, "role_power_bonus": {"bolt": 100}, "perfect_effect_add": 30})]),
-        ("雷が主: 雷 +60%", [("B", {"role_power_bonus": {"bolt": 60}})]),
-        ("雷が副: PERFECT のリール +15%", [("B", {"perfect_effect_add": 15})]),
+        ("雷神の最終形態: 雷と PERFECT で電光をため、満ちると敵全体へ「神鳴」。得るブロック -30%。雷 +40%、1 ターンの回転権 +1",
+         [("B", {"spins_per_turn_add": 1, "role_power_bonus": {"bolt": 40}})]),
+        ("雷が主: 電光をためて「神鳴」（威力 6 割）。得るブロック -30%。雷 +30%", [("B", {"role_power_bonus": {"bolt": 30}})]),
+        ("雷が副: 一撃のたびに電力 +3。PERFECT のリール +10%", [("B", {"perfect_effect_add": 10})]),
     ),
     "blood_pact": (
-        ("血族の最終形態: ドクロ +150%、自傷 -2、勝利後に 20 回復",
-         [("B", {"role_power_bonus": {"skull": 150}, "skull_self_damage_add": -2, "heal_after_battle": 20})]),
-        ("血が主: ドクロ +60%", [("B", {"role_power_bonus": {"skull": 60}})]),
-        ("血が副: 最大 HP +15", [("B", {"max_hp_add": 15})]),
+        ("血族の最終形態: 攻撃のたびに HP を 3% 払い、失った HP ほど強くなる（最大 +80%）。払った血が満ちると「血の饗宴」。最大 HP -10",
+         [("B", {"max_hp_add": -10, "role_power_bonus": {"skull": 50}})]),
+        ("血が主: HP を払って強くなり、「血の饗宴」（威力 6 割）。ドクロ +30%", [("B", {"role_power_bonus": {"skull": 30}})]),
+        ("血が副: 一撃で与えたダメージの 25% を回復", [("B", {"max_hp_add": 8})]),
     ),
     "maw_feast": (
-        ("モルの最終形態: 敵へのダメージ +35%、勝利後に 25 回復", [("B", {"attack_bonus_percent": 35, "heal_after_battle": 25})]),
-        ("暴食が主: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})]),
-        ("暴食が副: 勝利後に 8 回復", [("B", {"heal_after_battle": 8})]),
+        ("モルの最終形態: ハズレ・ブレイク・撃破を喰らい、満腹で「大捕食」（最大 HP も増える）。空腹で始まるターンは攻撃 -20%。勝利後に 10 回復",
+         [("B", {"heal_after_battle": 10, "attack_bonus_percent": 15})]),
+        ("暴食が主: 喰らって「大捕食」（威力 6 割）。空腹のターンは攻撃 -20%", [("B", {"attack_bonus_percent": 10})]),
+        ("暴食が副: 一撃のたびに HP を 5 回復。勝利後に 5 回復", [("B", {"heal_after_battle": 5})]),
     ),
     "orrery_core": (
-        ("オルディアの最終形態: 剣・雷・ドクロ +70%、宝石 1 段の増加 +5%",
-         [("B", {"role_power_bonus": {"sword": 70, "bolt": 70, "skull": 70}, "gem_bonus_add": 5})]),
-        ("天球が主: 剣・雷・ドクロ +30%", [("B", {"role_power_bonus": {"sword": 30, "bolt": 30, "skull": 30}})]),
-        ("天球が副: 戦闘開始時ブロック 12", [("B", {"start_block": 12})]),
+        ("オルディアの最終形態: 違う役を成立させるたびに星が灯り、4 つで「惑星直列」（攻撃・ブロック・回復・次のターンの回転 +1）。前の回転と同じ役は攻撃 -25%",
+         [("B", {"role_power_bonus": {"sword": 30, "bolt": 30, "skull": 30}, "gem_bonus_add": 3})]),
+        ("天球が主: 違う役で「惑星直列」（威力 6 割）。同じ役の連続は攻撃 -25%", [("B", {"role_power_bonus": {"sword": 20, "bolt": 20, "skull": 20}})]),
+        ("天球が副: 一撃のたびにブロック 10", [("B", {"start_block": 8})]),
     ),
+}
+
+# 覚醒の戦い方（src/data/equipment/awaken_style_data.gd）
+STYLES = {
+    "thunder_legacy": dict(display_name="雷神", burst_name="神鳴", color=(1.0, .86, .30), cap=9,
+        gain={"bolt": 3, "perfect": 1, "rush": 1}, burst={"power_all": 45, "shock": 1},
+        passive={"block_percent": 70, "rush_burst_percent": 150}, affinity="mage", affinity_cap=2, sub_flavor={"volt": 3}),
+    "blood_pact": dict(display_name="血族", burst_name="血の饗宴", color=(1.0, .22, .30), cap=14,
+        gain={"paid": 1, "rush": 2}, burst={"power_one": 55, "lifesteal": 40, "lifesteal_cap": 16},
+        passive={"wound_attack": 80, "pay_percent": 3, "rush_burst_percent": 120}, affinity="explorer", affinity_cap=3, sub_flavor={"lifesteal": 25, "lifesteal_cap": 8}),
+    "maw_feast": dict(display_name="暴食", burst_name="大捕食", color=(.78, .36, 1.0), cap=6,
+        gain={"miss": 2, "break": 4, "kill": 3, "heart": 1, "rush": 1}, burst={"power_one": 25, "hp_percent": 12, "hp_cap": 60, "heal": 6, "max_hp": 2},
+        passive={"hungry": -20, "rush_burst_percent": 130}, affinity="explorer", affinity_cap=1, sub_flavor={"heal": 5}),
+    "orrery_core": dict(display_name="天球", burst_name="惑星直列", color=(.45, .82, 1.0), cap=4,
+        gain={"distinct": 1, "rush": 1}, burst={"power_all": 28, "block": 12, "heal": 6, "spins": 1},
+        passive={"repeat": -25, "rush_burst_percent": 120}, affinity="mage", affinity_cap=1, sub_flavor={"block": 10}),
 }
 
 # ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
@@ -200,6 +219,8 @@ def val(v):
         return "true" if v else "false"
     if isinstance(v, int):
         return str(v)
+    if isinstance(v, tuple):
+        return "Color(%s, 1)" % ", ".join("%g" % x for x in v)
     if isinstance(v, list):
         return "Array[StringName]([%s])" % ", ".join('&"%s"' % s for s in v)
     if isinstance(v, dict):
@@ -219,7 +240,7 @@ class Writer:
         sid = "e%d" % (len(self.subs) + 1)
         lines = ['[sub_resource type="Resource" id="%s"]' % sid, 'script = ExtResource("%s")' % t, 'id = &"%s"' % rid]
         for k, v in fields.items():
-            lines.append("%s = %s" % (k, val(v)))
+            lines.append("%s = %s" % (k, '"%s"' % v if k.endswith("_name") else val(v)))
         self.subs.append("\n".join(lines))
         return 'SubResource("%s")' % sid
 
@@ -281,6 +302,7 @@ def awaken_fields(w, sid):
     for key, (text, effs) in zip(("true_awaken", "fusion_main", "fusion_sub"), SET_AWAKEN[sid]):
         e = [w.sub("eq_%s_%s" % (sid, key), t, fl) for t, fl in effs]
         out += ["%s_effects = Array[Resource]([%s])" % (key, ", ".join(e)), '%s_text = "%s"' % (key, text)]
+    out.append("style = %s" % w.sub(sid, "A", STYLES[sid]))
     return out
 
 

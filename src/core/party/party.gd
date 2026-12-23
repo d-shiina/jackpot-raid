@@ -12,6 +12,8 @@ var allies: Array[PartyAlly] = []
 var online: bool = false
 ## いまの幕（仲間の成長に使う）。
 var act: int = 1
+## この戦闘の貢献度。
+var contribution := Contribution.new()
 
 
 ## size: 自分を含む人数（2〜4）。1 以下なら null。
@@ -31,6 +33,7 @@ func size() -> int:
 
 ## 戦闘の始まり。
 func assemble(lead: SlotGame) -> void:
+	contribution = Contribution.new()
 	lead.battle.party_rules = rules
 	for a in allies:
 		a.join_battle(lead, hash([lead.battle.ai_seed, a.member, "party"]), act)
@@ -71,6 +74,10 @@ func can_resolve() -> bool:
 	return true
 
 
+func can_change_aid() -> bool:
+	return true
+
+
 ## 1 人ずつの戦闘と貯めた行動。計算する順（NetParty は席の順）。
 func _sides(lead: SlotGame) -> Array[Dictionary]:
 	var out: Array[Dictionary] = [{"battle": lead.battle, "stock": lead.stock}]
@@ -85,6 +92,13 @@ func resolve(lead: SlotGame) -> Dictionary:
 	var events: Array[Dictionary] = []
 	_before_resolve(lead, events)
 	var sides := _sides(lead)
+	for b in lead.battle.everyone():
+		b.lent_block = 0
+		b.lent_gem = 0
+		b.lent_by = -1
+	if not online:
+		for a in allies:
+			a.choose_aid(rules)
 	var chief: Battle = sides[0].battle   # 全員にかかる計算をする人（どの端末でも同じ人）
 	for s in sides:
 		var stock: TurnActionBuffer = s.stock
@@ -96,6 +110,7 @@ func resolve(lead: SlotGame) -> Dictionary:
 		_take(plan, b.member, events)
 		plans.append(plan)
 		stock.actions = []
+	_lend(lead.battle, events)
 	for i in sides.size():
 		var b: Battle = sides[i].battle
 		if online:
@@ -104,12 +119,14 @@ func resolve(lead: SlotGame) -> Dictionary:
 			b.target = lead.battle.target   # 全員が、代表の狙っている敵を攻撃する
 		if not b.fallen:
 			(sides[i].stock as TurnActionBuffer).finish_plan(b, plans[i])
+			_credit_gems(b, plans[i].events)
 			_take(plans[i], b.member, events)
 			if not online:
 				lead.battle.target = b.target
 	chief.ensure_target()
-	var links := _links(chief, plans, events)
+	var links := _links(chief, plans, events, lead)
 	BattleResolver.tell_overkill(chief, events)
+	contribution.tally(events, links)
 	for b in lead.battle.everyone():
 		b.ensure_target()
 	var out: Dictionary = plans.filter(func(x: Dictionary) -> bool: return x.member == 0)[0].duplicate()
@@ -126,6 +143,73 @@ func _before_resolve(_lead: SlotGame, _events: Array[Dictionary]) -> void:
 	pass
 
 
+## 番号 m の人のキャラクター。
+func character_of(lead: SlotGame, m: int) -> StringName:
+	if m > 0:
+		return allies[m - 1].data.character
+	return lead.hero.kit.id if lead.hero.kit != null else &"explorer"
+
+
+## 支援を渡す相手を選んだ人の、盾・ハート・宝石を仲間へ移す（攻撃の前。出来事も書き換える）。
+## 渡すと rules.aid_percent の強さになる。相手が倒れている・自分が倒れているときは、自分に使う。
+func _lend(lead: Battle, events: Array[Dictionary]) -> void:
+	var all := lead.everyone()
+	var by_order := {}
+	for b in all:
+		by_order[b.order()] = b
+	var rescued := {}
+	for i in events.size():
+		var e := events[i]
+		if e.get("step", &"") != &"support" or e.has("from") or not e.type in [&"block", &"heal", &"gem"]:
+			continue
+		var giver: Battle = all.filter(func(x: Battle) -> bool: return x.member == int(e.member))[0]
+		var mate: Battle = by_order.get(giver.aid)
+		if mate == null or mate == giver or not mate.standing() or giver.fallen:
+			continue
+		var n := int(e.amount)
+		match e.type:
+			&"block":
+				n = mini(n, giver.player_block)
+				giver.player_block -= n
+				var got := mate.add_block((n * rules.aid_percent + 99) / 100, &"aid")
+				e["amount"] = got.amount
+				mate.lent_block += int(got.amount)
+			&"heal":
+				giver.player_hp = maxi(giver.player_hp - n, 1)
+				var low := mate.player_hp * 100 < mate.player_max_hp * rules.rescue_hp_percent
+				var gain := mini(((n + int(e.get("over", 0))) * rules.aid_percent + 99) / 100, mate.player_max_hp - mate.player_hp)
+				mate.player_hp += gain
+				e["amount"] = gain
+				e["over"] = 0
+				if low and gain > 0 and not rescued.has(mate.member):
+					rescued[mate.member] = giver.member
+			&"gem":
+				n = mini(n, giver.gem_stacks)
+				giver.gem_stacks -= n
+				mate.gem_stacks += n
+				mate.lent_gem += n
+		mate.lent_by = giver.member
+		e["from"] = giver.member
+		e["member"] = mate.member
+	for m: int in rescued:
+		events.append({"type": &"rescue", "member": m, "by": rescued[m], "spin": 0, "step": &"support"})
+
+
+## 渡された宝石で増えたダメージを、渡した人の貢献に数える。
+func _credit_gems(b: Battle, events: Array) -> void:
+	if b.lent_gem <= 0:
+		return
+	var full := b.damage_percent()
+	b.gem_stacks -= b.lent_gem
+	var without := b.damage_percent()
+	b.gem_stacks += b.lent_gem
+	var dealt := 0
+	for e: Dictionary in events:
+		if e.type == &"damage_enemy":
+			dealt += int(e.amount)
+	contribution.add(b.lent_by, &"assist", dealt * (full - without) / maxi(full, 1))
+
+
 ## 1 人ぶんの出来事に番号を付けて、全体の並びへ移す。
 static func _take(plan: Dictionary, member: int, events: Array[Dictionary]) -> void:
 	for e: Dictionary in plan.events:
@@ -137,7 +221,7 @@ static func _take(plan: Dictionary, member: int, events: Array[Dictionary]) -> v
 
 
 ## 成立した連携を調べて反映する。[{ id, label, description, role, members }]
-func _links(b: Battle, plans: Array[Dictionary], events: Array[Dictionary]) -> Array[Dictionary]:
+func _links(b: Battle, plans: Array[Dictionary], events: Array[Dictionary], lead: SlotGame) -> Array[Dictionary]:
 	var have: Array[Dictionary] = []   # 人ごとの { 役: true }
 	for p in plans:
 		var h := {}
@@ -156,7 +240,16 @@ func _links(b: Battle, plans: Array[Dictionary], events: Array[Dictionary]) -> A
 			continue
 		var found: Array[StringName] = []
 		var who := []
-		for role: StringName in (l.roles if not l.roles.is_empty() else SpinAction.ROLES):
+		if not l.pair.is_empty():   # キャラクターごとの担当: 別々の人が、それぞれの役をそろえた
+			for id: String in l.pair:
+				for i in have.size():
+					var m := int(plans[i].member)
+					if not who.has(m) and character_of(lead, m) == StringName(id) and have[i].has(StringName(l.pair[id])):
+						who.append(m)
+						found.append(StringName(l.pair[id]))
+						break
+			need = l.pair.size()
+		for role: StringName in ([] if not l.pair.is_empty() else l.roles if not l.roles.is_empty() else SpinAction.ROLES):
 			var m := []
 			for i in have.size():
 				if have[i].has(role):
@@ -187,6 +280,13 @@ func _apply_link(b: Battle, l: PartyLinkData, roles: Array[StringName], events: 
 				var e := m.add_block(l.block, &"link")
 				e["member"] = m.member
 				got.append(e)
+	if l.heal > 0 and b.outcome == Battle.Outcome.ONGOING:
+		for m in b.everyone():
+			if m.standing():
+				var gain := mini(l.heal, m.player_max_hp - m.player_hp)
+				m.player_hp += gain
+				if gain > 0:
+					got.append({"type": &"heal", "amount": gain, "symbol": &"heart", "line": -1, "source": &"link", "member": m.member})
 	if l.break_points > 0 and b.outcome == Battle.Outcome.ONGOING:
 		b.add_break(l.break_points, got)
 	if l.strike_percent > 0:
