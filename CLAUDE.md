@@ -20,7 +20,7 @@
   マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。以前の画面の枠やボタンは `UiSkin` 経由だが、見た目は新しい部品（`GameTheme`）に統一済み。
   **UI は全面リファクタリング中（2026-12-22 午後の指示、`docs/UI_DESIGN.md`）。** 新しい部品は `src/ui/kit/`、最初の 1 画面は野営地（`CampScreen`）。人間のデザイン確認後にほかの画面へ広げる。
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
-  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、3D モデルはモスリム・ミミック・モルだけ専用で、残りは石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
+  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、固有能力つきの 13 体は専用の 3D モデルで、以前からの敵は石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - **オンライン協力（D-054、`docs/MULTIPLAYER.md` 0.5 章）。** 部屋は `NetSession`、ゲーム本体とのつなぎは `OnlineRun`（`src/net/`）、戦闘は `NetParty`（`src/core/party/`）、画面は `src/ui/online/`。
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
@@ -33,7 +33,7 @@
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
-- 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
+- 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
@@ -120,8 +120,8 @@ $GODOT --headless --path . res://tests/hunt_check.tscn   # 変異・乱入・オ
 $GODOT --path . --resolution 1920x1080 res://tests/bestiary_check.tscn -- <出力先>   # 敵の図鑑の操作と静止画
 $GODOT --headless --path . res://tests/enemies_check.tscn   # 複数の敵の表示が計算と合うか（約 1 分）
 $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.tscn -- <出力先> gear_rat,lamp_wisp sword,bolt,skull 6   # 敵の画面と 1 ターンの静止画（slot を付けると筐体の画面だけ）
-python3 tools/blender/build_enemy.py <Tripo の GLB> <敵の id>   # 敵の GLB に骨と動きを付けて assets/models/enemies/ へ（D-053、要 bpy numpy pillow）。その後 --import
-$GODOT --path . --fixed-fps 15 --resolution 960x540 res://tests/enemy_model_look.tscn -- <出力先> mosslim [heavy,down]   # 専用モデルの敵の動きの一覧
+python3 tools/blender/build_enemy.py <Tripo の GLB> <敵の id>   # 敵の GLB に骨と動きを付けて assets/models/enemies/ へ（定義は tools/blender/enemy_rigs/、D-053・D-055、要 bpy numpy pillow）。その後 --import
+$GODOT --path . --fixed-fps 15 --resolution 960x540 res://tests/enemy_model_look.tscn -- <出力先> mosslim [heavy,down]　（別の姿は mol:mol_second のように書く）   # 専用モデルの敵の動きの一覧
 $GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）

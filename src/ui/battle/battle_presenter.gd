@@ -122,6 +122,9 @@ func sync(hold_player: bool = false) -> void:
 			_downed[u.index] = false
 		stage.field.enemies[u.index].slumped = u.broken > 0
 		stage.field.enemies[u.index].set_charge(_charge_of(u))
+		stage.field.enemies[u.index].set_state(_state_of(u))
+		if not active:
+			_match_form(u)
 		if not active and u.hp <= 0 and not _downed[u.index] and units.size() > 1:
 			_fall(u.index)   # RUSH の回転で倒れた敵は、筐体の画面のまま崩れる
 	if not active:
@@ -166,7 +169,7 @@ func _line_up() -> void:
 	for u in units:
 		var e := stage.field.enemies[u.index]
 		e.reset_pose()
-		e.set_model(u.data.model)
+		e.set_model(EnemyRig3D.DISGUISE.get(u.data.model, u.data.model) if u.hp == u.max_hp and game.battle.turn <= 1 else u.data.model)
 		e.set_look(u.data.tint, u.data.scale, u.data.glow)
 		_downed.append(not u.alive())
 		e.visible = u.alive()
@@ -178,8 +181,59 @@ func _line_up() -> void:
 func _charge_of(u: EnemyUnit) -> float:
 	if u.data.trait_id == &"stockpile":
 		return u.intent_index % u.data.actions.size() / maxf(u.data.actions.size() - 1.0, 1.0)
+	if u.data.trait_id == &"overcharge":   # ゲージは「中断まで」なので、溜めたターンの数で見せる
+		return clampf(u.intent_index / 3.0, 0.0, 1.0)
 	var g := EnemyTraits.gauge(game.battle, u)
 	return 0.0 if g.is_empty() else float(g.value) / maxf(float(g.max), 1.0)
+
+
+## 敵の固有の状態を、姿に写す形にする（EnemyRig3D.set_state）。
+func _state_of(u: EnemyUnit) -> Dictionary:
+	var state := {"hold": u.broken == 0 and (u.note(&"shell") > 0 or u.note(&"counter") > 0)}
+	match u.data.trait_id:
+		&"warden": state["lost"] = u.phase > 0
+		&"countdown": state["tick"] = u.param(&"count", 3) - u.note(&"left")
+	return state
+
+
+## HP や段階に合った姿か確かめて、違えば替える。替えたら true。
+func _match_form(u: EnemyUnit) -> bool:
+	if _downed[u.index]:
+		return false
+	match u.data.id:
+		&"mol": return stage.field.enemies[u.index].change_form(&"mol_second" if u.phase > 0 else &"mol")
+		&"ordia": return stage.field.enemies[u.index].change_form(&"ordia_final" if _last_stand(u) else &"ordia")
+	return false
+
+
+## オルディアの最終形態（核が 2 つ同時に働く HP）。
+func _last_stand(u: EnemyUnit) -> bool:
+	return u.hp * 100 <= u.max_hp * u.param(&"fast_hp_percent", 40)
+
+
+## オルディアの HP が減って、真の姿を現す。
+func _awaken(token: int) -> bool:
+	for u in game.battle.units:
+		if u.data.id != &"ordia" or not u.alive() or not _last_stand(u) or stage.field.enemies[u.index].form() != &"ordia":
+			continue
+		_focus(u.index)
+		var at := stage.field.enemy_center(u.index)
+		var gold := Color(1.0, 0.86, 0.50)
+		_show_title("%s が真の姿を現す" % stage_name(u.index), 1.1, gold)
+		_look_close(u.index)
+		AudioManager.play(&"battle_charge", -3.0)
+		BattleVfx.column(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(u.index) * 0.48, 0), 2.6, 7.0, gold, 1.1)
+		if not await _wait(0.45, token):
+			return false
+		stage.field.enemies[u.index].flash(gold, 1.4, 0.6)
+		_match_form(u)
+		BattleVfx.star(stage.field.fx_layer, at, 7.0, gold, 0.45)
+		BattleVfx.ring(stage.field.fx_layer, at, 9.0, gold, 0.6)
+		AudioManager.play(&"battle_smash", -3.0)
+		stage.camera.shake(0.6, 0.5)
+		if not await _wait(0.75, token):
+			return false
+	return true
 
 
 ## 構図と演出の中心にする敵を替える。
@@ -688,6 +742,7 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				stage.field.enemies[i].jolt(0.14, 0.4)
 				AudioManager.play(&"battle_smash", -6.0)
 				_look_close(i)
+				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
 				wait = 0.55
 			&"enemy_phase":
 				_show_title("%s の様子が変わった" % stage_name(i), 0.9, Color(1.0, 0.62, 0.52))
@@ -695,6 +750,9 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				AudioManager.play(&"battle_charge", -4.0)
 				stage.camera.shake(0.6, 0.5)
 				_look_close(i)
+				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
+				if _match_form(game.battle.units[i]):
+					stage.field.enemies[i].flash(Color(1.0, 0.42, 0.34), 1.3, 0.5)
 				wait = 0.85
 			&"enemy_status":
 				if int(e.stacks) > 0:
@@ -1240,6 +1298,8 @@ func _play_enemy(events: Array) -> void:
 	_reset_ally()
 	var split := split_turns(events)
 	var acts: Array = split.acts
+	if not await _awaken(token):
+		return
 	for n in acts.size():
 		if not await _play_enemy_act(acts[n], n, token):
 			return
@@ -1308,6 +1368,7 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	var label := ""
 	var note := ""
 	var stopped := false
+	var kind: StringName
 	var unit := stage.field.focus
 	var mates := {}                   # 仲間の番号 → 受けた攻撃の並び
 	var downs: Array[int] = []        # この行動で倒れた人
@@ -1321,7 +1382,8 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 		match e.type:
 			&"enemy_action":
 				label = str(e.get("label", ""))
-				stopped = e.get("kind", &"") == &"broken"
+				kind = e.get("kind", &"")
+				stopped = kind == &"broken"
 				unit = int(e.get("unit", 0))
 			&"reflect":
 				reflect += int(e.amount)
@@ -1360,6 +1422,7 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	if not await _wait(0.34 if n == 0 else 0.24, token):
 		return false
 	game.begin_enemy_attack()
+	_own_cue(unit, kind)
 	var at := stage.field.enemy_center()
 	if attacks.is_empty() and mates.is_empty():
 		if stopped:
@@ -1417,6 +1480,14 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 			return false
 	_flush_pending()
 	return await _play_loud(loud, token)
+
+
+## 固有の行動の合図を、敵の姿に送る。ミミックは、まねた役の絵柄を口のリールにそろえる。
+func _own_cue(i: int, kind: StringName) -> void:
+	var boss := stage.field.enemies[i]
+	boss.cue(kind)
+	if kind == &"mimic" and game.battle.last_role != &"":
+		boss.roll_reels([game.battle.last_role, game.battle.last_role, game.battle.last_role])
 
 
 ## 敵の行動のうち、仲間に起きたこと。true なら、敵に起きたこととして続けて扱う。
