@@ -84,8 +84,8 @@ func _ready() -> void:
 		for m: int in 2:
 			await hold(0.0 if m == 0 else 0.2, 0.0 if m == 0 else cab.machine.koma_per_sec(), 5)
 			await shot("rainbow_%d" % m)
-	if "glass" in want:   # 硝子の帯での PERFECT と役の成立
-		cab.fx_config.surface = ReelFxConfig.Surface.GLASS
+	if "glass" in want:   # 陶板の帯での PERFECT と役の成立（snap・win と一緒に指定する）
+		cab.fx_config.surface = ReelFxConfig.Surface.TILE
 		cab.apply_fx_config()
 	if "win" in want:
 		cab.play_win([{"line": 1, "symbol": symbol}, {"line": 3, "symbol": &"bolt"}])

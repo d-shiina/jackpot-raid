@@ -1,5 +1,6 @@
 // リールの帯の素材（ReelFxConfig.surface）。見た目だけ。
 //   0 = 無地（D-078 まで）  1 = 石（祭壇と同じ石に顔料）  2 = 古布（色あせた布に染め）  3 = 硝子（液晶と同じ暗い硝子に光る絵柄）
+//   4 = 陶板（真鍮の胴に象牙色の陶板を並べ、絵柄を七宝で焼き付ける）
 // 遺跡の小物と同じ筆むら（stone_detail.png）を帯に貼り、光は画面に固定する。回っている間は、むらを薄くして絵柄を追いやすくする。
 uniform int surface = 0;
 uniform int bar_index = -1;
@@ -38,7 +39,7 @@ vec3 surface_paper(vec3 lit_paper, float u, float s, float dcell, float smear, f
 
 // 絵柄: 素材に染み込ませる。硝子では、暗い色の絵柄が沈まないように明るさをそろえる。
 vec3 surface_symbol(vec3 c, float u, float s, float smear, int id) {
-	if (surface == 0) {
+	if (surface == 0 || surface == 4) {
 		return c;
 	}
 	if (surface == 3) {
@@ -99,6 +100,83 @@ vec3 glass_symbol(vec3 c, float a, float u, float s, float smear) {
 	c *= 1.0 + glass_level.z * 0.55 * smoothstep(-0.30, 0.35, fract(s + 0.5) - 0.5) - glass_level.z * 0.25;
 	c *= 1.0 - dark_edge * glass_level.z;
 	return mix(c, vec3(1.0), lit_edge * glass_level.z * 1.2);
+}
+
+// ---- 陶板（surface == 4 だけ）----
+uniform vec4 tile_shape = vec4(0.170, 0.028, 0.055, 0.050);   // 左右に見せる真鍮の幅・上下の目地の半分・角の丸み・縁の丸み（コマの高さに対する比）
+uniform vec4 tile_level = vec4(0.20, 0.30, 0.75, 0.24);       // 釉薬のツヤ・貫入（細かいひび）・絵柄を囲む金属の線・七宝の厚み
+uniform vec3 tile_brass = vec3(0.62, 0.43, 0.19);
+
+// 貫入: 釉薬の細かいひび。いちばん近い 2 点からの距離の差で線を引く
+float tile_craze(vec2 p) {
+	vec2 cell = floor(p);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = cell + vec2(float(x), float(y));
+			vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+			float d = length(c + h - p);
+			d2 = d < d1 ? d1 : min(d2, d);
+			d1 = min(d1, d);
+		}
+	}
+	return smoothstep(0.045, 0.0, d2 - d1);
+}
+
+// 帯: 真鍮の胴の上に、角の丸い陶板を 1 コマに 1 枚。目地は光らせない（コマの境目を光らせない決まり）。
+vec3 tile_paper(vec3 c, float u, float s, float k, float dcell, float smear, float light, int id) {
+	if (surface != 4) {
+		return c;
+	}
+	float calm = 1.0 - smoothstep(0.02, 0.20, abs(smear));
+	vec2 q = vec2((u - 0.5) * aspect, dcell);
+	vec2 h = vec2(aspect * 0.5 - tile_shape.x, 0.5 - tile_shape.y);
+	vec2 b = abs(q) - h + tile_shape.z;
+	float box = length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - tile_shape.z;   // 陶板の縁からの距離（内側が負）
+	// 胴: 使い込んだ真鍮。左右の帯は縦に丸く、筋が細く光る
+	vec3 grain = surface_detail(u * 2.0, s, smear);
+	float side = (aspect * 0.5 - abs(q.x)) / tile_shape.x;
+	vec3 brass = tile_brass * grain * light * (0.62 + 0.75 * exp(-pow((side - 0.45) * 3.2, 2.0)));
+	brass *= mix(0.55, 1.0, smoothstep(0.0, 0.022, box));   // 陶板の際は影
+	// 陶板: 1 枚ごとに焼き色が少し違う
+	float idx = mod(floor(s + 0.5), float(strip_len));
+	float tone = fract(sin(idx * 12.9898) * 43758.5453) - 0.5;
+	vec3 clay = surface_color * (1.0 + (surface_detail(u, s, smear) - 1.0) * 0.45) * (1.0 + 0.05 * tone * calm) * light;
+	clay *= 1.0 - tile_level.y * 0.30 * calm * tile_craze(vec2(q.x, dcell + idx) * 9.0);
+	// 縁は釉薬が薄く、内側へ丸く落ちる。上の縁は光を受け、下の縁は影
+	float rim = smoothstep(-tile_shape.w, 0.0, box);
+	clay *= mix(vec3(1.0), vec3(0.86, 0.76, 0.60), rim * 0.55);
+	clay *= 1.0 + rim * 0.16 * sign(q.y) * smoothstep(0.30, 0.46, abs(q.y));
+	// 釉薬のツヤ: ふくらんだ面の上寄りに 1 つ。円筒が回ると位置がずれる
+	float at = dcell - 0.27 + k * 0.05;
+	float gloss = exp(-at * at * 160.0) * smoothstep(h.x, h.x - 0.35, abs(q.x));
+	clay += vec3(1.0, 0.98, 0.92) * gloss * tile_level.x * calm * light;
+	// 七宝の仕切り: 絵柄を囲む細い金属の線と、まわりのわずかなくぼみ
+	if (calm > 0.0 && id != rainbow_index) {
+		vec2 local = vec2(q.x, -dcell) / symbol_scale + 0.5;
+		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
+		vec2 cell = vec2(float(id % atlas_grid.x), float(id / atlas_grid.x));
+		float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * symbol_scale;
+		clay *= 1.0 - 0.18 * exp(-dist * 34.0) * calm;
+		clay = mix(clay, tile_brass * 0.95 * light, smoothstep(0.013, 0.006, dist) * tile_level.z * calm);
+	}
+	return mix(clay, brass, smoothstep(-0.006, 0.006, box));
+}
+
+// 絵柄: 七宝。くぼみに盛った釉薬なので、上の縁に影が落ち、下寄りがわずかに明るい。
+vec3 tile_symbol(vec3 c, float a, float u, float s, float smear) {
+	if (surface != 4 || abs(smear) > 0.02) {
+		return c;
+	}
+	float g;
+	float dm;
+	float under = clamp(a - sample_strip(s + 0.020, u - 0.012 / aspect, 0.0, g, dm).a, 0.0, 1.0);
+	float over = clamp(a - sample_strip(s - 0.018, u + 0.012 / aspect, 0.0, g, dm).a, 0.0, 1.0);
+	float d = fract(s + 0.5) - 0.5;
+	c *= 1.0 + tile_level.w * (0.5 * exp(-pow((d - 0.14) * 7.0, 2.0)) + 0.10);
+	c *= 1.0 - under * tile_level.w * 1.6;
+	return mix(c, vec3(1.0, 0.97, 0.90), over * tile_level.w * 1.3);
 }
 
 // 円筒の丸み（画面に固定）。上から差す光で上がわずかに明るく、下は祭壇の青緑の光を受ける。
