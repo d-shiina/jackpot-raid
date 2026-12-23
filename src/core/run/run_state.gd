@@ -61,6 +61,8 @@ var _pending_edit: Dictionary = {}
 var _remove_bought: int = 0
 ## 戦闘の結果（最後の 1 戦）。
 var last_battle: Dictionary = {}
+## 試作: いまの戦闘に張った賭け札（wager_options の kind）。
+var wager: StringName = &""
 ## ランの統計（リザルト用）。
 var stats: Dictionary = {}
 
@@ -308,6 +310,31 @@ func choose_node(id: int) -> Dictionary:
 
 # ---------------------------------------------------------------- 戦闘
 
+## 試作: ふつうの戦闘の前に張れる賭け札（RunRules.wagers が空なら無い）。
+func wager_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if screen != Screen.BATTLE or enemy == null or enemy.tier != &"normal" or rare_encounter:
+		return out
+	for k: StringName in rules.wagers:
+		out.append({"kind": k, "value": int(rules.wagers[k])})
+	return out
+
+
+## 賭け札を張る（&"" で取り消し）。戦闘が始まる前だけ。
+func set_wager(kind: StringName) -> bool:
+	if kind != &"" and not wager_options().any(func(o: Dictionary) -> bool: return o.kind == kind):
+		return false
+	wager = kind
+	return true
+
+
+func _wager_won(b: Battle, log: Dictionary) -> bool:
+	match wager:
+		&"swift": return b.turn <= int(rules.wagers[wager])
+		&"clean": return int(log.get("taken", 0)) <= int(rules.wagers[wager])
+	return false
+
+
 func current_enemy() -> EnemyData:
 	return enemy if screen == Screen.BATTLE else null
 
@@ -493,7 +520,13 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				_rewards.append(_relic_reward(rules.rarity_weights))
 			if not slain.is_empty():
 				_add_spoils(enemy.spoils)
-			_rewards.append(_boost_reward())
+			if wager == &"":
+				_rewards.append(_boost_reward())
+			else:
+				var won := _wager_won(b, log)
+				last_battle["wager"] = {"kind": wager, "won": won}
+				for i in 1 + rules.wager_win_boosts if won else 0:
+					_rewards.append(_boost_reward())
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
 			_rewards.append(_reel_reward(rules.evolve_elite_percent, rules.elite_reel_weights))
@@ -507,6 +540,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 			_gain_material(sid)
 			_offer_rare(100)
 	last_battle["gold"] = g
+	wager = &""
 	screen = Screen.REWARD
 	changed.emit()
 	return {"ok": true, "outcome": b.outcome, "gold": g, "hp": hp}

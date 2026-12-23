@@ -47,6 +47,18 @@ var NO_STYLE := false
 ## buy を付けると、店で得意な絵柄・特殊絵柄・進化も買う（報酬の作り直しの前後を同じ打ち手で比べるため）。
 var PLACE: StringName = &""
 var BUY := false
+## 選ぶことの重さを測る比較用: mono（ずっと得意な絵柄だけを狙い、守らない）、shuffle（毎回てきとうな絵柄を狙う）、
+## boost=rand（通常戦の強化を乱数で選ぶ）、path=rand（道を乱数で選ぶ）。
+var MONO := false
+var SHUFFLE := false
+var BOOST_RAND := false
+var PATH_RAND := false
+var BOOST_NONE := false   # boost=none: 通常戦の強化を受け取らない（報酬そのものの重さを測る）
+## chase を付けると、装備のシリーズと覚醒を最優先で追う打ち手になる（覚醒にどこまで届くかの上限を見る）。
+## awaken=1〜3 は覚醒に要る強化段階、cells=N は「絵柄を強化」の対象コマ数、
+## depth=N は敵の HP と攻撃を 1 段につき 8%・5% 上げる、wager=swift / clean は毎回その賭け札を張る（wager=swift:2 で条件の値）。
+var CHASE := false
+var OVER := {}
 var _tally: Dictionary = {}
 var _catalog := ReelCatalog.load_default()
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
@@ -76,6 +88,17 @@ func _initialize() -> void:
 	NO_EVOLVE = args.has("noevolve")
 	NO_STYLE = args.has("nostyle")
 	BUY = args.has("buy")
+	MONO = args.has("mono")
+	SHUFFLE = args.has("shuffle")
+	BOOST_RAND = args.has("boost=rand")
+	CHASE = args.has("chase")
+	OVER = {}
+	for a in args:
+		for k: String in ["awaken", "cells", "depth", "wager"]:
+			if a.begins_with(k + "="):
+				OVER[k] = a.trim_prefix(k + "=")
+	BOOST_NONE = args.has("boost=none")
+	PATH_RAND = args.has("path=rand")
 	for a in args:
 		if a.begins_with("gear="):   # 武器か心得を選んで回る（比較用。例 gear=twin_fang,closing）
 			GEAR_IDS = a.trim_prefix("gear=").split(",")
@@ -143,7 +166,21 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 		var out: Array[StringName] = run_rules.relic_excluded.duplicate()
 		out.append_array([&"resonance_stone", &"twin_gears", &"cross_sigil", &"chain_lightning", &"phoenix_plume", &"berserker_mark", &"fate_gear", &"sage_eye"])
 		run_rules.relic_excluded = out
+	if OVER.has("cells") or OVER.has("wager"):
+		run_rules = run_rules.duplicate()
+		run_rules.boost_upgrade_cells = int(OVER.get("cells", run_rules.boost_upgrade_cells))
+		if OVER.has("wager"):
+			var w: PackedStringArray = String(OVER.wager).split(":")
+			run_rules.wagers = {StringName(w[0]): int(w[1])}
 	var run := RunState.new(run_rules)
+	run.equipment_rules = run.equipment_rules.duplicate()
+	run.equipment_rules.awaken_level = int(OVER.get("awaken", run.equipment_rules.awaken_level))
+	run.loadout = Loadout.new(run.equipment_rules)
+	if OVER.has("depth"):
+		run.encounters = run.encounters.duplicate(true)
+		for e in run.encounters.entries:
+			e.hp_percent = e.hp_percent * (100 + 8 * int(OVER.depth)) / 100
+			e.attack_percent = e.attack_percent * (100 + 5 * int(OVER.depth)) / 100
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.party_size = PARTY
 	run.character_id = HERO
@@ -153,6 +190,10 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	run.start(seed_value, g)
 	if SET != &"":
 		_equip_set(run)
+	if CHASE:
+		run.offer_starting_equipment()
+	var awake_at := -1
+	var bets := [0, 0]
 	var battles := []
 	var guard := 0
 	var t := [0]
@@ -168,11 +209,18 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				var hp_before := run.hp
 				if NO_STYLE:
 					g.awaken_styles = {}
+				if OVER.has("wager"):
+					run.set_wager(StringName(String(OVER.wager).split(":")[0]))
+				if awake_at < 0 and run.loadout.awakening().type != &"none":
+					awake_at = battles.size()
 				run.begin_battle(g)
 				if int(_tally.ready_at) < 0 and _build_ready(g):
 					_tally.ready_at = battles.size()
 				_fight(g, profile, t)
 				run.finish_battle(g)
+				if run.last_battle.has("wager"):
+					bets[0] += 1
+					bets[1] += int(run.last_battle.wager.won)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt,
@@ -199,7 +247,9 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					_apply_edit(run, g, r.reel_edit)
 				if run.screen == RunState.Screen.EVENT and not r.has("next"):
 					run.leave()
-	return {"tally": _tally, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
+	var ev := run.equipment_view()
+	var gear_state := {"sets": ev.sets.map(func(x: Dictionary) -> int: return int(x.count)), "worn": ev.slots.filter(func(x: Dictionary) -> bool: return int(x.item) >= 0).size(), "forged": ev.slots.reduce(func(a: int, x: Dictionary) -> int: return a + int(x.upgrade), 0), "items": ev.items.size()}
+	return {"awake_at": awake_at, "bets": bets, "gear_state": gear_state, "tally": _tally, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
 		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
 
 
@@ -229,6 +279,8 @@ func _reel_shape(g: SlotGame) -> Dictionary:
 func _rest_kind(run: RunState, g: SlotGame, profile: StringName) -> StringName:
 	if run.hp * 100 < run.max_hp * 65 or profile == &"random":
 		return &"heal"
+	if CHASE and run.rest_options()[2].enabled:
+		return &"forge"
 	if PLACE != &"" and not OS.get_cmdline_user_args().has("noarrange") and run.rest_options().any(func(o: Dictionary) -> bool: return o.kind == &"arrange") and not AutoPlacer.next_swap(g, g.build, AutoPlacer.EVEN if PLACE == &"even" else AutoPlacer.CLUSTER, run.gold / g.build_rules.workshop_bond_price, &"" if PLACE == &"even" else FAVORS[-1]).is_empty() and int(_tally.arranges) < 2:
 		return &"arrange"
 	return &"upgrade"
@@ -240,6 +292,8 @@ func _choose_path(run: RunState, profile: StringName) -> int:
 	var nx := run.next_nodes()
 	if profile == &"random":
 		return nx[0].id
+	if PATH_RAND:
+		return nx[_rng.randi_range(0, nx.size() - 1)].id
 	var hp_pct := run.hp * 100 / maxi(run.max_hp, 1)
 	var best: int = nx[0].id
 	var best_score := -999
@@ -275,10 +329,16 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 		match r.kind:
 			&"gold", &"relic":
 				run.take_reward(i)
-			&"relic_choice", &"equipment":
+			&"relic_choice":
 				run.take_reward(i, 0)
+			&"equipment":
+				run.take_reward(i, _set_choice(run, r.choices) if CHASE else 0)
+				if CHASE:
+					_wear(run)
 			&"boost":
 				var c := 0 if profile == &"random" else _boost_choice(r.choices)
+				if c < 0:
+					continue
 				var o: Dictionary = r.choices[c]
 				_tally.upgrades += int(run.rules.get(&"boost_upgrade_cells")) if o.kind == &"upgrade" else 0
 				_tally.enchants += int(o.kind == &"enchant")
@@ -295,6 +355,14 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 
 ## その場で効く強化: 進化 → 得意な絵柄の強化 → 刻印 → 装備 → ほか。
 func _boost_choice(choices: Array) -> int:
+	if CHASE:
+		for i in choices.size():
+			if choices[i].kind == &"forge":
+				return i
+	if BOOST_NONE:
+		return -1
+	if BOOST_RAND:
+		return _rng.randi_range(0, choices.size() - 1)
 	for i in choices.size():
 		if choices[i].kind == &"evolve" and not NO_EVOLVE and (choices[i].arg == BUILD or (BUILD == &"" and (choices[i].rarity == &"rare" or FAVORS.has(choices[i].role)))):
 			return i
@@ -419,6 +487,8 @@ func _rare_target(run: RunState, g: SlotGame, op: StringName, arg: StringName) -
 func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 	if profile == &"random":
 		return
+	if CHASE:
+		_shop_gear(run)
 	var items := run.shop_items()
 	for i in items.size():
 		var it: Dictionary = items[i]
@@ -437,6 +507,59 @@ func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
 		items = run.shop_items()
+
+
+func _main_set(run: RunState) -> StringName:
+	var count := {}
+	for i in run.loadout.items.size():
+		var sid := run.loadout.set_of(i)
+		if sid != &"":
+			count[sid] = int(count.get(sid, 0)) + 1
+	var best: StringName = &""
+	for sid: StringName in count:
+		if best == &"" or int(count[sid]) > int(count[best]):
+			best = sid
+	return best
+
+
+func _set_choice(run: RunState, choices: Array) -> int:
+	var main := _main_set(run)
+	for i in choices.size():
+		if run.loadout.catalog.get_item(choices[i].id).set_id == main and main != &"":
+			return i
+	for i in choices.size():
+		if run.loadout.catalog.get_item(choices[i].id).set_id != &"":
+			return i
+	return 0
+
+
+## 中心のシリーズの部位を、付けられるところへ付ける。
+func _wear(run: RunState) -> void:
+	var main := _main_set(run)
+	for slot in run.equipment_rules.upgradable_slots:
+		if int(run.loadout.slots[slot]) >= 0 and run.loadout.set_of(int(run.loadout.slots[slot])) == main:
+			continue
+		for i in run.loadout.items.size():
+			if run.loadout.set_of(i) == main and not run.loadout.slots.values().has(i) and run.loadout.catalog.get_item(run.loadout.items[i].id).slot_kind == run.equipment_rules.slot_kind_of(slot):
+				if run.equip(i, slot).ok:
+					break
+
+
+func _shop_gear(run: RunState) -> void:
+	var items := run.shop_items()
+	for i in items.size():
+		if items[i].kind == &"equipment" and items[i].affordable:
+			run.buy(i)
+	_wear(run)
+	for turn in 20:
+		var slot := run._weakest_slot()
+		if slot == &"" or int(run.loadout.upgrades[slot]) >= run.equipment_rules.awaken_level or not run.buy_upgrade(slot).ok:
+			break
+	var main := _main_set(run)
+	for slot in run.equipment_rules.upgradable_slots:
+		var i := int(run.loadout.slots[slot])
+		if main != &"" and i >= 0 and run.loadout.set_of(i) != main:
+			run.change_series(i, main)
 
 
 func _event_choice(run: RunState, v: Dictionary) -> int:
@@ -536,6 +659,11 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 				target_normal = &"shield"
 			if hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
 				target_normal = &"heart"
+			if MONO:
+				target_normal = FAVORS[-1]
+				g.set_guard_spin(false)
+			elif SHUFFLE:
+				target_normal = [&"sword", &"shield", &"heart", &"bolt", &"gem"][_rng.randi_range(0, 4)]
 		g.aim_target = target_normal if profile != &"random" else &""   # 狙う打ち手は刻印もする
 		if not g.machine.lever_on(t[0]):
 			t[0] += 1000000

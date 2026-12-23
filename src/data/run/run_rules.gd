@@ -33,6 +33,10 @@ extends Resource
 @export_group("報酬")
 ## 通常戦の「強化」の候補数。1 つ選ぶとその場で効き、リールの配置画面は開かない（BattleBoost）。
 @export var boost_choices: int = 3
+## 試作: 戦闘前の「賭け札」。{ 種類: 条件の値 }（swift = このターン数以内に倒す / clean = 受けるダメージの上限）。空なら出ない。
+@export var wagers: Dictionary = {}
+## 賭けに勝ったときに増える強化の数。負けると、その戦闘の強化は無くなる。
+@export var wager_win_boosts: int = 2
 ## 強化の種類の重み（upgrade は絵柄を変えて 2 つ以上並ぶことがある）。
 @export var boost_weights: Dictionary = {&"upgrade": 60, &"enchant": 16, &"forge": 12, &"material": 4, &"gold": 8}
 ## 「○○を強化」で +1 段階になるコマの数。強化の少ないリールから 1 つずつ配る。
