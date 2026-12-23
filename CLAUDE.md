@@ -36,6 +36,8 @@
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
+- **タイトルは `TitleScreen`（`src/ui/run/`、D-057）。** 全面の 3D は `TitleStage3D`（月夜の雲海と、リールの埋まった塔。リールは飾りで抽選とは無関係）、メニューの 1 行は `TitleMenuItem`。
+  塔は `tools/blender/build_spire.py`、ロゴは `tools/art/build_title_logo.py`。出している間は後ろの筐体の 3D を描かず、ランに入ると 3D を手放す（`release()`）。
 - **RUSH（D-029、`docs/RUSH_SYSTEM.md`）と、ボーナス役の内部抽選・目押し判定・告知（D-030、`docs/SLOT_SPEC.md` 8 章）はロジック・テスト・検証まで実装済み。**
   RUSH の HUD は `RushFx`（`src/fx/rush_fx.gd`）、世界の変化（筐体の覚醒・夕焼け・羽・魔法陣・継続の演出）は `RushWorldFx`（`src/fx/rush_world_fx.gd`）。
   確認は `tests/rush_check.tscn`（進行）、`tests/rush_look.tscn`（各段階の静止画）、`tests/rush_movie.tscn`（動画）。
@@ -94,6 +96,8 @@ $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先
 $GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>   # ランの通し確認（タイトル〜連戦〜敗北〜新しいラン。要ディスプレイ、約 2 分）
 $GODOT --headless --path . res://tests/restart_check.tscn   # ランの終わり →「新しいランを始める」→ 主人公の選択を、マウスのクリックで確かめる（約 15 秒）
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
+$GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/title_look.tscn -- <出力先> <接尾辞> [stage|save|shot]   # タイトルの静止画と操作の確認（--headless なら操作だけ、数秒）
+python3 tools/blender/build_spire.py && python3 tools/art/build_title_logo.py   # タイトルの塔とロゴを作り直す（要 bpy numpy pillow scipy）。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
 $GODOT --path . --resolution 1920x1080 res://tests/relic_look.tscn -- <出力先> <接尾辞> # レリックの一覧（Tab）の静止画
