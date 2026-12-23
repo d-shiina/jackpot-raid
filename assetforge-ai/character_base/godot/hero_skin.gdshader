@@ -1,6 +1,8 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_back, ambient_light_disabled;
 // 主人公の肌。耳・首・額と、顔の正面（目・まゆ・口の層を重ねる）で同じ色と陰にする。
+
+#include "hero_light.gdshaderinc"
 
 uniform vec4 skin : source_color = vec4(0.925, 0.740, 0.600, 1.0);
 uniform vec4 shadow : source_color = vec4(0.76, 0.52, 0.39, 1.0);
@@ -30,18 +32,22 @@ void fragment() {
 	}
 	// 髪の下: 肌 → 赤みの陰 → 頭皮
 	c = mix(c, shadow.rgb * 0.8, smoothstep(0.0, 0.5, mark.g));
-	ALBEDO = mix(c, scalp.rgb, smoothstep(0.4, 1.0, mark.g)) * tint.rgb;
+	c = mix(c, scalp.rgb, smoothstep(0.4, 1.0, mark.g)) * tint.rgb;
+	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	float d = dot(NORMAL, studio_key(up));
+	float lit = smoothstep(-0.55, 0.75, d);
+	// 陰は赤みへ寄せ、境目にも少し赤みを出す
+	vec3 light = studio(NORMAL, up, vec3(0.50, 0.365, 0.345), -0.55, 0.75);
+	light += vec3(0.06, 0.018, 0.0) * lit * (1.0 - lit) * 2.0;
+	vec3 col = c * mix(light, key_color, ink * 0.5);
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	col += shadow.rgb * edge * 0.08 * (1.0 - mark.g) * (1.0 - ink);
+	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = c * tint.rgb * ink * 0.03;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += shadow.rgb * edge * 0.10 * (1.0 - mark.g) * (1.0 - ink);
+	EMISSION = col * figure_studio;
 }
 
 void light() {
-	float lit = smoothstep(-0.45, 0.75, dot(NORMAL, LIGHT));
-	// 陰の境目に赤みを出す
-	vec3 tone = mix(shadow.rgb * vec3(0.72, 0.62, 0.62), vec3(1.0), lit);
-	tone += vec3(0.035, 0.010, 0.0) * lit * (1.0 - lit) * 4.0 * 0.5;
-	DIFFUSE_LIGHT += LIGHT_COLOR * mix(0.45, 1.0, ATTENUATION) * tone / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(-0.60, 1.0, dot(NORMAL, LIGHT)) * lamp / PI;
 }

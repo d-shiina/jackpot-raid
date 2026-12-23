@@ -240,9 +240,11 @@ def main(src, work):
         m = lab == I(k)
         g = Hv[:, I(k)] - np.delete(Hv, I(k), 1).max(1) + .04
         if k == 'belt':
-            g = np.minimum(g, np.where(Q2[:, 2] < 0, .549, .563) - Q2[:, 1])       # 荷物のひもの切れはしは入れない
+            g = np.minimum(g, np.where((Q2[:, 2] < 0) | (abs(Q2[:, 0]) > .085), .549, .563) - Q2[:, 1])       # 荷物のひもの切れはしは入れない
         if k == 'scarf':
-            g = np.minimum(g, Q2[:, 2] + .004)      # 背中側は作り直す
+            # 背中側は作り直す。肩の上の端は、作り直した巻きの下からはみ出さないように切る
+            tail = np.where(abs(Q2[:, 0]) > .075, Q2[:, 1] - np.interp(Q2[:, 2], [-.004, .012, .040], [.694, .688, .640]), 9)
+            g = np.minimum(np.minimum(g, Q2[:, 2] + .004), tail)
         touch = grow(m, F, len(Q), 2) & (lab != I('hair')) & (lab != I('head'))
         a = clip(Q2, Nn, F[touch], g)
         a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 400)]
@@ -264,7 +266,7 @@ def main(src, work):
     m = lab == I('top')
     hems = dress.Hems(c[m], fn[m])
     cloth['top'] = []
-    for P_, N_, F_, name in garment.top((V, T, N), (Q, F[m]), c[m], fn[m], col[m], c[lab == I('belt')][::3], hems.low):
+    for P_, N_, F_, name in garment.top((V, T, N), (Q, F[m]), c[m], fn[m], col[m], c[lab == I('belt')][::3], hems.low, c[(lab == I('scarf')) & (c[:, 2] > .05) & (fn[:, 2] > .2)]):
         if name == 'scarf':
             add('scarf', P_, N_, F_, (red,))
             continue
@@ -288,6 +290,8 @@ def main(src, work):
         if k != 'top':
             a = a[0], unit(mix(*near(a[0], a[1], .0015), a[1])), a[2], a[3]
         new_ = np.arange(len(a[0])) >= len(a[0]) - made.get(k, 0)
+        if k == 'top':
+            new_ = np.concatenate(dye) == dress.S('gold')          # 留め具は作り直したので、元の凹凸を写さない
         out[k] = dict(POSITION=a[0], NORMAL=a[1], TEXCOORD_0=a[2], MADE=new_, DYE=np.concatenate(dye) if k == 'top' else np.full(len(a[0]), -1)), a[3]
     for k, (a, T) in out.items():
         print(k, len(T), len(a['POSITION']))

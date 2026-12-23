@@ -110,6 +110,11 @@ def weights(parts, rows):
             W = skin.cloth(P, F, ('Hips', 'Leg'))
         elif k == 'boots':
             W = skin.cloth(P, F, ('LowerLeg', 'Foot', 'Toe'), 8)
+        if k in ('belt', 'pack'):
+            # 腰まわりの帯とひもが、近くにある腕に引っぱられないように
+            low = 1 - rig.step(P[:, 1], .600, .640)[:, None] if k == 'pack' else 1
+            W = W + 1e-6 * skin.rigid(len(P), 'Spine')
+            W = W * (1 - low * np.array([[('Arm' in n or 'Hand' in n) for n in skin.names]]))
         if k != 'body':
             out[k] = rig.norm(W)
     return out

@@ -82,7 +82,7 @@ def read(part, c, n, col, metal):
 
 
 BUCKLE = (0, .690, .040)
-BROOCH = (0, .630, .0375, .0165)
+BROOCH = (.0017, .630, .0375, .0165)
 
 
 def specks(k, F, least=150):

@@ -1,21 +1,21 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, ambient_light_disabled;
 // 主人公の服と装備。画像は素材の色だけを持ち、陰・くぼみ・金属の照り・宝石の光はここで付ける。
 // paint = 色、stuff = (粗さ, 金属, 宝石)、COLOR.r = くぼみ 0〜平ら .5〜出っ張り 1
+
+#include "hero_light.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D stuff : filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
 uniform vec4 tint : source_color = vec4(1.0);
-uniform vec4 sky : source_color = vec4(0.93, 0.95, 1.0, 1.0);
-uniform vec4 ground : source_color = vec4(0.42, 0.33, 0.27, 1.0);
+uniform vec4 above : source_color = vec4(0.93, 0.95, 1.0, 1.0);
+uniform vec4 below : source_color = vec4(0.42, 0.33, 0.27, 1.0);
 uniform float crease = 0.85;
 uniform float glow = 0.25;
 uniform float rim = 0.10;
 
 varying float mark;
-varying float metal;
-varying float rough;
 
 void vertex() {
 	mark = COLOR.r;
@@ -24,8 +24,8 @@ void vertex() {
 void fragment() {
 	vec3 c = texture(paint, UV).rgb;
 	vec3 m = texture(stuff, UV).rgb;
-	rough = m.r;
-	metal = m.g;
+	float rough = m.r;
+	float metal = m.g;
 	float dip = clamp(0.5 - mark, 0.0, 0.5) * 2.0;
 	float ridge = clamp(mark - 0.5, 0.0, 0.5) * 2.0;
 	// くぼみは、黒ではなく、その色の濃い方へ
@@ -40,23 +40,23 @@ void fragment() {
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 r = reflect(-VIEW, n);
 	float h = dot(r, up);
-	vec3 seen = mix(ground.rgb, sky.rgb, smoothstep(-0.35, 0.75, h));
+	vec3 seen = mix(below.rgb, above.rgb, smoothstep(-0.35, 0.75, h));
 	seen += vec3(0.55) * smoothstep(0.55, 0.85, h) ;
-	ALBEDO = c * mix(1.0, 0.62, metal) * tint.rgb;
-	EMISSION = c * seen * metal * 0.52 * (1.0 - dip * 0.7) * tint.rgb;
-	EMISSION += c * m.b * glow;
+	vec3 key = studio_key(up);
+	c *= tint.rgb;
+	vec3 col = c * studio(n, up, vec3(0.22, 0.21, 0.26), -0.45, 0.95) * mix(1.0, 0.62, metal);
+	col += c * seen * metal * 0.52 * (1.0 - dip * 0.7);
+	float s = pow(max(dot(n, normalize(key + VIEW)), 0.0), mix(90.0, 6.0, rough));
+	col += s * mix(c * 0.12 + 0.004, c * 0.55, vec3(metal));
+	col += vec3(0.75) * s * m.b * 0.5;
 	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 4.0);
-	EMISSION += mix(c, vec3(1.0), 0.25) * edge * rim * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0);
+	col += mix(c, vec3(1.0), 0.25) * edge * rim * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0);
+	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION = col * figure_studio + c * m.b * glow;
 }
 
 void light() {
-	float d = dot(NORMAL, LIGHT);
-	float lit = smoothstep(-0.45, 0.95, d);
-	vec3 tone = mix(vec3(0.30, 0.27, 0.31), vec3(1.0), lit);
-	DIFFUSE_LIGHT += LIGHT_COLOR * mix(0.35, 1.0, ATTENUATION) * tone * 0.92 / PI;
-	vec3 h = normalize(LIGHT + VIEW);
-	float s = pow(max(dot(NORMAL, h), 0.0), mix(160.0, 7.0, rough));
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * s * mix(0.02, 0.30, 1.0 - rough) * mix(ALBEDO * 1.6 + 0.03, ALBEDO * 2.2, metal) * (1.0 + 0.3 * (1.0 - metal));
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(-0.35, 1.0, dot(NORMAL, LIGHT)) * lamp / PI;
 }

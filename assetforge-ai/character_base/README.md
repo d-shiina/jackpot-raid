@@ -21,4 +21,22 @@ python sheet.py sheet.jpg
 python hero.py hero.png 0,-40,-90,180
 ```
 
-まだ無いもの: 体、骨、シェイプキーの書き出し。髪は試作です。
+## Tripo の元データから主人公を作り直す
+
+元の GLB（リポジトリには入れていない）を部品に分け、着せ替えと全身の骨に対応したモデルにします。
+
+```sh
+python make_hero.py 元.glb 作業フォルダ              # 切り分け、素体、上着・留め具・マフラーの作り直し
+python dress_hero.py 元.glb 作業フォルダ 2048        # UV を開き直して、色と凹凸を焼く
+python rig_hero.py 作業フォルダ いまの主人公.glb 出力.glb   # 骨と重み、動きの引き継ぎ
+```
+
+| ファイル | 役割 |
+|---|---|
+| `charbase/split.py` `head.py` `body.py` `fill.py` `thin.py` | 切り分け、頭、素体、隠れた面、軽量化 |
+| `charbase/garment.py` | 上着・胸の留め具・マフラーの背中側を、式で決めた縁で張り直す |
+| `charbase/dress.py` `project.py` | 素材と柄の描き直し、元の細かい凹凸の写し |
+| `charbase/rig.py` | 肩・指・つま先・裾の骨と重み |
+| `godot/hero_*.gdshader` `hero_light.gdshaderinc` | 髪・肌・服の質感。灯りは `figure.gdshader` と同じ |
+| `godot/hero_rig.gd` `hero_look.gd` | 足した骨の動き（握る手・裾）、材質の割り当てと部品の出し入れ |
+| `godot/player_character_3d.patch` | ゲームへ入れるときの `PlayerCharacter3D` の変更。部品に分かれていないモデルはそのまま動く |
