@@ -250,7 +250,7 @@ func _ultimate(job: Dictionary, who: PlayerCharacter3D, u: UltimateData, unit: i
 		UltimateFx.meteor(layer, at + Vector3(2.4 - k, 13.0, -3.0), at, 2.6, 0.46 / speed)
 		if not await p._wait(0.46, token):
 			return false
-		UltimateFx.impact(layer, foot, field.enemy_size(unit))
+		UltimateFx.impact(layer, foot, field.enemy_size(unit), true)
 		AudioManager.play(&"meteor_impact", -6.0)
 		_land(job, unit, at + Vector3(0, 0, 0.8), UltimateFx.FIRE, total, true, k)
 		return await p._wait(0.45, token)

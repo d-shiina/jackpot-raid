@@ -94,11 +94,13 @@ static func shards(parent: Node3D, at: Vector3, count: int, reach: float, second
 
 
 ## 着弾: 火球 → 火柱 → 地割れ → 三重の衝撃波 → 岩と煙。
-static func impact(parent: Node3D, foot: Vector3, height: float) -> void:
+## soft: 仲間の短い版。何人ぶんも重なるので、閃光を弱めて白飛びを防ぐ。
+static func impact(parent: Node3D, foot: Vector3, height: float, soft: bool = false) -> void:
 	var at := foot + Vector3(0, height * 0.4, 0)
 	BattleVfx.star(parent, at, 8.0, FIRE, 0.42, 0.9)
-	BattleVfx.star(parent, at, 6.5, Color(1.0, 0.85, 0.6), 0.28, 1.0, 0.06)
-	BattleVfx.glow(parent, at, 12.0, FIRE, 0.8)
+	if not soft:
+		BattleVfx.star(parent, at, 6.5, Color(1.0, 0.85, 0.6), 0.28, 1.0, 0.06)
+	BattleVfx.glow(parent, at, 7.0 if soft else 12.0, FIRE, 0.8, 0.4 if soft else 1.0)
 	BattleVfx.ring(parent, at, 11.0, FIRE, 0.5)
 	BattleVfx.ring(parent, at, 16.0, STAR, 0.8, 0.12)
 	for i in 3:
@@ -110,7 +112,7 @@ static func impact(parent: Node3D, foot: Vector3, height: float) -> void:
 	BattleVfx.debris(parent, foot + Vector3(0, 0.4, 0), Vector3.UP, 90, 14.0, 0.36, 1.7, 65.0)
 	BattleVfx.dust(parent, foot, 5.2, 52, Color(0.42, 0.34, 0.30), 1.9, 1.1)
 	BattleVfx.motes(parent, foot, 4.4, 80, FIRE, 2.0, 3.0)
-	BattleVfx.light(parent, at + Vector3(0, 2.0, 2.0), FIRE, 17.0, 20.0, 0.9)
+	BattleVfx.light(parent, at + Vector3(0, 2.0, 2.0), FIRE, 5.0 if soft else 14.0, 20.0, 0.9)
 
 
 # ---------------------------------------------------------------- 天翔斬

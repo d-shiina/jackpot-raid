@@ -894,6 +894,7 @@ func _build_end(won: bool) -> void:
 		if online:
 			online_left.emit()
 		else:
+			_can_continue = false   # 終わったランのセーブは、もう無い
 			_start_new(), "")
 
 

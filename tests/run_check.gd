@@ -161,6 +161,8 @@ func _run(main: Node) -> void:
 	await _key(KEY_SPACE)
 	_check(game.machine.state == SlotMachine.State.IDLE, "タイトルやマップではレバーを引けない")
 	_check(ov.press_enter(), "タイトルから始められる")
+	_check(ov.character_screen.visible, "主人公を選ぶ画面が出る")
+	ov.character_screen.confirm()
 	await get_tree().process_frame
 	_check(run.screen == RunState.Screen.REWARD and ov.hotkey_count() > 0, "始めると、最初の装備を選ぶ画面が出る")
 	var counts := {}
@@ -227,6 +229,7 @@ func _run(main: Node) -> void:
 	_check(not FileAccess.file_exists(main.save_path), "ランが終わるとセーブが消える")
 	await _shot("run_lost")
 	_check(ov.press_enter(), "新しいランを始められる")
+	ov.character_screen.confirm()
 	await get_tree().create_timer(0.3).timeout
 	run = main.run
 	_check(run.screen == RunState.Screen.REWARD and run.act == 1 and run.hp == run.max_hp, "新しいランは最初の装備選びから、HP 満タンで始まる")
