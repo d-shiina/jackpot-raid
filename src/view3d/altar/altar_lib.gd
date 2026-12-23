@@ -17,7 +17,7 @@ const DECK_DEG := 38.5
 const CORE_X := -0.90
 const BUTTON_X := [-0.484, 0.0, 0.484]
 const BOARD_X := 1.60
-const RACK := Vector3(-0.90, 0.842, 0.400)
+const RACK := Vector3(-0.985, 0.842, 0.400)
 const SOCKET_DX := 0.128
 
 const SOLID := {

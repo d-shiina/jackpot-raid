@@ -23,7 +23,7 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .505, .517, 1.2182     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .505, .517, 1.2182     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）。ゲームでは窓ごと Cabinet3D.REEL_LIFT だけ上げて置く
 HALF = 49.2                               # リール窓の上下の端（度）
 CORE_X, BTN_X = -.90, (-.484, 0, .484)
 BOARD_X = 1.60

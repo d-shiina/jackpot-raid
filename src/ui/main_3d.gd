@@ -1001,8 +1001,9 @@ func _marking_mode() -> MarkingBar.Mode:
 func _setup_release(layer: CanvasLayer) -> void:
 	gauge_hud = FateGaugeHud.new()
 	hud.add_child(gauge_hud)
-	gauge_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
-	gauge_hud.position += Vector2(-26, -170)
+	var dial := stage.cabinet.engine.mana_dial
+	gauge_hud.face = dial.face
+	gauge_hud.dial_point = func() -> Vector2: return stage.camera.unproject_position(dial.center())
 	gauge_hud.release_pressed.connect(release_fate)
 	ultimate_hud = UltimateHud.new()
 	hud.add_child(ultimate_hud)

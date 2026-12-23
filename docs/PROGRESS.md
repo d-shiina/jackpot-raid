@@ -13,8 +13,8 @@
 
 - 上下 0.5 コマ＋中央 3 コマ、幅 117%、共通フレーム、刻印 A・B・C、PERFECT のルーン、役のラインの光を液晶の中へ。
 - 確認済み（クラウド）: `reel_window_check`（画面座標の検査）、停止・PERFECT・役成立の静止画を目視、`altar_check`・`battle_flow_check`・`aim_practice_check`・`sigil_check`・`resonance_check`・`celebration_check`。
-- 刻印は A（金の光）を既定に戻し、リールの明るさを抑えた。縦役・複合役・FULL BOARD・PERFECT 魔法陣の静止画で、リールの上に何も掛からないことを目視（D-078）。
-- 残り: 祝福の演出（大当たり・RUSH）は別の作業で液晶の中へ移している。
+- 刻印は A（金の光）を既定に戻し、リールの明るさを抑えた。縦役・複合役・FULL BOARD・PERFECT 魔法陣の静止画を目視（D-078）。止まったあとの演出はリールの上も通す（D-079）。
+- リールを台から離し、魔力ゲージを祭壇の計器にした（D-080）。`reel_window_check` と `mana_dial_look` の静止画で確認。
 - **未確認: Mac での 60fps と見え方、人間の目での追いやすさ。**
 
 ## マップの見渡し・線の書き込み・行き先のじゃんけん（2026-12-23、D-073、`docs/RUN_SYSTEM.md` の末尾）
