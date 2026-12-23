@@ -362,7 +362,7 @@ func _test_creeds() -> void:
 		_check(got == c[2], "心得 %s: %s → %s（実際 %s）" % [c[0], c[1], c[2], got])
 	var b := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"backs")))
 	b.begin_battle()
-	_check(b.creed_percent([&"bolt"], false, 18, 45) == 15 and b.creed_percent([&"bolt"], false, 19, 45) == 0, "背水は HP 40%% 以下だけ")
+	_check(b.creed_percent([&"bolt"], false, 18, 45) == 10 and b.creed_percent([&"bolt"], false, 19, 45) == 0, "背水は HP 40%% 以下だけ")
 	var h := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"breath")))
 	h.begin_battle()
 	h.creed_percent([&"shield"], true, 45, 45)

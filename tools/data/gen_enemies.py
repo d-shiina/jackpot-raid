@@ -216,28 +216,29 @@ MUTATIONS = [
 
 # 敵の並び, 幕, 区分, 重み, 難しさの目安, この幕で何回戦ってから, HP %, 攻撃 %
 ENCOUNTERS = [
-    (["mosslim"], [1], "normal", 10, 10, 0, 100, 100),
-    (["gear_rat"], [1], "normal", 10, 10, 0, 100, 100),
-    (["moss_crab"], [1], "normal", 10, 10, 0, 100, 100),
-    (["float_eye"], [1], "normal", 10, 11, 1, 100, 100),
-    (["gear_rat", "gear_rat"], [1, 2], "normal", 8, 14, 2, 62, 80),
-    (["moss_crab", "lamp_wisp"], [1, 2], "normal", 8, 14, 2, 72, 85),
-    (["scrap_golem"], [2, 3], "normal", 10, 12, 0, 100, 100),
-    (["clock_bird"], [2, 3], "normal", 10, 12, 0, 100, 100),
-    (["mimic"], [2, 3], "normal", 8, 12, 0, 100, 100),
-    (["mosslim", "float_eye"], [2], "normal", 8, 14, 1, 62, 75),
-    (["scrap_golem", "float_eye"], [2, 3], "normal", 8, 16, 2, 62, 75),
-    (["gear_rat", "gear_rat", "lamp_wisp"], [3], "normal", 8, 17, 1, 48, 65),
-    (["clock_bird", "moss_crab"], [3], "normal", 8, 16, 1, 60, 70),
-    (["fate_warden"], [1], "elite", 10, 20, 0, 100, 100),
-    (["fate_warden", "lamp_wisp"], [2], "elite", 8, 24, 0, 80, 85),
-    (["odds_eater"], [2, 3], "elite", 10, 22, 0, 100, 100),
-    (["time_executor"], [3], "elite", 10, 24, 0, 100, 100),
-    (["dusk_warden"], [1], "boss", 10, 40, 0, 100, 100),
-    (["mol"], [2], "boss", 10, 45, 0, 100, 100),
-    (["ordia"], [3], "boss", 10, 50, 0, 100, 100),
+    (["mosslim"], [1], "normal", 10, 10, 0, 112, 100),
+    (["gear_rat"], [1], "normal", 10, 10, 0, 112, 100),
+    (["moss_crab"], [1], "normal", 10, 10, 0, 112, 100),
+    (["float_eye"], [1], "normal", 10, 11, 1, 112, 100),
+    (["gear_rat", "gear_rat"], [1, 2], "normal", 8, 14, 2, 69, 80),
+    (["moss_crab", "lamp_wisp"], [1, 2], "normal", 8, 14, 2, 80, 85),
+    (["scrap_golem"], [2, 3], "normal", 10, 12, 0, 112, 100),
+    (["clock_bird"], [2, 3], "normal", 10, 12, 0, 112, 100),
+    (["mimic"], [2, 3], "normal", 8, 12, 0, 112, 100),
+    (["mosslim", "float_eye"], [2], "normal", 8, 14, 1, 69, 75),
+    (["scrap_golem", "float_eye"], [2, 3], "normal", 8, 16, 2, 69, 75),
+    (["gear_rat", "gear_rat", "lamp_wisp"], [3], "normal", 8, 17, 1, 53, 65),
+    (["clock_bird", "moss_crab"], [3], "normal", 8, 16, 1, 67, 70),
+    (["fate_warden"], [1], "elite", 10, 20, 0, 125, 112),
+    (["fate_warden", "lamp_wisp"], [2], "elite", 8, 24, 0, 100, 95),
+    (["odds_eater"], [2, 3], "elite", 10, 22, 0, 125, 112),
+    (["time_executor"], [3], "elite", 10, 24, 0, 125, 112),
+    (["dusk_warden"], [1], "boss", 10, 40, 0, 140, 110),
+    (["mol"], [2], "boss", 10, 45, 0, 165, 125),
+    (["ordia"], [3], "boss", 10, 50, 0, 195, 135),
 ]
 # 幕ごとの強さ（%）。home の幕の値を 100 としたときの比に直して掛ける。
+# 注意: 初出の幕で出る敵（モルやオルディアなど）には効かない。ボスと編成の強さは、上の編成の表の最後の 2 列（HP%・攻撃%）で変える。
 ACT_HP = [112, 330, 830]
 ACT_ATTACK = [105, 197, 340]
 

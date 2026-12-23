@@ -7,8 +7,8 @@ OUT = Path(__file__).resolve().parents[2] / "data/party_rules.tres"
 
 # 人数（1, 2, 3, 4 人）ごとの値
 RULES = {
-    "enemy_hp_percent": [100, 200, 280, 365],
-    "enemy_attack_percent": [100, 158, 172, 190],
+    "enemy_hp_percent": [100, 180, 210, 270],
+    "enemy_attack_percent": [100, 144, 138, 144],
     "break_percent": [100, 170, 240, 300],
     "targets": [1, 1, 2, 2],
     "ally_attack_by_act": [100, 165, 480],

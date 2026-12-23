@@ -16,7 +16,7 @@ SHORT = {"7": "seven", "R": "rainbow_seven", "B": "bar", "W": "wild", "剣": "sw
 CHARACTERS = {
     "explorer": {
         "job": "剣士", "difficulty": 1, "max_hp": 60,
-        "role_power": {"shield": 20, "bolt": -30},
+        "role_power": {"shield": 10, "bolt": -30},
         "strips": ["7 剣 ・ 盾 雷 B 心 ・ 宝 剣 髑 盾 R 雷 剣 W 心 B 盾 剣 ・",
                    "7 盾 剣 ・ 雷 心 B 宝 ・ 剣 髑 剣 雷 R 心 剣 W 盾 B ・ 盾",
                    "7 雷 ・ 剣 盾 宝 B 心 剣 雷 髑 R 盾 剣 W 心 B ・ ・ 剣 盾"],
@@ -32,7 +32,7 @@ CHARACTERS = {
     },
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 45,
-        "role_power": {"sword": -30, "shield": -30},
+        "role_power": {"sword": -30},
         "strips": ["7 雷 ・ 盾 宝 B 心 雷 ・ 剣 ・ 盾 R 雷 宝 W 心 B 盾 雷 宝",
                    "7 盾 雷 ・ 宝 心 B 雷 ・ 盾 ・ 雷 宝 R 心 剣 W 盾 B 宝 雷",
                    "7 宝 ・ 雷 盾 ・ B 心 雷 宝 ・ R 盾 雷 W 心 B 宝 雷 剣 盾"],
@@ -64,7 +64,7 @@ GEAR = [
      {}, {"power": 20, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。"}, {}),
     ("calm", "", "creed", "平常心", "外した次の回転の攻撃 +25%", "続けて成立させると働かない", {}, "", {}, {}, {"kind": "calm", "percent": 25}),
     ("closing", "", "creed", "締めの構え", "ターンの 3 回転目の攻撃 +15%", "1・2 回転目には働かない", {"perfects": 6}, "1 戦に PERFECT を 6 回決めて勝つ", {}, {}, {"kind": "closing", "percent": 15}),
-    ("backs", "", "creed", "背水", "HP が 40% 以下のとき攻撃 +15%", "HP が多いと働かない", {"low_hp": 1}, "HP 25% 以下で勝つ", {}, {}, {"kind": "backs", "percent": 15}),
+    ("backs", "", "creed", "背水", "HP が 40% 以下のとき攻撃 +10%", "HP が多いと働かない", {"low_hp": 1}, "HP 25% 以下で勝つ", {}, {}, {"kind": "backs", "percent": 10}),
     ("breath", "", "creed", "守りの呼吸", "防御回転の次の回転の攻撃 +25%", "防御回転をしないと働かない", {"unhurt": 1, "tier_elite": 1}, "強敵に無傷で勝つ", {}, {}, {"kind": "breath", "percent": 25}),
     ("focus", "", "creed", "一点集中", "直前と同じ役を続けた攻撃 +15%", "役が変わると働かない", {"max_hit": 150}, "1 撃で 150 以上のダメージを出して勝つ", {}, {}, {"kind": "focus", "percent": 15}),
     ("variety", "", "creed", "千変万化", "このターンでまだ出ていない役の攻撃 +15%", "1 回転目と、同じ役では働かない", {"tier_elite": 1}, "強敵に勝つ", {}, {}, {"kind": "variety", "percent": 15}),
