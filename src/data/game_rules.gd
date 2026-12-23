@@ -36,6 +36,9 @@ extends Resource
 @export var aim_grade_names: PackedStringArray = PackedStringArray(["PERFECT", "GREAT", "GOOD", "MISS"])
 ## 通常役の効果（%）。[PERFECT, GREAT, GOOD, MISS]。
 @export var aim_effect_percent: PackedInt32Array = PackedInt32Array([150, 125, 100, 100])
+## 狙い撃ち: 刻印した絵柄を PERFECT で止めたのに、その役が揃わなかった回転でも出る、その役 1 ライン（中段）ぶんの効果（%）。
+## 並びは PERFECT だったリールの数（0〜3 本）。3 本なら役が成立した回転として数える（連撃・組み合わせ・魔力）。docs/FATE_RELEASE.md 8 章。
+@export var snipe_percent: PackedInt32Array = PackedInt32Array([0, 0, 50, 100])
 ## 3 リールの集計。通常役の効果 = 3 リールの効果の平均。ボーナスの判定 = 3 リールのうち最も悪い判定。
 ## （提案。docs/SLOT_SPEC.md 7 章）
 ## 旧仕様: 滑りコマ数（0〜4）ごとの倍率（%）。互換のために残す（grade_percent / grade_name）。

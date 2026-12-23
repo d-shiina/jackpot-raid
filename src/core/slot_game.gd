@@ -990,7 +990,7 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 	var stop_distance := _stop_distance(reel, info.target_index, press)
 	aim.merge({"reel": reel, "order": info.get("order", _aims.size()), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
 		"slowed": _slowed.has(reel), "press_pos_mk": press, "stop_distance_mk": stop_distance, "stop_grade": rules.aim_grade(stop_distance),
-		"manual": bool(info.get("manual", true)), "cruise_speed": speed, "passed_koma": passed})
+		"manual": bool(info.get("manual", true)), "cruise_speed": speed, "passed_koma": passed, "aimed_index": aimed_index})
 	_aims[reel] = aim
 	reel_aimed.emit(aim)
 	reel_graded.emit(reel, info.slip, aim.grade_name)
@@ -1309,6 +1309,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if bonus != &"" and lot_mods.after_bonus_free_spin_bp > 0 and rng.effect.randi_range(0, 9999) < lot_mods.after_bonus_free_spin_bp:
 		free_spins += 1
 		result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"chain_board"})
+	var snipe := _snipe(wins, bonus) if own else {}
+	result["snipe"] = snipe
 	# キャラクターの固有能力。RUSH の回転と運命解放中の回転では働かない
 	var skilled: bool = result.all_perfect and own and _spin_target != &""
 	var ability := {}
@@ -1317,6 +1319,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		for w in wins:
 			if not roles.has(w.symbol):
 				roles.append(w.symbol)
+		if snipe.get("full", false):
+			roles.append(snipe.symbol)
 		var pct := hero.advance_chain(roles, skilled)
 		attack = attack * (100 + pct) / 100
 		var creed := hero.creed_percent(roles, _guard_this_spin, battle.player_hp, battle.player_max_hp)
@@ -1342,6 +1346,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.line_bonus = bonus_line
 	action.line_multipliers = mults
 	action.bolt_count = bolt_count
+	action.snipe = snipe
 	action.attack_percent = attack
 	action.chain_stage = int(ability.get("chain", 0))
 	result["resonance"] = _judge_resonance(action, cell_info.line_mods)
@@ -1473,6 +1478,31 @@ func _cell_effects(wins: Array[Dictionary], indices: PackedInt32Array) -> Dictio
 		line_cells.append(ids)
 		line_mods.append(SymbolEffects.line_mods(effs))
 	return {"line_cells": line_cells, "line_mods": line_mods, "effects": effects, "symbols": symbols}
+
+
+## 狙い撃ち: 刻印した絵柄を PERFECT で止めたのに、その役が揃わなかった回転の効果（SpinAction.snipe）。無ければ {}。
+## 止まった盤面・滑り・抽選には関わらない。威力は、狙って押したコマ（進化・強化を含む）から決まる。
+func _snipe(wins: Array[Dictionary], bonus: StringName) -> Dictionary:
+	var sym := _spin_target
+	if sym == &"" or bonus != &"" or rules.is_bonus(sym) or not SpinAction.ROLES.has(sym) \
+			or wins.any(func(w: Dictionary) -> bool: return w.symbol == sym):
+		return {}
+	var perfect := 0
+	var effs := []
+	for r in SlotMachine.REEL_COUNT:
+		var a: Dictionary = _aims.get(r, {})
+		if a.get("aim_symbol", &"") != sym:
+			return {}   # その絵柄が無いリールがある
+		if int(a.grade) == 0:
+			perfect += 1
+			effs.append(SymbolEffects.cell_effect(build.cell_at(r, int(a.aimed_index)), catalog, build_rules.upgrade_power_percent))
+	var percent := rules.snipe_percent[mini(perfect, rules.snipe_percent.size() - 1)]
+	var full := perfect == SlotMachine.REEL_COUNT
+	if percent <= 0 or (sym == &"gem" and not full):   # 宝石は段階なので、半分にはできない
+		return {}
+	var mods := SymbolEffects.line_mods(effs)
+	return {"symbol": sym, "percent": percent, "full": full, "perfect": perfect, "multiplier": machine.config.paylines[0].multiplier,
+		"mods": {"power_percent": int(mods.get("power_percent", 100)), "hits": int(mods.get("hits", 1))}}
 
 
 ## 発動系の効果（コマごと 1 回）。lines はそのコマを含む wins の番号（与ダメージは反映するときに数える）。

@@ -1351,11 +1351,18 @@ func _show_outcome(result: Dictionary) -> void:
 		# 攻撃の見た目は、成立役と筐体の系統で変える（ダメージは変えない）
 		attack_fx.plain_tint = Color(1.0, 0.92, 0.62)
 		attack_fx.gain = 2.2
-		attack_fx.play(result.wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
+		attack_fx.play(_lead_role(result), equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 		presenter.finishers.flash_in_slot(result.player_events)
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
 	presenter.sync()
+
+
+## 攻撃の見た目に使う役。横・斜めの役が無くても、縦役や狙い撃ちだけでダメージが出ることがある。
+func _lead_role(result: Dictionary) -> StringName:
+	if not (result.wins as Array).is_empty():
+		return result.wins[0].symbol
+	return (result.action as SpinAction).lead_role() if result.has("action") else &"sword"
 
 
 func _dealt(result: Dictionary) -> int:
@@ -1386,6 +1393,8 @@ func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 	if lead <= 0.0 and tier != WinFx.Tier.JACKPOT and not result.wins.is_empty():
 		lead = 0.55 if tier == WinFx.Tier.BIG else 0.30
 	lead = maxf(lead, resonance_fx.lead())
+	if not (result.get("snipe", {}) as Dictionary).is_empty():
+		lead = maxf(lead, 0.35)
 	if lead <= 0.0:
 		game.finish_player_presentation()
 		return

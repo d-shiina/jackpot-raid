@@ -560,6 +560,22 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 	return events
 
 
+## 狙い撃ち。狙った役が 1 ラインだけ（中段に）揃ったのと同じ計算で、出来事はライン無しにする。add: ターンの組み合わせによる増加（%）。
+func snipe(action: SpinAction, add: int) -> Array[Dictionary]:
+	var s := action.snipe
+	var m: Dictionary = (s.mods as Dictionary).duplicate()
+	m["power_percent"] = int(m.get("power_percent", 100)) * (100 + add) / 100
+	var win: Array[Dictionary] = [{"symbol": s.symbol, "line": 0}]
+	var events := resolve_player(win, action.grade_percent * int(s.percent) / 100, 1, PackedInt32Array([int(s.multiplier)]),
+		action.bolt_count, action.attack_percent, [m], false)
+	for e in events:
+		if e.has("line"):
+			e["line"] = -1
+		if not e.has("source"):
+			e["source"] = &"snipe"
+	return events
+
+
 ## 縦役（共鳴）1 つを反映する。r は SpinAction.resonances の 1 件。乱数も時刻も使わない。
 ## 計算順: 役の威力 × 共鳴の割合 × 強さ（PERFECT・レリック）× 複合役（切り上げ）→ 役の強化 → 宝石 → 攻撃力 → 弱点など。
 ## 目押しの平均・同時成立・運命解放・ターンの組み合わせの倍率は掛からない。

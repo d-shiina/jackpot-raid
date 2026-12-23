@@ -278,6 +278,10 @@ func on_spin_stocked(result: Dictionary) -> void:
 	for v: Dictionary in action.resonances:
 		for row in [-1, 0, 1]:
 			energy.launch(stage.cabinet.cell_position(v.reel, row) + Vector3(0, 0, 0.1), to, ROLE_COLOR.get(v.symbol, color), (row + 1) * 0.03, 0.22)
+	if not action.snipe.is_empty():
+		for r in 3:
+			if action.grades[r] == 0:
+				energy.launch(stage.cabinet.cell_position(r, 0) + Vector3(0, 0, 0.1), to, ROLE_COLOR.get(action.snipe.symbol, color), r * 0.03, 0.26)
 	if action.wins.is_empty():
 		return
 	for r in 3:
@@ -656,6 +660,8 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			name_text += "の極致"
 		elif hits.any(func(e: Dictionary) -> bool: return e.get("source", &"") == &"resonance"):
 			name_text += "＋共鳴"
+		elif hits.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or e.get("source", &"") == &"snipe"):
+			name_text += "の狙い撃ち"
 		if SpinAction.category(symbol) == &"bonus" and _want_special(symbol):
 			if closed:
 				field.reset_ally()

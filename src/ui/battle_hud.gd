@@ -455,7 +455,8 @@ func show_result(result: Dictionary, turn: int) -> void:
 	var lines := PackedStringArray()
 	var wins: Array = result.wins
 	var res: Dictionary = result.get("resonance", {"verticals": [], "formations": [], "full": &""})
-	if wins.is_empty() and res.verticals.is_empty():
+	var snipe: Dictionary = result.get("snipe", {})
+	if wins.is_empty() and res.verticals.is_empty() and snipe.is_empty():
 		lines.append("ハズレ")
 	else:
 		var names := PackedStringArray()
@@ -467,6 +468,8 @@ func show_result(result: Dictionary, turn: int) -> void:
 		if not wins.is_empty():
 			head += "　%s ×%.1f" % [result.grade_name, result.grade_percent / 100.0]
 			lines.append(head)
+		if not snipe.is_empty():
+			lines.append("%sの狙い撃ち　PERFECT %d 本" % [SYMBOL_NAMES.get(snipe.symbol, String(snipe.symbol)), snipe.perfect])
 		if res.full == &"":
 			for v: Dictionary in res.verticals:
 				lines.append("%s%sの共鳴" % ["PERFECT　" if v.perfect else "", SYMBOL_NAMES.get(v.symbol, String(v.symbol))])

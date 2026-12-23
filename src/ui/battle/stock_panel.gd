@@ -199,14 +199,8 @@ func _draw() -> void:
 				s += "　" + str(e.text)
 			OrnateDraw.text(self, sans, Vector2(x + 6, y), s, OrnateDraw.fit(sans, s, 21, r.end.x - x - 12), Color(0.52, 0.76, 1.0) if a.guard_spin else Color(GameTheme.SUB, 0.8))
 			continue
-		var roles := a.roles()
-		var lines := {}
-		for w in a.wins:
-			lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
-		for v: Dictionary in a.resonances:
-			if not roles.has(v.symbol):
-				roles.append(v.symbol)
-			lines[v.symbol] = int(lines.get(v.symbol, 0)) + 1
+		var lines := a.shown()
+		var roles := lines.keys()
 		for k in mini(roles.size(), 3):
 			var s := 42.0 * (1.0 + 0.18 * pop)
 			var c := Vector2(x + 21.0, r.get_center().y)
@@ -215,8 +209,10 @@ func _draw() -> void:
 				OrnateDraw.text(self, sans, c + Vector2(6, 22), "×%d" % lines[roles[k]], 17, GameTheme.HILITE)
 			x += 46.0
 		x += 6.0
-		var graded: bool = a.grade_name == "PERFECT" or a.grade_name == "GREAT"
-		if graded:
+		var graded: bool = a.grade_name == "PERFECT" or a.grade_name == "GREAT" or not a.snipe.is_empty()
+		if not a.snipe.is_empty():
+			OrnateDraw.text_right(self, sans, Vector2(r.end.x - 6, r.position.y + 17), "狙い撃ち", 15, GameTheme.HILITE)
+		elif graded:
 			OrnateDraw.text_right(self, sans, Vector2(r.end.x - 6, r.position.y + 17), a.grade_name, 15, GameTheme.HILITE if a.grade_name == "PERFECT" else GameTheme.MANA)
 		if e.text != "":
 			OrnateDraw.text(self, sans, Vector2(x, y + (6.0 if graded else 0.0)), e.text, OrnateDraw.fit(sans, e.text, 24, r.end.x - x - 6), Color.WHITE.lerp(color, 0.25))

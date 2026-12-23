@@ -257,7 +257,9 @@ func _result(c: Rect2, t: Dictionary, pop: float) -> void:
 		var word := "防御" if a.guard_spin else "ハズレ"
 		OrnateDraw.text(self, sans, c.get_center() + Vector2(-sans.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5, 6), word, 17, Color(0.52, 0.76, 1.0) if a.guard_spin else Color(GameTheme.SUB, 0.75))
 		return
-	var roles := a.roles()
+	var roles := a.shown().keys()
+	if roles.is_empty():
+		return
 	var color: Color = StockPanel.CATEGORY_COLOR.get(SpinAction.category(roles[0]), GameTheme.HILITE)
 	draw_rect(c, Color(color, 0.16 + 0.5 * pop))
 	draw_rect(c, Color(color, 0.8), false, 1.5)
