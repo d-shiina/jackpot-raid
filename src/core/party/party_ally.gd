@@ -28,6 +28,9 @@ func _init(p_data: AllyData, p_member: int, lead: SlotGame) -> void:
 	game = SlotGame.new(machine, lead.rules, RngService.new(1), lead.rush_rules, lead.lottery.rules, lead.announcer.config)
 	machine.slip_provider = game.provide_slip
 	game.is_ally = true
+	if not data.human:
+		game.set_character(CharacterKit.load_id(data.character))
+		game.start_run()
 	game.rush_phase = RushPhase.new(lead.rush_rules.spins_per_phase_multi)
 	game.announce_cue.connect(_on_cue)
 	game.aim_prompt.connect(_on_prompt)
@@ -62,6 +65,7 @@ func play_turn(threat: int) -> void:
 	var guard := 0
 	while game.can_play() and guard < 64:
 		guard += 1
+		game.use_ultimate()   # 魔力が足りれば、ためらわずに使う
 		_spin(threat, start, timeline.size())
 
 

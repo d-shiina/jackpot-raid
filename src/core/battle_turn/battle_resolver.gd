@@ -86,6 +86,13 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		if add != 0:
 			m["power_percent"] = int(m.get("power_percent", 100)) * (100 + add) / 100
 		mods.append(m)
+	if not action.ultimate.is_empty():
+		if pick.call(&"sword"):
+			events.append_array(battle.cast_ultimate(action.ultimate, action.attack_percent))
+		for e in events:
+			e["spin"] = action.number
+			e["step"] = step
+		return events
 	battle.release_effect = action.release_effect
 	if pick.call(&"sword"):
 		events.append_array(battle.on_action(action, action.rush or pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ

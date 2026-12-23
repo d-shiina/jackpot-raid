@@ -1,6 +1,7 @@
 extends SceneTree
 ## ラン全体のシミュレーション（敵の数値・報酬の調整用）。ゲーム本体の SlotGame と RunState をそのまま動かす。
 ## 使い方: godot --headless --path . -s tools/sim/run_sim.gd -- [ラン数] [出力先.json] [打ち手 random|casual|skilled|aim0〜aim100] [シードの始まり]
+## 6 つ目に explorer / mage を付けると、そのキャラクターで遊ぶ（省くと共通の性能）。狙う役は剣士が剣、魔法使いは宝石 → 雷。必殺技は魔力が足りしだい使う（運命解放は使わない）。
 ## 5 つ目に party2〜party4 を付けると、仲間（コンピューター）と戦う。まとめは python3 tools/sim/run_report.py（docs/reports/RUN_SIM_REPORT.md）。
 ##
 ## 打ち手（すべて暫定の想定。人間の実測ではない）:
@@ -17,6 +18,10 @@ var ERR := 0
 var AIM := -1
 ## いっしょに戦う人数。
 var PARTY := 1
+## 遊ぶキャラクター。
+var HERO: StringName = &""
+## 狙う絵柄（ターンの回転ごとに順に使う）。
+var FAVORS: Array[StringName] = [&"sword"]
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
@@ -29,6 +34,9 @@ func _initialize() -> void:
 	var profile: StringName = StringName(args[2]) if args.size() > 2 else &"casual"
 	var seed0 := int(args[3]) if args.size() > 3 else 1
 	PARTY = int(args[4].trim_prefix("party")) if args.size() > 4 else 1
+	HERO = StringName(args[5]) if args.size() > 5 else &""
+	if HERO == &"mage":
+		FAVORS = [&"gem", &"bolt", &"bolt"]
 	if String(profile).begins_with("aim"):
 		AIM = int(String(profile).trim_prefix("aim"))
 		ERR = 150
@@ -37,7 +45,7 @@ func _initialize() -> void:
 	for i in runs:
 		results.append(_run_once(profile, seed0 + i))
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"profile": String(profile) + ("" if PARTY == 1 else " party%d" % PARTY), "runs": results}))
+	f.store_string(JSON.stringify({"profile": String(profile) + ("" if PARTY == 1 else " party%d" % PARTY), "character": String(HERO), "runs": results}))
 	f.close()
 	print("done %s %d runs %.1fs" % [profile, runs, (Time.get_ticks_msec() - started) / 1000.0])
 	quit()
@@ -55,6 +63,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	var run := RunState.new()
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.party_size = PARTY
+	run.character_id = HERO
 	run.start(seed_value, g)
 	var battles := []
 	var guard := 0
@@ -74,6 +83,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				run.finish_battle(g)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
+					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt,
 					"dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
 					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "perfect": _stat.perfect,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
@@ -170,7 +180,7 @@ func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
 		var role := g.catalog.role_of(s)
 		if op == &"remove" and (role == &"blank" or role == &"skull") and best < 0:
 			best = i
-		if op in [&"upgrade", &"enchant"] and role == &"sword" and best < 0:
+		if op in [&"upgrade", &"enchant"] and role == FAVORS[-1] and best < 0:
 			best = i
 	if best < 0:
 		for i in g.build.length(reel):
@@ -234,7 +244,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var error := 1000 if profile == &"casual" else 500
 	if ERR > 0:
 		error = ERR
-	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "all_perfect": 0, "stops": 0, "perfect": 0}
+	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "stops": 0, "perfect": 0}
 	var on_enemy := func(events: Array) -> void:
 		var sum := 0
 		for e: Dictionary in events:
@@ -253,6 +263,11 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 			last.chain = maxi(last.chain, g.rush.state.chain)
 			if e.type == &"rush_spin_end" and g.rush.state.rank > 0:
 				last.upper += 1
+	var on_battle := func(plan: Dictionary) -> void:
+		for e: Dictionary in plan.events:
+			if e.get("source", &"") == &"ultimate" and int(e.get("member", 0)) == g.battle.member:
+				_stat.ult_dealt += int(e.amount)
+	g.player_battle_resolved.connect(on_battle)
 	g.enemy_turn_resolved.connect(on_enemy)
 	g.rush_event.connect(on_rush)
 	var spins := 0
@@ -263,7 +278,9 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		cues.confirm = false
 		cues.prompt = false
 		cues.fate = {}
-		var target_normal: StringName = &"sword"
+		if profile != &"random":
+			g.use_ultimate()
+		var target_normal: StringName = FAVORS[g.stock.actions.size() % FAVORS.size()]
 		if profile != &"random":
 			# 防御も回復もターンの終わりに反映されるので、貯めたぶんを含めた見込みで判断する（画面の予告と同じ値）
 			var stock := g.stock_preview()
@@ -314,6 +331,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	g.aim_prompt.disconnect(on_prompt)
 	g.fate_intervention.disconnect(on_fate)
 	g.turn_resolved.disconnect(on_res)
+	g.player_battle_resolved.disconnect(on_battle)
 	g.enemy_turn_resolved.disconnect(on_enemy)
 	g.rush_event.disconnect(on_rush)
 

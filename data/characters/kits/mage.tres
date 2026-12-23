@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="CharacterKit" format=3]
+
+[ext_resource type="Script" path="res://src/data/character_kit.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/character_ability.gd" id="2"]
+[ext_resource type="Script" path="res://src/data/ultimate_data.gd" id="3"]
+[ext_resource type="Script" path="res://src/data/reel_strip.gd" id="4"]
+
+[sub_resource type="Resource" id="ability"]
+script = ExtResource("2")
+id = &"resonance"
+display_name = "魔力共鳴"
+mana_roles = Array[StringName]([&"bolt", &"gem"])
+mana_per_spin = 2
+mana_perfect_add = 1
+mana_turn_cap = 4
+description = "雷か宝石が成立した回転で、魔力を 2 得る（1 ターンに 4 まで）。"
+
+[sub_resource type="Resource" id="ultimate"]
+script = ExtResource("3")
+id = &"meteor"
+display_name = "メテオ"
+style = &"meteor"
+cost = 6
+cost_step = 2
+role = &"bolt"
+power = 40
+hits = 1
+others_percent = 60
+gem_percent = 10
+gem_cap_percent = 60
+break_points = 12
+description = "魔力 6。詠唱して隕石を落とす。狙った敵に大ダメージ、ほかの敵にも 60%。宝石を重ねるほど強い。"
+
+[sub_resource type="Resource" id="strip0"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"shield", &"gem", &"bar", &"heart", &"bolt", &"blank", &"sword", &"blank", &"shield", &"rainbow_seven", &"bolt", &"gem", &"wild", &"heart", &"bar", &"shield", &"bolt", &"gem"])
+
+[sub_resource type="Resource" id="strip1"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"shield", &"bolt", &"blank", &"gem", &"heart", &"bar", &"bolt", &"blank", &"shield", &"blank", &"bolt", &"gem", &"rainbow_seven", &"heart", &"sword", &"wild", &"shield", &"bar", &"gem", &"bolt"])
+
+[sub_resource type="Resource" id="strip2"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"gem", &"blank", &"bolt", &"shield", &"blank", &"bar", &"heart", &"bolt", &"gem", &"blank", &"rainbow_seven", &"shield", &"bolt", &"wild", &"heart", &"bar", &"gem", &"bolt", &"sword", &"shield"])
+
+[resource]
+script = ExtResource("1")
+id = &"mage"
+job = "魔法使い"
+difficulty = 2
+max_hp = 45
+role_power = Dictionary[StringName, int]({&"bolt": -20})
+strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), SubResource("strip2")])
+ability = SubResource("ability")
+ultimate = SubResource("ultimate")
+favored = Array[StringName]([&"bolt", &"gem"])
+build_name = "メテオビルド"
+build_text = "雷と宝石で魔力を集め、宝石を重ねてからメテオを落とす。宝石や雷を強める装備、盾で耐えるレリックと好相性。"
+perfect_text = "雷・宝石の ALL PERFECT で共鳴の魔力が増える"
+play_text = "HP は低い。守りながら魔力をため、大技で一気に崩す"

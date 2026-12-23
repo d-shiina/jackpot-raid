@@ -5,6 +5,8 @@ extends RefCounted
 
 var rules: TurnRules
 var actions: Array[SpinAction] = []
+## 予約した必殺技（null なら無し）。ターンの終わりに SlotGame が最後の行動として貯める。
+var pending: SpinAction
 
 
 func _init(p_rules: TurnRules) -> void:
@@ -13,6 +15,7 @@ func _init(p_rules: TurnRules) -> void:
 
 func clear() -> void:
 	actions.clear()
+	pending = null
 
 
 func add(action: SpinAction) -> void:
@@ -49,6 +52,8 @@ func preview(battle: Battle, with_basic: bool = false) -> Dictionary:
 	var list: Array[SpinAction] = []
 	for a in actions:
 		list.append(a.copy_for_preview())
+	if pending != null:
+		list.append(pending.copy_for_preview())
 	var plan := _resolve(copy, list, with_basic)
 	var out := summarize(plan.events)
 	out["combos"] = plan.combos
@@ -124,6 +129,7 @@ func finish_plan(battle: Battle, plan: Dictionary, with_basic: bool = true) -> v
 	var events: Array[Dictionary] = plan.events
 	var has_attack := false
 	for a: SpinAction in plan.actions:
+		has_attack = has_attack or not a.ultimate.is_empty()
 		for r in a.roles():
 			has_attack = has_attack or not SpinAction.is_support(r)
 	if not (plan.combos as Array).is_empty() and battle.outcome == Battle.Outcome.ONGOING:

@@ -522,6 +522,32 @@ func strike(amount: int, source: StringName) -> Array[Dictionary]:
 	return events
 
 
+## 必殺技。u は UltimateData.pack の値。1 発ごとに狙っている敵へ当て、倒したら次の敵へ続く。
+## 役の攻撃と同じ補正（役の効果の増加・宝石・攻撃力の増減・弱点・ブレイク）を受け、目押しと運命解放の倍率は受けない。
+func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var role := StringName(str(u.get("role", "sword")))
+	_break_scale = 100
+	var pct := 100 + int(role_power_bonus.get(role, 0)) + mini(gem_stacks * int(u.get("gem", 0)), int(u.get("gem_cap", 0)))
+	var amount := int(u.get("power", 0)) * pct / 100 * damage_percent() / 100 * attack_percent / 100
+	for h in clampi(int(u.get("hits", 1)), 0, 30):
+		if outcome != Outcome.ONGOING or fallen:
+			break
+		var from := events.size()
+		var main := units[target]
+		for x in units:
+			if x == main or (x.alive() and int(u.get("others", 0)) > 0):
+				_attack_unit(x, amount if x == main else amount * int(u.others) / 100, role, -1, events)
+				add_break(int(u.get("break", 0)), events, x)
+		_retarget(events)
+		for i in range(from, events.size()):
+			if events[i].type == &"damage_enemy" and not events[i].has("source"):
+				events[i]["source"] = &"ultimate"
+			events[i]["hit"] = h
+		_check_outcome(events)
+	return events
+
+
 ## 敵の行動を解決する。生きている敵が並び順に 1 回ずつ動く。
 func resolve_enemy() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
