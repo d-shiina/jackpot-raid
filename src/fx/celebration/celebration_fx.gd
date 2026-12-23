@@ -4,6 +4,7 @@ extends Node3D
 ## だから、完全に止める・巻き戻す・スローで見る・途中から見る、がどれも同じ仕組みで効く。
 ## 結果には一切関与しない。全リールが止まったあとだけ使う（目押しの邪魔をしない、決まり 9）。
 
+const SEVEN := preload("res://data/rainbow_seven.tres")
 const PARTICLES := preload("res://shaders/celebration/cel_particles.gdshader")
 const SCREEN := preload("res://shaders/celebration/cel_screen.gdshader")
 const SHATTER := preload("res://shaders/celebration/cel_shatter.gdshader")
@@ -45,6 +46,8 @@ const HELD_POWER := [0.72, 0.34, 0.62]
 var _held_sky := 0                              # 演出の外で出し続けている空（上位 RUSH の間）
 var _sky_time := 0.0
 var _layer: CanvasLayer
+var _seven := false                     # 虹 7 が揃ったときの演出を足すか
+var _omen := 0
 var _rect: ColorRect
 var _screen: ShaderMaterial
 var _shatter: MeshInstance2D
@@ -113,7 +116,10 @@ func prepare(score: CelebrationScore) -> void:
 	_screen.set_shader_parameter("wave_color", _vec(_look.wave))
 	_screen.set_shader_parameter("rainbow", _look.rainbow)
 	_screen.set_shader_parameter("tint", _vec(_look.tint))
-	_screen.set_shader_parameter("omen", int(_look.omen))
+	# 虹 7 が揃ったとき（そのまま RUSH へ続くときも）は、虹 7 だけの演出を足す。上位 RUSH では魔法陣の中央に扉が開く
+	_seven = score.lead_tier == &"rainbow"
+	_omen = (4 if int(_look.omen) == 1 else 3) if _seven else int(_look.omen)
+	_screen.set_shader_parameter("omen", _omen)
 	_sky_mat.set_shader_parameter("rainbow", _look.sky_rainbow)
 	_sky_mat.set_shader_parameter("color", _vec(c))
 	_sky_mat.set_shader_parameter("color2", _vec(c2))
@@ -444,10 +450,11 @@ func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: flo
 	if still and _score.blackout:
 		# 完全な停止: 真っ黒。最後の 200ms は、中央の小さな光（上位は扉の隙間、最上位は神の眼）だけを残して何も動かさない
 		off = 1.0
-		core = 1.0 if r >= -CelebrationTuning.MIN_STILL and int(_look.omen) == 0 else 0.0
+		core = 1.0 if r >= -CelebrationTuning.MIN_STILL and _omen == 0 else 0.0
 		core_size = 0.012
-		var room := _score.release - _score.still_at - CelebrationTuning.MIN_STILL - 0.35
-		omen = 1.0 if room <= 0.05 else smoothstep(0.0, 1.0, (t - _score.still_at - 0.35) / room)
+		var wait := SEVEN.circle_wait if _seven else 0.35
+		var room := _score.release - _score.still_at - CelebrationTuning.MIN_STILL - wait
+		omen = 1.0 if room <= 0.05 else smoothstep(0.0, 1.0, (t - _score.still_at - wait) / room)
 	elif still:
 		# 画面が消えない段階: 暗くなって、そのまま止まる
 		dark = _look.dim
@@ -461,13 +468,14 @@ func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: flo
 		core = 0.10 * p1 + 0.85 * p2 * p2
 		core_size = lerpf(0.05, 0.10, p2) * (1.0 - 0.75 * smoothstep(0.75, 1.0, p2))
 	else:
-		core = 0.9 * exp(-r * 7.0)
+		core = 0.9 * exp(-r * (12.0 if _seven else 7.0))        # 虹 7 は、白い光を早く引いて光柱の色を見せる
 		# 光が映えるよう、祝福の間は周りを落とす
 		dark = float(_look.veil) * quiet
 		hole = 0.62
 		core_size = 0.10 + 1.6 * r
 	sm.set_shader_parameter("cut", off)
 	sm.set_shader_parameter("omen_open", omen)
+	_seven_at(t, r, beat, quiet)
 	sm.set_shader_parameter("tint_amount", float(_look.tint_amount) * smoothstep(0.0, 0.10, r) * quiet)
 	sm.set_shader_parameter("off_glow", FxSettings.flash_amount(1.0))
 	# 虹: 蓄積でうっすら滲み、解放であふれ、着地のたびに太い輪が広がる
@@ -508,6 +516,24 @@ func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: flo
 		_shatter_mat.set_shader_parameter("t", r)
 		_shatter_mat.set_shader_parameter("view", view)
 		_shatter_mat.set_shader_parameter("aspect", view.x / maxf(view.y, 1.0))
+
+
+## 虹 7 だけの演出: 揃った瞬間の虹の衝撃波と、解放で魔法陣から立ち上がる虹色の光柱。
+func _seven_at(t: float, r: float, beat: float, quiet: float) -> void:
+	var length := minf(SEVEN.wave_time, _score.cut_at)
+	var x := t / maxf(length, 0.01)
+	var wave := _seven and x < 1.0
+	_screen.set_shader_parameter("seven_wave", 0.05 + 1.45 * (1.0 - pow(1.0 - x, 1.6)) if wave else -1.0)
+	_screen.set_shader_parameter("seven_wave_power", FxSettings.flash_amount(SEVEN.wave_power * (1.0 - smoothstep(0.7, 1.0, x))) if wave else 0.0)
+	var up := _seven and r >= 0.0
+	_screen.set_shader_parameter("circle", FxSettings.flash_amount(1.2 * exp(-r * 4.0)) if up and r < 1.2 else 0.0)
+	_screen.set_shader_parameter("circle_scale", 1.0 + 3.2 * (1.0 - exp(-maxf(r, 0.0) * 3.0)))
+	# 上位 RUSH などへ続くときは、次の世界（天の門）に場所をゆずって消える
+	var stay := SEVEN.pillar_stay * (0.75 + 0.5 * beat) if _score.tier == &"rainbow" else 0.0
+	var level := maxf(exp(-maxf(r - 0.60, 0.0) * 2.4), stay) * smoothstep(0.0, 0.06, r) * quiet if up else 0.0
+	_screen.set_shader_parameter("pillar", FxSettings.flash_amount(SEVEN.pillar_power * level))
+	_screen.set_shader_parameter("pillar_width", SEVEN.pillar_width * (0.12 + 0.88 * (1.0 - exp(-maxf(r, 0.0) * 9.0))))
+	_screen.set_shader_parameter("pillar_time", maxf(r, 0.0))
 
 
 ## カメラ: 予感でわずかに近づき、蓄積で寄り、解放で一気に引いて、余韻で戻る。

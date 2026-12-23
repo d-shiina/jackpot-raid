@@ -485,6 +485,12 @@ def tier_seven():
 def tier_rainbow():
     """虹7: 1 拍ごとに転調しながら、解放を 5 回たたみかける。合唱も歪ませて前へ出す。"""
     b = build_common(3000, 36.7, (280, 4600), (2637, 3322, 3951, 2093), pip=(988, 2349), alarm=(1175, 2637), beam_gain=0.44, alarm_gain=0.34)
+    # 揃った瞬間: 液晶全体へ広がる虹の衝撃波（重い一打と、左右へ抜けていく 7 つの音）
+    b.add("impact", 0, zudon(0.7, 185, 40, 0.18, 4.5, 3020), 0.85, send=0.05)
+    b.add("metal", 0, S._crash(0.7, 3021), 0.40, send=0.05)
+    b.add("rise", 0, trill(0.6, 2600, 700, 34, 12, 1.4983) * decay(0.6, 0.28), 0.30, send=0.05)
+    for i, nm in enumerate(("D5", "E5", "F#5", "A5", "B5", "D6", "F#6")):
+        b.add("crystal", 0.02 + 0.07 * i, glass(n(nm) * 2, 0.6, 0.18, seed=3022 + i), 0.34, 0.9 * (-1) ** i * (i + 1) / 7, 0.10)
     s = Stems(1.6)
     slam(s, 3, chord("D4", "F#4", "A4", "E5"), (190, 36, 0.22, 5.0), 0.85, 0.45, 1500.0, 0.32)
     s.add("beam", 0.03, kyukyu(8, 0.040, 988, n("E7"), 0.95, 3100, (13.0, 0.9)), 0.76, send=0.07)
@@ -811,7 +817,7 @@ TIERS = {
     "normal": dict(fn=tier_normal, label="通常当たり", bpm=140, phases=[0, 0, 0, 0.15, 0.25, 0.35], hits=[], bgm_beat=None, loud=-16.0),
     "bar": dict(fn=tier_bar, label="BAR", bpm=126, phases=[0.5, 0.7, 0.2, 0.4, 1.4, 0.7], hits=[1, 2.5, 4], bgm_beat=None, loud=-11.5, lamps=False),
     "seven": dict(fn=tier_seven, label="赤7", bpm=140, phases=[0.7, 0.9, 0.2, 0.4, 2.1, 1.2], hits=[1, 3, 5], bgm_beat=None, loud=-10.0),
-    "rainbow": dict(fn=tier_rainbow, label="虹7", bpm=140, phases=[0.8, 1.0, 0.8, 0.4, 2.3, 1.5], hits=[1, 2, 3, 4, 5], bgm_beat=None, loud=-9.3),
+    "rainbow": dict(fn=tier_rainbow, label="虹7", bpm=140, phases=[0.8, 1.0, 1.0, 0.4, 2.3, 1.5], hits=[1, 2, 3, 4, 5], bgm_beat=None, loud=-9.3),
     "rush": dict(fn=tier_rush, label="RUSH 突入", bpm=140, phases=[0.8, 1.0, 0.5, 0.4, 2.1, 1.5], hits=[1, 2, 4, 5], bgm_beat=7, loud=-9.7),
     "upper": dict(fn=tier_upper, label="上位 RUSH", bpm=140, phases=[0.8, 1.0, 1.2, 0.4, 2.4, 1.6], hits=[1, 3, 5], bgm_beat=7, loud=-8.6),
     "top": dict(fn=tier_top, label="最上位 RUSH", bpm=148, phases=[0.8, 1.0, 1.6, 0.4, 2.9, 2.1], hits=[1, 3, 4, 5, 6], bgm_beat=8, loud=-8.4),

@@ -48,6 +48,7 @@ func _build(presenter: BattlePresenter) -> void:
 	var c := Color(0.2, 0.5, 0.45)
 	_steps = [
 		func() -> void: BattleVfx.slash(_field, at, Vector3.FORWARD, 2.0, 20.0, c, 0.3),
+		func() -> void: RainbowSevenFx.spawn(_field, at),
 		func() -> void: BattleVfx.star(_field, at, 1.0, c),
 		func() -> void: BattleVfx.crack(_field, at, 1.0, c, 0.3),
 		func() -> void: BattleVfx.column(_field, at, 0.5, 2.0, c, 0.3),

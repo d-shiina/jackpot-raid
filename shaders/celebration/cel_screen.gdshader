@@ -26,7 +26,7 @@ uniform float rainbow = 0.0;
 uniform float chroma = 0.0;
 uniform float cut = 0.0;           // 画面が消える進み（0 普通 → 横一本の線 → 点 → 1 真っ黒）
 uniform float off_glow = 1.0;      // 消える瞬間の線の明るさ
-uniform int omen = 0;              // 暗闇の予兆（1 扉の隙間 / 2 神の眼）
+uniform int omen = 0;              // 暗闇の予兆（1 扉の隙間 / 2 神の眼 / 3 虹 7 の魔法陣 / 4 魔法陣の中央に扉の隙間）
 uniform float omen_open = 0.0;
 uniform vec3 tint = vec3(1.0);     // 画面全体を染める色
 uniform float tint_amount = 0.0;
@@ -34,6 +34,14 @@ uniform float prism = 0.0;         // 画面の縁をめぐる光（rainbow が 
 uniform float prism_time = 0.0;
 uniform float prism_ring = -1.0;   // 虹の輪の半径（負で無し）
 uniform float prism_ring_power = 0.0;
+// 虹 7 だけの演出（data/rainbow_seven.tres）
+uniform float seven_wave = -1.0;   // 揃った瞬間の衝撃波の半径（負で無し）
+uniform float seven_wave_power = 0.0;
+uniform float circle = 0.0;        // 解放で広がって消える魔法陣の明るさ
+uniform float circle_scale = 1.0;
+uniform float pillar = 0.0;        // 虹色の光柱の強さ
+uniform float pillar_width = 0.3;
+uniform float pillar_time = 0.0;
 
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -50,6 +58,38 @@ float ray_noise(float a, float n, float s) {
 	float f = fract(x);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(h1(mod(i, n) + s), h1(mod(i + 1.0, n) + s), f);
+}
+
+float line_at(float d, float w) { return smoothstep(w + 0.0016, w, abs(d)) + 0.35 * exp(-abs(d) * 90.0); }
+
+// 虹の魔法陣（半径 0.36）。open が 0 → 1 で、外の輪 → 7 本の線の星 → 内側の輪の順に描かれる
+vec3 seven_circle(vec2 q, float open) {
+	float d = length(q);
+	float a = fract(atan(q.x, -q.y) / 6.28318 + 1.0);          // 真上から時計回り
+	float o1 = clamp(open / 0.45, 0.0, 1.0);
+	float o2 = clamp((open - 0.25) / 0.55, 0.0, 1.0);
+	float o3 = clamp((open - 0.60) / 0.40, 0.0, 1.0);
+	float ink = (line_at(d - 0.36, 0.0022) + line_at(d - 0.325, 0.0010)) * step(a, o1);
+	ink += line_at(d - 0.115, 0.0016) * step(a, o3);
+	float tick = abs(fract(a * 49.0) - 0.5) / 49.0 * 6.28318 * d;
+	ink += smoothstep(0.0040, 0.0020, tick) * step(0.332, d) * step(d, 0.353) * step(a, o1) * 0.8;
+	float drawn = o2 * 7.0;
+	for (int i = 0; i < 7; i++) {
+		float k = clamp(drawn - float(i), 0.0, 1.0);
+		if (k <= 0.0) {
+			break;
+		}
+		float a0 = float(i * 3) / 7.0 * 6.28318;
+		float a1 = float(i * 3 + 3) / 7.0 * 6.28318;
+		vec2 p0 = vec2(sin(a0), -cos(a0)) * 0.322;
+		vec2 p1 = mix(p0, vec2(sin(a1), -cos(a1)) * 0.322, k);
+		vec2 e = p1 - p0;
+		float h = clamp(dot(q - p0, e) / max(dot(e, e), 1e-5), 0.0, 1.0);
+		ink += line_at(length(q - p0 - e * h), 0.0013) * 0.9;
+		ink += exp(-length(q - p0) * 55.0) * 1.1;               // 頂点に灯る光
+	}
+	vec3 c = mix(hue(a + d * 0.6), vec3(1.0), 0.22) * ink;
+	return c + mix(hue(a), vec3(1.0), 0.4) * exp(-d * 15.0) * (0.25 + 0.75 * o3);
 }
 
 void fragment() {
@@ -78,6 +118,13 @@ void fragment() {
 		float x = (d - wave) / w;
 		ring = exp(-x * x);
 		off -= dir * ring * x * wave_power * 0.06;
+	}
+	float seven = 0.0;
+	float seven_x = 0.0;
+	if (seven_wave >= 0.0) {
+		seven_x = (d - seven_wave) / (0.10 + 0.16 * seven_wave);
+		seven = smoothstep(1.0, 0.45, abs(seven_x)) * seven_wave_power;
+		off -= dir * seven * seven_x * 0.05;
 	}
 	// 空間のひび割れ（中心ほど細かい）
 	float edge = 0.0;
@@ -143,6 +190,24 @@ void fragment() {
 		add = clamp(add, 0.0, 0.92);
 		col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - add);
 	}
+	if (seven > 0.001) {
+		// 虹 7: 揃った瞬間に液晶の端まで走る、太い虹の輪（先頭は白い線）
+		vec3 add = hue(0.42 - seven_x * 0.42) * seven + vec3(exp(-pow((seven_x - 0.80) * 9.0, 2.0))) * seven_wave_power * 0.6;
+		col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - clamp(add, 0.0, 0.94));
+	}
+	if (circle > 0.001) {
+		col += seven_circle(p / circle_scale, 1.0) * circle;
+	}
+	if (pillar > 0.001) {
+		// 虹色の光柱: 中央は白く、外へ向かって虹の帯。光の筋が上へ昇る
+		float x = p.x / pillar_width;
+		float body = smoothstep(1.0, 0.55, abs(x));
+		float up = ray_noise((x * 0.5 + 0.5) * 6.28318, 40.0, 5.0) * 0.6 + 0.4 * ray_noise((p.y + pillar_time * 1.6 + x) * 3.0, 9.0, 21.0);
+		vec3 add = hue(0.5 + x * 0.42 - pillar_time * 0.12) * body * (0.62 + 0.38 * up) * pillar;
+		add += vec3(1.0, 0.99, 0.95) * exp(-x * x * 60.0) * pillar * pillar * 0.85;
+		add += hue(0.5 + sign(x) * 0.42) * exp(-max(abs(x) - 0.8, 0.0) * 4.0) * 0.16 * pillar;
+		col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - clamp(add, 0.0, 0.96));
+	}
 	// 中央の光（静止の間はこれだけが残る）
 	float g = d / max(core_size, 1e-4);
 	col += (color2 * exp(-g * g) + color * 0.5 * exp(-g * 0.9)) * core;
@@ -157,7 +222,11 @@ void fragment() {
 			float g2 = length(raw * vec2(aspect, 1.0)) / max(core_size, 1e-4);
 			col = (color2 * exp(-g2 * g2) + color * 0.5 * exp(-g2 * 0.9)) * core;
 			vec2 q = raw * vec2(aspect, 1.0);
-			if (omen == 1) {
+			if (omen >= 3) {
+				// 虹 7: 暗闇に魔法陣が描かれる
+				col += seven_circle(q, omen_open);
+			}
+			if (omen == 1 || omen == 4) {
 				// 扉の隙間から漏れる光
 				float tall = smoothstep(0.46 * omen_open, 0.30 * omen_open, abs(q.y));
 				float w = 0.0012 + 0.0075 * omen_open;

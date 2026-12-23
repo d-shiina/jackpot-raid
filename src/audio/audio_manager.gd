@@ -39,6 +39,9 @@ const SOUND_BUS := {
 	&"resonance_bar": &"Mechanical",
 	&"resonance_seven": &"Mechanical",
 	&"resonance_rainbow_seven": &"Mechanical",
+	&"rainbow_stop": &"Mechanical",   # 虹 7（tools/audio/rainbow_sfx.py → audio/sfx/）
+	&"rainbow_reach": &"Announcement",
+	&"rainbow_reach_loop": &"Announcement",
 	&"formation_double": &"Announcement",
 	&"formation_triple": &"Announcement",
 	&"formation_t": &"Announcement",

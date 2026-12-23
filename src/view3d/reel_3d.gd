@@ -100,6 +100,7 @@ func setup(p_strip: ReelStrip, symbol_set: SymbolSet, atlas: SymbolAtlas, p_fx: 
 	_mat.set_shader_parameter("symbol_atlas", atlas.texture)
 	_mat.set_shader_parameter("rainbow_index", _symbol_set.index_of(&"rainbow_seven"))
 	_mat.set_shader_parameter("atlas_grid", atlas.grid)
+	RainbowSevenLook.apply(_mat, symbol_set, atlas)
 	_mat.set_shader_parameter("backlight", backlight)
 	rebuild_strip()
 	apply_fx_config()

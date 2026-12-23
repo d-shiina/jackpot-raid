@@ -47,6 +47,7 @@
   予告・確定告知・「狙え」・運命干渉は `main_3d.gd` でシグナルにつないである（見え方は未確認）。
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
+- **虹 7 だけの演出（D-076、`docs/CELEBRATION.md`）。** リール上の見た目は `rainbow_seven.gdshaderinc`、停止の粒とテンパイの縁の光は `RainbowSevenFx`、成立は `CelebrationFx._seven_at()`。値は `data/rainbow_seven.tres`。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。回転中も変えられ、「狙え！」の絵柄は自動で付く（D-064）。評価へ渡すのは見えている刻印ではなく `SymbolMarking.basis`。
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
@@ -144,6 +145,9 @@ python3 tools/data/gen_synergies.py           # シナジーのデータを表�
 $GODOT --headless --path . -s tools/sim/reel_layout_sim.gd -- 3000 /tmp/lay0.json 0/3   # リール配列の比較（3 並列で数分。上書き off / line= / same= はスクリプトの冒頭）
 python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "いまの値=/tmp/lay0.json,/tmp/lay1.json,/tmp/lay2.json"   # → 比較表
 python3 tools/audio/synergy_sfx.py            # リール編集とシナジー成立の音を合成して audio/sfx/ へ
+python3 tools/audio/rainbow_sfx.py            # 虹 7 の音 3 つを合成して audio/sfx/ へ。その後 --import
+$GODOT --path . --fixed-fps 6 --resolution 1920x1080 res://tests/rainbow_seven_look.tscn -- <出力先> still,spin,mark,grain,reach,win   # 虹 7 の見た目の静止画
+$GODOT --path . --resolution 960x540 --write-movie <出力.avi> --fixed-fps 30 res://tests/rainbow_seven_movie.tscn -- upper   # 虹 7 の回転から成立までの動画
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 python3 tools/blender/build_altar.py          # 祭壇の部品 108 個を作り直す（要 bpy numpy、数秒）。その後 --import
@@ -217,7 +221,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/resonance.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/aim_callout.tres`・`data/resonance_fx.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/aim_callout.tres`・`data/resonance_fx.tres`・`data/rainbow_seven.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
