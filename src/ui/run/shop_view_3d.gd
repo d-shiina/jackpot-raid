@@ -366,9 +366,9 @@ func _build_item(root: Node3D, it: Dictionary, size: float) -> void:
 			# リールの筒と、対象の絵柄
 			PropLib.place(holder, &"item_reel", Vector3.ZERO, 0.0, size)
 			var sym := str(it.get("arg", ""))
-			var tex_path := "res://assets/art/symbols/%s.png" % sym
+			var tex_path := "res://assets/symbols/%s.png" % sym
 			if not ResourceLoader.exists(tex_path):
-				tex_path = "res://assets/art/symbols/wild.png"
+				tex_path = "res://assets/symbols/wild.png"
 			var sp := Sprite3D.new()
 			sp.texture = load(tex_path)
 			sp.pixel_size = size * 0.5 / float(sp.texture.get_height())

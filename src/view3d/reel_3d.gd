@@ -71,6 +71,7 @@ var _bounce_t := -1.0
 var _bounce_scale := 1.0
 var _kick_t := -1.0
 var _shake_t := -1.0
+var _snap_t := 1.0
 var _shake_scale := 1.0
 var _base_pos := Vector3.ZERO
 
@@ -130,8 +131,6 @@ func rebuild_strip() -> void:
 	# コマの高さ = 円周 / コマ数
 	_mat.set_shader_parameter("drum_len", drum_len())
 	_mat.set_shader_parameter("aspect", width / (TAU * radius / float(drum_len())))
-	# 1コマあたりの陰影の付き方を、円筒の大きさによらず同じにする
-	_mat.set_shader_parameter("shade_curve", 1.75 * float(drum_len()) / float(n))
 
 
 ## 円筒のメッシュを作り直す。石板は円筒1周ぶんのコマ数（drum_len）だけ並べ、配列の長さ（15〜30 コマ）が
@@ -166,14 +165,11 @@ func apply_fx_config() -> void:
 	_brass_mat.set_shader_parameter("seam", Vector3(fx.seam_color.r, fx.seam_color.g, fx.seam_color.b))
 	_brass_mat.set_shader_parameter("rim_uv", fx.rim_width / maxf(width, 0.001))
 	_rebuild_mesh()
-	if ResourceLoader.exists(PAPER_TEX):
+	if fx.paper_texture > 0.0:
 		_mat.set_shader_parameter("paper_tex", load(PAPER_TEX))
-		_mat.set_shader_parameter("paper_tex_mix", 1.0)
-		_mat.set_shader_parameter("paper_gain", 1.12)
-		_mat.set_shader_parameter("paper_color", Vector3(1.0, 0.97, 0.90))
-		_mat.set_shader_parameter("backlight_color", Vector3(1.0, 0.99, 0.96))
-	_mat.set_shader_parameter("edge_shadow", fx.edge_shadow)
-	_mat.set_shader_parameter("preview_level", fx.preview_level)
+	_mat.set_shader_parameter("paper_tex_mix", fx.paper_texture)
+	_mat.set_shader_parameter("drum_shade", Vector3(fx.drum_round, fx.drum_edge, fx.side_shadow))
+	_mat.set_shader_parameter("cell_line", fx.cell_line)
 	var base := fx.stone_color if fx.stone_slabs else fx.paper_color
 	_mat.set_shader_parameter("paper_color", Vector3(base.r, base.g, base.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
@@ -229,7 +225,28 @@ func apply_marking_config(cfg: SymbolMarkingConfig, atlas: SymbolAtlas) -> void:
 	_mat.set_shader_parameter("mark_symbol_gain", cfg.symbol_brightness)
 	_mat.set_shader_parameter("mark_other", Vector2(cfg.other_brightness, cfg.other_saturation))
 	_mat.set_shader_parameter("mark_blur", cfg.spin_blur)
+	_mat.set_shader_parameter("mark_plate", Vector3(cfg.plate_color.r, cfg.plate_color.g, cfg.plate_color.b))
+	_mat.set_shader_parameter("mark_platinum", Vector3(cfg.platinum_color.r, cfg.platinum_color.g, cfg.platinum_color.b))
+	_mat.set_shader_parameter("mark_line", Vector4(cfg.line_width, cfg.halo_strength, cfg.halo_falloff, cfg.rim_width))
+	set_mark_style(FxSettings.mark_style)
 	_mat.set_shader_parameter("mark_back", Vector3(cfg.background_color.r, cfg.background_color.g, cfg.background_color.b))
+
+
+## 刻印の見せ方（FxSettings.MarkStyle）。いつでもすぐ変わる。
+func set_mark_style(style: int) -> void:
+	_mat.set_shader_parameter("mark_style", style)
+
+
+## 配列上の位置 index のコマが、いま刻印されているか。
+func is_marked(index: int) -> bool:
+	return _mark_target > 0.0 and _marks.has(strip.symbol_at(index))
+
+
+## PERFECT で止まったコマの光（輪が絵柄へ集まり、輪郭が鋭く光って消える）。見た目だけ。
+func play_snap(index: int) -> void:
+	_snap_t = 0.0
+	_mat.set_shader_parameter("snap_cell", float(posmod(index, strip.length())))
+	_mat.set_shader_parameter("snap_level", FxSettings.flash_amount(1.0) if not FxSettings.reduce_flashing else 0.5)
 
 
 ## 役が揃ったコマの見た目の設定（見た目だけ。data/win_line.tres）。
@@ -265,6 +282,9 @@ func _process(delta: float) -> void:
 	_update_marking(delta)
 	if _strip_dirty:
 		_write_strip_image()
+	if _snap_t < 1.0:
+		_snap_t = minf(_snap_t + delta / fx.snap_time, 1.0)
+		_mat.set_shader_parameter("snap_t", _snap_t)
 	var extra := visual_offset
 	if _kick_t >= 0.0:
 		_kick_t += delta

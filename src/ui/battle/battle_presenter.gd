@@ -485,7 +485,7 @@ func _seal_image(tex: Texture2D, size: float, color: Color, add: bool) -> Textur
 
 
 func _symbol_texture(symbol: StringName) -> Texture2D:
-	var path := "res://assets/art/symbols/%s.png" % symbol
+	var path := "res://assets/symbols/%s.png" % symbol
 	if ResourceLoader.exists(path):
 		return load(path)
 	# 1 枚絵の無い図柄（BAR・虹7）は、リールと同じ一覧から切り出す

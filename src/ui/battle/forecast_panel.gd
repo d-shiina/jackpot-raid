@@ -10,7 +10,7 @@ var _p := {}
 var _hp := 0
 var _pop := 0.0
 var _combo_count := 0
-var _icons := {&"sword": preload("res://assets/art/symbols/sword.png"), &"shield": preload("res://assets/art/symbols/shield.png"), &"heart": preload("res://assets/art/symbols/heart.png")}
+var _icons := {&"sword": preload("res://assets/symbols/sword.png"), &"shield": preload("res://assets/art/symbols/shield.png"), &"heart": preload("res://assets/art/symbols/heart.png")}
 
 
 func _init() -> void:

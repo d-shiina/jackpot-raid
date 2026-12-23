@@ -87,8 +87,8 @@ func _ready() -> void:
 	var fx := cab.fx_config
 	UiKit.slider(box, "リール速度 ×", 0.25, 2.0, 0.05, cab.machine.speed_scale, func(v: float) -> void: cab.machine.speed_scale = v)
 	UiKit.slider(box, "ブラー", 0.0, 2.0, 0.05, fx.blur_strength, func(v: float) -> void: fx.blur_strength = v)
-	UiKit.slider(box, "上下の陰影", 0.0, 1.0, 0.01, fx.edge_shadow, func(v: float) -> void:
-		fx.edge_shadow = v
+	UiKit.slider(box, "上下の陰影", 0.0, 1.0, 0.01, fx.drum_edge, func(v: float) -> void:
+		fx.drum_edge = v
 		cab.apply_fx_config())
 	UiKit.slider(box, "バックライト", 0.0, 2.0, 0.01, fx.backlight_strength, func(v: float) -> void:
 		fx.backlight_strength = v

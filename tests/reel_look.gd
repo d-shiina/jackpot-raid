@@ -1,0 +1,76 @@
+extends Node
+## リールの窓と刻印の見え方の確認（静止画）。同じ配列・同じ位置・同じ速さで、刻印の見せ方 A・B・C を比べる。
+## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先> [stop,spin,snap,win] [絵柄 ID]
+## 回転中の絵は筐体の時計を止め、決まった位置を直接描く（描画の速さによらず同じ位置になる）。
+
+var out := "/tmp/reel_look"
+var main: Node
+var cab: Cabinet3D
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out = args[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	var want := (args[1] if args.size() > 1 else "stop,spin,snap,win").split(",")
+	var symbol := StringName(args[2] if args.size() > 2 else "seven")
+	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.run_enabled = false
+	main.play_intro = false
+	main.save_path = ""
+	main.seed_value = 5
+	add_child(main)
+	await frames(16)
+	cab = main.stage.cabinet
+	var style := FxSettings.mark_style
+	if "stop" in want:
+		await shot("stop")
+	cab.set_process(false)
+	main.marking.clear()
+	main.marking.toggle(symbol)
+	for s in 3:
+		FxSettings.mark_style = s
+		if "stop" in want:
+			await hold(0.0, 0.0, 5)
+			await shot("stop_%s" % "ABC"[s])
+		if "spin" in want:
+			await hold(0.3, cab.machine.koma_per_sec(), 5)
+			await shot("spin_%s" % "ABC"[s])
+	FxSettings.mark_style = style
+	if "snap" in want:
+		await hold(0.0, 0.0, 6)
+		cab.perfect(1)
+		for i in 9:
+			await frames(1)
+			await shot("snap_%d" % i)
+	if "win" in want:
+		cab.play_win([{"line": 1, "symbol": symbol}, {"line": 3, "symbol": &"bolt"}])
+		for i in 6:
+			await frames(3)
+			await shot("win_%d" % i)
+	get_tree().quit()
+
+
+func hold(offset: float, speed: float, n: int) -> void:
+	for i in n:
+		for r in 3:
+			cab.reel_views[r].display(cab.machine.reels[r].stopped_index() + offset * (r + 1), speed)
+		await get_tree().process_frame
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## 画面を保存する。Forward+ の HDR 2D は線形なので、見た目どおりの色へ直す。
+func shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if RenderInfo.linear_canvas(get_viewport()):
+		img.convert(Image.FORMAT_RGBAH)
+		img.linear_to_srgb()
+	img.convert(Image.FORMAT_RGB8)
+	img.save_jpg("%s/%s.jpg" % [out, shot_name], 0.92)
+	print("shot ", shot_name)

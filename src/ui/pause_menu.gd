@@ -44,6 +44,7 @@ static func load_settings() -> void:
 	FxSettings.boss_intro = bool(cfg.get_value("fx", "boss_intro", true))
 	FxSettings.dof_enabled = bool(cfg.get_value("fx", "dof_enabled", true))
 	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
+	FxSettings.mark_style = int(cfg.get_value("aim", "mark_style", FxSettings.MarkStyle.PLATE))
 	FxSettings.auto_mark = bool(cfg.get_value("aim", "auto_mark", true))
 	# 以前の "detail" は既定がオフで、触っていなくても false が保存されている。新しい名前にして、既定のオンを効かせる
 	FxSettings.aim_detail = bool(cfg.get_value("aim", "error_text", true))
@@ -67,6 +68,7 @@ static func save_settings() -> void:
 	cfg.set_value("fx", "boss_intro", FxSettings.boss_intro)
 	cfg.set_value("fx", "dof_enabled", FxSettings.dof_enabled)
 	cfg.set_value("aim", "guide", FxSettings.aim_guide)
+	cfg.set_value("aim", "mark_style", FxSettings.mark_style)
 	cfg.set_value("aim", "auto_mark", FxSettings.auto_mark)
 	cfg.set_value("aim", "error_text", FxSettings.aim_detail)
 	cfg.set_value("aim", "reel_speed_mode", FxSettings.reel_speed_mode)
@@ -189,6 +191,7 @@ static func aim_options(box: Node, at_once: bool = false) -> void:
 		speeds.append("%s（%d コマ/秒）" % [SlotConfig.SPEED_NAMES[i], SlotConfig.SPEED_MODES[i]])
 	UiKit.option(box, "リールの速さ", speeds, FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
 	_note(box, ("すぐに変わる。" if at_once else "次の回転から変わる。") + "どの速さでも報酬は同じ。")
+	UiKit.option(box, "刻印の見せ方", FxSettings.MARK_STYLE_NAMES, FxSettings.mark_style, func(i: int) -> void: FxSettings.mark_style = i)
 	UiKit.option(box, "判定の幅", ["現行", "緩和案（比較用）"], int(FxSettings.aim_relaxed), func(i: int) -> void: FxSettings.aim_relaxed = i == 1)
 	var offset := UiKit.slider(box, "入力の補正", -FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_STEP, FxSettings.input_offset_ms,
 		func(v: float) -> void: FxSettings.input_offset_ms = int(v))

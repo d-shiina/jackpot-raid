@@ -83,8 +83,8 @@ func _ready() -> void:
 	UiKit.slider(box, "湾曲", 0.0, 1.2, 0.01, fx.curvature, func(v: float) -> void:
 		fx.curvature = v
 		cab.apply_fx_config())
-	UiKit.slider(box, "上下の陰影", 0.0, 1.0, 0.01, fx.edge_shadow, func(v: float) -> void:
-		fx.edge_shadow = v
+	UiKit.slider(box, "上下の陰影", 0.0, 1.0, 0.01, fx.drum_edge, func(v: float) -> void:
+		fx.drum_edge = v
 		cab.apply_fx_config())
 	UiKit.slider(box, "バックライト", 0.0, 2.0, 0.01, fx.backlight_strength, func(v: float) -> void:
 		fx.backlight_strength = v

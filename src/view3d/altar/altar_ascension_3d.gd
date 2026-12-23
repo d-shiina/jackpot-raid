@@ -7,9 +7,9 @@ extends Node3D
 
 const SHADER := preload("res://shaders/altar_ascend.gdshader")
 const STONES: PackedStringArray = ["a_stone", "a_armor", "a_obsid", "a_steel"]
-const SHOULDER := Vector3(0.712, 1.618, 0.436)
-const SPIRE_AT := Vector3(0.0, 1.608, 0.446)
-const RING_AT := Vector3(0.0, 1.129, -0.30)
+const SHOULDER := Vector3(0.768, 1.665, 0.436)
+const SPIRE_AT := Vector3(0.0, 1.658, 0.446)
+const RING_AT := Vector3(0.0, 1.19, -0.30)
 const ARCS := 8
 
 ## 変形の進み（0 もとの祭壇 〜 1 変わりきった）。
