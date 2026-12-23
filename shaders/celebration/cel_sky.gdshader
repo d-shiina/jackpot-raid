@@ -1,5 +1,5 @@
 shader_type spatial;
-// 祝福演出の空。mode 3: 回る虹の光芒（赤7・虹7・RUSH 突入）。上位 RUSH は mode 1: 天の門が左右へ開く。mode 2: 神降臨（多重の光輪と、蛾の翼を広げた仮面の神）。
+// 祝福演出の空。mode 3: 回る光芒（虹7 は虹色、RUSH 突入は黄金）。mode 4: 炎（赤7）。上位 RUSH は mode 1: 天の門が左右へ開く。mode 2: 神降臨（多重の光輪と、蛾の翼を広げた仮面の神）。
 // 形はすべて式で描いた架空のもの。空の板 1 枚に貼る。見た目だけ。
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 
@@ -10,6 +10,10 @@ uniform float power = 1.0;         // 光の強さ（着地の拍で脈打つ）
 uniform float time = 0.0;
 uniform vec2 extent = vec2(144.0, 81.0);   // 板の大きさ（m）
 uniform float rainbow = 0.0;       // 1・2: 虹色の混ざり具合
+uniform vec3 color = vec3(1.0, 0.76, 0.3);   // 3・4: 段階の色（rainbow が 0 のとき）
+uniform vec3 color2 = vec3(1.0, 0.96, 0.8);
+uniform float cold = 0.0;          // 1: 門の光と扉を青白くする度合い
+uniform float abyss = 0.0;         // 2: 外側を闇へ沈める度合い（光が神の輪郭だけに集まる）
 uniform float origin_y = 5.0;      // 模様の中心の高さ（板の中心からの距離）
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -78,6 +82,8 @@ void fragment() {
 		// 門の前に回る大きな輪
 		float hl = halo(p, 15.0, 0.55, 48.0, time * 0.12) + 0.7 * halo(p, 19.5, 0.35, 72.0, -time * 0.08);
 		col += vec3(1.0, 0.86, 0.52) * hl * 0.55 * smoothstep(0.2, 0.9, open) * power;
+		float cl = dot(col, vec3(0.30, 0.45, 0.25));
+		col = mix(col, mix(vec3(0.10, 0.52, 0.66) * cl * 1.7, vec3(0.93, 1.0, 1.0), smoothstep(0.55, 1.05, cl)), cold);
 	} else if (mode == 3) {
 		// 中心から噴き出して回る虹。太い帯と細い帯を逆向きに重ねる
 		float k = a / 6.28318;
@@ -85,6 +91,8 @@ void fragment() {
 		float fine = smoothstep(0.2, 0.9, sin(a * 30.0 - time * 1.7));
 		vec3 hue1 = clamp(abs(mod((k * 2.0 + d * 0.012 - time * 0.22) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
 		vec3 hue2 = clamp(abs(mod((k * 2.0 + 0.33 - d * 0.018 + time * 0.12) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+		hue1 = mix(mix(color, color2, 0.25 + 0.25 * sin(d * 0.3 - time * 3.0)), hue1, rainbow);
+		hue2 = mix(color * vec3(0.75, 0.50, 0.40), hue2, rainbow);
 		col = mix(hue2 * 0.42 + vec3(0.03, 0.0, 0.08), hue1 * 0.95 + 0.05, wedge);
 		col += hue1 * fine * 0.18;
 		// 着地の拍で外へ走る輪
@@ -93,6 +101,16 @@ void fragment() {
 		col = mix(col, vec3(1.0, 0.95, 0.78), exp(-d * 0.13) * (0.55 + 0.35 * power));
 		vec2 sp3 = floor(p * 0.9);
 		col += step(0.965, h(sp3)) * pow(0.5 + 0.5 * sin(time * 6.0 + h(sp3 + 5.0) * 6.28), 3.0) * smoothstep(0.35, 0.0, length(fract(p * 0.9) - 0.5));
+	} else if (mode == 4) {
+		// 燃え上がる炎。下ほど明るく、舌が上へちぎれていく
+		float up = p.y / 40.0;
+		vec2 fp = vec2(p.x * 0.10, p.y * 0.055 - time * 1.9);
+		float warp = fbm(fp * 0.7 + 3.0);
+		float fl = fbm(fp + vec2(warp * 1.6, 0.0));
+		float heat = fl * 1.75 - up * 0.95 + 0.10 + 0.16 * power;
+		col = mix(vec3(0.05, 0.0, 0.01), color * 0.85, smoothstep(0.25, 0.70, heat));
+		col = mix(col, color2, smoothstep(0.75, 1.15, heat));
+		col += vec3(1.0, 0.9, 0.7) * smoothstep(1.2, 1.6, heat) * 0.5;
 	} else {
 		// 神域: 深い緑青の虚空に、白金の光が中心からあふれる
 		vec3 deep = mix(vec3(0.01, 0.07, 0.09), vec3(0.03, 0.20, 0.21), cloud);
@@ -142,12 +160,14 @@ void fragment() {
 		float ant = line(curve, 0.16) + 0.5 * smoothstep(0.75, 0.0, abs(curve)) * step(0.5, fract(an.x * 3.0));
 		col += vec3(1.0, 0.88, 0.55) * ant * step(0.0, an.x) * step(an.x, 5.2) * smoothstep(0.5, 1.0, open);
 	}
-	if (mode != 3 && rainbow > 0.0) {
+	if (mode < 3 && rainbow > 0.0) {
 		vec3 rb = clamp(abs(mod((a / 6.28318 * 2.0 + d * 0.016 - time * 0.12) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
 		float lum = max(col.r, max(col.g, col.b));
 		float bands = 0.45 + 0.55 * smoothstep(-0.3, 0.3, sin(a * 14.0 + time * 0.7));
 		col = mix(col, rb * (0.25 + 0.85 * lum), rainbow * bands * smoothstep(7.0, 19.0, d));
 	}
+	float sunk = abyss * smoothstep(6.0, 18.0, d);
+	col = mix(col, max(col - 0.42, 0.0) * 1.5, sunk);
 	ALBEDO = pow(max(col, vec3(0.0)), vec3(2.2));
 	ALPHA = amount;
 }

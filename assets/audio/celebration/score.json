@@ -2,11 +2,6 @@
  "lock": 0.04,
  "fest_at": 0.4,
  "cut": 0.135,
- "lamps": [
-  0.5,
-  0.38,
-  0.26
- ],
  "layers": {
   "sub": {
    "bus": "CelLow",
@@ -57,6 +52,8 @@
     0.25,
     0.35
    ],
+   "blackout": false,
+   "lamps": [],
    "hits": [],
    "bgm_at": -1.0,
    "files": {
@@ -72,13 +69,15 @@
    "label": "BAR",
    "bpm": 126,
    "phases": [
-    0.8,
-    1.0,
+    0.5,
+    0.7,
+    0.2,
     0.4,
-    0.4,
-    2.1,
-    1.5
+    1.4,
+    0.7
    ],
+   "blackout": false,
+   "lamps": [],
    "hits": [
     0.4762,
     1.1905,
@@ -111,7 +110,6 @@
      "sub": "bar_fest_sub",
      "impact": "bar_fest_impact",
      "metal": "bar_fest_metal",
-     "crystal": "bar_fest_crystal",
      "synth": "bar_fest_synth",
      "choir": "bar_fest_choir",
      "reverb": "bar_fest_reverb"
@@ -122,12 +120,18 @@
    "label": "赤7",
    "bpm": 140,
    "phases": [
-    0.8,
-    1.0,
     0.7,
+    0.9,
+    0.2,
     0.4,
     2.1,
-    1.5
+    1.2
+   ],
+   "blackout": false,
+   "lamps": [
+    0.5,
+    0.38,
+    0.26
    ],
    "hits": [
     0.4286,
@@ -164,7 +168,6 @@
      "metal": "seven_fest_metal",
      "beam": "seven_fest_beam",
      "rise": "seven_fest_rise",
-     "crystal": "seven_fest_crystal",
      "synth": "seven_fest_synth",
      "choir": "seven_fest_choir",
      "reverb": "seven_fest_reverb"
@@ -179,8 +182,14 @@
     1.0,
     0.8,
     0.4,
-    2.1,
+    2.3,
     1.5
+   ],
+   "blackout": true,
+   "lamps": [
+    0.5,
+    0.38,
+    0.26
    ],
    "hits": [
     0.4286,
@@ -199,6 +208,9 @@
      "rise": "rainbow_build_rise",
      "synth": "rainbow_build_synth",
      "reverb": "rainbow_build_reverb"
+    },
+    "cut": {
+     "beam": "rainbow_cut_beam"
     },
     "lock": {
      "metal": "rainbow_lock_metal"
@@ -233,10 +245,16 @@
    "phases": [
     0.8,
     1.0,
-    0.7,
+    0.5,
     0.4,
     2.1,
     1.5
+   ],
+   "blackout": true,
+   "lamps": [
+    0.5,
+    0.38,
+    0.26
    ],
    "hits": [
     0.4286,
@@ -254,6 +272,9 @@
      "rise": "rush_build_rise",
      "synth": "rush_build_synth",
      "reverb": "rush_build_reverb"
+    },
+    "cut": {
+     "beam": "rush_cut_beam"
     },
     "lock": {
      "metal": "rush_lock_metal"
@@ -287,10 +308,16 @@
    "phases": [
     0.8,
     1.0,
-    1.0,
+    1.2,
     0.4,
-    2.1,
-    1.5
+    2.4,
+    1.6
+   ],
+   "blackout": true,
+   "lamps": [
+    0.5,
+    0.38,
+    0.26
    ],
    "hits": [
     0.4286,
@@ -307,6 +334,9 @@
      "rise": "upper_build_rise",
      "synth": "upper_build_synth",
      "reverb": "upper_build_reverb"
+    },
+    "cut": {
+     "beam": "upper_cut_beam"
     },
     "lock": {
      "metal": "upper_lock_metal"
@@ -341,10 +371,16 @@
    "phases": [
     0.8,
     1.0,
-    1.2,
+    1.6,
     0.4,
-    2.1,
-    1.5
+    2.9,
+    2.1
+   ],
+   "blackout": true,
+   "lamps": [
+    0.5,
+    0.38,
+    0.26
    ],
    "hits": [
     0.4054,
@@ -364,6 +400,9 @@
      "synth": "top_build_synth",
      "choir": "top_build_choir",
      "reverb": "top_build_reverb"
+    },
+    "cut": {
+     "beam": "top_cut_beam"
     },
     "lock": {
      "metal": "top_lock_metal"

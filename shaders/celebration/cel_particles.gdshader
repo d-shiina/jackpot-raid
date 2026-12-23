@@ -11,6 +11,7 @@ uniform vec3 color = vec3(1.0, 0.76, 0.3);     // sRGB
 uniform vec3 color2 = vec3(1.0, 0.96, 0.8);
 uniform float rainbow = 0.0;
 uniform float glint_time = 0.0;
+uniform float rise = 0.0;             // 3: 1 なら下から舞い上がる（火の粉）
 uniform float until = 3.0;            // 4: 噴き出しが止まる時刻
 
 varying vec4 seed;
@@ -113,7 +114,7 @@ void vertex() {
 		float w01 = seed.x * 2.0 - 1.0;
 		at = vec3(w01 * 3.6, 0.0, mix(-1.6, 2.4, seed.z));
 		float drop = fract(seed.y + t * mix(0.10, 0.20, seed.w));
-		at.y = mix(4.6, -0.1, drop);
+		at.y = mix(4.6, -0.1, mix(drop, 1.0 - drop, rise));
 		at.x += sin(drop * 9.0 + seed.w * 20.0) * 0.14;
 		// 幕のような濃淡（滝の筋）
 		float curtain = 0.45 + 0.55 * sin(w01 * 14.0 + seed.z * 2.0);

@@ -38,9 +38,18 @@ func _scores() -> void:
 		for short: bool in [false, true]:
 			var s := CelebrationScore.build(tier, &"", short)
 			_check(s.phases.size() == 6 and s.release - s.still_at >= 0.2 - 0.0001, "%s%s: 静止 %.0fms" % [tier, "（短縮）" if short else "", (s.release - s.still_at) * 1000.0])
-			_check(short or is_equal_approx(s.end - (s.release - s.still_at), 5.8), "%s: 全体 %.2f 秒（静止を除いて 5.8 秒）" % [tier, s.end])
-			_check(s.cut_at < s.still_at and s.lamps_off.size() == 3 and s.lamps_off[2] < s.cut_at, "%s: 灯りが 3 つ落ちてから画面が消える" % tier)
+			var falls := s.lamps_off.size() == 3 and s.lamps_off[2] < s.cut_at and s.cut_at < s.still_at
+			_check(falls if tier != &"bar" else s.lamps_off.is_empty(), "%s: %s" % [tier, "灯りが 3 つ順に落ちる" if tier != &"bar" else "灯りは落ちない"])
+			_check(s.blackout == (tier not in [&"bar", &"seven"]), "%s: 画面が%s" % [tier, "プツンと消える" if s.blackout else "消えない"])
 			_check(s.hits.size() >= (2 if short else 3), "%s: 祝福の着地 %d 回" % [tier, s.hits.size()])
+	# 格が上がるほど、長く、闇が深い（RUSH 突入は虹 7 の手前の格）
+	var before: CelebrationScore = null
+	for tier: StringName in [&"normal", &"bar", &"seven", &"rush", &"rainbow", &"upper", &"top"]:
+		var s := CelebrationScore.build(tier)
+		_check(before == null or (s.end > before.end and s.release - s.still_at >= before.release - before.still_at - 0.0001), "%s: 全体 %.2f 秒、静止 %.2f 秒（下の格より長い）" % [tier, s.end, s.release - s.still_at])
+		before = s
+	var cut_of := func(s: CelebrationScore) -> int: return s.segments.filter(func(g: Dictionary) -> bool: return String(g.file).contains("_cut_")).size()
+	_check(cut_of.call(CelebrationScore.build(&"seven")) == 0 and cut_of.call(CelebrationScore.build(&"rush", &"seven")) == 1, "プツンの音は、赤 7 だけでは鳴らず、赤 7 から RUSH では鳴る")
 	var used: Dictionary = {}
 	for tier in CelebrationScore.TIERS:
 		for seg in CelebrationScore.build(tier).segments:

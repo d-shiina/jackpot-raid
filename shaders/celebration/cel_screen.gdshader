@@ -26,7 +26,11 @@ uniform float rainbow = 0.0;
 uniform float chroma = 0.0;
 uniform float cut = 0.0;           // 画面が消える進み（0 普通 → 横一本の線 → 点 → 1 真っ黒）
 uniform float off_glow = 1.0;      // 消える瞬間の線の明るさ
-uniform float prism = 0.0;         // 画面の縁をめぐる虹
+uniform int omen = 0;              // 暗闇の予兆（1 扉の隙間 / 2 神の眼）
+uniform float omen_open = 0.0;
+uniform vec3 tint = vec3(1.0);     // 画面全体を染める色
+uniform float tint_amount = 0.0;
+uniform float prism = 0.0;         // 画面の縁をめぐる光（rainbow が 0 なら段階の色）
 uniform float prism_time = 0.0;
 uniform float prism_ring = -1.0;   // 虹の輪の半径（負で無し）
 uniform float prism_ring_power = 0.0;
@@ -105,6 +109,12 @@ void fragment() {
 	} else {
 		col = fetch(suv);
 	}
+	// 段階の色へ染める（明るい所は白に残す）
+	if (tint_amount > 0.001) {
+		float lum = dot(col, vec3(0.35, 0.45, 0.20));
+		vec3 mono = mix(tint * lum * 1.55, vec3(1.0), smoothstep(0.72, 1.15, lum));
+		col = mix(col, mono, tint_amount);
+	}
 	// 周辺から中心へ迫る闇
 	float shade = dark * smoothstep(hole, hole + 0.10 + hole * 0.55, d);
 	col *= 1.0 - shade;
@@ -124,10 +134,11 @@ void fragment() {
 		float edge_in = smoothstep(0.30, 0.95, d);
 		float swirl = 0.70 + 0.30 * sin(a * 5.0 + d * 7.0 - prism_time * 2.6);
 		vec3 rb = hue(a / 6.28318 * 2.0 + d * 0.55 - prism_time * 0.32);
+		rb = mix(color * 0.85, rb, rainbow);
 		vec3 add = rb * edge_in * swirl * prism;
 		if (prism_ring >= 0.0) {
 			float x = (d - prism_ring) / (0.10 + 0.16 * prism_ring);
-			add += hue(0.5 - x * 0.42) * smoothstep(1.0, 0.55, abs(x)) * prism_ring_power * smoothstep(0.12, 0.42, d);
+			add += mix(color, hue(0.5 - x * 0.42), rainbow) * smoothstep(1.0, 0.55, abs(x)) * prism_ring_power * smoothstep(0.12, 0.42, d);
 		}
 		add = clamp(add, 0.0, 0.92);
 		col = 1.0 - (1.0 - clamp(col, 0.0, 1.0)) * (1.0 - add);
@@ -139,12 +150,29 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.98, 0.90), clamp(flash * (1.12 - 0.30 * d), 0.0, 1.0));
 	if (cut > 0.0) {
 		float thin = 1.0 - squash;
-		vec3 hot = mix(vec3(1.0), hue(raw.x * 1.4 + 0.5), rainbow * 0.55);
+		vec3 hot = mix(mix(color2, vec3(1.0), 0.4), hue(raw.x * 1.4 + 0.5), rainbow * 0.55);
 		col = mix(col * (1.0 + thin * 0.8), hot, thin * thin * 0.85 * off_glow) * lit * (cut >= 1.0 ? 0.0 : 1.0);
 		if (cut >= 1.0) {
 			// 真っ暗。中央に小さな光だけが灯る
 			float g2 = length(raw * vec2(aspect, 1.0)) / max(core_size, 1e-4);
 			col = (color2 * exp(-g2 * g2) + color * 0.5 * exp(-g2 * 0.9)) * core;
+			vec2 q = raw * vec2(aspect, 1.0);
+			if (omen == 1) {
+				// 扉の隙間から漏れる光
+				float tall = smoothstep(0.46 * omen_open, 0.30 * omen_open, abs(q.y));
+				float w = 0.0012 + 0.0075 * omen_open;
+				col += (color2 * exp(-pow(q.x / w, 2.0)) + color * 0.45 * exp(-abs(q.x) * 26.0) + color * 0.10 * exp(-abs(q.x) * 5.0)) * tall * smoothstep(0.0, 0.15, omen_open);
+			} else if (omen == 2) {
+				// 神の眼が開く
+				vec2 e = vec2(abs(q.x) - 0.21, q.y + 0.09);
+				e.y += e.x * 0.30;
+				float lid = 0.050 * omen_open * max(1.0 - pow(e.x / 0.125, 2.0), 0.0);
+				float inside = smoothstep(0.0, 0.006, lid - abs(e.y));
+				float iris = length(e);
+				vec3 ec = mix(color, hue(atan(e.y, e.x) / 6.28318 + iris * 6.0), 0.55 * rainbow) * smoothstep(0.052, 0.040, iris) + color2 * 0.45;
+				ec *= 1.0 - 0.95 * smoothstep(0.013, 0.009, length(e * vec2(1.0, 0.36)));
+				col += ec * inside + color * 0.38 * exp(-length(e * vec2(1.0, 2.2)) * 13.0) * omen_open;
+			}
 		}
 	}
 	COLOR = vec4(linear_canvas ? pow(max(col, vec3(0.0)), vec3(2.2)) : col, 1.0);

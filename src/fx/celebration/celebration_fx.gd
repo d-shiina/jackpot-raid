@@ -13,6 +13,8 @@ const GLYPHS := preload("res://assets/art/textures/glyph_sheet.png")
 static var config: CelebrationConfig = preload("res://data/celebration_config.tres")
 const WORD_LAYERS := 8
 const MAX_RINGS := 5
+## 題字が着地の何秒前に現れるか（出方ごと）。
+const WORD_LEAD := {&"slam": 0.10, &"drop": 0.14, &"sides": 0.16, &"far": 0.42, &"descend": 0.30}
 ## 画面全体の効果の層。HUD（10）より上、設定メニュー（20）より下。
 const SCREEN_LAYER := 15
 
@@ -82,6 +84,9 @@ func _process(delta: float) -> void:
 	_held_sky = world.domain
 	var level := world.domain_level() * float(HELD_SKY[_held_sky])
 	_sky.visible = level > 0.004
+	_sky_mat.set_shader_parameter("rainbow", 0.0)
+	_sky_mat.set_shader_parameter("cold", 0.0)
+	_sky_mat.set_shader_parameter("abyss", 0.0)
 	if _sky.visible:
 		_sky_time += delta * maxf(world.time_scale, 0.0)
 		_set_sky(_held_sky, level, 1.0, HELD_POWER[_held_sky], _sky_time)
@@ -98,15 +103,20 @@ func prepare(score: CelebrationScore) -> void:
 	for m: ShaderMaterial in [_gather, _shards, _ribbons, _rain, _coins]:
 		m.set_shader_parameter("color", _vec(c))
 		m.set_shader_parameter("color2", _vec(c2))
-		m.set_shader_parameter("rainbow", _look.rainbow)
+		m.set_shader_parameter("rainbow", _look.grain_rainbow)
 		m.set_shader_parameter("focus", config.focus)
+	_rain.set_shader_parameter("rise", 1.0 if float(_look.rain_speed) < 0.0 else 0.0)
 	for r in _rings:
 		(r.material_override as ShaderMaterial).set_shader_parameter("color", _vec(_look.wave))
 	_screen.set_shader_parameter("color", _vec(c))
 	_screen.set_shader_parameter("color2", _vec(c2))
 	_screen.set_shader_parameter("wave_color", _vec(_look.wave))
 	_screen.set_shader_parameter("rainbow", _look.rainbow)
-	_sky_mat.set_shader_parameter("rainbow", _look.rainbow if int(_look.sky) in [1, 2] else 0.0)
+	_screen.set_shader_parameter("tint", _vec(_look.tint))
+	_screen.set_shader_parameter("omen", int(_look.omen))
+	_sky_mat.set_shader_parameter("rainbow", _look.sky_rainbow)
+	_sky_mat.set_shader_parameter("color", _vec(c))
+	_sky_mat.set_shader_parameter("color2", _vec(c2))
 	_screen.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
 	_shatter_mat.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
 	_light.light_color = c
@@ -235,7 +245,7 @@ func _particles_at(vt: float, r: float, p1: float, p2: float, still: bool, after
 	_ribbons.set_shader_parameter("t", maxf(r, 0.0))
 	_ribbons.set_shader_parameter("amount", 2.2 * ribbons)
 	# 噴き上がるコイン: 解放から祝福の終わりまで出続け、出たものは落ち切るまで残る
-	var fountain: float = _look.get("fountain", 0.0)
+	var fountain: float = _look.fountain
 	_nodes[4].visible = r >= 0.0 and fountain > 0.0 and after < 1.0
 	_coins.set_shader_parameter("t", maxf(r, 0.0))
 	_coins.set_shader_parameter("glint_time", maxf(r, 0.0))
@@ -246,9 +256,10 @@ func _particles_at(vt: float, r: float, p1: float, p2: float, still: bool, after
 	var fall := maxf(r, 0.0)
 	_nodes[3].visible = r > 0.15 and rain > 0.0
 	if _nodes[3].visible:
+		var speed := absf(float(_look.rain_speed))
 		var a := maxf(vt - (s.after_at - (s.release - s.still_at)), 0.0)
 		var span := maxf(s.end - s.after_at, 0.1)
-		_rain.set_shader_parameter("t", 4.6 * (fall - a) + 4.6 * (a - 0.42 * a * a / span))
+		_rain.set_shader_parameter("t", 4.6 * speed * (fall - a) + 4.6 * speed * (a - 0.42 * a * a / span))
 		_rain.set_shader_parameter("glint_time", fall)
 		_rain.set_shader_parameter("amount", 1.7 * rain * smoothstep(0.15, 0.7, r) * (1.0 - smoothstep(0.35, 1.0, after)))
 
@@ -331,15 +342,35 @@ func _words_at(t: float, after: float) -> void:
 		var at := _score.hits[mini(int(words[i][1]), _score.hits.size() - 1)]
 		if words.size() > 1 and i == 1 and at <= _score.hits[mini(int(words[0][1]), _score.hits.size() - 1)]:
 			at += 0.18
-		var age := t - (at - 0.10)                      # 着地の 0.1 秒前に飛び込み始める
+		var motion: StringName = _look.word_motion
+		var lead: float = WORD_LEAD[motion]             # 着地の何秒前に現れるか（着地の瞬間は音の拍と同じ）
+		var age := t - maxf(at - lead, _score.release)
 		node.visible = age >= 0.0 and after < 0.62
 		if not node.visible:
 			continue
-		var fly := clampf(age / 0.10, 0.0, 1.0)
-		var fit := _word_fit[i]
-		var size := lerpf(2.3, 1.0, fly * fly)
-		var settle := maxf(age - 0.10, 0.0)
-		size *= 1.0 + 0.16 * exp(-settle * 9.0) * cos(settle * 30.0) * float(fly >= 1.0)
+		lead = minf(lead, at - _score.release)
+		var fly := clampf(age / maxf(lead, 0.01), 0.0, 1.0)
+		var fit := _word_fit[i] * float(_look.word_size) * (float(words[i][2]) if (words[i] as Array).size() > 2 else 1.0)
+		var settle := maxf(age - lead, 0.0)
+		var size := 1.0
+		var from := Vector3.ZERO                        # 着地する場所からのずれ
+		var tilt := 0.0
+		match motion:
+			&"drop":
+				from.y = 1.9 * (1.0 - fly * fly) + 0.10 * absf(sin(settle * 16.0)) * exp(-settle * 8.0)
+			&"sides":
+				from.x = (-4.2 if i == 0 else 4.2) * (1.0 - fly)
+				tilt = 0.8 * (1.0 if i == 0 else -1.0) * (1.0 - fly)
+			&"far":
+				size = lerpf(0.04, 1.0, fly * fly) * (1.0 + 0.035 * minf(settle, 3.0))      # 着いたあとも、ゆっくり迫り続ける
+			&"descend":
+				size = lerpf(3.4, 1.0, 1.0 - pow(1.0 - fly, 2.0))
+				from.y = 0.8 * (1.0 - fly)
+			_:
+				size = lerpf(2.3, 1.0, fly * fly)
+				from.z = 0.9 * (1.0 - fly)
+		if motion != &"far":
+			size *= 1.0 + 0.16 * exp(-settle * 9.0) * cos(settle * 30.0) * float(fly >= 1.0)
 		var pulse := 0.0
 		for h in _score.hits:
 			if t >= h and h > at + 0.01:
@@ -347,8 +378,8 @@ func _words_at(t: float, after: float) -> void:
 		size *= 1.0 + 0.10 * pulse
 		var gone := smoothstep(0.12, 0.6, after)
 		node.scale = Vector3.ONE * size * fit
-		node.position = Vector3(0.0, config.word_y[i] - float(_look.get("word_drop", 0.0)) + 0.35 * gone, config.word_z + 0.9 * (1.0 - fly))
-		node.rotation = Vector3(-0.9 * (1.0 - fly), 0.10 * sin(settle * 1.6 + i) * smoothstep(0.0, 0.5, settle), 0.0)
+		node.position = Vector3(0.0, config.word_y[i] - float(_look.word_drop) + (float(_look.word_gap) if i == 0 else 0.0) + 0.35 * gone, config.word_z) + from
+		node.rotation = Vector3(-0.9 * (1.0 - fly) if motion == &"slam" else 0.0, tilt + 0.10 * sin(settle * 1.6 + i) * smoothstep(0.0, 0.5, settle), 0.0)
 		var alpha := smoothstep(0.0, 0.5, fly) * (1.0 - gone)
 		var layers := node.get_children()
 		for k in layers.size():
@@ -361,17 +392,18 @@ func _words_at(t: float, after: float) -> void:
 				c = Color.from_hsv(fmod(0.12 * k + settle * 0.35, 1.0), 0.62, 0.45 + 0.5 * d)
 			var hot := (0.9 * exp(-settle * 6.0) + (0.55 if _look.rainbow <= 0.7 else 0.22) * pulse) * d
 			l.modulate = Color(c.r + hot, c.g + hot, c.b + hot * 0.8, alpha)
-			l.outline_modulate.a = alpha
+			var rim := (_look.color as Color).darkened(0.78 if k == layers.size() - 1 else 0.86)
+			l.outline_modulate = Color(rim.r, rim.g, rim.b, alpha)
 
 
 func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 	var mode := _held_sky
 	var amount := world.domain_level() * float(HELD_SKY[_held_sky])
 	var opened := 1.0
-	if r >= 0.0 and int(_look.sky) == 3 and _held_sky == 0:
-		# 虹の光芒は祝福の間だけ。余韻で元の空へ溶ける
-		mode = 3
-		amount = smoothstep(0.0, 0.10, r) * (1.0 - smoothstep(0.15, 0.85, after)) * float(_look.prism)
+	if r >= 0.0 and int(_look.sky) >= 3 and _held_sky == 0:
+		# 光芒と炎は祝福の間だけ。余韻で元の空へ溶ける
+		mode = int(_look.sky)
+		amount = smoothstep(0.0, 0.10, r) * (1.0 - smoothstep(0.15, 0.85, after)) * 0.95
 	elif r >= 0.0 and int(_look.sky) in [1, 2]:
 		mode = int(_look.sky)
 		# 祝福の間は空だけになり、終わりに近づくと後ろの戦場が透けて戻る
@@ -379,14 +411,16 @@ func _sky_at(vt: float, r: float, after: float, beat: float) -> void:
 		# 門は祝福の間に押し開かれ、神は着地のたびに翼を広げていく
 		opened = smoothstep(0.0, 1.0, clampf((r - 0.10) / maxf(_score.after_at - _score.release - 0.5, 0.2), 0.0, 1.0))
 	_sky.visible = amount > 0.004 and mode > 0
+	_sky_mat.set_shader_parameter("cold", float(_look.sky_cold) * (1.0 - after) if r >= 0.0 else 0.0)
+	_sky_mat.set_shader_parameter("abyss", float(_look.sky_void) * (1.0 - after) if r >= 0.0 else 0.0)
 	if _sky.visible:
-		_set_sky(mode, amount, opened, lerpf(0.72, HELD_POWER[mode], after) + FxSettings.flash_amount(0.75) * beat * (1.0 - after), _sky_time + vt)
+		_set_sky(mode, amount, opened, lerpf(0.72, HELD_POWER[_held_sky if mode >= 3 else mode], after) + FxSettings.flash_amount(0.75) * beat * (1.0 - after), _sky_time + vt)
 
 
 func _set_sky(mode: int, amount: float, opened: float, power: float, time: float) -> void:
 	_sky_mat.set_shader_parameter("mode", mode)
 	# 神は、筐体の屋根のすぐ上に顔が収まる高さに現れる
-	_sky_mat.set_shader_parameter("origin_y", 5.0 if mode == 1 else (-0.5 if mode == 2 else -3.0))
+	_sky_mat.set_shader_parameter("origin_y", 5.0 if mode == 1 else (-0.5 if mode == 2 else (-14.0 if mode == 4 else -3.0)))
 	_sky_mat.set_shader_parameter("amount", amount)
 	_sky_mat.set_shader_parameter("open", opened)
 	_sky_mat.set_shader_parameter("power", power)
@@ -404,24 +438,37 @@ func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: flo
 	var core_size := 0.03
 	# プツンと消える進み。消え切ったあとは黒だけで、解放の直前にだけ小さな光が灯る
 	var off := 0.0 if r >= 0.0 else clampf((t - _score.cut_at) / maxf(_score.still_at - _score.cut_at, 0.01), 0.0, 1.0)
-	if still:
-		# 完全な停止: 真っ黒。最後の 200ms だけ、中央に小さな黄金の光。何も動かさない
+	if not _score.blackout:
+		off = 0.0
+	var omen := 0.0
+	if still and _score.blackout:
+		# 完全な停止: 真っ黒。最後の 200ms は、中央の小さな光（上位は扉の隙間、最上位は神の眼）だけを残して何も動かさない
 		off = 1.0
-		core = 1.0 if r >= -CelebrationTuning.MIN_STILL else 0.0
+		core = 1.0 if r >= -CelebrationTuning.MIN_STILL and int(_look.omen) == 0 else 0.0
 		core_size = 0.012
+		var room := _score.release - _score.still_at - CelebrationTuning.MIN_STILL - 0.35
+		omen = 1.0 if room <= 0.05 else smoothstep(0.0, 1.0, (t - _score.still_at - 0.35) / room)
+	elif still:
+		# 画面が消えない段階: 暗くなって、そのまま止まる
+		dark = _look.dim
+		hole = 0.16
+		core = 0.9
+		core_size = 0.02
 	elif r < 0.0:
 		# 消える落差が見えるように、溜めの間は暗くしすぎない
-		dark = 0.35 * p1 + 0.30 * p2
+		dark = (0.35 * p1 + 0.30 * p2) * minf(float(_look.dim), 1.0)
 		hole = lerpf(lerpf(1.1, 0.62, p1), 0.36, p2 * p2)
 		core = 0.10 * p1 + 0.85 * p2 * p2
 		core_size = lerpf(0.05, 0.10, p2) * (1.0 - 0.75 * smoothstep(0.75, 1.0, p2))
 	else:
 		core = 0.9 * exp(-r * 7.0)
-		# 虹が映えるよう、祝福の間は周りを少し落とす
-		dark = 0.30 * float(_look.prism) * quiet
+		# 光が映えるよう、祝福の間は周りを落とす
+		dark = float(_look.veil) * quiet
 		hole = 0.62
 		core_size = 0.10 + 1.6 * r
 	sm.set_shader_parameter("cut", off)
+	sm.set_shader_parameter("omen_open", omen)
+	sm.set_shader_parameter("tint_amount", float(_look.tint_amount) * smoothstep(0.0, 0.10, r) * quiet)
 	sm.set_shader_parameter("off_glow", FxSettings.flash_amount(1.0))
 	# 虹: 蓄積でうっすら滲み、解放であふれ、着地のたびに太い輪が広がる
 	var prism: float = _look.prism
@@ -623,6 +670,7 @@ func _build_sky() -> void:
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = SKY
 	_sky_mat.set_shader_parameter("extent", quad.size)
+	_sky_mat.set_shader_parameter("amount", 0.0)
 	# 中景の柱や敵（どれも半透明の描画）より先に描く
 	_sky_mat.render_priority = -10
 	_sky.material_override = _sky_mat

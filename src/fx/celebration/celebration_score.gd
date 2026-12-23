@@ -26,7 +26,9 @@ var label: String
 var phases: PackedFloat32Array
 var charge_at: float
 var still_at: float
-## 画面がプツンと消え始める時刻（still_at までに消え切る）と、リールの灯りが左から順に落ちる時刻。
+## 静止の前に画面がプツンと消える段階か（RUSH 突入・虹 7・上位・最上位）。消えない段階は、暗くなって止まるだけ。
+var blackout := false
+## 画面が消え始める時刻（still_at までに消え切る）と、リールの灯りが左から順に落ちる時刻（空なら落ちない）。
 var cut_at: float
 var lamps_off: PackedFloat32Array = []
 var release: float
@@ -49,7 +51,7 @@ static func data() -> Dictionary:
 			_data = parsed
 		else:
 			push_error("CelebrationScore: %s を読めません" % PATH)
-			_data = {"lock": 0.04, "fest_at": 0.4, "cut": 0.135, "lamps": [0.5, 0.38, 0.26], "layers": {}, "tiers": {}}
+			_data = {"lock": 0.04, "fest_at": 0.4, "cut": 0.135, "layers": {}, "tiers": {}}
 	return _data
 
 
@@ -90,7 +92,8 @@ static func build(p_tier: StringName, lead: StringName = &"", p_short: bool = fa
 	s.still_at = s.charge_at + ph[1]
 	s.release = s.still_at + ph[2]
 	s.cut_at = s.still_at - float(data().get("cut", 0.135))
-	for before: float in data().get("lamps", []):
+	s.blackout = info.get("blackout", false)
+	for before: float in lead_info.get("lamps", []):
 		s.lamps_off.append(maxf(s.still_at - before, 0.0))
 	s.festival_at = s.release + ph[3]
 	s.after_at = s.festival_at + ph[4]
@@ -107,7 +110,10 @@ static func build(p_tier: StringName, lead: StringName = &"", p_short: bool = fa
 		s.bgm_at = s.release + at
 	var lead_files: Dictionary = lead_info.files
 	for layer: String in lead_files.get("build", {}):
-		s._add(layer, lead_files.build[layer], s.still_at - 1.8, s.still_at)
+		s._add(layer, lead_files.build[layer], s.still_at - 1.8, s.cut_at if s.blackout else s.still_at)
+	# プツンは見た目の段階の音（赤 7 だけなら消えず、赤 7 から RUSH へ入るときは消える）
+	for layer: String in (info.files as Dictionary).get("cut", {}):
+		s._add(layer, info.files.cut[layer], s.cut_at, s.still_at)
 	for layer: String in lead_files.get("lock", {}):
 		s._add(layer, lead_files.lock[layer], s.release - float(data().lock), s.release)
 	# 解放の衝撃は当たりの音のまま。ただし上位 RUSH は空間が割れるので、必ず専用の音にする
