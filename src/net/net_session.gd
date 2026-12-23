@@ -10,6 +10,10 @@ signal room_opened(code: String)
 signal started(seed: int)
 signal votes_changed
 signal decided(node: int)
+## 仲間がマップに書き込んだ（MapSketch.apply の命令）。自分の書き込みは返ってこない。
+signal sketch_received(seat: int, op: Dictionary)
+## じゃんけんの様子が変わった（duel を見る）。
+signal duel_changed
 ## 全員の戦い方がそろった。members は { 席: { name, character, profile } }
 signal battle_ready(battle_no: int, members: Dictionary)
 signal play_received(seat: int, message: Dictionary)
@@ -20,10 +24,14 @@ signal left(seat: int, display_name: String)
 signal ended(reason: String)
 
 ## 中身のやりとりの版。変えたら必ず増やす（違う版どうしは入れない）。
-const PROTOCOL := 4   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得
+const PROTOCOL := 5   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん
 const MAX_SEATS := 4
 const PING_EVERY := 5.0
 const SILENCE_LIMIT := 30.0
+## じゃんけん: 手を選ぶ秒、手を見せる秒、これだけやっても決まらなければくじ引き。
+const HAND_TIME := 10.0
+const SHOW_TIME := 2.8
+const MAX_ROUNDS := 5
 
 enum State { OFF, CONNECTING, LOBBY, RUN }
 
@@ -35,6 +43,11 @@ var room_code := ""
 var roster: Dictionary = {}
 ## 行き先の投票 { 席: マスの番号 }
 var votes: Dictionary = {}
+## 同じ票数の行き先を決めるじゃんけん。していないときは空。
+## { phase: "pick" / "show", seats: 勝負する席, round, done: 手を選んだ席,
+##   見せるとき: hands { 席: 手 }, auto: 時間切れの席, win: 残った席, node: 決まった行き先（-1 = もう一度）, lot: くじで決めた席（-1 = なし） }
+## 手は 0 グー・1 チョキ・2 パー。
+var duel: Dictionary = {}
 ## 部屋の主だけ: ずれたときに配る状態。func() -> Dictionary
 var snapshot_source: Callable
 
@@ -48,6 +61,9 @@ var _seat_of: Dictionary = {}       # 線の番号 → 席
 var _heard: Dictionary = {}         # 線の番号 → 最後に聞いてからの秒
 var _profiles: Dictionary = {}
 var _collector := TurnCollector.new()
+var _bout: Dictionary = {}          # 進行中のじゃんけん（duel の元）
+var _hands: Dictionary = {}         # 選ばれた手（全員そろうまで配らない）
+var _bout_left := 0.0
 var _ping := 0.0
 var _silence := 0.0
 
@@ -130,6 +146,9 @@ func leave() -> void:
 	state = State.OFF
 	roster = {}
 	votes = {}
+	duel = {}
+	_bout = {}
+	_hands = {}
 	room_code = ""
 	_loop.clear()
 	_seat_of.clear()
@@ -192,6 +211,16 @@ func vote(node: int) -> void:
 	_up({"m": "vote", "node": node, "step": _step})
 
 
+## じゃんけんの手を出す（0 グー・1 チョキ・2 パー）。出したら変えられない。
+func throw_hand(hand: int) -> void:
+	if duel.get("phase", "") == "pick":
+		_up({"m": "hand", "h": hand, "round": duel.round, "step": _step})
+
+
+func send_sketch(op: Dictionary) -> void:
+	_up({"m": "sketch", "d": op})
+
+
 func send_profile(profile: Dictionary) -> void:
 	_up({"m": "profile", "step": _step, "profile": profile})
 
@@ -238,6 +267,7 @@ func _process(delta: float) -> void:
 	# 画面の読み込みで 1 コマが長くなっても、相手が切れたとは数えない
 	var dt := minf(delta, 0.5)
 	if link.is_host:
+		_run_bout(dt)
 		for id: int in _heard.keys():
 			_heard[id] += dt
 			if _heard[id] > SILENCE_LIMIT:
@@ -348,10 +378,21 @@ func _at_host(seat: int, m: Dictionary) -> void:
 			roster[seat].where = str(m.get("w", "")).left(20)
 			_share_roster()
 		"vote":
-			if state == State.RUN and int(m.get("step", -1)) == _step and m.get("node") is int:
+			if state == State.RUN and int(m.get("step", -1)) == _step and m.get("node") is int and _bout.is_empty():
 				votes[seat] = m.node
 				_down({"m": "votes", "votes": votes.duplicate()})
 				_tally()
+		"hand":
+			if _bout.get("phase", "") == "pick" and int(m.get("step", -1)) == _step and int(m.get("round", -1)) == _bout.round \
+					and _bout.seats.has(seat) and not _hands.has(seat) and m.get("h") is int and m.h >= 0 and m.h <= 2:
+				_hands[seat] = m.h
+				_bout.done = _hands.keys()
+				_share_bout()
+				if _hands.size() == _bout.seats.size():
+					_show_hands([])
+		"sketch":
+			if state == State.RUN and m.get("d") is Dictionary:
+				_down({"m": "sketch", "seat": seat, "d": m.d}, seat)
 		"profile":
 			if int(m.get("step", -1)) == _step and m.get("profile") is Dictionary:
 				_profiles[seat] = m.profile
@@ -369,28 +410,94 @@ func _at_host(seat: int, m: Dictionary) -> void:
 			_down({"m": "emote", "seat": seat, "id": int(m.get("id", 0))})
 
 
-## 行き先を決める: いちばん票の多いマス。並んだら部屋の主の票、それも並びの外なら番号の若いマス。
-static func winner(all: Dictionary) -> int:
+## いちばん票の多いマス（並んだら複数。番号の若い順）。
+static func leaders(all: Dictionary) -> Array[int]:
 	var n := {}
 	for s: int in all:
 		n[all[s]] = int(n.get(all[s], 0)) + 1
-	var best := -1
+	var out: Array[int] = []
 	for k: int in n:
-		if best < 0 or n[k] > n[best] or (n[k] == n[best] and k < best):
-			best = k
-	if all.has(0) and n[all[0]] == n[best]:
-		best = all[0]
-	return best
+		if n[k] == n.values().max():
+			out.append(k)
+	out.sort()
+	return out
 
 
+## じゃんけんで残る席。あいこなら全員。
+static func survivors(hands: Dictionary) -> Array[int]:
+	var kinds := {}
+	for s: int in hands:
+		kinds[hands[s]] = true
+	var out: Array[int] = []
+	for s: int in hands:
+		if kinds.size() != 2 or kinds.has((int(hands[s]) + 1) % 3):   # 1 つ次の手に勝つ（グー → チョキ → パー → グー）
+			out.append(s)
+	out.sort()
+	return out
+
+
+## 全員の票がそろったら決める。多いほうへ。並んだら、その行き先に入れた人どうしのじゃんけん。
 func _tally() -> void:
 	var up := _here()
 	if state != State.RUN or up.is_empty() or not up.all(func(s: int) -> bool: return votes.has(s)):
 		return
-	var node := winner(votes)
+	if int(_bout.get("node", -1)) >= 0:
+		return   # もう決まって、手を見せているところ
+	var top := leaders(votes)
+	if top.size() == 1:
+		_decide(top[0])
+		return
+	_start_bout(up.filter(func(s: int) -> bool: return top.has(votes[s])), 1)
+
+
+func _decide(node: int) -> void:
 	votes = {}
 	_profiles = {}
+	_bout = {}
 	_down({"m": "decide", "node": node, "step": _step + 1})
+
+
+func _start_bout(seats: Array, n: int) -> void:
+	_hands = {}
+	_bout = {"phase": "pick", "seats": seats, "round": n, "done": []}
+	_bout_left = HAND_TIME
+	_share_bout()
+
+
+func _share_bout() -> void:
+	_down({"m": "duel", "d": _bout.duplicate(true)})
+
+
+func _run_bout(dt: float) -> void:
+	if _bout.is_empty():
+		return
+	_bout_left -= dt
+	if _bout_left > 0.0:
+		return
+	if _bout.phase == "pick":
+		var late: Array = _bout.seats.filter(func(s: int) -> bool: return not _hands.has(s))
+		for s: int in late:
+			_hands[s] = randi_range(0, 2)
+		_show_hands(late)
+	elif _bout.node >= 0:
+		_decide(_bout.node)
+	else:
+		_start_bout(_bout.win, _bout.round + 1)
+
+
+func _show_hands(late: Array) -> void:
+	var win := survivors(_hands)
+	var lot := -1
+	var goals := {}
+	for s in win:
+		goals[votes[s]] = true
+	if goals.size() > 1 and _bout.round >= MAX_ROUNDS:
+		lot = win.pick_random()
+		goals = {votes[lot]: true}
+	_bout.merge({"phase": "show", "done": _bout.seats, "hands": _hands, "auto": late, "win": win,
+		"node": goals.keys()[0] if goals.size() == 1 else -1, "lot": lot}, true)
+	_bout_left = SHOW_TIME
+	_share_bout()
 
 
 func _gather() -> void:
@@ -435,9 +542,17 @@ func _at_member(m: Dictionary) -> void:
 		"votes":
 			votes = m.votes
 			votes_changed.emit()
+		"duel":
+			duel = m.d
+			duel_changed.emit()
+		"sketch":
+			sketch_received.emit(int(m.seat), m.d)
 		"decide":
 			_step = int(m.step)
 			votes = {}
+			if not duel.is_empty():
+				duel = {}
+				duel_changed.emit()
 			votes_changed.emit()
 			decided.emit(int(m.node))
 		"battle":

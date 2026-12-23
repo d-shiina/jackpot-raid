@@ -16,6 +16,8 @@ const WHERE := {RunState.Screen.MAP: "道を選んでいる", RunState.Screen.BA
 var session: NetSession
 var lobby: LobbyScreen
 var hud: OnlineHud
+## 行き先の票が並んだときの、じゃんけんの画面。
+var duel: RouteDuel
 ## いまの戦闘のつなぎ。1 人だけになったら null。
 var party: NetParty
 ## ゲーム本体（main_3d.gd）。
@@ -33,6 +35,8 @@ func setup(p_main: Node, layer: CanvasLayer) -> void:
 	session.snapshot_source = func() -> Dictionary: return BattleSync.snapshot(main.game.battle)
 	session.started.connect(_on_started)
 	session.decided.connect(_on_decided)
+	session.votes_changed.connect(_show_votes)
+	session.sketch_received.connect(func(seat: int, op: Dictionary) -> void: main.run.sketch.apply(seat, op))
 	session.battle_ready.connect(_on_battle_ready)
 	session.play_received.connect(func(seat: int, m: Dictionary) -> void:
 		if party != null:
@@ -48,6 +52,10 @@ func setup(p_main: Node, layer: CanvasLayer) -> void:
 	hud = OnlineHud.new()
 	hud.online = self
 	layer.add_child(hud)
+	duel = RouteDuel.new()
+	duel.online = self
+	layer.add_child(duel)
+	session.duel_changed.connect(duel.sync)
 	lobby = LobbyScreen.new()
 	lobby.session = session
 	layer.add_child(lobby)
@@ -95,6 +103,8 @@ func _back(reason: String) -> void:
 			open_lobby(reason)   # まだ出発していない（断られた・つながらなかった）
 		return
 	_leaving = true
+	duel.sync()
+	_show_votes()
 	_close_party()
 	var cab: Cabinet3D = main.stage.cabinet
 	while cab.machine.state != SlotMachine.State.IDLE:
@@ -117,6 +127,13 @@ func _close_party() -> void:
 
 func vote(node: int) -> void:
 	session.vote(node)
+
+
+func _show_votes() -> void:
+	var all := {}
+	for s: int in session.votes:
+		all[s] = {"node": session.votes[s], "name": _name(s)}
+	main.run_overlay.show_votes(all)
 
 
 func _on_decided(node: int) -> void:

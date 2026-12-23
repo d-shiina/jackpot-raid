@@ -122,6 +122,13 @@ func _loop() -> void:
 					return
 				if not run.pending_reel_edit().is_empty():
 					run.cancel_reel_edit()
+				elif not main.online.session.duel.is_empty():
+					var d: Dictionary = main.online.session.duel
+					if d.phase == "pick" and _next < Time.get_ticks_msec():
+						_next = Time.get_ticks_msec() + 700
+						print("DUEL round %d" % d.round)
+						main.online.duel.throw_hand(_rng.randi() % 3)
+					await _shot("duel_%s" % d.phase)
 				elif not main.online.session.votes.has(seat) and _next < Time.get_ticks_msec():
 					_next = Time.get_ticks_msec() + 700
 					var order: Array = main.run_overlay._map.order_ids

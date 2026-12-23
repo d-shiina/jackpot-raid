@@ -31,6 +31,8 @@ var gear: Dictionary = {}
 var shared: bool = false
 var seat: int = 0
 var map: RunMap
+## マップへの書き込み（覚え書き。結果には関わらない）
+var sketch := MapSketch.new()
 var current_id: int = -1
 var visited: Array[int] = []
 ## この幕で戦った回数（敵の HP の伸びに使う）。
@@ -152,6 +154,7 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 		game.party = Party.create(game, party_size)
 		game.outside_battle = true
 	act = 1
+	sketch.reset()
 	gold = rules.start_gold
 	relic_ids.clear()
 	_remove_bought = 0
@@ -205,6 +208,7 @@ func offer_starting_equipment() -> void:
 
 func _start_act() -> void:
 	map = RunMap.generate(rules, _world_rng("map"))
+	sketch.enter_act(act)
 	current_id = -1
 	visited.clear()
 	battles_this_act = 0
@@ -1362,6 +1366,7 @@ func to_dict() -> Dictionary:
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
 		"slot": _slot_dict(), "party_size": party_size, "character": String(character_id), "gear": gear.duplicate(), "loadout": loadout.to_dict(), "no_bring": no_bring,
+		"sketch": sketch.to_array(),
 	}
 
 
@@ -1383,6 +1388,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r.act = int(d.act)
 	r.gold = int(d.gold)
 	r.map = RunMap.from_array(d.map)
+	r.sketch.load_array(d.get("sketch"))   # 以前のセーブには無い
 	r.current_id = int(d.current_id)
 	r.visited.assign((d.visited as Array).map(func(x: Variant) -> int: return int(x)))
 	r.battles_this_act = int(d.battles_this_act)
