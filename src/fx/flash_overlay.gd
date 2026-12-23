@@ -1,6 +1,6 @@
 class_name FlashOverlay
 extends CanvasLayer
-## 全画面フラッシュ。点滅軽減設定のときは自動で弱くなる。
+## 全画面フラッシュ。リールが見えている間は、リールの上だけ抜く。点滅軽減設定のときは自動で弱くなる。
 
 var _rect: ColorRect
 var _tween: Tween
@@ -15,12 +15,14 @@ func _ready() -> void:
 	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rect.color = Color(1, 1, 1, 0)
+	_rect.material = ReelCutout.material()
 	add_child(_rect)
 
 
 func use_lcd(lcd: BattleLcd3D) -> void:
 	_lcd = lcd
 	_lcd_rect = _rect.duplicate()
+	_lcd_rect.material = null   # 液晶の映像はリールの後ろなので、抜かなくてよい
 	_lcd_rect.visible = false
 	lcd.add_overlay(_lcd_rect)
 

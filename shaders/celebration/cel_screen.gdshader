@@ -2,6 +2,7 @@ shader_type canvas_item;
 // 祝福演出の画面全体の効果: 周辺の暗転と収束、静止の黒と黄金の光、衝撃波のゆがみ、空間のひび割れ、放射する光、閃光。見た目だけ。
 render_mode unshaded, blend_disabled;
 
+
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform bool linear_canvas = false;
 uniform float aspect = 1.7778;

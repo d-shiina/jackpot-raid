@@ -10,7 +10,7 @@ extends Resource
 ## コマを囲む発光枠の太さと、コマの端から枠までの隙間。
 @export_range(0.0, 0.12, 0.001) var frame_width: float = 0.065
 @export_range(0.0, 0.10, 0.001) var frame_gap: float = 0.016
-## 枠の内側へ広がる光の強さ（外側へは出さない）。
+## コマの後ろの灯りの中心（白に近い金）の強さ。コマの外へは出さない。
 @export_range(0.0, 1.0, 0.01) var frame_glow: float = 0.40
 ## コマの背景の色と、染める量。
 @export var background_color: Color = Color(1.0, 0.80, 0.36)

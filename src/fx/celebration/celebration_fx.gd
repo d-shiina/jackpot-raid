@@ -34,6 +34,7 @@ var _rings: Array[MeshInstance3D] = []
 var _glyphs: Array[MeshInstance3D] = []
 var _glyph_order: PackedFloat32Array = []       # 0（最初に光る）〜 1（最後 = 中央の頂点）
 var _words: Array[Node3D] = []
+var _burst := false
 var _word_fit: PackedFloat32Array = [1.0, 1.0]
 var _light: OmniLight3D
 var _sky: MeshInstance3D
@@ -190,6 +191,7 @@ func apply(t: float) -> void:
 	var after := clampf((t - s.after_at) / maxf(s.end - s.after_at, 0.01), 0.0, 1.0)
 	var quiet := 1.0 - smoothstep(0.0, 1.0, after)          # 余韻で 1 → 0
 	var beat := _beat(t)                                    # 直近の着地からの脈（1 → 0）
+	_set_burst(r >= 0.0 and bool(_look.burst))
 	_particles_at(vt, r, p1, p2, still, after)
 	_rings_at(t)
 	_glyphs_at(t, r, p1, p2, still, quiet, beat)
@@ -340,6 +342,18 @@ func _glow_glyph(i: int, e: float) -> void:
 
 
 ## 立体の題字: 着地の拍で手前から叩きつけられ、そのあとの拍で脈打つ。余韻で光になって昇る。
+## 液晶を飛び出しているか。全リールが止まったあとの、解放の瞬間からだけ（目押し中のリールには何も重ならない）。
+func _set_burst(on: bool) -> void:
+	if on == _burst:
+		return
+	_burst = on
+	for n: VisualInstance3D in _nodes + _rings:
+		n.layers = 1 if on else BattleLcd3D.INSIDE_LAYER
+	for w in _words:
+		for l: VisualInstance3D in w.get_children():
+			l.layers = 1 if on else BattleLcd3D.FRONT_LAYER
+
+
 func _words_at(t: float, after: float) -> void:
 	var words: Array = _look.words
 	for i in _words.size():

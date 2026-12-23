@@ -134,3 +134,10 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 [network]
 
 relay_url="wss://slot-the-spire-relay.gonti.workers.dev"
+
+[shader_globals]
+
+reel_cutout={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

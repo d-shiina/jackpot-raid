@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 outline_color = Color(1, 0.76, 0.22, 1)
-glow_strength = 1.0
-frame_width = 0.065
-frame_glow = 0.3
-background_tint = 0.85
+glow_strength = 1.12
+background_color = Color(1, 0.7, 0.24, 1)
+frame_width = 0.042
+frame_glow = 0.85
+background_tint = 0.95
 outline_width = 0.022
-other_brightness = 0.72
-other_saturation = 0.6
+other_brightness = 0.8
+other_saturation = 0.75
