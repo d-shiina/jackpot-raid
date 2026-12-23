@@ -122,6 +122,7 @@ $GODOT --headless --path . res://tests/enemies_check.tscn   # 複数の敵の表
 $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.tscn -- <出力先> gear_rat,lamp_wisp sword,bolt,skull 6   # 敵の画面と 1 ターンの静止画（slot を付けると筐体の画面だけ）
 python3 tools/blender/build_enemy.py <Tripo の GLB> <敵の id>   # 敵の GLB に骨と動きを付けて assets/models/enemies/ へ（定義は tools/blender/enemy_rigs/、D-053・D-055、要 bpy numpy pillow）。その後 --import
 $GODOT --path . --fixed-fps 15 --resolution 960x540 res://tests/enemy_model_look.tscn -- <出力先> mosslim [heavy,down]　（別の姿は mol:mol_second のように書く）   # 専用モデルの敵の動きの一覧
+$GODOT --headless --path . res://tests/enemy_forms_check.tscn   # 敵の別の姿への切り替え（約 10 秒。出力先を渡して画面つきで動かすと静止画も撮る）
 $GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）

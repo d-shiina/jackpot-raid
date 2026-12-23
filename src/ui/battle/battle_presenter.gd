@@ -202,13 +202,13 @@ func _match_form(u: EnemyUnit) -> bool:
 		return false
 	match u.data.id:
 		&"mol": return stage.field.enemies[u.index].change_form(&"mol_second" if u.phase > 0 else &"mol")
-		&"ordia": return stage.field.enemies[u.index].change_form(&"ordia_final" if _last_stand(u) else &"ordia")
+		&"ordia": return _last_stand(u) and stage.field.enemies[u.index].change_form(&"ordia_final")   # 回復しても元の姿には戻らない
 	return false
 
 
-## オルディアの最終形態（核が 2 つ同時に働く HP）。
+## オルディアの最終形態（核が 2 つ同時に働く HP）。敵の番の計算はもう済んでいる（回復していることがある）ので、見せている HP で決める。
 func _last_stand(u: EnemyUnit) -> bool:
-	return u.hp * 100 <= u.max_hp * u.param(&"fast_hp_percent", 40)
+	return _hp[u.index] * 100 <= u.max_hp * u.param(&"fast_hp_percent", 40)
 
 
 ## オルディアの HP が減って、真の姿を現す。
@@ -225,8 +225,8 @@ func _awaken(token: int) -> bool:
 		BattleVfx.column(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(u.index) * 0.48, 0), 2.6, 7.0, gold, 1.1)
 		if not await _wait(0.45, token):
 			return false
-		stage.field.enemies[u.index].flash(gold, 1.4, 0.6)
 		_match_form(u)
+		stage.field.enemies[u.index].flash(gold, 1.4, 0.6)
 		BattleVfx.star(stage.field.fx_layer, at, 7.0, gold, 0.45)
 		BattleVfx.ring(stage.field.fx_layer, at, 9.0, gold, 0.6)
 		AudioManager.play(&"battle_smash", -3.0)
