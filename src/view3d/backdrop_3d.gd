@@ -203,12 +203,12 @@ func _build_motes() -> void:
 	motes.amount = 12
 	motes.lifetime = 11.0
 	motes.preprocess = 11.0
-	motes.position = Vector3(-1.0, 3.6, -0.6)
+	motes.position = Vector3(-1.0, 3.6, -2.6)   # リールの前を横切らないよう、祭壇より奥だけに舞わせる
 	motes.visibility_aabb = AABB(Vector3(-8, -5, -6), Vector3(16, 9, 12))
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(4.5, 0.8, 2.6)
-	pm.direction = Vector3(1.0, -0.6, 0.2)
+	pm.emission_box_extents = Vector3(5.5, 0.8, 1.0)
+	pm.direction = Vector3(1.0, -0.6, 0.0)
 	pm.spread = 25.0
 	pm.initial_velocity_min = 0.25
 	pm.initial_velocity_max = 0.55

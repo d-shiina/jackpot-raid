@@ -44,7 +44,7 @@ static func load_settings() -> void:
 	FxSettings.boss_intro = bool(cfg.get_value("fx", "boss_intro", true))
 	FxSettings.dof_enabled = bool(cfg.get_value("fx", "dof_enabled", true))
 	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
-	FxSettings.mark_style = int(cfg.get_value("aim", "mark_style", FxSettings.MarkStyle.PLATE))
+	FxSettings.mark_style = int(cfg.get_value("aim", "mark_look", FxSettings.MarkStyle.FRAME))
 	FxSettings.auto_mark = bool(cfg.get_value("aim", "auto_mark", true))
 	# 以前の "detail" は既定がオフで、触っていなくても false が保存されている。新しい名前にして、既定のオンを効かせる
 	FxSettings.aim_detail = bool(cfg.get_value("aim", "error_text", true))
@@ -68,7 +68,7 @@ static func save_settings() -> void:
 	cfg.set_value("fx", "boss_intro", FxSettings.boss_intro)
 	cfg.set_value("fx", "dof_enabled", FxSettings.dof_enabled)
 	cfg.set_value("aim", "guide", FxSettings.aim_guide)
-	cfg.set_value("aim", "mark_style", FxSettings.mark_style)
+	cfg.set_value("aim", "mark_look", FxSettings.mark_style)
 	cfg.set_value("aim", "auto_mark", FxSettings.auto_mark)
 	cfg.set_value("aim", "error_text", FxSettings.aim_detail)
 	cfg.set_value("aim", "reel_speed_mode", FxSettings.reel_speed_mode)

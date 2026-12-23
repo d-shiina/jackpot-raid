@@ -147,6 +147,9 @@ func setup(stage: SlotStage3D, director: TimeDirector = null) -> void:
 	stream.set_shader_parameter("to", stage.lcd.screen_center())   # 上部液晶（中に戦場が映っている）へ流れ込む
 	cab.machine.all_reels_stopped.connect(func(_i: PackedInt32Array) -> void: _reels_still = true)
 	cab.machine.lever_pulled.connect(func(_t: int, _l: int) -> void: _reels_still = false)
+	# 円環・歯車・粒は、リールの上に重ねず、液晶の映像の中に映す
+	for n: Node3D in [back, front, $Waves, $Particles]:
+		stage.lcd.show_inside(n)
 	_warm_up()
 
 
@@ -278,6 +281,7 @@ func _enter(s: State) -> void:
 		for n: String in _particles:
 			_emit(n, false)
 		_release_world()
+	_show_groups(true)
 	state = s
 	time = 0.0
 
@@ -592,7 +596,14 @@ func _screen_base() -> void:
 	_screen_mat.set_shader_parameter("wave", -1.0)
 
 
+## 出ている間だけ見えるようにする（液晶は、見えている物があるときだけ映像を撮る）。
+func _show_groups(on: bool) -> void:
+	for n: Node3D in [back, front, $Waves, $Particles]:
+		n.visible = on
+
+
 func _hide_all() -> void:
+	_show_groups(false)
 	_step = 0
 	_boost = 1.0
 	_charge = 0.0
@@ -625,6 +636,7 @@ func _warm_up() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_step = 3
+	_show_groups(true)
 	back.scale = Vector3.ONE * 0.001
 	front.scale = Vector3.ONE * 0.001
 	for l in _layers:

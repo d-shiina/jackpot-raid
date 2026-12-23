@@ -49,6 +49,16 @@ func _ready() -> void:
 		for i in 9:
 			await frames(1)
 			await shot("snap_%d" % i)
+	if "rainbow" in want:   # 虹 7 と刻印が見分けられるか
+		main.marking.clear()
+		main.marking.toggle(&"seven")
+		for r in 3:
+			var i := cab.strip_index_at(r, 1 - r)
+			cab.reel_views[r].strip.symbols[i] = &"rainbow_seven"
+			cab.reel_views[r].rebuild_strip()
+		for m: int in 2:
+			await hold(0.0 if m == 0 else 0.2, 0.0 if m == 0 else cab.machine.koma_per_sec(), 5)
+			await shot("rainbow_%d" % m)
 	if "win" in want:
 		cab.play_win([{"line": 1, "symbol": symbol}, {"line": 3, "symbol": &"bolt"}])
 		for i in 6:

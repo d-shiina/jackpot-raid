@@ -38,13 +38,15 @@ extends Resource
 ## 窓の上下の端（見切れる半コマ）の落ち込み。
 @export_range(0.0, 1.0, 0.01) var drum_edge: float = 0.08
 ## 左右の端の接触影。
-@export_range(0.0, 0.33, 0.01) var side_shadow: float = 0.12
+@export_range(0.0, 0.33, 0.01) var side_shadow: float = 0.18
 ## コマの境目の細い線の濃さ（光らせない）。
 @export_range(0.0, 0.4, 0.01) var cell_line: float = 0.07
 ## 帯の紙の質感（むら・繊維）の量。0 で均一。
 @export_range(0.0, 1.0, 0.01) var paper_texture: float = 0.0
-@export_range(0.0, 2.0, 0.01) var backlight_strength: float = 1.0
-@export var paper_color: Color = Color(0.955, 0.925, 0.845)
+@export_range(0.0, 2.0, 0.01) var backlight_strength: float = 0.80
+## 帯と絵柄の明るさは、奥の暗い遺跡の映像から浮かないところまで抑える。
+@export_range(0.5, 1.2, 0.01) var symbol_light: float = 0.92
+@export var paper_color: Color = Color(0.925, 0.885, 0.775)
 @export var backlight_color: Color = Color(1.0, 0.985, 0.94)
 
 @export_group("モーションブラー")

@@ -1,7 +1,8 @@
 class_name ResonanceFx
 extends Node3D
 ## 縦役（共鳴）と複合役の演出（docs/RESONANCE.md 8 章）。SlotGame の合図と確定済みの結果を見せるだけで、
-## 抽選・停止・入力・結果には触れない。止まったリールの幅の中だけで光らせ、ほかのリールの目押しを邪魔しない。
+## 抽選・停止・入力・結果には触れない。光はリールの上に重ねず、液晶の映像の中（リールの後ろ）に出す。
+## リールの上で変わるのは絵柄の点火だけで、ほかのリールの目押しを邪魔しない。
 ##
 ## ・on_ready_cue(): リールが止まった瞬間（SlotGame.resonance_ready）。上下の光が中央へ集まり、柱が立つ。
 ## ・on_result(): 全リール停止のあと。複合役の形の魔法陣・名前・倍率の数え上げ。
@@ -12,7 +13,8 @@ const PILLAR := preload("res://shaders/resonance_pillar.gdshader")
 const RING := preload("res://shaders/resonance_ring.gdshader")
 const SIGIL := preload("res://shaders/resonance_sigil.gdshader")
 const MAX_SEGS := 8
-const MARGIN := 0.34      # 魔法陣の板を、窓の絵柄の中心より外へ広げる長さ（m）
+const MARGIN := 0.75      # 魔法陣の板を、腕の先より外へ広げる長さ（m）
+const PILLAR_TALL := 2.4 # 光の柱の高さ（窓の 3 コマに対する倍率。窓の上へはみ出したぶんが見える）
 
 var config: ResonanceFxConfig = preload("res://data/resonance_fx.tres")
 var colors: WinLineConfig = preload("res://data/win_line.tres")
@@ -48,19 +50,20 @@ func setup(stage: SlotStage3D) -> void:
 		var bottom := cab.cell_position(r, 1)
 		var pitch := top.y - mid.y
 		var w := cab.REEL_W * scale_x * 1.04
-		var h := top.y - bottom.y + pitch * 0.98
+		var h := (top.y - bottom.y + pitch) * PILLAR_TALL
 		var p := {"t": 99.0, "on": false, "gold": 0.0, "level": 1.0, "fade": 0.0}
 		p.mat = _material(PILLAR, 4)
 		p.mat.set_shader_parameter("aspect", h / w)
 		p.node = _card(Vector2(w, h), Vector3(mid.x, (top.y + bottom.y) * 0.5, mid.z + 0.06), p.mat)
+		stage.lcd.show_inside(p.node)
 		var at := cab.button_world_position(r)
 		p.ring = _material(RING, 5)
-		p.ring_node = _card(Vector2.ONE * 0.60 * scale_x, at + Vector3(0, 0, 0.05), p.ring)
+		p.ring_node = _card(Vector2.ONE * 0.40 * scale_x, at + Vector3(0, 0, 0.05), p.ring)
 		(p.ring_node as Node3D).look_at_from_position(at + Vector3(0, 0, 0.05), stage.camera_position, Vector3.UP, true)
 		p.rise = _material(RING, 5)
 		p.rise.set_shader_parameter("mode", 1)
-		# 停止結晶からリールの下端へ
-		var foot := Vector3(bottom.x, bottom.y - pitch * 0.5, bottom.z + 0.08)
+		# 停止結晶からリールの枠の下端へ
+		var foot := Vector3(bottom.x, bottom.y - pitch * 1.15, bottom.z + 0.08)
 		p.rise_node = _card(Vector2(0.24 * scale_x, at.distance_to(foot)), (at + foot) * 0.5, p.rise)
 		var up := (foot - at).normalized()
 		var side := Vector3.RIGHT
@@ -266,7 +269,7 @@ func _open_sigil(f: Dictionary, main: bool) -> void:
 	var mid := cab.cell_position(1, 0)
 	var pitch_x := cab.cell_position(2, 0).x - mid.x
 	var pitch_y := cab.cell_position(1, -1).y - mid.y
-	var over := 0.30          # 絵柄の中心の外まで腕を伸ばす割合
+	var over := 0.95          # 絵柄の中心の外まで腕を伸ばす割合。リールの後ろから外へ出たぶんが見える
 	var segs: Array[Vector4] = []
 	var mask: int = f.mask
 	var rows := {ResonanceRules.TOP: [-1, -1], ResonanceRules.CENTER: [0, 0], ResonanceRules.BOTTOM: [1, 1],
@@ -301,25 +304,28 @@ func _open_sigil(f: Dictionary, main: bool) -> void:
 	m.set_shader_parameter("segs", segs)
 	m.set_shader_parameter("seg_count", count)
 	m.set_shader_parameter("center", center)
-	m.set_shader_parameter("radius", pitch_y * 1.25)
+	m.set_shader_parameter("radius", pitch_y * 3.1)
 	m.set_shader_parameter("ring_level", 0.0 if f.id == &"double" else (0.55 if f.id == &"triple" else 1.0))
 	m.set_shader_parameter("color", Vector3(color.r, color.g, color.b))
 	var node := _card(size, mid + Vector3(0, 0, 0.10), m)
+	node.reparent(_stage.lcd.inside_fx())
 	_sigils.append({"node": node, "mat": m, "t": 0.0, "power": power, "wave": main and f.id != &"double",
 		"hold": float(config.lead.get(f.id, 0.6)) + 0.25})
 	if not main:
 		return
 	var spot := mid + Vector3(center.x, center.y, 0.2)
 	if f.id != &"double":
-		SparkBurst3D.spawn(_stage.fx_layer, spot, 0.7 * power, 0.7, color)
+		SparkBurst3D.spawn(_stage.lcd.inside_fx(), Vector3(spot.x, cab.window_top(1).y, spot.z), 0.7 * power, 0.7, color)
 	if f.id == &"x" or f.id == &"cross" or f.id == &"full_board":
 		for r in 3:
-			SparkBurst3D.spawn(_stage.fx_layer, cab.cell_position(r, 0) + Vector3(0, 0, 0.15), 0.6 * power, 0.8, color)
+			SparkBurst3D.spawn(_stage.lcd.inside_fx(), cab.window_top(r), 0.6 * power, 0.8, color)
 		_stage.camera.shake(FxSettings.shake_amount(0.35 * power), 0.3)
 		cab.flash_gems(1.6 * power)
 
 
 func _show_title(f: Dictionary) -> void:
+	for l in _labels:   # 「共鳴」の小さな文字は、複合役の名前と倍率に場所をゆずる
+		l.visible = false
 	var color := colors.color_of(f.symbol)
 	var view := get_viewport().get_visible_rect().size
 	var small: bool = f.id == &"double"
@@ -368,9 +374,8 @@ func _show_label(r: int, color: Color, perfect: bool) -> void:
 	(l.get_child(0) as Label).visible = perfect
 	l.add_theme_color_override("font_color", color)
 	var cab := _stage.cabinet
-	var low := cab.cell_position(r, 1)
-	low.y -= (cab.cell_position(r, 0).y - low.y) * 0.42
-	_place(l, _stage.camera.unproject_position(low))
+	# 目押しの評価の文字（窓のすぐ上）の、さらに上
+	_place(l, _stage.camera.unproject_position(cab.window_top(r)) + Vector2(0, -92))
 	l.visible = true
 	l.modulate.a = 0.0
 	l.scale = Vector2(1.6, 0.6)

@@ -176,6 +176,7 @@ func apply_fx_config() -> void:
 	_mat.set_shader_parameter("paper_color", Vector3(base.r, base.g, base.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
 	_mat.set_shader_parameter("backlight_strength", fx.backlight_strength)
+	_mat.set_shader_parameter("symbol_light", fx.symbol_light)
 
 
 func display(pos_koma: float, vel_koma_per_sec: float) -> void:

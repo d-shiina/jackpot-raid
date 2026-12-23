@@ -25,6 +25,7 @@ uniform float paper_tex_mix = 0.0;  // 1 で紙の質感テクスチャを使う
 uniform vec3 backlight_color = vec3(1.0, 0.93, 0.78);
 uniform vec3 backlight = vec3(1.0, 1.0, 1.0); // 上段・中段・下段
 uniform float backlight_strength = 1.0;
+uniform float symbol_light = 0.92;             // 刻印していない絵柄の明るさ（帯の明るさにそろえる）
 uniform float lamp_power = 1.0;                   // 灯り全体（0 で消灯。祝福演出の暗転用）
 uniform float hdr_boost = 1.5;
 uniform float time_sec = 0.0;
@@ -39,11 +40,11 @@ uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
 // ---- マーキング（docs/SYMBOL_MARKING.md。見た目だけ）----
 // 見せ方は 3 通り（mark_style。設定ですぐ切り替わる）。どれもコマの内側だけに描き、隣のコマへも窓の枠へもにじまない。回転中もぼかさない。
-//   0 = A 金の枠: 太い金の枠・左右のくさび・金色の背景。対象外は回転中だけ暗くする（比較用に残した以前の見せ方）
+//   0 = A 金の光: コマの後ろから金色の灯りが入り、枠が光る。対象外は回転中だけ少し暗くする（既定。D-078）
 //   1 = B 輪郭: 帯はふだんのまま、絵柄の輪郭だけを白金色に光らせる
 //   2 = C 背景の反転: 対象のコマの背景だけを濃紺にし、絵柄の輪郭を白金色に光らせる
 // 位置の情報（k = 判定ラインからの距離）は使わない。どの段を通っても同じ強さで光る。
-uniform int mark_style = 2;
+uniform int mark_style = 0;
 uniform vec3 mark_plate = vec3(0.063, 0.125, 0.239);         // C の背景（#10203D）
 uniform vec3 mark_platinum = vec3(1.0, 0.97, 0.87);          // B・C の輪郭
 uniform vec4 mark_line = vec4(0.030, 0.55, 15.0, 0.030);     // B・C の輪郭の太さ・外へ薄れる光の強さと速さ・B の締め線の太さ
@@ -56,6 +57,7 @@ uniform vec3 mark_ink = vec3(0.30, 0.17, 0.04);
 uniform vec4 mark_width = vec4(0.016, 0.010, 0.040, 0.016);  // 輪郭・締め線・枠・コマの端から枠までの隙間
 uniform vec4 mark_level = vec4(1.0, 0.45, 0.34, 1.0);        // 枠と輪郭・枠の内側の光・背景の染まり・左右のくさび
 uniform vec3 mark_back = vec3(1.0, 0.80, 0.36);              // 対象のコマの背景の色
+uniform vec3 mark_core = vec3(1.0, 0.97, 0.80);              // 灯りの中心の色（A）
 uniform float mark_spin = 0.0;                               // 回っている度合い（0 停止 〜 1 回転中）
 uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
@@ -274,14 +276,16 @@ void fragment() {
 		// 石に染み込んだ顔料: 少し石の色へ寄せる（色の識別は保つ）
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
 	}
-	sym_lit *= mix(1.0, mark_symbol_gain, marked);
+	sym_lit *= mix(symbol_light, mark_symbol_gain, marked);
 	if (marked > 0.0 && mark_style == 2) {
 		paper = mix(paper, mark_plate * (0.80 + 0.20 * lit), marked);
 		paper += mark_platinum * vec3(0.42, 0.62, 1.0) * mark.w * 0.55 * mark_breath * marked;   // 絵柄の後ろの淡い光
 	} else if (marked > 0.0 && mark_style == 0) {
-		// 対象のコマの背景を金色に（絵柄は染めない）
-		float tint = clamp(mark_level.z + mark.w * mark_level.y * mark_breath, 0.0, 1.0) * marked;
-		paper = mix(paper, mark_back * (0.90 + 0.10 * lit), tint);
+		// 対象のコマの後ろに灯りが入る: 絵柄のまわりは白に近い金、コマの端へ向かって濃い金（絵柄は染めない）
+		vec2 q = vec2((UV.x - 0.5) * aspect, dcell);
+		float core = exp(-dot(q * vec2(0.75, 1.25), q * vec2(0.75, 1.25)) * 5.5) * mark_level.y;
+		float tint = clamp(mark_level.z + mark.w * 0.3, 0.0, 1.0) * marked;
+		paper = mix(paper, mix(mark_back, mark_core, core) * mix(0.90, 1.0, mark_breath), tint);
 	}
 	// 虹7だけに菱形の台座。刻印時も外側の余白は刻印色を維持する。
 	{

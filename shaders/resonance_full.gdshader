@@ -1,10 +1,11 @@
 shader_type canvas_item;
 // FULL BOARD の全画面演出。暗転 → 静寂 → 十字と X の魔法陣 → 爆発。色は sRGB で計算し、最後に linear_out で変換する。
 
+#include "res://shaders/reel_cutout.gdshaderinc"
+
 uniform bool linear_out = false;
 uniform vec2 view = vec2(1920.0, 1080.0);
 uniform vec2 focus = vec2(960.0, 600.0);   // 魔法陣の中心（画素）
-uniform vec4 window = vec4(660.0, 380.0, 1260.0, 800.0);   // リール窓（暗くしすぎない）
 uniform vec3 color = vec3(0.3, 1.0, 0.6);
 uniform float dark = 0.0;
 uniform float cross_open = 0.0;
@@ -37,10 +38,7 @@ void fragment() {
 	vec2 p = (px - focus) / view.y;
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	vec2 lo = smoothstep(window.xy - 30.0, window.xy + 10.0, px);
-	vec2 hi = smoothstep(window.zw + 30.0, window.zw - 10.0, px);
-	float inside = lo.x * lo.y * hi.x * hi.y;
-	float veil = dark * mix(0.95, 0.62, inside);
+	float veil = dark * 0.95;
 	float light = 0.0;
 	light += arm(p, vec2(0.0, 1.0), cross_open * 0.75) + arm(p, vec2(1.0, 0.0), cross_open * 1.0);
 	light += (arm(p, normalize(vec2(1.0, 0.72)), x_open * 0.85) + arm(p, normalize(vec2(1.0, -0.72)), x_open * 0.85)) * 0.8;
@@ -74,5 +72,5 @@ void fragment() {
 	if (linear_out) {
 		rgb = pow(rgb, vec3(2.2));
 	}
-	COLOR = vec4(rgb, alpha);
+	COLOR = vec4(rgb, alpha * outside_reels(SCREEN_UV));
 }
