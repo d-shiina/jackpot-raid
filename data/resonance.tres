@@ -144,4 +144,4 @@ mana_turn_cap = 3
 heal_turn_cap_percent = 30
 gold_battle_cap = 40
 rush_stock_battle_cap = 2
-full_repeat_percent = PackedInt32Array(100, 50, 25)
+full_repeat_percent = PackedInt32Array(100, 75)

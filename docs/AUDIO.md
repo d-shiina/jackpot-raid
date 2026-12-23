@@ -180,3 +180,8 @@ $GODOT --path . res://scenes/sound_test.tscn
 
 `python3 tools/audio/battle_sfx.py` → `audio/sfx/battle_*.wav`（17 種、Battle バス。レア敵の乱入 `rare_lever`・`rare_appear` と `overkill` を含む）。振り（軽・重）、斬撃（軽・重）、大槌の着地、落雷、溜め、駆け込み、武器の呼び出し、防御、強化、受け止め、被弾、大爆発。
 当たりの音は先頭が当たる瞬間。鳴らすのは `BattleHitFx` と `BattlePresenter`。耳での確認はまだ。
+
+## 縦役（共鳴）・複合役の音（2026-12-23）
+
+`python3 tools/audio/resonance_sfx.py` → `audio/sfx/resonance_*.wav` など 22 種。絵柄ごとの共鳴、PERFECT の和音の層、複合役、FULL BOARD。鳴らすのは `ResonanceFx`・`ResonanceFullStage`（`docs/RESONANCE.md` 8 章）。
+ほかのリールが回っている間は -5dB。耳での確認はまだ。

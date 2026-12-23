@@ -152,6 +152,7 @@ class_name EnemyActionData extends Resource
 | EnemyData・行動・予告・予想被ダメージ・敵 14 体 | 実装済み（2026-12-22） |
 | RunState・マップ・報酬・ショップ・休憩・イベント 8 種・セーブ | 実装済み（`tests/test_run.gd`）。数値の調整は未 |
 | 戦闘レリック 19 種（役の成立条件を壊す 5 種を含む、`data/relics/battle/`） | 実装済み（テストは途中） |
+| レア改造（強敵・宝箱・ボス・ショップ）と共鳴のレリック 8 種 | 実装済み（2026-12-23、`tests/test_rare_reel.gd`、`docs/RESONANCE.md` 9・10 章） |
 | 防御回転・戦闘の記録 | 実装済み（テストは途中） |
 | 装備（7 章）・パス | 実装済み（`tests/test_run.gd` の装備 50 項目余り）。画面は未接続 |
 

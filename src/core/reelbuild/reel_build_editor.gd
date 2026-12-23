@@ -208,6 +208,19 @@ func transplant(from_reel: int, from_index: int, reel: int, at: int) -> Dictiona
 const LAST_BONUS := "このリールで最後のボーナス絵柄なので、抜くと大当たりが揃わなくなる"
 
 
+## リール reel に、絵柄 symbol をもう 1 枚入れられるか。
+func has_room(reel: int, symbol: StringName) -> bool:
+	var role := draft.catalog.role_of(symbol)
+	var cap := rules.max_same_symbol
+	if role == game_rules.wild_symbol:
+		cap = mini(cap, rules.max_wild)
+	elif game_rules.is_bonus(role):
+		cap = rules.rare_bonus_cap
+	elif role == game_rules.blank_symbol:
+		cap = rules.max_cells
+	return draft.length(reel) < rules.max_cells and int(draft.role_counts(reel).get(role, 0)) < cap
+
+
 func _last_bonus(reel: int, index: int) -> bool:
 	var role := draft.catalog.role_of(draft.cell_at(reel, index).symbol_id)
 	return game_rules.is_bonus(role) and int(draft.role_counts(reel).get(role, 0)) <= 1
@@ -222,6 +235,9 @@ func take(reel: int, index: int) -> Dictionary:
 		return _err("コマ数の下限 %d" % rules.min_cells)
 	if _last_bonus(reel, index):
 		return _err(LAST_BONUS)
+	var id := draft.cell_at(reel, index).symbol_id
+	if not range(draft.reel_count()).any(func(r: int) -> bool: return r != reel and has_room(r, id)):
+		return _err("ほかのリールには、もう入らない（枚数の上限）")
 	(draft.reels[reel] as Array).remove_at(index)
 	return _after(reel, {"op": &"take", "reel": reel, "index": index})
 

@@ -16,7 +16,7 @@
 
 ## 2. 改造の操作（`ReelBuildEditor`）
 
-追加・削除・変換・複製・強化・入れ替え・エンチャントの 7 種。`SlotGame.begin_reel_edit(source)` で始め、`commit_reel_edit(editor)` で確定する。
+追加・削除・変換・複製・強化・入れ替え・エンチャントの 7 種と、レア改造の整列・移植・共鳴刻印・黄金化（`docs/RESONANCE.md` 9 章）。`SlotGame.begin_reel_edit(source)` で始め、`commit_reel_edit(editor)` で確定する。
 入手経路（source）: battle_reward / shop / smith / event / debug。戦闘中は始められない。取り消し（undo）あり。
 
 ## 3. 制限（`data/reel_build_rules.tres`、すべて暫定）
@@ -26,7 +26,7 @@
 | 初期 / 最小 / 最大コマ数 | 21 / 15 / 30 |
 | 同じ絵柄（1 リール、特殊絵柄を含む） | 4 まで（D-043、人間の決定） |
 | ワイルド（1 リール） | 2 まで |
-| ボーナス絵柄（BAR・赤 7・虹 7） | 通常の改造では触れない |
+| ボーナス絵柄（BAR・赤 7・虹 7） | 通常の改造では触れない。レア改造の複製・整列・移植だけ動かせる（1 リール 3 枚まで） |
 | 戦闘報酬で行える操作 | 1 回（ショップ・鍛冶・イベントは制限なし） |
 | 強化の上限 / 1 段の威力 | 3 段 / +25% |
 

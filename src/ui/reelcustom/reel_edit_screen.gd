@@ -678,7 +678,8 @@ func _show_sight() -> void:
 		var n := strip.length()
 		for i in n:
 			var role: StringName = strip.symbols[i]
-			if role != strip.symbols[(i + 1) % n] or role == game.rules.blank_symbol or role == game.rules.wild_symbol or game.rules.is_bonus(role):
+			if role != strip.symbols[(i + 1) % n] or role == game.rules.blank_symbol or role == game.rules.wild_symbol or game.rules.is_bonus(role) \
+					or int(build().role_counts(r).get(role, 0)) >= game.build_rules.max_same_symbol:
 				continue
 			if ResonanceJudge.vertical_at(strip, i, game.rules, game.resonance_rules) == &"" and ResonanceJudge.vertical_at(strip, i + 1, game.rules, game.resonance_rules) == &"":
 				views[r].goal_slots[(i + 1) % n] = SymbolThumb.of(build().catalog.get_symbol(role).texture)
@@ -778,7 +779,7 @@ func _refresh_left() -> void:
 			continue
 		_related.add_child(SynergyRow.make(r, build().catalog, s.id == _goal, _set_goal.bind(s.id if s.id != _goal else &"")))
 		shown += 1
-		if shown >= (9 if session == null else (4 if def != null else 2)):   # コマを選ぶ操作は候補の文が長い
+		if shown >= (9 if session == null else (4 if def != null else 1)):   # コマを選ぶ操作は候補の文が長い
 			break
 	if shown == 0:
 		_related.add_child(_wrap("この絵柄のシナジーはない。目押しと役の成立率で選ぶ。", &"note", GameTheme.SUB))
@@ -914,8 +915,8 @@ func _to_current(after: PackedInt32Array, c: Dictionary) -> Array:
 	for j in after:
 		var at := build().find((c.build as ReelBuild).cell_at(c.reel, j).instance_id)
 		out.append(at.y if at.x == c.reel else (-1 if o in PlacementAdvisor.SLOT_OPS else c.slot))
-	if o == &"align":   # 離れたコマが集まる。いまの並びの下から上への順にそろえる
-		out.sort_custom(func(a: int, b: int) -> bool: return posmod(a - c.slot + n / 2, n) < posmod(b - c.slot + n / 2, n))
+	if o == &"align" and out.any(func(x: int) -> bool: return posmod(x - out[0] + 2, n) > 4):
+		return [c.slot]   # 離れたコマが集まる。長い線は引かず、集まる場所だけを示す
 	return out
 
 

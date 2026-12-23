@@ -49,6 +49,8 @@
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
+- **縦役（共鳴）と複合役（D-061・D-062、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
+  演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
@@ -111,6 +113,14 @@ $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 
 $GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn -- <出力先>   # 役が揃ったラインの演出の静止画（約 2 分半）
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
+$GODOT --headless --path . -s tests/test_resonance.gd  # 縦役・複合役のテスト（必須・約 30 秒）
+$GODOT --headless --path . -s tests/test_rare_reel.gd  # レア改造・共鳴のレリック・キャラとの相性のテスト（必須・約 25 秒）
+$GODOT --headless --path . res://tests/resonance_check.tscn   # 縦役・複合役の演出の進行
+$GODOT --path . --fixed-fps 10 --resolution 1280x720 res://tests/resonance_look.tscn -- <出力先> [vertical,perfect,cross,x,t,full]   # 同じ、静止画
+$GODOT --path . --resolution 1920x1080 res://tests/rare_reel_check.tscn -- <出力先>   # レア改造の画面の通し（要ディスプレイ、約 6 分。単独で動かす）
+python3 tools/data/gen_resonance.py           # 縦役・複合役・FULL BOARD の値を表から生成
+python3 tools/audio/resonance_sfx.py          # 縦役・複合役の音 22 種を合成。その後 --import
+for p in 0 1 2 3; do $GODOT --headless --path . -s tools/sim/resonance_sim.gd -- 100000 /tmp/rs$p.json $p/4 & done; wait   # 構成 9 × 打ち手 4 の検証（最後に all off で導入前）→ tools/sim/resonance_report.py
 python3 tools/data/gen_synergies.py           # シナジーのデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/reel_layout_sim.gd -- 3000 /tmp/lay0.json 0/3   # リール配列の比較（3 並列で数分。上書き off / line= / same= はスクリプトの冒頭）
 python3 tools/sim/reel_layout_report.py docs/reports/REEL_LAYOUT_REPORT.md "いまの値=/tmp/lay0.json,/tmp/lay1.json,/tmp/lay2.json"   # → 比較表
@@ -187,8 +197,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 3. **乱数は系列を分ける。** ゲーム進行用（`RngService.game`）、ゲーム効果用（`RngService.effect`、時間干渉・運命逆転）、演出用（`FxSettings.rng` / `RngService.fx`）、告知・予告用（`RngService.announce`）を混ぜない。
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
-   `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`。コードに直書きしない。
+   `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/resonance.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/resonance_fx.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
@@ -237,6 +247,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
+| `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |
 | `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |

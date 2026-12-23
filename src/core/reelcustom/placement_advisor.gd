@@ -93,7 +93,7 @@ func _pair_slot(role: StringName, reel: int) -> Dictionary:
 	if role == ctx.rules.wild_symbol or role == ctx.rules.blank_symbol:
 		return {}
 	for r in _base_spots.size():
-		if r == reel or _base_spots[r].has(role):
+		if r == reel or _base_spots[r].has(role) or not session.editor.has_room(r, role):
 			continue
 		var syms: Array[StringName] = session.draft().role_strips()[r].symbols
 		for i in syms.size():

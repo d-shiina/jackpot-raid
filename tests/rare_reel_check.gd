@@ -88,6 +88,8 @@ func _run(main: Node) -> void:
 	# 賢者の瞳（見るだけの画面でも、共鳴にできる場所が光る）
 	run._gain_relic(&"sage_eye")
 	game.battle_mods.resonance_sight = true
+	for i in game.build.length(2):   # 同じ絵柄が 2 つだけ並ぶリールを用意する
+		(game.build.reels[2][i] as ReelCell).symbol_id = &"heart" if i in [3, 4] else [&"shield", &"gem", &"bolt"][i % 3]
 	main.run_overlay._viewing_reels = true
 	main.run_overlay.refresh()
 	for r in 3:

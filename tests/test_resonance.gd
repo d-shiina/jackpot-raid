@@ -284,7 +284,7 @@ func _test_game() -> void:
 		r = _spin(g, [1, 1, 1])
 		got.append((r.action as SpinAction).full_board.percent)
 		_check((r.action as SpinAction).resonances.is_empty(), "FULL BOARD では縦役を別に数えない")
-	_check(got == [100, 70, 50, 50], "同じ戦闘での繰り返し %s" % [got])
+	_check(got == [100, 75, 75, 75], "同じ戦闘での繰り返し %s" % [got])
 	g.start_battle()
 	r = _spin(g, [1, 1, 1])
 	_check((r.action as SpinAction).full_board.percent == 100, "次の戦闘では元の強さ")

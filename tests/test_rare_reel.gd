@@ -333,6 +333,11 @@ func _test_advisor() -> void:
 			a.op = &"take"
 			a.scan()
 			_check(a.candidates.any(func(c: Dictionary) -> bool: return c.ok), "移植の 1 段目")
+			# 抜けると出した場所には、必ず移す先がある（2 段目で行き止まりにならない）
+			for c in a.candidates:
+				if c.ok:
+					var goes := [0, 1, 2].any(func(r: int) -> bool: return r != c.reel and s.preview({"from_reel": c.reel, "from_index": c.slot, "reel": r, "at": 0}, &"transplant").ok)
+					_check(goes, "移す先がある %d-%d" % [c.reel, c.slot])
 			var lost := a.find(0, 1)
 			_check(lost.ok and lost.resonance.diff.lost.has(&"sword"), "抜くと共鳴が消えることを知らせる")
 			a.op = &"transplant"

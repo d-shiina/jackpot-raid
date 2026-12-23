@@ -36,7 +36,7 @@ const VERTICAL := 32   # << リール番号
 @export var rage_battle_cap: int = 50
 @export var rush_stock_battle_cap: int = 2
 ## 同じ戦闘で n 回目の FULL BOARD の報酬の強さ（%）。最後の値がそれ以降も続く。
-@export var full_repeat_percent: PackedInt32Array = PackedInt32Array([100, 70, 50])
+@export var full_repeat_percent: PackedInt32Array = PackedInt32Array([100, 75])
 
 
 func effect_of(symbol: StringName) -> ResonanceEffect:
