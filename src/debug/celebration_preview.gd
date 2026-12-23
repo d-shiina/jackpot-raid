@@ -37,6 +37,7 @@ var _entry_buttons: Array[Button] = []
 var _speed_buttons: Array[Button] = []
 var _phase_sliders: Array[HSlider] = []
 var _layer_rows: Dictionary = {}          # 層 → {solo, mute, db, ms}
+var _strips: Array[ReelStrip] = []        # リールの元の配列
 var _syncing := false                     # スライダーへ値を書き戻している間
 var _dirty := false                       # 音を作り直す必要がある（スライダーを離すまで待つ）
 var _dirty_wait := 0.0
@@ -64,7 +65,20 @@ func _ready() -> void:
 	PauseMenu.load_settings()
 	AudioManager.set_bgm(&"bgm_battle", 0.5)
 	_build_ui()
+	for v in stage.cabinet.reel_views:
+		_strips.append(v.strip)
 	select(current)
+
+
+## 段階に合う絵柄を中段にそろえて見せる（配列の写しを書き換えるので、本編には影響しない）。
+func _show_symbols() -> void:
+	var cab := stage.cabinet
+	var symbol: StringName = {&"rainbow": &"rainbow_seven", &"bar": &"bar", &"normal": &"sword"}.get(director.score.lead_tier, &"seven")
+	for i in cab.reel_views.size():
+		var strip: ReelStrip = _strips[i].duplicate(true)
+		strip.symbols[cab.strip_index_at(i, 0)] = symbol
+		cab.reel_views[i].strip = strip
+		cab.reel_views[i].clear_highlights()
 
 
 ## 段階を選ぶ（再生はしない）。
@@ -73,6 +87,7 @@ func select(index: int) -> void:
 	current = index
 	director.score = CelebrationScore.build(ENTRIES[current][1], ENTRIES[current][2], FxSettings.skip_long_fx)
 	director.time = 0.0
+	_show_symbols()
 	_sync_world()
 	_sync_ui()
 

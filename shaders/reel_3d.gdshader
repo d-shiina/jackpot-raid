@@ -130,6 +130,8 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	return textureLod(symbol_atlas, (cell + local) / grid, lod);
 }
 
+#include "rainbow_seven.gdshaderinc"
+
 // 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
 uniform vec3 clip_origin = vec3(0.0);
 uniform vec3 clip_up = vec3(0.0, 1.0, 0.0);
@@ -188,6 +190,8 @@ void fragment() {
 		mark /= wsum;
 		sym.rgb = sym.a > 0.0001 ? sym.rgb / sym.a : vec3(0.0);
 	}
+
+	rb7_apply(sym, s, UV.x, smear, marked, glow, time_sec);   // 虹 7 だけの見た目（虹の流れ・白金の縁）
 
 	// バックライト（上・中・下で独立）
 	float w_top = smoothstep(-0.25, -0.75, k);

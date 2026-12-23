@@ -1135,16 +1135,18 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			stopped.append(r)
 	if stopped.size() != 2:
 		return
-	for line: Payline in cab.config.paylines:
-		var hit := true
-		for r in stopped:
-			var target: int = cab.last_stop_info[r].get("target_index", -1)
-			if target < 0 or cab.config.strips[r].symbol_at(target - line.rows[r]) != RULES.jackpot_symbol:
-				hit = false
-		if hit:
-			# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
-			win_fx.set_reach(true)
-			return
+	# 虹 7 と赤 7 の両方がテンパイなら、虹 7 の演出を出す
+	for symbol: StringName in [RainbowSevenFx.CONFIG.symbol, RULES.jackpot_symbol]:
+		for line: Payline in cab.config.paylines:
+			var hit := true
+			for r in stopped:
+				var target: int = cab.last_stop_info[r].get("target_index", -1)
+				if target < 0 or cab.config.strips[r].symbol_at(target - line.rows[r]) != symbol:
+					hit = false
+			if hit:
+				# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
+				win_fx.set_reach(true, symbol == RainbowSevenFx.CONFIG.symbol)
+				return
 
 
 ## 告知・予告の合図（ロジック側の演出抽選の結果）。見せるだけで、結果には関与しない。
