@@ -118,6 +118,49 @@ func _snap(rank: int) -> Dictionary:
 		"total_damage": 0, "attack_percent": 200, "second_wind_available": true, "second_wind_left": 0}
 
 
+## 虹 7: テンパイは専用の音、成立は衝撃波 → 暗闇の魔法陣 → 光柱。暗闇の最後の 200ms は動かない。
+func _rainbow(main: Node) -> void:
+	var cab: Cabinet3D = main.stage.cabinet
+	var cfg := cab.config
+	var state := [main.rng.game.state, main.rng.effect.state, main.rng.announce.state]
+	var info: Array[Dictionary] = cab.last_stop_info.duplicate()
+	var strips: Array = cfg.strips.map(func(s: ReelStrip) -> Array: return s.symbols.duplicate())
+	for symbol: StringName in [&"rainbow_seven", &"seven"]:
+		for r in 2:
+			cfg.strips[r].symbols[5] = symbol
+			cab.last_stop_info[r] = {"target_index": 5}
+		cab.machine.reels[2].state = ReelModel.State.RUNNING
+		main._check_reach(1, {})
+		var special := symbol == &"rainbow_seven"
+		_check(AudioManager._loops.has(&"rainbow_reach_loop") == special and AudioManager._loops.has(&"heartbeat") != special, "%s のテンパイは%s" % [symbol, "専用の予告音" if special else "いつもの音"])
+		main.win_fx.set_reach(false)
+		_check(not AudioManager._loops.has(&"rainbow_reach_loop") and not main.win_fx.rainbow._on, "テンパイが終わると音も縁の光も止まる")
+	cab.machine.reels[2].state = ReelModel.State.STOPPED
+	for r in 3:
+		cfg.strips[r].symbols.assign(strips[r])
+	cab.last_stop_info = info
+	var fx: CelebrationFx = main.celebration.fx
+	var get_p := func(key: String) -> float: return float(fx._screen.get_shader_parameter(key))
+	for combo: Array in [[&"rainbow", &""], [&"upper", &"rainbow"], [&"rush", &"seven"]]:
+		for short: bool in [false, true]:
+			var s := CelebrationScore.build(combo[0], combo[1], short)
+			var seven: bool = s.lead_tier == &"rainbow"
+			var tag := "%s%s%s" % [combo[0], "←%s" % combo[1] if combo[1] != &"" else "", "（短縮）" if short else ""]
+			fx.prepare(s)
+			fx.apply(0.1)
+			_check((get_p.call("seven_wave_power") > 0.0) == seven, "%s: 揃った瞬間の虹の衝撃波は%s" % [tag, "出る" if seven else "出ない"])
+			fx.apply(s.cut_at)
+			_check(get_p.call("seven_wave_power") == 0.0, "%s: 衝撃波は暗転の前に終わる" % tag)
+			fx.apply(s.release - 0.2)
+			var a: float = get_p.call("omen_open")
+			fx.apply(s.release - 0.001)
+			_check(a >= 0.999 and get_p.call("omen_open") >= 0.999 and get_p.call("pillar") == 0.0, "%s: 解放前の 200ms は動かない" % tag)
+			fx.apply(s.release + 0.2)
+			_check((get_p.call("pillar") > 0.5) == seven, "%s: 解放の光柱は%s" % [tag, "出る" if seven else "出ない"])
+	fx.clear()
+	_check(state == [main.rng.game.state, main.rng.effect.state, main.rng.announce.state], "虹 7 の演出は、ゲームの乱数に触れない")
+
+
 ## 本編: main_3d に作りものの結果を渡し、見せ方だけが動くことを確かめる。
 func _game() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
@@ -138,6 +181,7 @@ func _game() -> void:
 	_check(pick.call(&"seven", 0, WinFx.Tier.JACKPOT) == [&"rush", &"seven"], "赤7 で突入 → 赤7 から RUSH へ 1 本")
 	_check(pick.call(&"rainbow_seven", 1, WinFx.Tier.JACKPOT) == [&"upper", &"rainbow"], "虹7 で上位へ → 虹7 から上位 RUSH")
 	_check(pick.call(&"", 2, WinFx.Tier.NONE) == [&"top", &""], "最上位 → 専用")
+	await _rainbow(main)
 	# 赤 7 で RUSH に入る流れ
 	var before := [game.battle.enemy_hp, game.battle.player_hp, game.spins_left, game.phase, main.rng.game.state, main.rng.effect.state, main.rng.announce.state]
 	var released := [false]

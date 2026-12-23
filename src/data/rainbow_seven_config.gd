@@ -10,13 +10,13 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var flow_speed: float = 0.10
 @export_range(0.2, 3.0, 0.05) var flow_bands: float = 1.10
 ## 絵柄の縁のうち、白金に塗り替える幅（絵柄の一辺に対する比）。画像を差し替えて縁の太さが変わったら合わせる。
-@export_range(0.0, 0.2, 0.001) var rim_width: float = 0.080
+@export_range(0.0, 0.2, 0.001) var rim_width: float = 0.026
 @export_range(0.5, 2.0, 0.01) var rim_brightness: float = 1.12
 ## 縁を走る光の速さ（1 秒に何周）と強さ。
 @export_range(0.0, 2.0, 0.01) var glint_speed: float = 0.32
 @export_range(0.0, 2.0, 0.01) var glint_strength: float = 0.75
-## 回転中のにじみを残す割合（小さいほどくっきり）。
-@export_range(0.0, 1.0, 0.01) var spin_blur: float = 0.35
+## 回転中のにじみを残す割合。reel_3d.gdshader の側で虹 7 はもう 0.16 倍に抑えてあるので、ふだんは 1。
+@export_range(0.0, 1.0, 0.01) var spin_blur: float = 1.0
 ## 絵柄の外側の白金の線の太さと、コマの内側だけに敷く虹の光（止まっているとき・回っているとき）。
 @export_range(0.0, 0.08, 0.001) var outline_width: float = 0.020
 @export_range(0.0, 1.0, 0.01) var halo_still: float = 0.22

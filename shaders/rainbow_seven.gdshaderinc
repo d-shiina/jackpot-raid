@@ -30,20 +30,20 @@ vec4 rb7_tap(float s, float u, float time) {
 	float size = win_scale(info.g);
 	vec2 local = vec2((u - 0.5) * aspect, 0.5 - fract(s + 0.5)) / size + 0.5;
 	float depth = texture(rb7_shape, clamp(local, vec2(0.004), vec2(0.996))).r * rb7_shape_range;
-	float inner = smoothstep(rb7_rim.x - 0.010, rb7_rim.x + 0.010, depth);
+	float inner = smoothstep(rb7_rim.x - 0.008, rb7_rim.x + 0.008, depth);
 	float gain = mix(1.0, rb7_win.x, info.g);
 	// 中: 元の明るさと鮮やかさを残し、色相だけを斜めに流す（石の面の陰影はそのまま見える）
 	float v = max(c.r, max(c.g, c.b));
 	float sat = v > 0.001 ? (v - min(c.r, min(c.g, c.b))) / v : 0.0;
 	vec3 flow = rb7_hue(dot(local, vec2(0.45, 0.80)) * rb7_flow.y - time * rb7_flow.x);
 	vec3 body = v * mix(vec3(1.0), flow, sat) * gain;
-	// 縁: 白金。明るいところほど白く、暗い輪郭線は残す。光が縁に沿って回る
+	// 縁と月桂樹: 白金。元の濃淡をうすく残す。光が縁に沿って回る
 	float lum = dot(c.rgb, vec3(0.30, 0.59, 0.11));
 	vec2 from = local - 0.5;
 	float turn = atan(from.y, from.x) / 6.28318 - time * rb7_rim.z * mix(1.0, rb7_win.y, info.g);
 	float run = pow(0.5 + 0.5 * cos(turn * 6.28318), 24.0) + 0.6 * pow(0.5 + 0.5 * cos(turn * 6.28318 + 3.14159), 24.0);
-	vec3 metal = vec3(0.93, 0.96, 1.0) * pow(lum, 0.85) * rb7_rim.y * gain;
-	metal += (vec3(1.0) * 0.7 + 0.3 * flow) * run * rb7_rim.w * smoothstep(0.12, 0.45, lum);
+	vec3 metal = vec3(0.80, 0.84, 0.90) * (0.72 + 0.40 * lum) * rb7_rim.y * gain;
+	metal += (vec3(1.0) * 0.7 + 0.3 * flow) * run * rb7_rim.w;
 	c.rgb = mix(metal, body, inner);
 	return c;
 }
