@@ -95,9 +95,9 @@ static func _prepare() -> void:
 	pm.emission_ring_inner_radius = 0.09
 	pm.emission_ring_height = 0.01
 	pm.direction = Vector3(0, 1, 0.1)
-	pm.spread = 70.0
+	pm.spread = 40.0     # 上へ舞わせ、まだ回っている隣のリールへ流さない
 	pm.initial_velocity_min = 0.18
-	pm.initial_velocity_max = 0.85
+	pm.initial_velocity_max = 0.50
 	pm.gravity = Vector3(0, 0.10, 0)
 	pm.damping_min = 0.25
 	pm.damping_max = 0.60
