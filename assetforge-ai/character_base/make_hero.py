@@ -240,7 +240,9 @@ def main(src, work):
         m = lab == I(k)
         g = Hv[:, I(k)] - np.delete(Hv, I(k), 1).max(1) + .04
         if k == 'belt':
-            g = np.minimum(g, .563 - Q2[:, 1])       # 荷物のひもの切れはしは入れない
+            g = np.minimum(g, np.where(Q2[:, 2] < 0, .549, .563) - Q2[:, 1])       # 荷物のひもの切れはしは入れない
+        if k == 'scarf':
+            g = np.minimum(g, Q2[:, 2] + .004)      # 背中側は作り直す
         touch = grow(m, F, len(Q), 2) & (lab != I('hair')) & (lab != I('head'))
         a = clip(Q2, Nn, F[touch], g)
         a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 400)]
@@ -263,19 +265,15 @@ def main(src, work):
     hems = dress.Hems(c[m], fn[m])
     cloth['top'] = []
     for P_, N_, F_, name in garment.top((V, T, N), (Q, F[m]), c[m], fn[m], col[m], c[lab == I('belt')][::3], hems.low):
+        if name == 'scarf':
+            add('scarf', P_, N_, F_, (red,))
+            continue
         cloth['top'].append((P_, N_, np.zeros((len(P_), 2)), F_))
         dye.append(np.full(len(P_), -1 if name is None else 100 + dress.S('green') if name == 'cape' else dress.S(name)))
     # ズボンの腰
     region = (y > .315) & (y < .478) & ~hand
     hh, kn = fill.shell(V, T, N, region, (Q, F[lab == I('legs')]), .010)
     add('legs', *fill.patch(V, T, N, hh, kn, region, top=.468), (green,))
-    out_n = np.stack([c[:, 0], 0 * c[:, 1], c[:, 2] - .025], 1)
-    # マフラーの後ろ
-    W = fill.Wrap(.01, .575, .748)
-    m = (lab == I('scarf')) & ((fn * unit(out_n + [0, 0, .015])).sum(1) > .15)
-    r, kn = W.solve(c[m])
-    r = np.maximum(r, W.solve(V[(y > .56) & (x < .10)])[0] + .006)       # 首より外を通す
-    add('scarf', *W.patch(r, kn, fill.ring_fill(kn)), (red,))
     # 荷物の、背中に当たる側と、巻いた布の内側
     s = np.linspace(-1, 1, 15)
     A, B = np.meshgrid(s, s)

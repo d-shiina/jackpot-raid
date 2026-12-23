@@ -213,6 +213,60 @@ def lighter(P, N, F, target):
     return p, n, f
 
 
+def scarf_edge(P):
+    """マフラーの背中の三角: 縁までの距離（中が正）"""
+    tip, left, right = np.array([-.050, .580]), np.array([.106, .657]), np.array([-.108, .690])
+    d = []
+    for a, b in ((tip, left), (right, tip)):
+        u = (b - a) / np.linalg.norm(b - a)
+        d.append((P[:, :2] - a) @ np.array([-u[1], u[0]]))
+    # とがりを少し丸める
+    k = 120.
+    return -np.log(np.exp(-k * d[0]) + np.exp(-k * d[1])) / k
+
+
+def kerchief(P, N, F, lift):
+    """上着の上にかかる、マフラーの背中側。首の近くは巻いた布の下まで持ち上げる"""
+    up = np.clip((P[:, 1] - .655) / .040, 0, 1)
+    h = lift + .0065 + .013 * up * up * (3 - 2 * up)
+    h = even(P, F, h, np.ones(len(P), bool), 1.5, 0, 0)
+    Q = P + N * h[:, None]
+    e = scarf_edge(Q)
+    Q, n, f, rim = clip(Q, normals(Q, F), F, np.where(Q[:, 2] < .012, np.clip(e, -1, .05), -1))
+    e = scarf_edge(Q)
+    rim = rim[(abs(e) < 2e-3)[rim].all(1)]
+    d = np.stack([scarf_edge(Q + np.eye(3)[i] * 1e-3) - e for i in range(3)], 1)
+    return hem(Q, n, f, rim, d, .0035, .010)
+
+
+# マフラーの巻きの断面: (首の中心からの距離, 高さ)。真横と真後ろ
+ROLL_SIDE = [(.040, .721), (.047, .735), (.055, .7435), (.065, .7465), (.075, .743), (.0800, .734), (.0785, .7250), (.092, .7165), (.106, .706), (.1140, .692), (.111, .678), (.100, .672)]
+ROLL_BACK = [(.040, .721), (.047, .735), (.055, .7435), (.065, .7465), (.075, .743), (.0800, .734), (.0785, .7250), (.088, .7165), (.0955, .706), (.0965, .692), (.092, .679), (.080, .673)]
+
+
+def roll(n=61, m=34):
+    """首の後ろを通る、巻いた布。両端は元の巻きの中へ少し沈める"""
+    from scipy.interpolate import make_interp_spline
+    t = np.linspace(0, 1, len(ROLL_SIDE))
+    u = np.linspace(0, 1, m)
+    a, b = (make_interp_spline(t, np.array(q), 3)(u) for q in (ROLL_SIDE, ROLL_BACK))
+    th = np.radians(np.linspace(-91, 91, n))[:, None]
+    k = np.cos(th) ** 2
+    q = a[None] * (1 - k)[..., None] + b[None] * k[..., None]
+    r, y = q[..., 0], q[..., 1]
+    sink = .0022 * np.clip((abs(th) - np.radians(66)) / np.radians(20), 0, 1)
+    # ゆるいしわ
+    r = r + .0012 * np.sin(5 * th + 9 * u[None]) * np.sin(np.pi * u[None]) - sink * np.where(u[None] > .3, 1, -1)
+    P = np.stack([np.sin(th) * r, y - sink, .014 - .82 * np.cos(th) * r], -1).reshape(-1, 3)
+    I = np.arange(n * m).reshape(n, m)
+    f = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4)
+    F = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
+    N = normals(P, F)
+    if (N * (P - [0, .70, .014])).sum() < 0:
+        F, N = F[:, ::-1], -N
+    return P, N, F
+
+
 def ends(c, n, side):
     """元の袖の長さ"""
     t, r, _ = along(c, side)
@@ -222,7 +276,7 @@ def ends(c, n, side):
 
 def top(body, raw, c, n, col, belt, hem_low):
     """上着のすべて。raw: 元の上着の (点, 面)、c, n, col: その面ごとの中心・向き・色、belt: 帯の点、hem_low(度): 裾の下の縁。
-    返り値は [(点, 法線, 面, 染める素材の名前か None)]。cape は肩かけの緑"""
+    返り値は [(点, 法線, 面, 染める素材の名前か None)]。cape は肩かけの緑、scarf はマフラーの面"""
     from .dress import BROOCH
     Q, F = raw
     hub = np.hypot(c[:, 0] - BROOCH[0], c[:, 1] - BROOCH[1])
@@ -254,6 +308,11 @@ def top(body, raw, c, n, col, belt, hem_low):
     # 縁の線の内向き = 縁までの距離が増える向き
     d = np.stack([(cape_edge(P1 + np.eye(3)[i] * 1e-3)[0] - e) for i in range(3)], 1)
     out.append((*hem(P1, N1, f1, rim, d, .003, .008), 'cape'))
+    # マフラーの背中側
+    e, _, _ = cape_edge(P0 + N0 * hc[:, None])
+    lift = np.where(P0[:, 0] > -.02, np.maximum(hc, 0) * np.clip(e / .012 + 1, 0, 1), 0)
+    out.append((*kerchief(P0, N0, f0, lift), 'scarf'))
+    out.append((*roll(), 'scarf'))
     # 裾 4 枚
     far = cKDTree(belt).query(c)[0] > .010
     o = np.stack([c[:, 0], 0 * c[:, 1], c[:, 2] - .025], 1)

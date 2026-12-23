@@ -204,9 +204,12 @@ def build(work, old, target):
             up = (c[:, 1] > .385) & (abs(c[:, 0]) < .082 + (c[:, 1] > .470) * 9)
             cut = dict(legs=F[~up], legs_waist=F[up])
         for name, f in cut.items():
+            used = dict(at)
             # 服を脱いでも、胴と脚の上は無地の肌着
             m = 'inner' if name in ('body_torso', 'body_legs') else MATERIAL.get(k, 'cloth')
-            d['meshes'].append(dict(name=name, primitives=[dict(attributes=at, indices=g.put(np.asarray(f, 'u4').ravel(), 'SCALAR', 34963), material=mat.index(m))]))
+            if m == 'inner':
+                del used['COLOR_0']
+            d['meshes'].append(dict(name=name, primitives=[dict(attributes=used, indices=g.put(np.asarray(f, 'u4').ravel(), 'SCALAR', 34963), material=mat.index(m))]))
             kids.append(len(d['nodes']))
             d['nodes'].append(dict(name=name, mesh=len(d['meshes']) - 1, skin=0, extras=dict(hidden_by=BODY.get(name, ()))))
     d['nodes'].append(dict(name='Rig', children=kids))
