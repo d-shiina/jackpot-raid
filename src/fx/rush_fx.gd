@@ -328,6 +328,15 @@ func _refresh_panel() -> void:
 	sb.border_color = color
 
 
+## 左なら「このターンの役」の下（右には敵が立つ）。協力のときは左に仲間の一覧があるので、右の「まとめ」の下に出す。
+func set_panel_side(left: bool) -> void:
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if left else Control.PRESET_TOP_RIGHT)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN
+	_panel.offset_left = 28.0 if left else -328.0
+	_panel.offset_right = 328.0 if left else -28.0
+	_panel.offset_top = 312.0 if left else 412.0
+
+
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -342,13 +351,8 @@ func _build_panel() -> void:
 	sb.shadow_color = Color(0, 0, 0, 0.45)
 	sb.shadow_size = 10
 	_panel.add_theme_stylebox_override("panel", sb)
-	# 右上の「まとめ」の下。左の「このターンの役」は RUSH 中も隠さない
 	_panel.custom_minimum_size = Vector2(300, 0)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_left = -328.0
-	_panel.offset_right = -28.0
-	_panel.offset_top = 412.0
+	set_panel_side(true)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	_layer.add_child(_panel)

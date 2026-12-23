@@ -86,6 +86,7 @@ $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・�
 $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
 $GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
+$GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/slot_view_look.tscn -- <出力先> mosslim/gear_rat,gear_rat,lamp_wisp   # 筐体の画面で敵がリールに隠れないか（敵の組を / で区切る。省くと全部。はみ出しがあれば失敗）
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
 python3 tools/data/gen_enemies.py && python3 tools/data/gen_battle_relics.py && python3 tools/data/gen_equipment.py   # 敵・戦闘レリック・装備のデータを表から生成（数値はこの表で直す）
 $GODOT --headless --path . -s tools/sim/run_sim.gd -- 500 /tmp/run_casual.json casual   # ラン全体のシミュレーション（打ち手 random / casual / skilled / aim0〜aim100）

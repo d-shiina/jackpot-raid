@@ -93,7 +93,7 @@ for pid, pname in PLAYERS:
     p(f"| {pname} | " + " | ".join(rate([r for r in pick(player=pid, speed=s, relaxed=False) if r["hero"] in base], "role_spins", "spins") for s in SPEEDS) + " |")
 p("")
 if any(r["has_resonance"] for r in rows):
-    p("縦役と複合役（別ブランチの D-058 を取り込んで回した数字）。初期の配列には縦に 3 つ並ぶ絵柄が無いので、縦役は起きない（全条件で "
+    p("縦役と複合役（縦役と複合役を作っているブランチを取り込んで回した数字）。初期の配列には縦に 3 つ並ぶ絵柄が無いので、縦役は起きない（全条件で "
       f"{total([r for r in rows if r['hero'] in base], 'verticals')} 回）。剣を 3 枚まとめた配列での、縦役の出た回転 / PERFECT の縦役の割合 / 複合役の出た回転:\n")
     p("| 打ち手 | " + " | ".join(f"{s} コマ/秒" for s in SPEEDS) + " |")
     p("| --- |" + " --- |" * 4)
