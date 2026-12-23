@@ -52,7 +52,7 @@ var _skeleton: Skeleton3D
 var _charge_bone := -1
 var _charge := 0.0
 var _charge_shown := 0.0
-var _mats: Array[BaseMaterial3D] = []
+var _mats: Array[Material] = []
 var _angles := PackedFloat32Array()
 var _spin_bones := PackedInt32Array()
 var _time := 0.0
@@ -101,7 +101,7 @@ static func create(enemy_id: StringName) -> EnemyRig3D:
 	rig._add_steam()
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():   # 同じ敵が並んでも、発光は 1 体ずつ変える
-			var mat: BaseMaterial3D = mi.mesh.surface_get_material(i).duplicate()
+			var mat := FigureLook.make(mi.mesh.surface_get_material(i))
 			mi.set_surface_override_material(i, mat)
 			rig._mats.append(mat)
 	rig.reels = EnemyReels3D.attach(rig._skeleton, enemy_id)   # 上の発光の対象に入れないよう、あとで付ける
@@ -184,7 +184,7 @@ func advance(delta: float, glow: float) -> void:
 		_skeleton.set_bone_pose_scale(_charge_bone, Vector3.ONE * lerpf(k.x, k.y, _charge_shown))
 	var g: Vector2 = GLOW.get(id, Vector2.ZERO)
 	for m in _mats:
-		m.emission_energy_multiplier = lerpf(g.x, g.y, _charge_shown) * glow
+		FigureLook.set_glow(m, lerpf(g.x, g.y, _charge_shown) * glow)
 	_turn_parts(delta, glow)
 	_own_moves(delta, soft)
 	for p in _steam:
