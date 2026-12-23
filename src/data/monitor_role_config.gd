@@ -21,9 +21,10 @@ extends Resource
 @export var light_energy: float = 2.6
 
 @export_group("絵柄の像")
-## 中心（画面に対する割合）、高さ、並べる間隔（高さに対する割合）。大きい当たりでは「3 LINES!」などの文字の下に小さめに出す。
-@export var symbol_place: Vector4 = Vector4(0.5, 0.325, 0.27, 0.26)
-@export var big_symbol_place: Vector4 = Vector4(0.5, 0.400, 0.175, 0.45)
+## 中心（画面に対する割合）、高さ、並べる間隔（高さに対する割合）。リールの窓の上端（0.41）より上に収める。
+## 大きい当たりでは「3 LINES!」などの文字と敵の行動予告の間に小さめに出す。
+@export var symbol_place: Vector4 = Vector4(0.5, 0.265, 0.225, 0.26)
+@export var big_symbol_place: Vector4 = Vector4(0.5, 0.187, 0.115, 0.90)
 
 @export_group("模様")
 ## 役 → 模様の種類（shaders/monitor_role.gdshaderinc の role_kind）。無い役は 0（金の光条）。

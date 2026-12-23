@@ -20,6 +20,7 @@ signal relics_requested
 signal online_requested
 ## タイトルで「設定」を選んだ。
 signal settings_requested
+signal practice_requested
 ## オンライン: マップで行きたいマスを選んだ（全員の票がそろうと go が呼ばれる）。
 signal voted(node: int)
 ## オンライン: 冒険の記録を見終わった。
@@ -134,6 +135,7 @@ func _ready() -> void:
 	title_screen.online_requested.connect(func() -> void: online_requested.emit())
 	title_screen.bestiary_requested.connect(func() -> void: bestiary_requested.emit())
 	title_screen.settings_requested.connect(func() -> void: settings_requested.emit())
+	title_screen.practice_requested.connect(func() -> void: practice_requested.emit())
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)

@@ -347,6 +347,8 @@ func _test_slip_independent() -> void:
 		for i in 30:
 			var g := _game(4)
 			g.force_bonus = bonus
+			for r in 3:
+				g.machine.reels[r].set_rest_index(i * 5 + r * 3)   # いろいろな場所で押す
 			var res := _spin(g, [i * 77777], i * 33, -1, [true, true, true], &"")
 			grades.append(res.reel_grades)
 			at.append(g.machine.result_indices())

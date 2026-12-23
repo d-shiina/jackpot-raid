@@ -24,7 +24,7 @@ const SLOTS: Array[StringName] = [&"cabinet", &"lever", &"button_left", &"button
 ## 起動核のシリーズごとに、起動の音へ薄く重ねる音。
 const CORE_SOUND := {&"thunder": &"core_thunder", &"blood": &"core_blood", &"bastion": &"core_bastion", &"maw": &"core_blood", &"orrery": &"core_thunder"}
 const ALTAR_LAYER := 2
-const CROWN_AT := Vector3(0.0, 1.436, 0.428)
+const CROWN_AT := Vector3(0.0, 1.606, 0.428)
 
 var core: ActivationCore3D
 var rack: FateShardRack3D

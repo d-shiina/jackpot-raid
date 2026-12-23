@@ -10,6 +10,7 @@ const FX_TEST_SCENE := "res://scenes/fx_test_3d.tscn"
 const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
 const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
+const PRACTICE_SCENE := "res://scenes/aim_practice.tscn"
 const DEBUG_ROOM_SCENE := "res://scenes/debug_room.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
@@ -242,6 +243,7 @@ func _ready() -> void:
 		if run_overlay:
 			run_overlay.input_blocked = false)
 	pause_menu.new_run_requested.connect(_new_run)
+	pause_menu.practice_requested.connect(open_practice)
 	hud.sync(game.battle)
 	if run_enabled:
 		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：メニュー"
@@ -256,6 +258,7 @@ func _ready() -> void:
 		run_overlay.bestiary_requested.connect(open_bestiary)
 		run_overlay.online_requested.connect(online.open_lobby)
 		run_overlay.settings_requested.connect(open_menu)
+		run_overlay.practice_requested.connect(open_practice)
 		run_overlay.voted.connect(online.vote)
 		run_overlay.online_left.connect(online.quit)
 		run = RunState.new()
@@ -761,9 +764,16 @@ func open_menu() -> void:
 	if run_overlay:
 		run_overlay.input_blocked = true
 	pause_menu.online = _online()
+	pause_menu.show_practice = run_enabled and not _in_battle and not _online()
 	# タイトルでは、捨てるランがまだない
 	pause_menu.show_new_run = run_enabled and not (run_overlay != null and run_overlay.title_screen.visible)
 	pause_menu.open()
+
+
+## 目押しの練習へ移る（タイトルと、戦闘の外の設定メニューから）。ランは自動セーブから「つづきから」で戻れる。
+func open_practice() -> void:
+	AudioManager.stop_reel_spin()
+	get_tree().change_scene_to_file(PRACTICE_SCENE)
 
 
 ## 敵の図鑑を開く（タイトルとマップから。B）。
@@ -978,10 +988,12 @@ func _on_ability(info: Dictionary) -> void:
 
 ## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。
 func _sync_guide() -> void:
+	game.aim_offset_usec = FxSettings.input_offset_ms * 1000
+	game.aim_relaxed = FxSettings.aim_relaxed
 	var guide := stage.cabinet.aim_guide
 	guide.visible = FxSettings.aim_guide
 	var free := game.aim_target == &""
-	var w: int = (game.rules.aim_window_free_mk if free else game.rules.aim_window_mk)[0]
+	var w: int = game.rules.aim_windows(free, game.aim_relaxed)[0]
 	guide.build(stage.cabinet.reel_views, w, w)
 
 
@@ -997,7 +1009,7 @@ func _sync_aim_target() -> void:
 func _on_reel_aimed(info: Dictionary) -> void:
 	var reel: int = info.reel
 	var fb := AimFeedback.describe(info)
-	var at := stage.camera.unproject_position(stage.cabinet.cell_position(reel, -1)) + Vector2(0, -70)
+	var at := stage.camera.unproject_position(stage.cabinet.window_top(reel)) + Vector2(0, -26)
 	hud.show_grade(at, info.grade_name, fb, FxSettings.aim_detail)
 
 

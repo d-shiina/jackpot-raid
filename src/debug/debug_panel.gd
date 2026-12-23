@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 	var states := ["待機", "始動中", "回転中（停止可）"]
 	var lines := PackedStringArray()
 	lines.append("FPS %d    状態: %s" % [Engine.get_frames_per_second(), states[m.state]])
-	lines.append("速度 %.1f コマ/秒（1コマ %.1f ms）" % [cabinet.config.reel_speed * m.speed_scale, 1000.0 / (cabinet.config.reel_speed * m.speed_scale)])
+	lines.append("速度 %.1f コマ/秒（1コマ %.1f ms）" % [m.koma_per_sec(), 1000.0 / m.koma_per_sec()])
 	var names := ["左", "中", "右"]
 	for i in 3:
 		var info: Dictionary = cabinet.last_stop_info[i]
