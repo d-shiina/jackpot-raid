@@ -222,6 +222,7 @@ func play_continue(chain: int, milestone: bool, pattern: int = -1) -> float:
 			stage.camera.shake(0.25, 0.3)
 			_shockwave(0.8)
 			_strike()
+			_burst.show()
 			_burst.restart()
 			_burst.emitting = true
 			_show_title("%d 連" % chain, 0.9)
@@ -294,6 +295,7 @@ func play_revive(p_stage: int) -> float:
 	stage.camera.shake(0.4, 0.4)
 	_shockwave(1.0)
 	_strike()
+	_burst.show()
 	_burst.restart()
 	_burst.emitting = true
 	_punch = FxSettings.flash_amount(1.0)
@@ -669,6 +671,9 @@ func _build_rings() -> void:
 	_bolt.material_override = _bolt_mat
 	_bolt.visible = false
 	add_child(_bolt)
+	# リールの前を通る光は、液晶の中に映す（リールの上に重ねない）
+	for n: Node3D in [_wave, _bolt]:
+		stage.lcd.show_inside(n)
 
 
 func _build_shards() -> void:
@@ -806,6 +811,10 @@ func _build_charge_particles() -> void:
 	bm.scale_curve = _fade_curve()
 	_burst.process_material = bm
 	_burst.visibility_aabb = AABB(Vector3(-8, -5, -6), Vector3(16, 10, 12))
+	_wing_dust.layers = BattleLcd3D.INSIDE_LAYER     # 羽が見えている間だけ出る
+	stage.lcd.show_inside(_burst)
+	_burst.visible = false                           # 弾けている間だけ見せる（液晶の中の撮影を休ませるため）
+	_burst.finished.connect(_burst.hide)
 
 
 func _build_title() -> void:
@@ -830,6 +839,7 @@ func _build_title() -> void:
 		l.outline_render_priority = 1 + i
 		_title.add_child(l)
 		_title_labels.append(l)
+	stage.lcd.show_front(_title)
 
 
 static var _dot_tex: Texture2D

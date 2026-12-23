@@ -46,6 +46,8 @@ var resonances: Array = []
 var formations: Array = []
 ## FULL BOARD { symbol, percent: 繰り返しによる強さ }。空でなければ、その絵柄のラインの代わりに専用の報酬を出す。
 var full_board: Dictionary = {}
+## 狙い撃ち { symbol, percent: 効果 %, full: 3 本とも PERFECT か, mods: 狙ったコマの威力・回数 }。空なら無し。
+var snipe: Dictionary = {}
 ## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
 var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。
@@ -73,8 +75,8 @@ static func is_support(role: StringName) -> bool:
 ## 成立した役と種類（重複なし）。防御回転は guard に数える。
 func tags() -> Array[StringName]:
 	var out: Array[StringName] = []
-	for w in wins:
-		for t: StringName in [w.symbol, category(w.symbol)]:
+	for s in roles():
+		for t: StringName in [s, category(s)]:
 			if not out.has(t):
 				out.append(t)
 	if guard_spin and not out.has(&"guard"):
@@ -84,12 +86,22 @@ func tags() -> Array[StringName]:
 	return out
 
 
-## 成立した役（重複なし、成立順）。
+## 成立した役（重複なし、成立順）。3 本とも PERFECT の狙い撃ちも、成立した役に数える。
 func roles() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for w in wins:
 		if not out.has(w.symbol):
 			out.append(w.symbol)
+	if snipe.get("full", false) and not out.has(snipe.symbol):
+		out.append(snipe.symbol)
+	return out
+
+
+## 札に絵柄を出す役 { 役: 数 }（ライン・縦役・狙い撃ち。成立順）。
+func shown() -> Dictionary:
+	var out := {}
+	for x: Dictionary in wins + resonances + ([snipe] if not snipe.is_empty() else []):
+		out[x.symbol] = int(out.get(x.symbol, 0)) + 1
 	return out
 
 
@@ -106,11 +118,13 @@ func copy_for_preview() -> SpinAction:
 func lead_role() -> StringName:
 	if not wins.is_empty():
 		return wins[0].symbol
-	return resonances[0].symbol if not resonances.is_empty() else &""
+	if not resonances.is_empty():
+		return resonances[0].symbol
+	return snipe.get("symbol", &"")
 
 
 func is_miss() -> bool:
-	return wins.is_empty() and resonances.is_empty() and ultimate.is_empty()
+	return wins.is_empty() and resonances.is_empty() and ultimate.is_empty() and snipe.is_empty()
 
 
 ## 表示用の見出し（「剣・盾」「ハズレ」など）。
@@ -118,8 +132,12 @@ func title() -> String:
 	if not ultimate.is_empty():
 		return str(ultimate.name)
 	var names := PackedStringArray()
-	for r in roles():
-		names.append(NAMES.get(r, String(r)))
+	for w in wins:
+		var text: String = NAMES.get(w.symbol, String(w.symbol))
+		if not names.has(text):
+			names.append(text)
+	if not snipe.is_empty():
+		names.append(NAMES.get(snipe.symbol, String(snipe.symbol)) + "の狙い撃ち")
 	for r: Dictionary in resonances:
 		var text: String = NAMES.get(r.symbol, String(r.symbol)) + "の共鳴"
 		if not names.has(text):

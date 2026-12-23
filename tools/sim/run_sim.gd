@@ -9,6 +9,8 @@ extends SceneTree
 ##   casual  : 剣（被ダメージが大きそうなら盾）を中段に早めに狙う（誤差 ±1000mk）。確定告知・「狙え！」を見たら
 ##             ボーナス絵柄を推測して狙う（赤 7 → BAR → 虹 7）。大技・大ダメージの予告で防御回転。道・報酬は単純な好み。
 ##   skilled : casual と同じ考え方で誤差 ±500mk。
+##   s70 / s45 / s25 / s12 : 考え方は casual と同じで、刻印した絵柄の中心を狙い、押す時刻が σ ミリ秒の正規分布でぶれる（かたより 0。aim_speed_sim.gd と同じ仮定）。
+##             casual / skilled は揃いやすいように必ず早めに押すが、こちらは PERFECT を狙う人に近い。腕前の差はこちらで比べる。
 ##   aim0〜aim100 : 考え方は casual と同じで、リールごとに その割合（%）だけ正確に（誤差 ±150mk）狙い、外れたら適当な時刻に押す。
 
 var _rng := RandomNumberGenerator.new()
@@ -16,6 +18,8 @@ var _rng := RandomNumberGenerator.new()
 var ERR := 0
 ## aim0〜aim100 の割合（-1 なら使わない）。
 var AIM := -1
+## s70 などの、押す時刻のぶれ（ミリ秒、0 なら使わない）。
+var SIGMA := 0
 ## いっしょに戦う人数。
 var PARTY := 1
 ## 遊ぶキャラクター。
@@ -61,6 +65,8 @@ func _initialize() -> void:
 	if String(profile).begins_with("aim"):
 		AIM = int(String(profile).trim_prefix("aim"))
 		ERR = 150
+	if String(profile).trim_prefix("s").is_valid_int():
+		SIGMA = int(String(profile).trim_prefix("s"))
 	HUNT = args.has("hunt")
 	OFF = args.has("off")
 	TACTIC = args.has("tactic")
@@ -168,7 +174,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt,
 					"combos": _stat.combos, "finisher": _stat.finisher, "turn_damage": _stat.turn_damage, "dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
-					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "perfect": _stat.perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
+					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
 					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),
 					"fled": g.battle.units.filter(func(u: EnemyUnit) -> bool: return u.fled).size(),
@@ -461,7 +467,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var error := 1000 if profile == &"casual" else 500
 	if ERR > 0:
 		error = ERR
-	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": [], "lines": 0, "verticals": 0, "counted": 0}
+	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "hits": [0, 0, 0, 0], "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": [], "lines": 0, "verticals": 0, "counted": 0}
 	var on_enemy := func(events: Array) -> void:
 		var sum := 0
 		for e: Dictionary in events:
@@ -561,6 +567,11 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 			_stat.counted += 1
 			_stat.lines += int(not (r.wins as Array).is_empty())
 			_stat.verticals += int(r.has("resonance") and not (r.resonance.verticals as Array).is_empty())
+		if profile != &"random" and not (cues.confirm or cues.prompt) and not r.is_empty():
+			# 通常の狙いの回転: [ALL PERFECT, そのうち狙った役が揃った, それ以外, そのうち狙った役が揃った]
+			var at := 0 if r.all_perfect else 2
+			_stat.hits[at] += 1
+			_stat.hits[at + 1] += 1 if (r.wins as Array).any(func(w: Dictionary) -> bool: return w.symbol == target_normal) else 0
 		if cues.confirm or cues.prompt:
 			guess[0] = 0 if r.get("bonus", &"") != &"" else guess[0] + 1
 	g.announce_cue.disconnect(on_cue)
@@ -591,6 +602,8 @@ func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, 
 	var v := model.velocity_at(t0)
 	if v <= 0:
 		return t0
+	if SIGMA > 0:
+		err = roundi(_rng.randfn(0.0, float(SIGMA)) * v / 1000.0)
 	var pos := model.pos_mk_at(t0)
 	var best := -1
 	for idx in strip.length():

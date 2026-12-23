@@ -114,7 +114,7 @@ func _ready() -> void:
 	add_child(fx_layer)
 
 	camera = CameraRig3D.new()
-	camera.cull_mask &= ~BattleLcd3D.INSIDE_LAYER
+	camera.cull_mask &= ~(BattleLcd3D.INSIDE_LAYER | BattleLcd3D.FRONT_LAYER)
 	add_child(camera)
 	camera.setup(camera_position, camera_target, camera_fov)
 	camera.make_current()
@@ -124,6 +124,7 @@ func _ready() -> void:
 
 	flash = FlashOverlay.new()
 	add_child(flash)
+	flash.use_lcd(lcd)
 	hud_fx = CanvasLayer.new()
 	hud_fx.layer = 5
 	add_child(hud_fx)

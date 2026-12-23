@@ -9,6 +9,9 @@ const SHADER := preload("res://shaders/battle_lcd.gdshader")
 const WINDOW_SHADER := preload("res://shaders/battle_lcd_window.gdshader")
 ## 液晶の映像の中にだけ映る物（空・羽・光輪）の層。筐体のカメラには直接は写らない（show_inside）。
 const INSIDE_LAYER := 1 << 18
+## 映像の手前に、不透明のまま重ねる物（題字）の層（show_front）。
+const FRONT_LAYER := 1 << 17
+const BASE_SHADER := preload("res://shaders/battle_lcd_base.gdshader")
 ## 画質の設定ごとの、映像の高さの上限（画素）。
 const HEIGHTS := [720, 900, 1080]
 
@@ -32,6 +35,13 @@ var _inside := {}
 var _inside_fx: Node3D
 var _inside_view: SubViewport
 var _inside_cam: Camera3D
+## 題字を撮るカメラと、映像・題字・画面全体の 2D の効果を重ねる画面（使っている間だけ動く）。
+var _front: Array[Node3D] = []
+var _front_view: SubViewport
+var _front_cam: Camera3D
+var _mix_view: SubViewport
+var _mix_mat: ShaderMaterial
+var _overlays: Array[CanvasItem] = []
 var _live := false
 ## 毎コマ描き直す残り時間（秒）。
 var _awake := 0.0
@@ -73,6 +83,7 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_inside_cam.cull_mask = INSIDE_LAYER
 	_inside_view.add_child(_inside_cam)
 	_inside_cam.make_current()
+	_build_mix()
 	_mat = _material(SHADER)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -94,6 +105,7 @@ func _material(shader: Shader) -> ShaderMaterial:
 	m.shader = shader
 	m.set_shader_parameter("screen", _view.get_texture())
 	m.set_shader_parameter("inside", _inside_view.get_texture())
+	m.set_shader_parameter("composed", _mix_view.get_texture())
 	m.set_shader_parameter("scanline", _config.lcd_scanline)
 	m.set_shader_parameter("grid", _config.lcd_grid)
 	m.set_shader_parameter("fringe", _config.lcd_fringe)
@@ -156,6 +168,81 @@ func _to_inside(node: Node) -> void:
 			(n as VisualInstance3D).layers = INSIDE_LAYER
 
 
+func _build_mix() -> void:
+	_front_view = SubViewport.new()
+	_front_view.name = "FrontView"
+	_front_view.transparent_bg = true
+	_front_view.msaa_3d = Viewport.MSAA_2X
+	_front_view.positional_shadow_atlas_size = 0
+	_front_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_front_view)
+	_front_cam = Camera3D.new()
+	_front_cam.cull_mask = FRONT_LAYER
+	_front_view.add_child(_front_cam)
+	_front_cam.make_current()
+	_mix_view = SubViewport.new()
+	_mix_view.name = "MixView"
+	_mix_view.disable_3d = true
+	_mix_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_mix_view)
+	var base := ColorRect.new()
+	base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mix_mat = ShaderMaterial.new()
+	_mix_mat.shader = BASE_SHADER
+	_mix_mat.set_shader_parameter("field", _view.get_texture())
+	_mix_mat.set_shader_parameter("inside", _inside_view.get_texture())
+	_mix_mat.set_shader_parameter("front", _front_view.get_texture())
+	base.material = _mix_mat
+	_mix_view.add_child(base)
+
+
+## その物（と子）を、映像の手前に不透明のまま重ねる（題字など）。リールと祭壇よりは後ろ。
+func show_front(node: Node3D) -> void:
+	_front.append(node)
+	for n in node.find_children("*", "VisualInstance3D", true, false) + [node]:
+		if n is VisualInstance3D:
+			(n as VisualInstance3D).layers = FRONT_LAYER
+
+
+## 画面全体に掛ける 2D の効果（衝撃波・暗転など）を、映像の中だけに掛ける。リールと祭壇には重ならない。
+## 効果の中の hint_screen_texture は、下に重なった映像になる。visible の間だけ動く。
+func add_overlay(node: CanvasItem) -> void:
+	_overlays.append(node)
+	_mix_view.add_child(node)
+
+
+## いまの映像の写し（大きさは映像の画素数）。
+func picture() -> Image:
+	return _view.get_texture().get_image()
+
+
+func overlay_size() -> Vector2:
+	return Vector2(_mix_view.size)
+
+
+func _update_mix() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var shown := func(n: Node) -> bool: return n.is_visible_in_tree()
+	var asleep := cam == null or get_viewport().disable_3d
+	var words := not asleep and _front.any(shown)
+	var on := not asleep and (words or _overlays.any(shown))
+	_front_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if words else SubViewport.UPDATE_DISABLED
+	_mix_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	_mix_mat.set_shader_parameter("front_amount", 1.0 if words else 0.0)
+	if words:
+		_copy_camera(cam, _front_cam)
+	_put("composed_amount", 1.0 if on else 0.0)
+
+
+func _copy_camera(from: Camera3D, to: Camera3D) -> void:
+	to.global_transform = from.global_transform
+	to.fov = from.fov
+	to.near = from.near
+	to.far = from.far
+	to.h_offset = from.h_offset
+	to.v_offset = from.v_offset
+
+
 ## 映す物があるときだけ、筐体のカメラと同じ位置から撮って重ねる。
 func _update_inside() -> void:
 	if _inside_fx != null:
@@ -173,17 +260,14 @@ func _update_inside() -> void:
 	_put("inside_amount", 1.0 if on else 0.0)
 	_inside_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
-		_inside_cam.global_transform = cam.global_transform
-		_inside_cam.fov = cam.fov
-		_inside_cam.near = cam.near
-		_inside_cam.far = cam.far
-		_inside_cam.h_offset = cam.h_offset
-		_inside_cam.v_offset = cam.v_offset
+		_copy_camera(cam, _inside_cam)
 
 
 func _put(key: String, value: Variant) -> void:
 	for m in _mats:
 		m.set_shader_parameter(key, value)
+	if key in ["inside_cover", "inside_amount", "tint"]:
+		_mix_mat.set_shader_parameter(key, value)
 
 
 ## 映像の大きさを、窓の縦横比に合わせる。
@@ -192,6 +276,8 @@ func _fit() -> void:
 	var h := mini(HEIGHTS[clampi(FxSettings.vfx_quality, 0, 2)], maxi(int(win.y), 360))
 	_view.size = Vector2i(roundi(h * win.x / maxf(win.y, 1.0)), h)
 	_inside_view.size = _view.size
+	_front_view.size = _view.size
+	_mix_view.size = _view.size
 
 
 ## 光が飛んでいく先（画面の中の敵のあたり、ワールド座標）。
@@ -229,7 +315,8 @@ func set_live(on: bool) -> void:
 func set_running(on: bool) -> void:
 	set_process(on)
 	if not on:
-		_inside_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		for v: SubViewport in [_inside_view, _front_view, _mix_view]:
+			v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 
 
@@ -304,6 +391,7 @@ func pulse(amount: float) -> void:
 func _process(delta: float) -> void:
 	_pulse = move_toward(_pulse, 0.0, delta * 2.2)
 	_update_inside()
+	_update_mix()
 	_follow_slot(delta)
 	_clock = fmod(_clock + delta, 600.0)
 	_put("clock", _clock)

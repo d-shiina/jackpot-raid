@@ -12,6 +12,7 @@ enum Tier { NONE, HIT, BIG, JACKPOT }
 @export var hit_stop_hit: float = 0.05     # ヒットストップの長さ（秒）
 @export var hit_stop_big: float = 0.11
 @export var count_up_time: float = 0.45    # ダメージ数字が数え上がる時間
+@export var snipe_at: Vector2 = Vector2(0.145, 0.37)   # 「狙い撃ち」の文字の中心（画面に対する比。リールの左、主人公の上）
 @export var banner_y: float = 0.27        # バナーの高さ（画面高に対する比。リールより上）
 
 const SYMBOL_COLOR := {
@@ -32,6 +33,8 @@ var _beat_len := 0.8
 var _banner: Label
 var _banner_tween: Tween
 var _count_label: Label
+var _snipe_label: Label
+var _snipe_tween: Tween
 var _count_tween: Tween
 
 
@@ -46,9 +49,12 @@ func setup(p_stage: SlotStage3D) -> void:
 	_count_label = _make_label(110)
 	_count_label.visible = false
 	layer.add_child(_count_label)
+	_snipe_label = _make_label(54)
+	_snipe_label.visible = false
+	layer.add_child(_snipe_label)
 	rainbow = RainbowSevenFx.new()
 	add_child(rainbow)
-	rainbow.setup(stage, layer)
+	rainbow.setup(stage)
 	# よく使う音を先に作っておく（最初の当たりで引っかからないように）
 	for id: StringName in [&"win", &"win_big", &"perfect", &"reach", &"count", &"hit", &"impact"]:
 		AudioManager.get_stream(id)
@@ -72,6 +78,9 @@ func _process(delta: float) -> void:
 ## レバーを引いた: 前のゲームの余韻を片付ける。
 func on_lever() -> void:
 	set_reach(false)
+	if _snipe_tween:
+		_snipe_tween.kill()
+	_snipe_label.hide()
 
 
 ## 1 本止まるたびの目押し評価。at はその列の上の画面座標。
@@ -91,7 +100,7 @@ func on_grade(reel: int, grade: String) -> void:
 		# 世界の音の側から鳴らす（3 本目の PERFECT のあと、魔法陣と祝福演出の無音にこの音の余韻が残らないように）
 		p.bus = &"Mechanical"
 	cab.flash_gems(0.8)
-	SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(reel, 0) + Vector3(0, 0, 0.12), 0.7, 0.5, Color(1.0, 0.9, 0.45))
+	SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(reel), 0.7, 0.5, Color(1.0, 0.9, 0.45))
 
 
 ## テンパイ（大当たり絵柄が 2 本そろって、残り 1 本が回っている）。リールは隠さない。seven_rainbow は虹 7 のテンパイ（専用の音と縁の虹）。
@@ -162,16 +171,18 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 			&"heal": healed += e.amount
 			&"gem": gems += e.amount
 	var tier := tier_of(result)
+	show_snipe(result)
 	if tier == Tier.NONE:
+		if dealt > 0 and not result.get("stocked", false):   # RUSH の回転の、狙い撃ちや縦役だけのダメージ
+			_count_up(dealt, Tier.HIT, Color(1.0, 0.9, 0.6))
 		return tier
 	var cab := stage.cabinet
 	var color: Color = SYMBOL_COLOR.get(wins[0].symbol, Color(1.0, 0.9, 0.6))
-	# 成立した絵柄の位置で火花
-	for w: Dictionary in wins:
-		var payline: Payline = cab.config.paylines[w.line]
+	# リールの後ろから上がる火花（液晶の中。リールの上には何も重ねない）。大当たりは祝福演出に任せる
+	for w: Dictionary in wins if tier != Tier.JACKPOT else []:
 		var c: Color = SYMBOL_COLOR.get(w.symbol, color)
 		for r in cab.reel_views.size():
-			SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(r, payline.rows[r]) + Vector3(0, 0, 0.15),
+			SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(r),
 					0.5 + 0.35 * tier, 0.55 + 0.15 * tier, c)
 	match tier:
 		Tier.HIT:
@@ -202,6 +213,35 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 	elif gems > 0:
 		_pop_text("倍率アップ！", SYMBOL_COLOR[&"gem"])
 	return tier
+
+
+## 狙い撃ち: 役が揃わなくても、PERFECT で止めたぶんの効果が出たことを知らせる。
+## リールの上には何も重ねない（D-077）。文字はリールの左の空いた所に出し、次のレバーで消える。
+func show_snipe(result: Dictionary) -> void:
+	var s: Dictionary = result.get("snipe", {})
+	if s.is_empty():
+		return
+	var color: Color = SYMBOL_COLOR.get(s.symbol, Color(1.0, 0.9, 0.6))
+	AudioManager.play(&"hit", -3.0 if s.full else -8.0)
+	stage.lcd.pulse(0.6 if s.full else 0.3)
+	var l := _snipe_label
+	l.text = "%sの狙い撃ち！" % SpinAction.NAMES.get(s.symbol, "")
+	l.add_theme_font_size_override("font_size", 54 if s.full else 42)
+	l.add_theme_color_override("font_color", color.lerp(Color(1.0, 0.95, 0.7), 0.45))
+	l.visible = true
+	l.modulate.a = 1.0
+	var view := get_viewport().get_visible_rect().size
+	l.reset_size()
+	l.pivot_offset = l.get_minimum_size() * 0.5
+	l.position = view * snipe_at - l.get_minimum_size() * 0.5
+	l.scale = Vector2.ONE * 1.35
+	if _snipe_tween:
+		_snipe_tween.kill()
+	_snipe_tween = create_tween().set_ignore_time_scale(true)
+	_snipe_tween.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_snipe_tween.tween_interval(0.9)
+	_snipe_tween.tween_property(l, "modulate:a", 0.0, 0.25)
+	_snipe_tween.tween_callback(l.hide)
 
 
 func _count_up(value: int, tier: Tier, color: Color) -> void:

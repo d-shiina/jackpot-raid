@@ -47,5 +47,7 @@ extends Resource
 @export_range(0.0, 0.5, 0.01) var circle_wait: float = 0.10
 ## 光柱の強さ、太さ（画面の高さ = 1）、祝福の間に残る割合（虹 7 だけの段階。RUSH へ続くときは残さない）。
 @export_range(0.0, 1.0, 0.01) var pillar_power: float = 1.0
-@export_range(0.05, 0.8, 0.01) var pillar_width: float = 0.30
+## 魔法陣の大きさ。リールの後ろに描くので、リールの外まではみ出す大きさにする。
+@export_range(0.5, 2.0, 0.01) var circle_scale: float = 1.25
+@export_range(0.05, 0.8, 0.01) var pillar_width: float = 0.60
 @export_range(0.0, 1.0, 0.01) var pillar_stay: float = 0.30

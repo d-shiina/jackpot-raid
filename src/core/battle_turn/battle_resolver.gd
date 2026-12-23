@@ -103,6 +103,8 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		events.append_array(battle.on_action(action, action.rush or pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ
 	events.append_array(battle.resolve_player(wins, action.grade_percent, action.line_bonus, action.line_multipliers,
 		action.bolt_count, action.attack_percent, mods, false))
+	if not action.snipe.is_empty() and pick.call(action.snipe.symbol):
+		events.append_array(battle.snipe(action, int(bonus.get(action.snipe.symbol, 0))))
 	# 縦役（共鳴）と FULL BOARD。横・斜めの役のあとに、リールの順で反映する
 	if not action.full_board.is_empty():
 		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword"), action.line_mods))
