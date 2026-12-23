@@ -17,15 +17,15 @@ PARTS = {
     "dial": {"board"},
 }
 LIT = {"core_outer": "rune", "button_base": "rune", "shard_glyph": "rune", "core_crystal": "shell", "button_cap": "shell", "shard": "shell",
-       "core_emblem": "emblem", "reel": "gem", "circuit_main": "circuit"}
+       "core_emblem": "emblem", "circuit_main": "circuit"}
 
 
 KNOWN = {"gem", "shell", "emblem", "rune", "circuit", "af_stone", "af_metal", "af_enamel", "af_leaf", "af_glow", "af_flow"}
 
 
-def _build(style, part, out):
+def _build(style, part, out, kind="altar"):
     run = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", ROOT / "engine/run_altar.py", "--",
-                          ROOT / f"engine/specs/altar/altar_{style}.json", part, out, "256"], capture_output=True, text=True, timeout=120)
+                          ROOT / f"engine/specs/{kind}/{kind}_{style}.json", part, out, "256"], capture_output=True, text=True, timeout=120)
     glb = out / "part.glb"
     assert glb.exists() and (out / "paint.png").exists(), run.stdout[-1500:] + run.stderr[-1500:]
     data = glb.read_bytes()
@@ -52,10 +52,8 @@ def test_part_is_independent(style, part, tmp_path):
             assert material in names[node], node
     if part == "core":
         assert "af_glow" in names["core_petal"]          # 開いたときに見える光
-    if part == "frame":                                  # 目押しの基準の印は左右対称
-        mark = [p for p in mesh["reel"]["primitives"] if doc["materials"][p["material"]]["name"] == "gem"]
-        box = doc["accessors"][mark[0]["attributes"]["POSITION"]]
-        assert box["min"][0] == pytest.approx(-box["max"][0], abs=1e-3)
+    if part == "frame":                                  # 窓のまわりに、目立つ印も光も置かない
+        assert not names["reel"] & {"gem", "af_glow", "af_flow"}
 
 
 @pytest.mark.parametrize("style", ["wind", "star"])
@@ -63,3 +61,16 @@ def test_set_grows_in_three_steps(style, tmp_path):
     _, mesh, _ = _build(style, "set", tmp_path)
     assert {n.split("_")[1] for n in mesh} == {"2", "3", "5"}
     assert not any(n.startswith("rise") for n in mesh)   # リールは筐体と別物。飾りを付けない
+
+
+@pytest.mark.parametrize("style,length", [("wind", .89), ("star", 1.23)])
+def test_weapon_fits_the_hand(style, length, tmp_path):
+    """武器は握りが原点で、刃先が上（Godot の +Y）。左右の面は同じ厚み。"""
+    doc, mesh, _ = _build(style, "weapon", tmp_path, "gear")
+    assert set(mesh) == {"weapon"}
+    box = [doc["accessors"][p["attributes"]["POSITION"]] for p in mesh["weapon"]["primitives"]]
+    low = [min(b["min"][i] for b in box) for i in range(3)]
+    high = [max(b["max"][i] for b in box) for i in range(3)]
+    assert low[1] < -.08 and high[1] > .6                # 原点より下が柄、上が刃
+    assert high[1] - low[1] == pytest.approx(length, abs=.03)
+    assert high[0] == pytest.approx(-low[0], abs=.02)

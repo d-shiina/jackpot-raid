@@ -317,10 +317,6 @@ def reel(ctx, st):
     front(ctx, "house", outer, .036, "frame", M, -.030, .006, [inner])
     cut = window(half, HOUSE - .002)
     front(ctx, "rim", window(half, HOUSE + .014), .030, "trim", M, -.018, .010, [cut], 4)
-    for x, sides in ((-half - HOUSE * .5, (1,)), (-WIN_X / 2, (-1, 1)), (WIN_X / 2, (-1, 1)), (half + HOUSE * .5, (-1,))):
-        for d in sides:                      # 目押しの基準の印（位置は固定）
-            w, z = (.0235, .008) if len(sides) == 2 else (.017, .006)
-            front(ctx, f"mark{x:.2f}{d}", [(x, mid - .019), (x + d * w, mid), (x, mid + .019)], .005, "mark", M, z, .001, segs=1)
 
 
 # ---- 起動核 ----
@@ -761,12 +757,15 @@ def grow(ctx, st):
 WIND = dict(id="wind", body=wind_body, core=wind_core, petal=wind_petal, button=wind_button)
 STAR = dict(id="star", body=star_body, core=star_core, petal=star_petal, button=star_button)
 EMBER = dict(id="ember", body=ember_body, core=ember_core, petal=ember_petal, button=ember_button)
+from .gear import sword, staff  # noqa: E402  （道具を共有するので、ここで読む）
+
+WIND["weapon"], STAR["weapon"] = sword, staff
 PLAIN = dict(id="plain")                      # リールの枠だけ（全装備で共通）
 STYLES = {s["id"]: s for s in (PLAIN, ORIGIN, WIND, STAR, EMBER)}
 
 
 # 交換できる単位。1 つずつ別に作れて、案をまたいで組み合わせられる
-PARTS = {"deck": (body, circuits), "frame": (reel,), "core": (core,), "button": (buttons,), "shard": (rack,), "dial": (dial,), "set": (grow,)}
+PARTS = {"deck": (body, circuits), "frame": (reel,), "core": (core,), "button": (buttons,), "shard": (rack,), "dial": (dial,), "set": (grow,), "weapon": (lambda ctx, st: st["weapon"](ctx),)}
 
 
 def build(ctx, style, part):
