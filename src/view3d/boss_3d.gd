@@ -31,6 +31,8 @@ var _tween: Tween
 var _eye := 1.0
 var _down := false
 var _model: Node3D
+var _bounds := AABB()
+var _bounds_of: Node3D
 var _tint_mat: StandardMaterial3D
 var _tint := Color.WHITE
 var _flash_mat: ShaderMaterial
@@ -148,6 +150,28 @@ func change_form(id: StringName) -> bool:
 		_rig.play(clip, 0.0)
 		_rig.player.advance(at)
 	return true
+
+
+## 立っている姿のおおよその範囲（この敵の足元が原点）。構図を合わせるのに使う。
+func bounds() -> AABB:
+	if _model == null:
+		return AABB(Vector3(-0.3, 0.0, -0.3) * height, Vector3(0.6, 1.0, 0.6) * height)
+	if _bounds_of != _model:
+		_bounds_of = _model
+		_bounds = _measure(_model, Transform3D.IDENTITY)
+	return AABB(_bounds.position * _model.scale, _bounds.size * _model.scale)
+
+
+func _measure(node: Node, at: Transform3D) -> AABB:
+	var box := AABB()
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		box = at * (node as MeshInstance3D).get_aabb()
+	for c in node.get_children():
+		if c is Node3D:
+			var b := _measure(c, at * (c as Node3D).transform)
+			if b.has_volume():
+				box = box.merge(b) if box.has_volume() else b
+	return box
 
 
 ## いまの姿（専用のモデルが無い敵では空）。

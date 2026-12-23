@@ -1,6 +1,6 @@
 class_name UltimateHud
 extends Control
-## 必殺技の札と、固有能力の段階。魔力ゲージの上に置く。状態は SlotGame.character_changed をそのまま写すだけ。
+## 必殺技の札と、固有能力の段階。主人公の顔と HP の上に置く。状態は SlotGame.character_changed をそのまま写すだけ。
 ## 押す（V・ゲームパッド）と必殺技を予約し、もう 1 度押すと取り消す。予約した技は、戦闘の最後に放たれる。
 
 signal pressed

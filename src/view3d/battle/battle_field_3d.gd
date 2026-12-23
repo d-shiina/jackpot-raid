@@ -197,6 +197,67 @@ func shot(name: StringName) -> Dictionary:
 	return {"pos": to_global(pos), "target": to_global(target), "fov": s.fov}
 
 
+## 筐体の画面の構図。並びの最後の敵をリールの右に大きく、ほかの敵をリールの上に、全身が見えるように画角とずらしを決める。
+## カメラは振らずに映す範囲だけをずらす（shift）。画面の端に立つ敵がゆがまない。
+## reel_corner はリールの枠の右上の角（画面に対する割合）、aspect は画面の横 ÷ 縦。
+func slot_shot(reel_corner: Vector2, aspect: float) -> Dictionary:
+	var s: Dictionary = config.shot(&"SLOT" if count == 1 else &"SLOT_CROWD").duplicate()
+	var out := _fit_slot(s, reel_corner, aspect)
+	# 主人公がいつも同じあたりに立つように、カメラを横へずらして合わせ直す
+	var near := absf(ally_markers[0].position.z - s.pos.z)
+	var far := absf(enemy_markers[count - 1].position.z - s.pos.z)
+	for step in 5:
+		var want: float = (config.slot_ally_x - 0.5) * 2.0 * tan(deg_to_rad(out.fov) * 0.5) * aspect + out.shift.x
+		var x := clampf(s.pos.x + ((ally_markers[0].position.x - s.pos.x) / near - want) / (1.0 / near - 1.0 / far), config.slot_camera_x.x, config.slot_camera_x.y)
+		s.target.x += x - s.pos.x
+		s.pos.x = x
+		out = _fit_slot(s, reel_corner, aspect)
+	return out
+
+
+func _fit_slot(s: Dictionary, reel_corner: Vector2, aspect: float) -> Dictionary:
+	var t := tan(deg_to_rad(s.fov) * 0.5)
+	var t_min := tan(deg_to_rad(config.slot_fov.x) * 0.5)
+	var t_max := tan(deg_to_rad(config.slot_fov.y) * 0.5)
+	var last := count - 1
+	var top := config.slot_top if count == 1 else config.slot_top_crowd
+	var base := config.slot_side_feet if count == 1 else reel_corner.y
+	var view := Basis.looking_at((s.target as Vector3) - s.pos, Vector3.UP).inverse()
+	var rects: Array[Rect2] = []
+	for i in count:
+		rects.append(_view_rect(i, s.pos, view))
+	var side := rects[last]
+	var shift := Vector2.ZERO
+	for step in 16:
+		# 足元が下の端に、最後の敵の左端がリールの枠のすぐ右に来るようにずらす
+		shift = Vector2(side.position.x - (reel_corner.x - 0.5) * 2.0 * t * aspect, -INF)
+		var high := -INF
+		var left := INF
+		for i in count:
+			var feet := config.slot_side_feet if i == last else reel_corner.y
+			shift.y = maxf(shift.y, rects[i].end.y - (feet - 0.5) * 2.0 * t)
+			high = maxf(high, -rects[i].position.y)
+			if i != last:
+				left = minf(left, rects[i].position.x)
+		# いちばん高い頭・右端・左端が範囲に収まる画角
+		var need := maxf((high + shift.y + (base - 0.5) * 2.0 * t) / (base - top), side.size.x / (config.slot_side_right - reel_corner.x) / aspect)
+		if count > 1:
+			need = maxf(need, (side.position.x - left) / (reel_corner.x - config.slot_crowd_left) / aspect)
+		t = clampf(need * 0.5, t_min, t_max)
+	return {"pos": to_global(s.pos), "target": to_global(s.target), "fov": rad_to_deg(atan(t) * 2.0), "shift": Vector2(shift.x, -shift.y)}
+
+
+## カメラから見た敵 i の体の範囲（正面からの傾き。x は右、y は下が正）。
+func _view_rect(i: int, pos: Vector3, view: Basis) -> Rect2:
+	var box := enemies[i].bounds()
+	var r := Rect2()
+	for k in 8:
+		var q := view * (enemy_markers[i].transform * box.get_endpoint(k) - pos)
+		var at := Vector2(q.x, -q.y) / -q.z
+		r = Rect2(at, Vector2.ZERO) if k == 0 else r.expand(at)
+	return r
+
+
 ## 必殺技の間、まわりの光を落とす。amount 0 で元へ戻す。
 func set_dim(amount: float, seconds: float) -> void:
 	if _dim_tween:
