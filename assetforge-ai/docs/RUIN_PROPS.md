@@ -32,6 +32,10 @@ blender -b --factory-startup --python engine/run_altar.py -- engine/specs/ruin/r
 
 ゲーム側のシェーダーは `export/godot/`: `af_paint`（石・金属・布。`moss` で苔）、`af_crystal`、`af_foliage`（葉は 1 枚ずつ形で作り、法線だけをかたまりの外へ向ける）、`af_ground`（戦闘の広場の床）、`af_floor`（ほかの場面の石畳。世界の位置から計算で描くので、`floor_tile` を並べても継ぎ目が出ない）。
 
+## 石の番人（敵の見本）
+
+`engine/afengine/components/ruin_guard.py`、組の名前は `guard`。今の石の番人と同じ 4 つの部品（`guard_body` `guard_arm_l` `guard_arm_r` `guard_halo`）に分け、同じ原点（胴は足元、腕は肩、輪は中心）で作る。5m で作るので、ゲームでは 1/5 にして元の部品の節にぶら下げる。骨は要らず、今の待機・攻撃・防御・被弾・撃破の動きがそのまま使える（ゲームの写しで静止画を確認）。目の光（`Boss3D._light`）は 0.55 に弱める。**作風の採用は確認待ち。**
+
 ## 確かめたこと・まだのこと
 
 - 名前・大きさ・材質・三角形の数は `tests/test_ruin.py` で検査する。
