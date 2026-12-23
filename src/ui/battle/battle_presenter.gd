@@ -108,6 +108,7 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	game.player_battle_resolved.connect(_play_player)
 	game.enemy_turn_resolved.connect(_play_enemy)
 	game.stock_changed.connect(_on_stock_changed)
+	BattleWarmup.start(self)
 	sync()
 
 
@@ -1682,7 +1683,7 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 		return
 	else:
 		director.jump_to_field(&"ENEMY")
-	fx.warm_up()
+	_warm_enemies()
 	var names := PackedStringArray()
 	for u in game.battle.units:
 		stage.field.enemies[u.index].play_intro(1.1 + 0.18 * u.index)
@@ -1709,6 +1710,12 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 	done.call()
 
 
+## 当たって光る縁の描画も、登場の間に用意しておく（見えない強さで 1 度だけ重ねる）。
+func _warm_enemies() -> void:
+	for u in game.battle.units:
+		stage.field.enemies[u.index].flash(Color.BLACK, 0.0, 0.1)
+
+
 func _boss_intro_wanted() -> bool:
 	return FxSettings.boss_intro and FxSettings.battle_tempo != FxSettings.BattleTempo.MINIMAL and game.battle.units[0].data.tier == &"boss"
 
@@ -1717,7 +1724,7 @@ func _boss_intro_wanted() -> bool:
 func _play_boss_intro(token: int) -> bool:
 	_focus(0)
 	director.jump_to_field(&"BOSS")
-	fx.warm_up()
+	_warm_enemies()
 	stage.field.set_dim(0.35, 0.01)
 	var data := game.battle.units[0].data
 	for u in game.battle.units:

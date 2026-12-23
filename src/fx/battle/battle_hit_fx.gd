@@ -316,21 +316,3 @@ func burst_down(color: Color) -> void:
 	BattleVfx.motes(_root(), foot, 2.6, 80, color, 2.2, 3.0)
 	BattleVfx.light(_root(), at - forward() * 2.0, color, 12.0, 16.0, 0.8)
 	_punch(at, 1.3, 0.6, color, 0.45)
-
-
-## はじめて出す瞬間に引っかからないよう、登場の間に全種類を壁の向こうで 1 回ずつ描いておく。
-func warm_up() -> void:
-	var r := _root()
-	var at := field.to_global(Vector3(0, 3.0, -34.0))
-	var c := Color(0.2, 0.5, 0.45)
-	BattleVfx.slash(r, at, Vector3.FORWARD, 1.0, 20.0, c, 0.3)
-	BattleVfx.star(r, at, 0.5, c)
-	BattleVfx.crack(r, at, 0.5, c, 0.3)
-	BattleVfx.column(r, at, 0.3, 1.0, c, 0.3)
-	BattleVfx.bolt(r, at, at + Vector3.UP, 0.05, c, 0.2, 1)
-	BattleVfx.sparks(r, at, Vector3.UP, 4, 2.0, c)
-	BattleVfx.motes(r, at, 0.4, 4, c, 0.4)
-	BattleVfx.gather(r, at, 0.5, 4, c, 0.3)
-	BattleVfx.dust(r, at, 0.4, 3, c, 0.4)
-	BattleVfx.debris(r, at, Vector3.UP, 3, 2.0, 0.1, 0.4)
-	BattleVfx.pillars(r, at, 3, 0.4, 0.3)

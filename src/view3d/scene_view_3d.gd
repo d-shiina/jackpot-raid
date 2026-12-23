@@ -11,6 +11,9 @@ const MAX_PIXELS := 3_700_000.0
 
 var _vp: SubViewport
 
+## 出ている情景（奥の画面の 3D を休ませるかの判断に使う）。
+static var _all: Array[SceneView3D] = []
+
 
 func setup_view() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -22,6 +25,35 @@ func setup_view() -> void:
 	resized.connect(_fit_view)
 	get_viewport().size_changed.connect(_fit_view)
 	_fit_view()
+	_all.append(self)
+	visibility_changed.connect(_rest_hidden)
+	tree_exited.connect(func() -> void:
+		_all.erase(self)
+		_rest_hidden())
+	_rest_hidden()
+
+
+## いちばん手前の情景だけを描く。情景は画面いっぱいで透けないので、その奥にある戦闘の 3D とほかの情景は、見えないのに描くだけ無駄になる。
+static func _rest_hidden() -> void:
+	var front: SceneView3D = null
+	for v in _all:
+		if v.is_inside_tree() and v.is_visible_in_tree() and (front == null or v._over(front)):
+			front = v
+	for v in _all:
+		if v == front or v.is_visible_in_tree():
+			v._vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if v == front else SubViewport.UPDATE_DISABLED
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		tree.root.disable_3d = front != null
+
+
+## other より手前に描かれるか。
+func _over(other: SceneView3D) -> bool:
+	var a := get_canvas_layer_node()
+	var b := other.get_canvas_layer_node()
+	var la := a.layer if a != null else 0
+	var lb := b.layer if b != null else 0
+	return la > lb if la != lb else is_greater_than(other)
 
 
 ## 3D の輪郭をなめらかにする設定。メインの画面（project.godot）と同じ値にそろえる。

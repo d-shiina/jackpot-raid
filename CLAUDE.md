@@ -30,6 +30,8 @@
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
+  `SceneView3D` が出ている間は、奥の戦闘の 3D と重なったほかの情景を描かない（`SceneView3D._rest_hidden()`）。情景は画面いっぱいで透けないものだけにする。
+- **戦闘の VFX を足したら `BattleWarmup`（`src/fx/battle/battle_warmup.gd`）にも 1 行足す。** 起動直後に 1 回ずつ描き、はじめて出す瞬間の引っかかりを防ぐ。粒は `BattleVfx._emit` に種類の名前を渡す（材質を残し、シェーダーの作り直しを防ぐ）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
@@ -142,6 +144,8 @@ python3 tools/blender/build_enemy.py <Tripo の GLB> <敵の id>   # 敵の GLB 
 $GODOT --path . --fixed-fps 15 --resolution 960x540 res://tests/enemy_model_look.tscn -- <出力先> mosslim [heavy,down]　（別の姿は mol:mol_second のように書く）   # 専用モデルの敵の動きの一覧
 $GODOT --headless --path . res://tests/enemy_forms_check.tscn   # 敵の別の姿への切り替え（約 10 秒。出力先を渡して画面つきで動かすと静止画も撮る）
 $GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
+$GODOT --path . --resolution 1920x1080 res://tests/hitch_perf.tscn -- sword,bolt,skull,seven,map,cost   # 攻撃とマップの重さ・カクつき（1 回目と 2 回目の差、画質の設定ごとの GPU の時間）
+$GODOT --headless --path . res://tests/scene_rest_check.tscn   # マップなどの間は奥の 3D が休み、戦闘で戻るか（数秒）
 $GODOT --headless --path . -s tests/test_characters.gd   # キャラクターの性能・必殺技・セーブの互換のテスト（必須・数秒）
 python3 tools/data/gen_characters.py   # キャラクターの性能・初期リールを表から生成（数値はこの表で直す）
 $GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/character_select_look.tscn -- <出力先> <接尾辞> [quick]   # 主人公を選ぶ画面の操作の確認と静止画

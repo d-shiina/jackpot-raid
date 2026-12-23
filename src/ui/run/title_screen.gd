@@ -125,8 +125,6 @@ func open(can_continue: bool, party: int) -> void:
 		_build()
 	party_size = party
 	visible = true
-	# 後ろの筐体と戦場は見えないので、出している間は描かない
-	get_window().disable_3d = true
 	_fill(can_continue)
 	if fresh:
 		index = 0
@@ -140,7 +138,6 @@ func release() -> void:
 	visible = false
 	if stage == null:
 		return
-	get_window().disable_3d = false
 	if _intro:
 		_intro.kill()
 	stage = null
@@ -148,11 +145,6 @@ func release() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
-
-
-func _exit_tree() -> void:
-	if stage != null:
-		get_window().disable_3d = false
 
 
 func _fill(can_continue: bool) -> void:
