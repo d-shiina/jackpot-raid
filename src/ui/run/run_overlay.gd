@@ -182,10 +182,7 @@ func bind(p_run: RunState, p_game: SlotGame) -> void:
 func refresh() -> void:
 	if run == null or not is_inside_tree():
 		return
-	if _strip != null:
-		remove_child(_strip)
-		_strip.queue_free()
-		_strip = null
+	_drop_strip()
 	var screen: int = run.screen
 	visible = screen != RunState.Screen.BATTLE
 	if not visible:
@@ -425,7 +422,18 @@ func _start_new() -> void:
 	_title_shown = false
 	_message.text = ""
 	visible = true
+	# ランの終わりの記録はあとから足した画面なので、残すと選択画面の手前に重なり、クリックも奪う
+	_drop_strip()
+	_enter_button = null
+	character_screen.move_to_front()
 	character_screen.open(character_id)
+
+
+func _drop_strip() -> void:
+	if _strip != null:
+		remove_child(_strip)
+		_strip.queue_free()
+		_strip = null
 
 
 func _on_character_chosen(id: StringName) -> void:

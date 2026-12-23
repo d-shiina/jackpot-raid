@@ -92,6 +92,7 @@ GODOT=$GODOT sh tools/sim/run_rush_sim.sh 100000          # RUSH のバランス
 $GODOT --path . --resolution 1920x1080 res://tests/input_check.tscn   # キー・マウス入力の確認（3D。要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/play_check.tscn -- <出力先>  # 1戦を通しで遊べるかの確認（要ディスプレイ）
 $GODOT --path . --resolution 1920x1080 res://tests/run_check.tscn -- <出力先>   # ランの通し確認（タイトル〜連戦〜敗北〜新しいラン。要ディスプレイ、約 2 分）
+$GODOT --headless --path . res://tests/restart_check.tscn   # ランの終わり →「新しいランを始める」→ 主人公の選択を、マウスのクリックで確かめる（約 15 秒）
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
