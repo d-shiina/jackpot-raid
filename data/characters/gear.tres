@@ -121,13 +121,13 @@ id = &"backs"
 hero = &""
 slot = &"creed"
 display_name = "背水"
-gain_text = "HP が 40% 以下のとき攻撃 +15%"
+gain_text = "HP が 40% 以下のとき攻撃 +10%"
 cost_text = "HP が多いと働かない"
 unlock = {"low_hp": 1}
 unlock_text = "HP 25% 以下で勝つ"
 ability = {}
 ultimate = {}
-creed = {"kind": "backs", "percent": 15}
+creed = {"kind": "backs", "percent": 10}
 
 [sub_resource type="Resource" id="g9"]
 script = ExtResource("2")

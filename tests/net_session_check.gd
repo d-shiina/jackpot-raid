@@ -149,7 +149,11 @@ func _check_run() -> void:
 	ok(nodes.is_empty(), "全員が投票するまで決まらない")
 	r[2].vote(7)
 	ok(await until(func() -> bool: return nodes.size() == 3) and nodes.values().all(func(v: int) -> bool: return v == 7), "多いほうへ進む")
-	ok(NetSession.winner({0: 5, 1: 3}) == 5 and NetSession.winner({0: 9, 1: 3, 2: 3, 3: 5}) == 3 and NetSession.winner({0: 9, 1: 5, 2: 5, 3: 4}) == 5, "並んだら部屋の主の票")
+	ok(NetSession.leaders({0: 5, 1: 3}) == [3, 5] and NetSession.leaders({0: 9, 1: 3, 2: 3, 3: 5}) == [3], "多い行き先と、並んだ行き先")
+	ok(NetSession.survivors({0: 0, 1: 1}) == [0] and NetSession.survivors({0: 2, 1: 1}) == [1] and NetSession.survivors({0: 2, 1: 0, 2: 0}) == [0], "グーはチョキに、チョキはパーに、パーはグーに勝つ")
+	ok(NetSession.survivors({0: 1, 1: 1}) == [0, 1] and NetSession.survivors({0: 0, 1: 1, 2: 2}) == [0, 1, 2], "同じ手か、3 種類そろうとあいこ")
+	await _check_duel(r, nodes)
+	await _check_sketch(r)
 	for i in 3:
 		r[i].send_profile({"hp": 10 + i})
 	ok(await until(func() -> bool: return battles.size() == 3) and battles[r[2]] == [1, [0, 1, 2], {"hp": 11}], "全員の戦い方がそろってから戦闘が始まる")
@@ -167,6 +171,49 @@ func _check_run() -> void:
 	nodes.clear()
 	ok(await until(func() -> bool: return nodes.size() == 2), "残りの 2 人で先へ進める")
 	await _close(r)
+
+
+## 票が並んだときのじゃんけん。
+func _check_duel(r: Array[NetSession], nodes: Dictionary) -> void:
+	nodes.clear()
+	r[0].vote(1)
+	r[1].vote(2)
+	r[2].vote(3)
+	ok(await until(func() -> bool: return r.all(func(s: NetSession) -> bool: return s.duel.get("phase", "") == "pick")), "並ぶとじゃんけんになる")
+	ok(r[1].duel.seats == [0, 1, 2], "並んだ行き先に入れた全員が勝負する")
+	r[0].throw_hand(0)
+	ok(await until(func() -> bool: return r[2].duel.done == [0]) and not r[2].duel.has("hands"), "出したことだけが伝わり、手は見えない")
+	r[0].throw_hand(2)   # 出し直しはできない
+	r[0].vote(2)         # 勝負の間は票も変えられない
+	r[1].throw_hand(1)
+	r[2].throw_hand(2)
+	ok(await until(func() -> bool: return r.all(func(s: NetSession) -> bool: return s.duel.get("phase", "") == "show")), "全員が出すと手を見せる")
+	ok(r[2].duel.hands == {0: 0, 1: 1, 2: 2} and r[2].duel.node == -1 and r[0].votes[0] == 1, "3 種類そろってあいこ（最初の手と票のまま）")
+	ok(await until(func() -> bool: return r.all(func(s: NetSession) -> bool: return s.duel.get("round", 0) == 2)), "あいこならもう一度")
+	r[0].throw_hand(0)
+	r[1].throw_hand(0)
+	r[2].throw_hand(1)
+	ok(await until(func() -> bool: return r[1].duel.get("round", 0) == 3) and r[1].duel.seats == [0, 1], "勝ち残った人で続ける")
+	r[2].throw_hand(0)   # 負けた人の手は数えない
+	r[1].throw_hand(2)
+	await until(func() -> bool: return r[0].duel.done == [1])
+	r[0]._bout_left = 0.0   # 残りの人が時間切れ
+	ok(await until(func() -> bool: return r[1].duel.get("phase", "") == "show") and r[1].duel.auto == [0], "時間切れの人は自動で手が決まる")
+	while nodes.size() < 3 and r[0].state == NetSession.State.RUN:
+		if r[0].duel.get("phase", "") == "pick":
+			r[0].throw_hand(1)
+			r[1].throw_hand(2)
+		await get_tree().process_frame
+	ok(nodes.size() == 3 and [1, 2].has(nodes[r[0]]) and nodes[r[1]] == nodes[r[0]] and r[1].duel.is_empty(), "勝った人の行き先へ、全員が進む")
+
+
+func _check_sketch(r: Array[NetSession]) -> void:
+	var got := []
+	for s in r:
+		s.sketch_received.connect(func(seat: int, op: Dictionary) -> void: got.append([s.my_seat, seat, op]))
+	var op := {"op": "add", "act": 1, "id": 1, "p": PackedVector2Array([Vector2(1, -2), Vector2(2, -3)])}
+	r[1].send_sketch(op)
+	ok(await until(func() -> bool: return got.size() == 2) and got.has([0, 1, op]) and got.has([2, 1, op]), "マップの線が自分以外へ届く")
 
 
 func _check_host_gone() -> void:

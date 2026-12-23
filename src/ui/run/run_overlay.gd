@@ -23,6 +23,10 @@ signal settings_requested
 signal practice_requested
 ## オンライン: マップで行きたいマスを選んだ（全員の票がそろうと go が呼ばれる）。
 signal voted(node: int)
+## マップに書き込んだ（オンラインでは仲間へ送る）。
+signal sketched(op: Dictionary)
+## 書き込みが一段落した（保存してほしい）。
+signal sketch_done
 ## オンライン: 冒険の記録を見終わった。
 signal online_left
 
@@ -68,6 +72,9 @@ var _hud_area: Label
 var _hud_stats: Label
 var _hud_hint: Label
 var _hud_relics: HFlowContainer
+## マップの道具のボタン { &"all" / &"pen" / &"eraser": Button }
+var _map_tools: Dictionary = {}
+var _hud_help: Label
 ## マップで歩く演出を省く（自動テスト用）。
 var map_instant := false
 const AREA_NAMES := ["天廊遺跡", "歯車の深層", "封印の間"]
@@ -102,6 +109,9 @@ func _ready() -> void:
 	_map.visible = false
 	_map.picked.connect(_choose_node)
 	_map.selection_changed.connect(_on_map_selection)
+	_map.sketched.connect(func(op: Dictionary) -> void: sketched.emit(op))
+	_map.sketch_done.connect(func() -> void: sketch_done.emit())
+	_map.tool_changed.connect(_refresh_map_tools)
 	add_child(_map)
 	_build_map_hud()
 	_shop = ShopView3D.new()
@@ -311,6 +321,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
 		_map.move_selection(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 		get_viewport().set_input_as_handled()
+	elif _map.visible and button == JOY_BUTTON_Y:
+		_map.toggle_overview()
+		get_viewport().set_input_as_handled()
 	elif _shop.visible and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
 		_shop.move_selection({JOY_BUTTON_DPAD_LEFT: -1, JOY_BUTTON_DPAD_RIGHT: 1}.get(button, 0), {JOY_BUTTON_DPAD_UP: -1, JOY_BUTTON_DPAD_DOWN: 1}.get(button, 0))
 		get_viewport().set_input_as_handled()
@@ -351,6 +364,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		handled = true
 	elif _map.visible and (code == KEY_LEFT or code == KEY_RIGHT or code == KEY_A or code == KEY_D):
 		_map.move_selection(-1 if (code == KEY_LEFT or code == KEY_A) else 1)
+		handled = true
+	elif _map.visible and _press_map_key(code):
 		handled = true
 	elif code == KEY_B and (_map.visible or _title_shown):
 		bestiary_requested.emit()
@@ -504,6 +519,11 @@ func _build_map() -> void:
 	_map_hud.visible = true
 	_map.instant = map_instant
 	_map.vote_only = online
+	_map.sketch = run.sketch
+	_map.act = run.act
+	_map.seat = run.seat
+	if not run.sketch.changed.is_connected(_map.ink.queue_redraw):
+		run.sketch.changed.connect(_map.ink.queue_redraw)
 	var order: Array[int] = []
 	for n: Dictionary in run.next_nodes():
 		order.append(int(n.id))
@@ -527,6 +547,53 @@ func _build_map() -> void:
 	if not run.relics().is_empty():
 		_hud_relics.add_child(_label("　Tab / クリックで効果", 16, INK_DIM))
 	_on_map_selection(_map.selected_id())
+	_refresh_map_tools()
+
+
+## いまの道具と見え方に、ボタンと説明を合わせる。
+func _refresh_map_tools() -> void:
+	if _map_tools.is_empty():
+		return
+	var on := {&"all": _map.is_overview(), &"pen": _map.tool == RunMap3D.Tool.PEN, &"eraser": _map.tool == RunMap3D.Tool.ERASER}
+	for k: StringName in _map_tools:
+		(_map_tools[k] as Button).modulate = Color(1.35, 1.25, 0.95) if on[k] else Color.WHITE
+		(_map_tools[k] as Button).add_theme_color_override("font_color", GameTheme.HILITE if on[k] else INK)
+	match _map.tool:
+		RunMap3D.Tool.PEN: _hud_help.text = "ドラッグで線を引く　　もう一度 P で終わる（進む部屋を選べるようになる）"
+		RunMap3D.Tool.ERASER: _hud_help.text = "なぞった自分の線を消す　　もう一度 E で終わる"
+		_: _hud_help.text = "ホイール・ドラッグ・W / S で見る場所を動かす　　右ドラッグで線を引く"
+
+
+## 押している間、見る場所を動かす（W / S・上下の矢印・右スティック）。
+func _process(delta: float) -> void:
+	if not visible or input_blocked or not _map.visible or get_window().gui_get_focus_owner() is LineEdit:
+		return
+	var d := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if d.length() < 0.25:
+		d = Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		d.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		d.y += 1.0
+	if d != Vector2.ZERO:
+		_map.scroll_by(d * RunMap3D.KEY_SPEED * delta)
+
+
+## マップの道具のキー。使ったら true。
+func _press_map_key(code: Key) -> bool:
+	match code:
+		KEY_M: _map.toggle_overview()
+		KEY_C: _map.follow_player()
+		KEY_P: _map.set_tool(RunMap3D.Tool.PEN)
+		KEY_E: _map.set_tool(RunMap3D.Tool.ERASER)
+		KEY_Z: _map.undo_sketch()
+		_: return false
+	return true
+
+
+## オンライン: 仲間の票をマップの部屋の上に出す。{ 席: { node, name } }
+func show_votes(all: Dictionary) -> void:
+	_map.votes = all
 
 
 func _on_map_selection(id: int) -> void:
@@ -597,6 +664,35 @@ func _build_map_hud() -> void:
 	_hud_hint = _label("", 24, INK)
 	hint_box.add_child(_hud_hint)
 	_map_hud.add_child(hint_box)
+	# 下の中央: 見る場所と書き込みの道具
+	var bottom := VBoxContainer.new()
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.offset_bottom = -20.0
+	bottom.add_theme_constant_override("separation", 8)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_hud.add_child(bottom)
+	var help_box := PanelContainer.new()
+	help_box.add_theme_stylebox_override("panel", UiSkin.plate(8))
+	help_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	help_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_help = _label("", 18, INK)
+	help_box.add_child(_hud_help)
+	bottom.add_child(help_box)
+	var tools := HBoxContainer.new()
+	tools.alignment = BoxContainer.ALIGNMENT_CENTER
+	tools.add_theme_constant_override("separation", 8)
+	bottom.add_child(tools)
+	for def: Array in [[&"all", "全体を見る M", _map.toggle_overview], [&"", "いまの場所 C", _map.follow_player],
+			[&"pen", "ペン P", _map.set_tool.bind(RunMap3D.Tool.PEN)], [&"eraser", "消しゴム E", _map.set_tool.bind(RunMap3D.Tool.ERASER)],
+			[&"", "1つ戻す Z", _map.undo_sketch], [&"", "全部消す", _map.clear_sketch]]:
+		var b := _button(def[1], def[2])
+		b.custom_minimum_size = Vector2(130, 46)
+		b.add_theme_font_size_override("font_size", 20)
+		tools.add_child(b)
+		if def[0] != &"":
+			_map_tools[def[0]] = b
 
 
 ## オンラインのランを始める（タイトルを片付ける）。

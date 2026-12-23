@@ -12,6 +12,14 @@ var waiting := ""
 
 var _says: Array[Dictionary] = []   # { text, color, age }
 var _clock := 0.0
+## 顔の絵を持ち続ける（描くたびに読むと、ほかで使っていない絵は描く前に消えて、ただの四角になる）。
+static var _portraits := {}
+
+
+static func portrait_of(character: String) -> Texture2D:
+	if not _portraits.has(character):
+		_portraits[character] = (load("res://data/characters/%s.tres" % character) as CharacterData).portrait
+	return _portraits[character]
 
 
 func _init() -> void:
@@ -78,8 +86,8 @@ func _members() -> void:
 		var dim := 1.0 if who.here else 0.45
 		draw_rect(r, Color(OrnateDraw.BACK, 0.9 * dim))
 		draw_rect(r, Color(GameTheme.MANA if voted else GameTheme.GOLD, (0.8 if voted else 0.4) * dim), false, 1.5)
-		var d: CharacterData = load("res://data/characters/%s.tres" % who.character)
-		draw_texture_rect(d.portrait, Rect2(r.position + Vector2(5, 5), Vector2(48, 48)), false, NetParty.seat_tint(s) * Color(dim, dim, dim))
+		draw_rect(Rect2(r.position + Vector2(CHIP.x - 14.0, 8.0), Vector2(6.0, CHIP.y - 16.0)), Color(MapInk.ink_of(s), dim))   # マップの線の色
+		draw_texture_rect(portrait_of(who.character), Rect2(r.position + Vector2(5, 5), Vector2(48, 48)), false, NetParty.seat_tint(s) * Color(dim, dim, dim))
 		var title := str(who.name) + ("（あなた）" if s == online.session.my_seat else "")
 		OrnateDraw.text(self, GameTheme.serif(), r.position + Vector2(64, 25), title, OrnateDraw.fit(GameTheme.serif(), title, 19, CHIP.x - 72), Color(GameTheme.TEXT, dim))
 		var line: String = "部屋を出た" if not who.here else ("%sへ行きたい" % online.main.run_overlay.node_text(online.session.votes[s]) if voted else str(who.where))

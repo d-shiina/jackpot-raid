@@ -113,6 +113,14 @@ func _build() -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			if mat.resource_name == "face" and mat.albedo_texture != null and data.id in [&"mage", &"explorer"]:
+				var face := ShaderMaterial.new()
+				face.shader = preload("res://shaders/hero_face.gdshader")
+				face.set_shader_parameter("paint", mat.albedo_texture)
+				face.set_shader_parameter("skin", Color("e8c7b3") if data.id == &"mage" else Color("e9b380"))
+				face.set_shader_parameter("tint", tint)
+				mi.set_surface_override_material(i, face)
+				continue
 			mat.albedo_color *= tint
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
