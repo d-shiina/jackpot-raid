@@ -1,6 +1,6 @@
 class_name FlashOverlay
 extends CanvasLayer
-## 全画面フラッシュ。リールが見えている間は、リールの上だけ抜く。点滅軽減設定のときは自動で弱くなる。
+## 全画面フラッシュ。リールが回っている間は、リールの上だけ抜く。点滅軽減設定のときは自動で弱くなる。
 
 var _rect: ColorRect
 var _tween: Tween

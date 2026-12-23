@@ -1,8 +1,8 @@
 class_name ResonanceFx
 extends Node3D
 ## 縦役（共鳴）と複合役の演出（docs/RESONANCE.md 8 章）。SlotGame の合図と確定済みの結果を見せるだけで、
-## 抽選・停止・入力・結果には触れない。光はリールの上に重ねず、液晶の映像の中（リールの後ろ）に出す。
-## リールの上で変わるのは絵柄の点火だけで、ほかのリールの目押しを邪魔しない。
+## 抽選・停止・入力・結果には触れない。柱はそのリールの幅の中だけに出すので、
+## ほかのリールの目押しを邪魔しない。魔法陣は全リールが止まってから、リールの上も通して大きく描く。
 ##
 ## ・on_ready_cue(): リールが止まった瞬間（SlotGame.resonance_ready）。上下の光が中央へ集まり、柱が立つ。
 ## ・on_result(): 全リール停止のあと。複合役の形の魔法陣・名前・倍率の数え上げ。
@@ -55,7 +55,6 @@ func setup(stage: SlotStage3D) -> void:
 		p.mat = _material(PILLAR, 4)
 		p.mat.set_shader_parameter("aspect", h / w)
 		p.node = _card(Vector2(w, h), Vector3(mid.x, (top.y + bottom.y) * 0.5, mid.z + 0.06), p.mat)
-		stage.lcd.show_inside(p.node)
 		var at := cab.button_world_position(r)
 		p.ring = _material(RING, 5)
 		p.ring_node = _card(Vector2.ONE * 0.40 * scale_x, at + Vector3(0, 0, 0.05), p.ring)
@@ -308,17 +307,16 @@ func _open_sigil(f: Dictionary, main: bool) -> void:
 	m.set_shader_parameter("ring_level", 0.0 if f.id == &"double" else (0.55 if f.id == &"triple" else 1.0))
 	m.set_shader_parameter("color", Vector3(color.r, color.g, color.b))
 	var node := _card(size, mid + Vector3(0, 0, 0.10), m)
-	node.reparent(_stage.lcd.inside_fx())
 	_sigils.append({"node": node, "mat": m, "t": 0.0, "power": power, "wave": main and f.id != &"double",
 		"hold": float(config.lead.get(f.id, 0.6)) + 0.25})
 	if not main:
 		return
 	var spot := mid + Vector3(center.x, center.y, 0.2)
 	if f.id != &"double":
-		SparkBurst3D.spawn(_stage.lcd.inside_fx(), Vector3(spot.x, cab.window_top(1).y, spot.z), 0.7 * power, 0.7, color)
+		SparkBurst3D.spawn(_stage.fx_layer, Vector3(spot.x, cab.window_top(1).y, spot.z), 0.7 * power, 0.7, color)
 	if f.id == &"x" or f.id == &"cross" or f.id == &"full_board":
 		for r in 3:
-			SparkBurst3D.spawn(_stage.lcd.inside_fx(), cab.window_top(r), 0.6 * power, 0.8, color)
+			SparkBurst3D.spawn(_stage.fx_layer, cab.window_top(r), 0.6 * power, 0.8, color)
 		_stage.camera.shake(FxSettings.shake_amount(0.35 * power), 0.3)
 		cab.flash_gems(1.6 * power)
 

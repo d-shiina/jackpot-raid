@@ -147,9 +147,6 @@ func setup(stage: SlotStage3D, director: TimeDirector = null) -> void:
 	stream.set_shader_parameter("to", stage.lcd.screen_center())   # 上部液晶（中に戦場が映っている）へ流れ込む
 	cab.machine.all_reels_stopped.connect(func(_i: PackedInt32Array) -> void: _reels_still = true)
 	cab.machine.lever_pulled.connect(func(_t: int, _l: int) -> void: _reels_still = false)
-	# 円環・歯車・粒は、リールの上に重ねず、液晶の映像の中に映す
-	for n: Node3D in [back, front, $Waves, $Particles]:
-		stage.lcd.show_inside(n)
 	_warm_up()
 
 

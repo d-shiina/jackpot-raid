@@ -22,6 +22,9 @@ const LINE_STEPS := 12
 const LINE_REACH := 0.62
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
+## リールの窓を、祭壇のモデルの位置から上へ離す長さ（m）。リールは液晶に浮かぶ独立した部品で、石の台には触れない（D-080）。
+## 変えたら REEL_Y と REEL_TILT も計算し直し、tests/reel_window_check.tscn で確かめる。
+const REEL_LIFT := 0.12
 ## リールの配置。祭壇のモデル（tools/blender/build_altar.py）の寸法と合わせること。
 ## リールの円筒 1 周ぶんのコマ数（最初の配列と同じ 21）。コマの高さは変わらない。
 const DRUM_KOMA := 21
@@ -33,14 +36,14 @@ const REEL_W := 0.505
 const REEL_PITCH := 0.517
 ## リールの軸の高さと傾き（正面が上を向く角度）。操作の画面のカメラ（PLAYER_SPIN）から見て、中段の中心が窓の中央に、
 ## 上下 0.5 コマの端（中心から 2 コマ）が窓の上下の端に、同じ量だけ見える値。求め方は tests/reel_window_check.gd と同じ計算。
-const REEL_Y := 1.2182
-const REEL_TILT := 0.041415
+const REEL_Y := 1.3632
+const REEL_TILT := 0.009677
 const WIN_W := REEL_PITCH * 2.0 + REEL_W
 ## 円筒を描く範囲（リールの軸からの、下と上の端の高さ。リールの傾きに沿う）。中心から 2 コマより少し広い。
 const REEL_CLIP := Vector2(-0.47, 0.47)
 ## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。祭壇のモデルの LCD_Z・WIN_* と合わせること。
 const LCD_Z := 0.432
-const LCD_Y := 1.252
+const LCD_Y := 1.252 + REEL_LIFT
 const LCD_PITCH := 0.5134
 const LCD_WINDOW := Vector2(0.232, 0.420)
 const RECESS := preload("res://shaders/reel_recess.gdshader")
@@ -148,6 +151,11 @@ func _build_recess() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3((i - 1) * LCD_PITCH, LCD_Y, LCD_Z - 0.006)
 		add_child(mi)
+
+
+## まだ回っているリールがあるか。
+func spinning() -> bool:
+	return machine.reels.any(func(r: ReelModel) -> bool: return r.state != ReelModel.State.STOPPED)
 
 
 ## リールを液晶の中へたたんでいる途中か、たたみ終わっているか。
@@ -421,7 +429,7 @@ func _build_lines() -> void:
 			for k in LINE_STEPS:
 				pts.append(_on_drum(corners[i].lerp(corners[i + 1], float(k) / LINE_STEPS)))
 		pts.append(_on_drum(corners[corners.size() - 1]))
-		# リールの外の液晶まで、まっすぐ伸ばす（光はリールの後ろを通るので、見えるのは外側）
+		# リールの外の液晶まで、まっすぐ伸ばす（リールの上では絵柄を隠さないよう薄い。win_line.over_symbol）
 		for s: float in [-1.0, 1.0]:
 			var end := pts[0] if s < 0.0 else pts[pts.size() - 1]
 			for k in LINE_STEPS:

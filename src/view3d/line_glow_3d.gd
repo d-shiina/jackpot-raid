@@ -2,8 +2,7 @@ class_name LineGlow3D
 extends Node3D
 ## 有効ラインの発光表示（3D）。ラインは SlotConfig.paylines のデータから作る。
 ## 通常時は消えていて、役が揃ったときだけ、光が左から右へ走ってラインを描く（shaders/win_line.gdshader）。
-## 光はリールの上には重ねず、液晶の映像の中（リールの後ろ）を走る（BattleLcd3D.show_inside に ribbons を渡す）。
-## リールの上で見せるのは、通った絵柄の点火だけ。
+## 全リールが止まったあとにだけ出る。リールの上も通るが、絵柄の上では薄くなる。
 ## 光が絵柄の位置を通るたびに on_node を呼ぶので、コマの点火（Reel3D）と時刻がそろう。
 
 const LINE_SHADER := preload("res://shaders/win_line.gdshader")
@@ -12,7 +11,7 @@ const MAX_NODES := 8
 var config: WinLineConfig = preload("res://data/win_line.tres")
 var color: Color = Color(0.25, 1.0, 0.85)
 
-## 光の帯を入れる節。光っている間だけ visible（液晶の映像は、見えている物があるときだけ撮るため）。
+## 光の帯を入れる節。光っている間だけ visible。
 var ribbons := Node3D.new()
 var _lines: Array[MeshInstance3D] = []
 var _mats: Array[ShaderMaterial] = []
