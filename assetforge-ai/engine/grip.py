@@ -17,6 +17,7 @@ TYPES = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}
 HANDLE = .0125          # 柄の半径
 FINGER = .0072          # 指の半径
 WRAP = HANDLE + FINGER
+THUMB = .036            # 親指の、曲げる長さ
 
 
 def smooth(x):
@@ -84,8 +85,8 @@ def islands(keep, faces):
     return sorted([o for o in out if len(o) > 8], key=len, reverse=True)
 
 
-def skin(q, near, faces, tips):
-    """手の皮だけを選ぶ。どれかの指の先から、表面をたどって手首まで届く範囲（袖は、手首を回り込むので遠い）。"""
+def walk(q, near, faces, starts):
+    """表面をたどった距離。starts は (頂点, はじめの値)。"""
     links = [[] for _ in q]
     for a, b, c in faces[near[faces].all(1)]:
         for i, j in ((a, b), (b, c), (c, a)):
@@ -94,10 +95,9 @@ def skin(q, near, faces, tips):
             links[j].append((i, w))
     far = np.full(len(q), np.inf)
     todo = []
-    for t in tips:
-        i = int(np.argmin(np.where(near, np.linalg.norm(q - t, axis=1), 9)))
-        far[i] = -np.linalg.norm(t) * 1.3           # 手首（原点）までの距離を、使いきったら終わり
-        todo.append((far[i], i))
+    for i, d in starts:
+        far[i] = d
+        todo.append((d, i))
     heapq.heapify(todo)
     while todo:
         d, i = heapq.heappop(todo)
@@ -107,11 +107,17 @@ def skin(q, near, faces, tips):
             if d + w < far[j]:
                 far[j] = d + w
                 heapq.heappush(todo, (d + w, j))
-    return far < 0
+    return far
+
+
+def skin(q, near, faces, tips):
+    """手の皮だけを選ぶ。どれかの指の先から、表面をたどって手首まで届く範囲（袖は、手首を回り込むので遠い）。"""
+    at = [int(np.argmin(np.where(near, np.linalg.norm(q - t, axis=1), 9))) for t in tips]
+    return walk(q, near, faces, [(i, -np.linalg.norm(q[i]) * 1.3) for i in at]) < 0     # 手首（原点）までの距離を、使いきったら終わり
 
 
 def digits(q, hand, faces):
-    """指 4 本（人差し指から）と親指。それぞれ、付け根側へ延ばせる直線（点と向き）と先端までの長さ。"""
+    """指 4 本（人差し指から）と親指。それぞれ、付け根・先への向き・長さ。"""
     found = []                                      # 切る深さを変えながら、分かれた島を集める
     for cut in np.arange(.036, .085, .002):
         for isl in islands(hand & (q[:, 0] > cut), faces):
@@ -128,15 +134,23 @@ def digits(q, hand, faces):
     top = q[hand & (q[:, 0] < .058)][:, 1].max()    # 親指は、いちばん前へ出ている 2cm ぶん
     thumb = max(islands(hand & (q[:, 1] > top - .020) & (q[:, 0] < .058), faces), key=lambda i: q[i][:, 1].max())
     out = []
-    for isl in [f for f, _ in fingers] + [thumb]:
-        p = q[isl]
-        m = p.mean(0)
-        d = np.linalg.svd(p - m, full_matrices=False)[2][0]
-        if isl is thumb:                            # 太く短いので、根元側と先側の中心を結ぶ
-            hi = p[:, 1] > np.quantile(p[:, 1], .6)
-            d = unit(p[hi].mean(0) - p[p[:, 1] < top - .014].mean(0))
-        d *= np.sign(d @ (m - np.array([.02, .005, .005])))
-        out.append((m, d, ((p - m) @ d).max()))
+    for tip in [t for _, t in fingers] + [q[thumb][np.argmax(q[thumb][:, 1])]]:
+        # 指先から表面をたどり、等しい距離の輪の中心をつなぐと、指の芯になる
+        far = walk(q, hand, faces, [(int(np.argmin(np.linalg.norm(q - tip, axis=1))), 0.0)])
+        core = []
+        for s in np.arange(.010, .050, .002):
+            ring = q[np.abs(far - s) < .004]
+            if len(ring) < 5:
+                continue
+            c = (ring.min(0) + ring.max(0)) / 2
+            if np.linalg.norm(ring - c, axis=1).max() > .0135:     # 手のひらまで広がった
+                break
+            core.append(c)
+        core = np.array(core)
+        d = unit(core[:2].mean(0) - core[-3:].mean(0))
+        end = core.mean(0) + d * ((tip - core.mean(0)) @ d)
+        L = float(np.clip(s + .003, .030, .046))
+        out.append((end - d * L, d, L))
     return out
 
 
@@ -163,30 +177,85 @@ def bend(p, base, d, curve):
     return mid + a * (1 - k) + b * k, s
 
 
-def path(points, d, length, n=48):
-    """通る点から、なめらかな曲線を長さ length ぶん作る。"""
-    p = np.array([points[0], points[0] + d * .005] + list(points[1:]))   # はじめは元の向きのまま出る（皮がよじれないように）
-    ext = np.vstack([p[0] - d * .005, p, 2 * p[-1] - p[-2]])
+def sweep(base, tan, length):
+    """向きの列 tan をたどってできる曲線。向きが連続なので、途中で折れない。"""
+    step = length / (len(tan) - 1)
+    mid = (tan[1:] + tan[:-1]) / 2
+    return np.vstack([base, base + np.cumsum(mid / np.linalg.norm(mid, axis=1, keepdims=True) * step, axis=0)]), step
+
+
+def curls(base, d, length, n=40):
+    """指 1 本の、曲がり方の候補。付け根では元の向きのまま、少しずつ手のひら側へ巻く。"""
+    s = np.linspace(0, length, n)
     out = []
-    for i in range(len(p) - 1):
-        a, b, c, d = ext[i:i + 4]
-        for t in np.linspace(0, 1, 40, endpoint=False):
-            out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    out = np.array(out + [p[-1]])
-    at = np.r_[0, np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))]
-    q = np.linspace(0, length, n)
-    r = np.stack([np.interp(q, at, out[:, i]) for i in range(3)], 1)
-    over = np.maximum(q - at[-1], 0)[:, None]
-    return r + over * unit(out[-1] - out[-2]), length / (n - 1)
+    for r in np.linspace(.011, .034, 24):
+        for wait in (0.0, .003, .006, .009):
+            ramp = .008                             # 曲がり始めをなだらかにする長さ
+            t = np.maximum(s - wait, 0)
+            turned = np.where(t < ramp, t * t / (2 * ramp), t - ramp / 2) / r
+            first = np.arctan2(d[2], d[0])
+            for back in np.radians([0, 15, 30, 45, 60, 75]):        # はじめから内へ倒れている指（小指）は、付け根で起こしてから巻く
+                if back and first - back < -.2:
+                    continue
+                out.append(turned_curve(base, d, s, length, first - back * smooth(s / .014) + turned))
+    return out
+
+
+def turned_curve(base, d, s, length, th):
+    side = d[1] * (1 - .8 * smooth(s / (length * .9)))      # 開いた指を、だんだん閉じる
+    flat = np.sqrt(1 - side ** 2)
+    return sweep(base, np.stack([np.cos(th) * flat, side, np.sin(th) * flat], 1), length)
+
+
+def gap(pts, c):
+    return np.hypot(pts[..., 0] - c[0], pts[..., 2] - c[1])
+
+
+def fit(roots, lines, knuckle):
+    """指 4 本が無理なく触れる柄の位置と、それぞれの曲がり方。"""
+    options = []
+    for r, (m, d, L) in zip(roots, lines):
+        options.append(curls(r, d, (m + d * L - r) @ d))
+    pts = [np.array([c[0] for c in o]) for o in options]
+    best = None
+    for cx in knuckle + np.arange(-.014, .012, .002):
+        for cz in roots[:, 2].mean() + WRAP + np.arange(-.004, .010, .002):
+            cost, pick = 0, []
+            for p in pts:
+                e = gap(p, (cx, cz)) - WRAP
+                e = (np.where(e < 0, e * 2.5, e)[:, 10:] ** 2).mean(1)       # めり込みは、すき間より重く見る
+                pick.append(int(np.argmin(e)))
+                cost += e.min()
+            if best is None or cost < best[0]:
+                best = (cost, (cx, cz), pick)
+    print("すき間 (mm / 全高 1m)", round(float(np.sqrt(best[0] / 4)) * 1000, 2))
+    return best[1], [o[i] for o, i in zip(options, best[2])]
+
+
+def press(base, d, length, c, index):
+    """親指。人差し指をよけて、反対側から柄に添える向きを探す。"""
+    k = smooth(np.linspace(0, 1, 40) / .8)
+    best = None
+    for a in np.linspace(-np.pi, np.pi, 48, endpoint=False):
+        side = unit(np.cross(d, [0.3, 0.5, 0.8]))
+        side = np.cos(a) * side + np.sin(a) * np.cross(d, side)
+        for ang in np.radians(np.arange(0, 80, 5)):
+            tan = np.cos(ang * k)[:, None] * d + np.sin(ang * k)[:, None] * side
+            curve = sweep(base, tan, length)
+            e = gap(curve[0], c) - WRAP - .0015
+            near = np.linalg.norm(curve[0][:, None] - index[None], axis=2).min()
+            cost = (np.where(e < 0, e * 4, 0) ** 2).mean() + (e[-14:] ** 2).mean() + 4 * max(0, .015 - near) ** 2 + (ang * .0012) ** 2
+            if best is None or cost < best[0]:
+                best = (cost, curve)
+    return best[1]
 
 
 def grip(q, hand, faces):
     """握った形の頂点と、柄の中心（x, z）と、柄を持つ位置（y）。"""
     lines = digits(q, hand, faces)
     hand = skin(q, hand, faces, [m + d * L for m, d, L in lines])
-    longest = max(m[0] + d[0] * L for m, d, L in lines[:4])
-    knuckle = longest * .52                         # 指の付け根の深さ
-    roots = np.array([m + d * ((knuckle - m[0]) / d[0]) for m, d, _ in lines[:4]])
+    roots = np.array([m for m, _, _ in lines[:4]])
+    knuckle = roots[:, 0].mean()
     # 手のひらの幅の向きを武器の向きへそろえるための、手首のひねり
     row = roots[0] - roots[3]
     angle = np.arctan2(row[2], row[1])
@@ -195,7 +264,7 @@ def grip(q, hand, faces):
     tm, td, tl = lines[4]
 
     def twist(p):
-        s = np.clip((p - tm) @ td, -.03, tl)[:, None]
+        s = np.clip((p - tm) @ td, -.01, tl)[:, None]
         inside = smooth((np.linalg.norm(p - tm - s * td, axis=1) - .013) / .006)     # 0 = 親指の上
         away = np.linalg.norm((p - axis)[:, 1:], axis=1)
         a = -angle * smooth(p[:, 0] / (knuckle * .8)) * (1 - smooth((away - .040) / .012) * (p[:, 0] < knuckle * .5) * inside)
@@ -204,23 +273,12 @@ def grip(q, hand, faces):
         return t + axis * smooth(p[:, :1] / knuckle)
     q = np.where(hand[:, None], twist(q), q)
     lines = digits_after(lines, twist)
-    # 指の付け根。短い小指は手首寄りから曲げる
-    roots = np.array([m + d * (L - np.clip((m[0] + d[0] * L - knuckle) / d[0], .028, .052)) for m, d, L in lines[:4]])
-    cx, cz = knuckle + .001, roots[:, 2].mean() + WRAP
-    ys = roots[:, 1].mean() + np.array([1.5, .5, -.5, -1.5]) * FINGER * 2.02
-    curves, info = [], []
-    for k, (m, d, L) in enumerate(lines[:4]):
-        length = (m + d * L - roots[k]) @ d
-        ang = np.linspace(0, np.radians(200), 14)
-        pts = [roots[k]] + [np.array([cx + WRAP * np.sin(a), ys[k] + (roots[k][1] - ys[k]) * (1 - smooth(a / .9)), cz - WRAP * np.cos(a)]) for a in ang[1:]]
-        curves.append(path(pts, d, length))
-        info.append((roots[k], d))
+    roots = np.array([m for m, _, _ in lines[:4]])
+    (cx, cz), curves = fit(roots, lines, knuckle)
+    info = [(r, d) for r, (_, d, _) in zip(roots, lines)]
     m, d, L = lines[4]
-    base = m - d * (.036 - L)                       # 親指は先から .036 ぶんを曲げる（全高 1.0 が基準）
-    ty = ys[0] + FINGER * 2.15
-    r = WRAP + .001
-    pts = [base] + [np.array([cx - r * np.cos(a), ty, cz + r * np.sin(a)]) for a in np.radians([28, 58, 88, 118])]
-    curves.append(path(pts, d, .036))
+    base = m - d * (THUMB - L)
+    curves.append(press(base, d, THUMB, (cx, cz), curves[0][0]))
     info.append((base, d))
     # いちばん近い指に付ける
     dist = []
@@ -240,21 +298,21 @@ def grip(q, hand, faces):
     edges = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
     edges = edges[hand[edges].all(1)]
     deg = np.bincount(edges.ravel(), minlength=len(q)).astype(float)
-    for _ in range(12):
+    for _ in range(5):
         s = np.zeros_like(new)
         np.add.at(s, edges[:, 0], new[edges[:, 1]] - q[edges[:, 1]])
         np.add.at(s, edges[:, 1], new[edges[:, 0]] - q[edges[:, 0]])
         avg = q + s / np.maximum(deg, 1)[:, None]
         w = (band * .6 * (deg > 0) * smooth(q[:, 0] / .02))[:, None]
         new = new * (1 - w) + avg * w
-    return new, (cx, float(ys.mean() + .004), cz)
+    return new, (cx, float(roots[:, 1].mean() + .004), cz)
 
 
 def digits_after(lines, move):
     out = []
     for m, d, L in lines:
-        a, b = move(np.array([m - d * L * .5, m + d * L]))
-        out.append(((a + b) / 2 + (b - a) / 6, unit(b - a), np.linalg.norm(b - a) / 3))
+        a, b = move(np.array([m, m + d * L]))
+        out.append((a, unit(b - a), float(np.linalg.norm(b - a))))
     return out
 
 
