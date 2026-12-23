@@ -60,9 +60,7 @@ func _cue(b: ReactionBubble) -> StringName:
 func _rules() -> void:
 	await _enemies("mosslim")
 	for c in ReactionBubbles.TABLE.cues:
-		for who: StringName in [&"explorer", &"mage"]:
-			if c.lines_for(who).is_empty() and c.id != &"foe_shock":
-				_check(false, "%s に %s の言葉が無い" % [c.id, who])
+		_check(c.mark.lstrip("!?.") == "" and (ReactionFace.COLORS.has(c.face) if c.face != &"" else c.mark != ""), "%s は顔と記号だけ（%s %s）" % [c.id, c.face, c.mark])
 	r.say(&"jackpot")
 	r.say(&"big")
 	_check(_cue(r.of(0)) == &"jackpot" and r.bubbles.size() == 1, "弱い反応は、出ている強い反応を消さない")
@@ -95,13 +93,34 @@ func _rules() -> void:
 	r.clear()
 	var miss := {"wins": [], "action": SpinAction.new()}
 	for i in ReactionBubbles.TABLE.miss_streak:
-		_check(r.of(0) == null, "ハズレ %d 回ではぼやかない" % i)
+		_check(r.of(0) == null, "ハズレ %d 回では反応しない" % i)
 		r.on_outcome(miss, WinFx.Tier.NONE)
-	_check(_cue(r.of(0)) == &"miss", "ハズレが続くとぼやく")
+	_check(_cue(r.of(0)) == &"miss", "ハズレが続くと「...」")
 	r.clear()
 	r.on_reach()
 	r.on_outcome(miss, WinFx.Tier.NONE)
 	_check(_cue(r.of(0)) == &"near_miss", "リーチが外れると、リーチの反応に代わって残念がる")
+	var bad := SpinAction.new()
+	bad.grades = [0, 0, 3]
+	r.clear()
+	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
+	_check(r.of(0) == null, "ふつうの回転で 1 本外しただけでは、やらかし扱いしない")
+	r.on_reach()
+	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
+	_check(_cue(r.of(0)) == &"blunder", "リーチで目押しを外すと「...?」")
+	r.clear()
+	r.on_aim()
+	r.on_lever()
+	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
+	_check(_cue(r.of(0)) == &"blunder", "「狙え！」で外しても「...?」")
+	r.clear()
+	bad.grades = [3, 1, 3]
+	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
+	_check(_cue(r.of(0)) == &"blunder", "2 本外して何も揃わなくても「...?」")
+	r.clear()
+	r.on_reach()
+	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.JACKPOT)
+	_check(_cue(r.of(0)) == &"jackpot", "大当たりなら、やらかし扱いしない")
 	r.clear()
 	r.say(&"rare", 0, 5.0)
 	p.reset()
@@ -121,32 +140,29 @@ func _fits(what: String) -> void:
 	for x in r.bubbles:
 		var e := x.extent() * x.scale
 		var box := Rect2(x.position - e, e * 2.0)
-		_check(x.visible and screen.encloses(box) and (not p.director.view == BattleCameraDirector.View.SLOT or not box.intersects(reels)), "%s「%s」が画面に収まり、リールに重ならない" % [what, x.text])
+		_check(x.visible and screen.encloses(box) and (not p.director.view == BattleCameraDirector.View.SLOT or not box.intersects(reels)), "%s「%s」が画面に収まり、リールに重ならない" % [what, x.cue.id])
 
 
 func _slot_cues(tag: String, cues: Array) -> void:
 	for c: StringName in cues:
-		var words := ReactionBubbles.TABLE.find(c).lines_for(r._character(0)).size()
-		for i in words:
-			r.clear()
-			r.say(c)
-			if c == &"jackpot":
-				r.say(&"foe_shock", -1)
-			await _frames(4)
-			_fits(tag)
-			if i == 0:
-				await _shot("%s_%s" % [tag, c])
+		r.clear()
+		r.say(c)
+		if c == &"jackpot":
+			r.say(&"foe_shock", -1)
+		await _frames(4)
+		_fits(tag)
+		await _shot("%s_%s" % [tag, c])
 	r.clear()
 
 
 func _slot() -> void:
 	await _enemies("mosslim")
-	await _slot_cues("slot", [&"reach", &"jackpot", &"near_miss", &"perfect", &"miss", &"danger", &"big"])
+	await _slot_cues("slot", [&"reach", &"jackpot", &"blunder", &"near_miss", &"perfect", &"miss", &"danger", &"big"])
 
 
 func _crowd() -> void:
 	await _enemies("gear_rat,gear_rat,lamp_wisp")
-	await _slot_cues("crowd", [&"reach", &"near_miss"])
+	await _slot_cues("crowd", [&"reach", &"blunder"])
 
 
 func _rush() -> void:
@@ -167,7 +183,7 @@ func _field_cue(shot: StringName, cue: StringName, act: Callable = Callable()) -
 		act.call()
 	r.say(cue)
 	await _frames(4)
-	_check(r.of(0) != null and r.of(0).visible, "%s で「%s」が見える" % [shot, r.of(0).text if r.of(0) else ""])
+	_check(r.of(0) != null and r.of(0).visible, "%s で「%s」が見える" % [shot, r.of(0).cue.mark if r.of(0) else ""])
 	_fits("戦場 ")
 	await _shot("field_%s" % cue)
 

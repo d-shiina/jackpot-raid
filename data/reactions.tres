@@ -11,7 +11,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！")})
+face = &""
+mark = "!!"
 
 [sub_resource type="Resource" id="omen_weak"]
 script = ExtResource("2")
@@ -21,7 +22,8 @@ hot = false
 priority = 1
 hold = 0.9
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("？", "！？")})
+face = &""
+mark = "?"
 
 [sub_resource type="Resource" id="omen_strong"]
 script = ExtResource("2")
@@ -31,7 +33,8 @@ hot = false
 priority = 2
 hold = 1.0
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！")})
+face = &""
+mark = "!!"
 
 [sub_resource type="Resource" id="confirm"]
 script = ExtResource("2")
@@ -41,7 +44,8 @@ hot = true
 priority = 4
 hold = 1.3
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！！")})
+face = &"star"
+mark = "!!"
 
 [sub_resource type="Resource" id="reach"]
 script = ExtResource("2")
@@ -51,7 +55,19 @@ hot = false
 priority = 3
 hold = 1.4
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！")})
+face = &""
+mark = "!!"
+
+[sub_resource type="Resource" id="blunder"]
+script = ExtResource("2")
+id = &"blunder"
+shape = 2
+hot = false
+priority = 3
+hold = 1.4
+cooldown = 5.0
+face = &"flat"
+mark = "...?"
 
 [sub_resource type="Resource" id="near_miss"]
 script = ExtResource("2")
@@ -61,7 +77,8 @@ hot = false
 priority = 2
 hold = 1.2
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("ああっ…", "おしいっ"), &"mage": PackedStringArray("そんな…", "あと少し…")})
+face = &"sad"
+mark = ""
 
 [sub_resource type="Resource" id="perfect"]
 script = ExtResource("2")
@@ -71,7 +88,8 @@ hot = false
 priority = 2
 hold = 1.1
 cooldown = 6.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("よしっ！", "見えた！"), &"mage": PackedStringArray("ふふっ", "読み通り！")})
+face = &"smile"
+mark = ""
 
 [sub_resource type="Resource" id="big"]
 script = ExtResource("2")
@@ -81,7 +99,8 @@ hot = false
 priority = 1
 hold = 1.0
 cooldown = 8.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("いいぞ！", "おおっ！"), &"mage": PackedStringArray("やった！", "きれい…！")})
+face = &"joy"
+mark = ""
 
 [sub_resource type="Resource" id="jackpot"]
 script = ExtResource("2")
@@ -91,7 +110,8 @@ hot = true
 priority = 5
 hold = 1.8
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("きたーっ！！", "うおおっ！！"), &"mage": PackedStringArray("きたっ！！", "すごいっ！！")})
+face = &"star"
+mark = "!!"
 
 [sub_resource type="Resource" id="miss"]
 script = ExtResource("2")
@@ -101,7 +121,8 @@ hot = false
 priority = 1
 hold = 1.1
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("……")})
+face = &"flat"
+mark = ""
 
 [sub_resource type="Resource" id="danger"]
 script = ExtResource("2")
@@ -111,7 +132,8 @@ hot = false
 priority = 2
 hold = 1.3
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("まずい…", "あと少しだけ…"), &"mage": PackedStringArray("まずいかも…", "落ちついて…")})
+face = &"worry"
+mark = ""
 
 [sub_resource type="Resource" id="power"]
 script = ExtResource("2")
@@ -121,7 +143,8 @@ hot = false
 priority = 2
 hold = 0.9
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("いくぞ！！"), &"mage": PackedStringArray("いきます！！")})
+face = &"fight"
+mark = ""
 
 [sub_resource type="Resource" id="guard"]
 script = ExtResource("2")
@@ -131,7 +154,8 @@ hot = false
 priority = 1
 hold = 0.9
 cooldown = 4.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("へへっ", "効かない！"), &"mage": PackedStringArray("ふう…", "平気です！")})
+face = &"smile"
+mark = ""
 
 [sub_resource type="Resource" id="hurt"]
 script = ExtResource("2")
@@ -141,7 +165,8 @@ hot = false
 priority = 3
 hold = 0.8
 cooldown = 1.5
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("ぐっ…！", "いてっ！"), &"mage": PackedStringArray("きゃっ！", "いたっ！")})
+face = &"pain"
+mark = ""
 
 [sub_resource type="Resource" id="ally_down"]
 script = ExtResource("2")
@@ -151,7 +176,8 @@ hot = false
 priority = 3
 hold = 1.0
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！")})
+face = &""
+mark = "!!"
 
 [sub_resource type="Resource" id="rescued"]
 script = ExtResource("2")
@@ -161,7 +187,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("助かった！"), &"mage": PackedStringArray("ありがとう！")})
+face = &"joy"
+mark = ""
 
 [sub_resource type="Resource" id="victory"]
 script = ExtResource("2")
@@ -171,7 +198,8 @@ hot = false
 priority = 4
 hold = 1.6
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"explorer": PackedStringArray("やったー！！", "勝ったぞ！！"), &"mage": PackedStringArray("やりました！！", "勝てた…！")})
+face = &"joy"
+mark = ""
 
 [sub_resource type="Resource" id="boss"]
 script = ExtResource("2")
@@ -181,7 +209,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！！")})
+face = &""
+mark = "!!"
 
 [sub_resource type="Resource" id="rare"]
 script = ExtResource("2")
@@ -191,7 +220,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！？")})
+face = &""
+mark = "!?"
 
 [sub_resource type="Resource" id="foe_shock"]
 script = ExtResource("2")
@@ -201,8 +231,9 @@ hot = false
 priority = 3
 hold = 1.4
 cooldown = 0.0
-lines = Dictionary[StringName, PackedStringArray]({&"": PackedStringArray("！？")})
+face = &""
+mark = "!?"
 
 [resource]
 script = ExtResource("1")
-cues = Array[ExtResource("2")]([SubResource("aim"), SubResource("omen_weak"), SubResource("omen_strong"), SubResource("confirm"), SubResource("reach"), SubResource("near_miss"), SubResource("perfect"), SubResource("big"), SubResource("jackpot"), SubResource("miss"), SubResource("danger"), SubResource("power"), SubResource("guard"), SubResource("hurt"), SubResource("ally_down"), SubResource("rescued"), SubResource("victory"), SubResource("boss"), SubResource("rare"), SubResource("foe_shock")])
+cues = Array[ExtResource("2")]([SubResource("aim"), SubResource("omen_weak"), SubResource("omen_strong"), SubResource("confirm"), SubResource("reach"), SubResource("blunder"), SubResource("near_miss"), SubResource("perfect"), SubResource("big"), SubResource("jackpot"), SubResource("miss"), SubResource("danger"), SubResource("power"), SubResource("guard"), SubResource("hurt"), SubResource("ally_down"), SubResource("rescued"), SubResource("victory"), SubResource("boss"), SubResource("rare"), SubResource("foe_shock")])

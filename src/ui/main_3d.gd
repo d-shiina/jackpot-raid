@@ -1228,7 +1228,7 @@ func _on_announce_cue(c: Dictionary) -> void:
 ## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。
 func _on_aim_prompt(info: Dictionary) -> void:
 	var symbol: StringName = info.get("symbol", &"seven")
-	presenter.reactions.say(&"aim")
+	presenter.reactions.on_aim()
 	aim_callout.play(symbol, stage.cabinet.symbol_set.index_of(symbol))
 	var look := AimCallout.CONFIG
 	stage.flash.flash(Color(1.0, 0.80, 0.50), FxSettings.flash_amount(look.flash), 0.3)

@@ -1,16 +1,17 @@
 class_name ReactionBubble
 extends Control
-## 漫画の吹き出し 1 つ。形と文字を描くだけで、だれのどこに出すかは ReactionBubbles が決める。
+## 漫画の吹き出し 1 つ。形と記号を描くだけで、だれのどこに出すかは ReactionBubbles が決める。
 ## 原点が吹き出しの中心。目押しの邪魔をしないよう、出たあとは動かさない。
 
 const PAPER := Color(0.97, 0.95, 0.89)
 const LINE := Color(0.10, 0.09, 0.11)
 const HOT := Color(0.74, 0.11, 0.09)
 const POINTS := 72
-const MARK_STEP := 0.46
+## 顔マークの半径と、記号との間（文字の大きさに対する割合）。
+const FACE := 0.56
+const GAP := 0.14
 
 var cue: ReactionCue
-var text := ""
 ## しゃべっている人（0 = 主人公、1〜 = 仲間、−1〜 = 敵）。
 var member := 0
 var age := 0.0
@@ -35,30 +36,22 @@ var tip := Vector2.ZERO:
 var half := Vector2(60, 40)
 
 var _text_size := Vector2.ZERO
-## 「！！」「！？」だけの吹き出し。大きめの字を詰めて並べる（全角のままだと間があく）。
-var _marks := false
 
 
-func setup(p_cue: ReactionCue, p_text: String, p_member: int) -> void:
+func setup(p_cue: ReactionCue, p_member: int) -> void:
 	cue = p_cue
-	text = p_text
 	member = p_member
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_measure()
 
 
-func _mark_size() -> int:
-	return roundi(font_size * 1.5)
-
-
 func _measure() -> void:
-	_marks = text.replace("！", "").replace("？", "") == ""
-	if _marks:
-		_text_size = Vector2(_mark_size() * MARK_STEP * text.length(), _mark_size())
-	else:
-		_text_size = GameTheme.sans(true).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var pad: Vector2 = Vector2(0.62, 0.42) if cue.shape == ReactionCue.Shape.TALK else Vector2(0.80, 0.62)
-	half = Vector2(maxf(_text_size.x * 0.5, font_size * 0.6), (_mark_size() if _marks else font_size) * 0.5) + pad * font_size
+	_text_size = GameTheme.sans(true).get_string_size(cue.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var pad: Vector2 = Vector2(0.45, 0.24) if cue.shape == ReactionCue.Shape.TALK else Vector2(0.50, 0.40)
+	var wide := _text_size.x
+	if cue.face != &"":
+		wide += FACE * 2.0 * font_size + (GAP * font_size if cue.mark != "" else 0.0)
+	half = Vector2(maxf(wide * 0.5, font_size * 0.35), font_size * (FACE if cue.face != &"" else 0.40)) + pad * font_size
 	queue_redraw()
 
 
@@ -69,7 +62,7 @@ func extent() -> Vector2:
 
 ## 顔の丸の半径。
 func face_radius() -> float:
-	return font_size * 0.95
+	return font_size * 0.64
 
 
 func _outline() -> PackedVector2Array:
@@ -77,7 +70,7 @@ func _outline() -> PackedVector2Array:
 	var toward := (tip / half).angle()   # 楕円の上での、しっぽの向き
 	var tail_at := posmod(roundi(toward / TAU * POINTS), POINTS)
 	var reach := (tip / half).length()
-	var spikes := 12 if text.length() <= 3 else 16
+	var spikes := 12 if cue.mark.length() <= 3 else 16
 	for i in POINTS:
 		var a := TAU * i / POINTS
 		var r := 1.0
@@ -102,7 +95,7 @@ func _outline() -> PackedVector2Array:
 
 
 func _draw() -> void:
-	var edge := maxf(font_size * 0.085, 2.0)
+	var edge := maxf(font_size * 0.06, 2.0)
 	if face != null:
 		_draw_face(edge)
 	if cue.shape == ReactionCue.Shape.MUTTER:   # 小声のしっぽは、小さな丸の並び
@@ -122,14 +115,15 @@ func _draw() -> void:
 	pts.append(pts[1])
 	draw_polyline(pts, LINE, edge, true)
 	var font := GameTheme.sans(true)
-	if _marks:
-		var px := _mark_size()
-		var y := (font.get_ascent(px) - font.get_descent(px)) * 0.5
-		for i in text.length():
-			draw_string(font, Vector2((i - text.length() * 0.5 + 0.5) * px * MARK_STEP - px * 0.5, y), text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, HOT if cue.hot else LINE)
-		return
-	var base := Vector2(-_text_size.x * 0.5, (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
-	draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, HOT if cue.hot else LINE)
+	var left := -_text_size.x * 0.5
+	if cue.face != &"":
+		var r := FACE * font_size
+		left += r + GAP * font_size * 0.5
+		ReactionFace.draw(self, cue.face, Vector2(left - r - GAP * font_size if cue.mark != "" else 0.0, 0.0), r)
+	var base := Vector2(left, (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
+	if cue.mark == "...":   # 点だけだと下に寄って見えるので、真ん中へ上げる
+		base.y -= font_size * 0.28
+	draw_string(font, base, cue.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, HOT if cue.hot else LINE)
 
 
 func _draw_face(edge: float) -> void:

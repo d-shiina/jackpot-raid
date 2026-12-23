@@ -14,10 +14,10 @@ var bubbles: Array[ReactionBubble] = []
 
 var _layer: CanvasLayer
 var _last := {}            # [だれ, 場面] → 最後にしゃべった時刻
-var _last_text := {}       # 場面 → 前回の言葉（続けて同じ言葉にしない）
 var _clock := 0.0
 var _streak := 0
 var _reached := false
+var _aimed := false
 var _later: Array[Dictionary] = []
 
 
@@ -47,16 +47,9 @@ func say(id: StringName, member: int = 0, after: float = 0.0) -> void:
 		if old.cue.priority > cue.priority and old.age < old.until:
 			return
 		_remove(old)
-	var words := cue.lines_for(_character(member))
-	if words.is_empty():
-		return
-	var text := words[FxSettings.rng.randi() % words.size()]
-	if words.size() > 1 and _last_text.get(id, "") == text:
-		text = words[(words.find(text) + 1) % words.size()]
 	_last[key] = _clock
-	_last_text[id] = text
 	var b := ReactionBubble.new()
-	b.setup(cue, text, member)
+	b.setup(cue, member)
 	b.until = cue.hold
 	_layer.add_child(b)
 	bubbles.append(b)
@@ -78,6 +71,7 @@ func clear() -> void:
 	_last.clear()
 	_streak = 0
 	_reached = false
+	_aimed = false
 
 
 func _remove(b: ReactionBubble) -> void:
@@ -90,10 +84,15 @@ func _remove(b: ReactionBubble) -> void:
 ## 回転の始まり。前の回転の吹き出しは、目押しの前に片付ける。
 func on_lever() -> void:
 	_later.clear()
-	_reached = false
 	for b in bubbles:
 		if b.age > 0.0:   # 「狙え！」や予告は、レバーと同じ瞬間に出る
 			b.until = minf(b.until, b.age + TABLE.cut_time)
+
+
+## 「狙え！」が出た。
+func on_aim() -> void:
+	_aimed = true
+	say(&"aim")
 
 
 func on_reach() -> void:
@@ -124,6 +123,8 @@ func on_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 		say(&"jackpot")
 		if p.stage.field.count == 1:   # 何体もいるときは、名札と混み合うので出さない
 			say(&"foe_shock", -1, 0.35)
+	elif _blundered(action, hit):
+		say(&"blunder")
 	elif _reached:
 		say(&"near_miss")
 	elif action != null and action.grades.size() == 3 and action.grades.all(func(g: int) -> bool: return g == 0):
@@ -134,6 +135,17 @@ func on_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 		_streak = 0
 		say(&"miss")
 	_reached = false
+	_aimed = false
+
+
+## プレイヤーのやらかし: 大当たりを狙う場面で目押しを外した、または外しすぎて何も揃わなかった。
+## 目押しは合っていたのに揃わなかった回転は、やらかしとみない。
+func _blundered(action: SpinAction, hit: bool) -> bool:
+	if action == null:
+		return false
+	var worst := p.game.rules.aim_windows(false).size()   # MISS の番号
+	var missed := action.grades.count(worst)
+	return missed >= 1 if _reached or _aimed else (not hit and missed >= TABLE.blunder_reels)
 
 
 # ---------------------------------------------------------------- 戦場の合図
@@ -180,10 +192,6 @@ func _silent(member: int) -> bool:
 
 func _body(member: int) -> PlayerCharacter3D:
 	return p.stage.field.ally if member == 0 else p.stage.field.mates[member - 1]
-
-
-func _character(member: int) -> StringName:
-	return _body(member).data.id if member >= 0 else &""
 
 
 ## 頭の中心と、頭の半径のぶんだけ上の点（ワールド座標）。
@@ -244,7 +252,7 @@ func _place(b: ReactionBubble) -> void:
 	if _slot_view():
 		room = slot_rect() if b.member >= 0 else _slot_foe_rect()
 	b.font_size = roundi((TABLE.hot_font_size if b.cue.hot else TABLE.font_size) * u)
-	var k := minf(1.0, room.size.x / (b.extent().x * 2.0))   # 長い言葉は、入る大きさまで縮める
+	var k := minf(1.0, room.size.x / (b.extent().x * 2.0))   # 長い記号は、入る大きさまで縮める
 	var shown := not behind and Rect2(Vector2.ZERO, screen).grow(-r * 0.3).has_point(at)
 	if _slot_view() and b.member == 0:
 		shown = shown and at.x < room.end.x + r * 0.5 and at.y < screen.y * 0.74
@@ -292,7 +300,7 @@ func _pick_side(at: Vector2, r: float, box: Vector2, room: Rect2, up: bool) -> V
 				var c := p.stage.camera.unproject_position(h[0])
 				var q := c.distance_to(p.stage.camera.unproject_position(h[1]))
 				faces.append(Rect2(c - Vector2(q, q), Vector2(q, q) * 2.0))
-	for d: Vector2 in ([Vector2(-0.25, -1.0), Vector2(0.45, -1.0), Vector2(-1.0, -0.4)] if up else [Vector2(-0.8, -0.7), Vector2(0.8, -0.7), Vector2(-0.1, -1.0), Vector2(-1.0, 0.1), Vector2(1.0, 0.1)]):
+	for d: Vector2 in ([Vector2(-0.25, -1.0), Vector2(0.45, -1.0), Vector2(-1.0, -0.4)] if up else [Vector2(-0.1, -1.0), Vector2(-0.8, -0.7), Vector2(0.8, -0.7), Vector2(-1.0, 0.1), Vector2(1.0, 0.1)]):
 		var c := at + d * (Vector2(r, r) * 1.25 + box)
 		var mine := Rect2(c - box, box * 2.0)
 		var cost := mine.get_area() - mine.intersection(room).get_area()

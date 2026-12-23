@@ -37,7 +37,7 @@
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
-- **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。
+- **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。セリフは入れず、顔マーク（`ReactionFace`）と `!` `?` `.` だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
@@ -105,7 +105,7 @@ $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_lo
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/power_look.tscn -- <出力先> full,brief,grand,miss [mage]   # 筐体の力が主人公へ渡るところの連続写真（--headless なら後始末の確認だけ、数秒）
 $GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/reaction_look.tscn -- <出力先> [rules,slot,crowd,rush,field,party] [mage]   # 吹き出しの決まりと見え方（--headless なら確認だけ、約 15 秒）
-python3 tools/data/gen_reactions.py   # 吹き出しの場面と言葉を表から生成
+python3 tools/data/gen_reactions.py   # 吹き出しの場面と記号を表から生成
 $GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
 $GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/slot_view_look.tscn -- <出力先> mosslim/gear_rat,gear_rat,lamp_wisp   # 筐体の画面で敵がリールに隠れないか（敵の組を / で区切る。省くと全部。はみ出しがあれば失敗）
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
@@ -280,7 +280,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
 | `docs/BATTLE_UPDATE.md` | 大規模アップデートのまとめ（資料の場所・回帰テスト・必要な素材・未実装・既知の問題） |
 | `docs/CHARACTERS.md` | キャラクターの性能・必殺技・選ぶ画面・増やし方 |
-| `docs/REACTIONS.md` | キャラクターの吹き出し（場面・言葉・出す場所・決まり） |
+| `docs/REACTIONS.md` | キャラクターの吹き出し（場面・記号・出す場所・決まり） |
 | `docs/DEBUG_ROOM.md` | デバッグルームの使い方 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
