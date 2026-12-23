@@ -29,13 +29,23 @@ extends Resource
 @export var hp_growth_percent_per_battle: int = 4
 
 @export_group("報酬")
-## 通常戦のリール改造の候補数。
+## 通常戦の「強化」の候補数。1 つ選ぶとその場で効き、リールの配置画面は開かない（BattleBoost）。
+@export var boost_choices: int = 3
+## 強化の種類の重み（upgrade は絵柄を変えて 2 つ以上並ぶことがある）。
+@export var boost_weights: Dictionary = {&"upgrade": 60, &"enchant": 16, &"forge": 12, &"material": 4, &"gold": 8}
+## 「○○を強化」で +1 段階になるコマの数。強化の少ないリールから 1 つずつ配る。
+@export var boost_upgrade_cells: int = 3
+@export var boost_forge_levels: int = 1
+@export var boost_material: int = 1
+@export var boost_gold: int = 45
+## 強敵・宝箱のリール改造の候補数と、強敵で出る種類の重み（ビルドが変わる品だけ）。
 @export var reel_reward_choices: int = 3
+@export var elite_reel_weights: Dictionary = {&"add_special": 70, &"enchant": 30}
 ## 通常戦でレリックが出る確率（%）。
 @export var normal_relic_percent: int = 0
 ## ボスの報酬で選べるレリックの数。
 @export var boss_relic_choices: int = 3
-## 報酬・ショップのリール改造の種類の重み。
+## 宝箱・出来事などのリール改造の種類の重み。
 @export var reel_offer_weights: Dictionary = {&"add_special": 30, &"add_symbol": 20, &"remove": 20, &"upgrade": 18, &"enchant": 12}
 ## 報酬で追加できる通常の絵柄。
 @export var add_symbols: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"wild"]
@@ -67,9 +77,10 @@ extends Resource
 
 @export_group("ショップ")
 @export var shop_relics: int = 3
-@export var shop_reel_offers: int = 3
+## 店に必ず並ぶリールの品（足す・特殊絵柄・削る・替える・強化）。進化が出たときは最後の品と入れ替わる。
+@export var shop_reel_kinds: Array[StringName] = [&"add_symbol", &"add_special", &"remove", &"exchange", &"upgrade"]
 @export var relic_price: Dictionary = {&"common": 120, &"uncommon": 160, &"rare": 220}
-@export var reel_offer_price: Dictionary = {&"add_special": 70, &"add_symbol": 45, &"remove": 60, &"upgrade": 55, &"enchant": 80}
+@export var reel_offer_price: Dictionary = {&"add_special": 70, &"add_symbol": 45, &"remove": 60, &"upgrade": 55, &"enchant": 80, &"exchange": 100}
 ## 削除は買うたびに値上がりする。
 @export var remove_price_step: int = 20
 ## 回復の品（最大 HP の % を回復）。

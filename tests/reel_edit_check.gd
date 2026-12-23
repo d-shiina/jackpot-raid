@@ -5,6 +5,7 @@ extends Node
 var _out := ""
 var _tag := ""
 var _fail := 0
+var _ov: RunOverlay
 
 
 func _ready() -> void:
@@ -88,6 +89,7 @@ func _wait(sec: float) -> void:
 ## 改造待ちを作って、画面を開かせる。
 func _offer(run: RunState, op: StringName, arg: StringName, label: String) -> void:
 	run._pending_edit = {"op": op, "arg": arg, "label": label, "source": &"battle_reward"}
+	_ov._place_by_hand = true   # ここで見たいのはリールの画面。置き方の窓は tests/rewards_check で見る
 	run.changed.emit()
 
 
@@ -95,6 +97,7 @@ func _run(main: Node) -> void:
 	var run: RunState = main.run
 	var game: SlotGame = main.game
 	var ov: RunOverlay = main.run_overlay
+	_ov = ov
 	run.skip_rewards()
 	run.screen = RunState.Screen.MAP
 	var scr := ov.reel_screen

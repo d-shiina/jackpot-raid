@@ -1,6 +1,6 @@
 class_name CampScreen
 extends Control
-## 野営地（休憩所）の画面。3D の焚き火を画面中央に、下に 休息・鍛錬・整備 の 3 つのアクションを横並び。
+## 野営地（休憩所）の画面。3D の焚き火を画面中央に、下に 休息・鍛錬・整備・リール調整 の 4 つのアクションを横並び。
 ## 選ぶと、その上に効果と回復量のプレビューが出る。カードを押す（または決定）で確定。
 ## 3D の情景（Diorama3D）とは「どの情景を出すか」だけでつながる。モデルを差し替えても配置は変わらない。
 ## 結果は決めない: 何を選んだかを signal で渡すだけ。
@@ -8,7 +8,7 @@ extends Control
 signal action_chosen(kind: StringName)
 signal leave_requested
 
-const NAMES := {&"heal": ["休息", "rest"], &"upgrade": ["鍛錬", "train"], &"forge": ["整備", "maintain"]}
+const NAMES := {&"heal": ["休息", "rest"], &"upgrade": ["鍛錬", "train"], &"forge": ["整備", "maintain"], &"arrange": ["リール調整", "reel"]}
 const SLOT_NAMES := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "起動核",
 	&"button_left": "左ボタン", &"button_center": "中ボタン", &"button_right": "右ボタン"}
 
@@ -51,7 +51,7 @@ func _ready() -> void:
 	fade.offset_bottom = 0.0
 	_hud = GameHUD.new()
 	add_child(_hud)
-	# 下: プレビューと 3 つのアクション（中央寄せ）
+	# 下: プレビューと 4 つのアクション（中央寄せ）
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -94,7 +94,7 @@ func _ready() -> void:
 	_hp_row.add_child(_hp_text)
 	_cards = HBoxContainer.new()
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cards.add_theme_constant_override("separation", 28)
+	_cards.add_theme_constant_override("separation", 22)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_cards)
 	# 最下段: 左に操作の案内、右に「立ち去る」
@@ -168,7 +168,7 @@ func flash(kind: StringName) -> void:
 func _caption(kind: StringName, on: bool) -> String:
 	if not on:
 		return "いまは選べない"
-	return {&"heal": "火にあたって傷を癒やす", &"upgrade": "コマをひとつ鍛える", &"forge": "部位をひとつ強化する"}.get(kind, "")
+	return {&"heal": "火のそばで傷を癒やす", &"upgrade": "コマをひとつ鍛える", &"forge": "部位をひとつ強化する", &"arrange": "コマの並びを組み直す"}.get(kind, "")
 
 
 func _select(kind: StringName) -> void:
@@ -200,6 +200,9 @@ func _select(kind: StringName) -> void:
 		&"forge":
 			_preview_title.text = "整備"
 			_preview_body.text = _forge_text(good, hi, sub)
+		&"arrange":
+			_preview_title.text = "リール調整"
+			_preview_body.text = "3 本のリールを見比べながら、コマを [color=%s][b]好きなだけ入れ替える[/b][/color]。自動の並べ替え（均等・連続）もできる。\n[color=%s]同じ絵柄の隣り合わせやシナジーが増えるときだけ、1 つにつき %d ゴールド。決めるまで何度でも元に戻せる。[/color]" % [good, sub, run.game.build_rules.workshop_bond_price]
 		_:
 			_preview_title.text = ""
 			_preview_body.text = ""

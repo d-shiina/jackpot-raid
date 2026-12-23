@@ -230,7 +230,7 @@ func _test_rare() -> void:
 		_fight(run)
 		var kinds := run.rewards().map(func(r: Dictionary) -> StringName: return r.kind)
 		var want: StringName = {&"vault_keeper": &"relic_choice", &"luck_wisp": &"relic", &"rogue_engine": &"equipment"}.get(id, &"gold")
-		_check(kinds.has(want) and kinds.has(&"reel"), "%s の報酬（%s）" % [id, str(kinds)])
+		_check((want == &"gold" or kinds.has(want)) and kinds.has(&"boost"), "%s の報酬（%s）" % [id, str(kinds)])
 		_check(int(run.collection.materials.get(run.enemy.material, 0)) >= 1, "%s の素材" % id)
 		if id == &"luck_wisp":
 			_check(run.hp == 20 + run.max_hp * 40 / 100, "精霊を倒すと回復（%d / %d）" % [run.hp, run.max_hp])
@@ -243,7 +243,7 @@ func _test_rare() -> void:
 		run2.game.battle.player_hp = 9999
 		run2.game.battle.resolve_enemy()
 	run2.finish_battle()
-	_check(run2.screen == RunState.Screen.REWARD and run2.rewards().all(func(r: Dictionary) -> bool: return r.kind == &"reel") and run2.collection.materials.is_empty(), "逃げられると報酬はリール改造だけ")
+	_check(run2.screen == RunState.Screen.REWARD and run2.rewards().all(func(r: Dictionary) -> bool: return r.kind == &"boost") and int(run2.last_battle.gold) == 0 and run2.collection.materials.is_empty(), "逃げられると報酬は強化だけ")
 	_check(int(run2.last_battle.fled) == 1 and int(run2.collection.enemy_record(&"golden_rat").kills) == 0 and int(run2.collection.enemy_record(&"golden_rat").seen) == 1, "逃げた敵は撃破に数えない")
 
 

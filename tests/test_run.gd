@@ -278,33 +278,13 @@ func _test_run_flow() -> void:
 	var fin := run.finish_battle(g)
 	_check(fin.ok and run.screen == RunState.Screen.REWARD and run.hp == g.player_max_hp() - 13, "勝つと報酬、HP は持ち越し（%d）" % run.hp)
 	var rw := run.rewards()
-	_check(rw[0].kind == &"gold" and rw.back().kind == &"reel" and (rw.back().choices as Array).size() == 3, "報酬: ゴールドとリール改造 3 択")
-	var gold0 := run.gold
-	run.take_reward(0)
-	_check(run.gold == gold0 + int(rw[0].amount), "ゴールドを受け取る")
-	_check(not run.take_reward(1).ok, "改造は選択肢が要る")
-	# 削除か強化の選択肢を探して施す
-	var pick := -1
-	var choices: Array = rw.back().choices
-	for i in choices.size():
-		if pick < 0 or choices[i].op != &"add":   # 足す改造は、左リールが同じ絵柄の上限だと施せない
-			pick = i
-	var tr := run.take_reward(1, pick)
-	_check(tr.ok and tr.has("reel_edit") and run.screen == RunState.Screen.REWARD, "改造を選ぶと改造待ち")
-	var op: StringName = tr.reel_edit.op
-	var len0 := g.build.length(0)
-	var target := {"reel": 0, "index": _plain_index(g, 0), "at": 3}
-	if op == &"evolve":   # 進化は、元の絵柄のコマだけが対象
-		var from := g.catalog.get_symbol(tr.reel_edit.arg).evolves_from
-		for reel in 3:
-			for i in g.build.length(reel):
-				if g.build.cell_at(reel, i).symbol_id == from:
-					target = {"reel": reel, "index": i}
-	var ap := run.apply_reel_edit(g, target)
-	_check(ap.ok, "改造を施す（%s %s）" % [op, str(ap)])
-	var want_len := len0 + (1 if op == &"add" else (-1 if op == &"remove" else 0))
-	_check(g.build.length(0) == want_len, "リールのコマ数 %d → %d" % [len0, g.build.length(0)])
-	_check(run.screen == RunState.Screen.MAP, "報酬を全部受け取るとマップへ")
+	_check(rw.size() == 1 and rw[0].kind == &"boost" and (rw[0].choices as Array).size() == 3, "ふつうの戦闘の報酬は、強化の 3 択だけ")
+	_check(run.gold == run.rules.start_gold + int(fin.gold) and int(fin.gold) > 0, "ゴールドは自動で受け取る")
+	_check(not run.take_reward(0).ok, "選択肢が要る")
+	var lens := [g.build.length(0), g.build.length(1), g.build.length(2)]
+	var tr := run.take_reward(0, 0)
+	_check(tr.ok and not tr.has("reel_edit") and run.pending_reel_edit().is_empty() and run.screen == RunState.Screen.MAP, "1 回選ぶだけでマップへ（配置画面は開かない）")
+	_check(lens == [g.build.length(0), g.build.length(1), g.build.length(2)], "コマ数は変わらない")
 	# 負けるとラン終了
 	var run2 := RunState.new()
 	var g2 := _game(12)
@@ -364,7 +344,7 @@ func _test_shop_rest_event() -> void:
 	run.screen = RunState.Screen.SHOP
 	run._make_shop()
 	var items := run.shop_items()
-	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_offers + run.equipment_rules.shop_count + 2, "ショップの品数 %d" % items.size())
+	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_kinds.size() + run.equipment_rules.shop_count + 2, "ショップの品数 %d" % items.size())
 	run.gold = 0
 	_check(not run.buy(0).ok, "お金が足りなければ買えない")
 	run.gold = 9999
@@ -533,7 +513,9 @@ func _test_equipment() -> void:
 	_check(run.rest(&"forge", &"lever").ok and run.loadout.upgrades[&"lever"] == 1, "休憩で部位強化")
 	run._rest_done = false
 	run.screen = RunState.Screen.REST
-	_check(run.rest(&"forge").ok and run.loadout.upgrades[&"cabinet"] == 2 and run.loadout.upgrades[&"lever"] == 1, "スロットを指定しなければ、段階の低い装備付きのスロット")
+	var weak := run._weakest_slot()   # 店で買った装備しだいで変わる
+	var weak_level := int(run.loadout.upgrades[weak])
+	_check(run.loadout.equipped(weak) != null and weak_level <= 1 and run.rest(&"forge").ok and int(run.loadout.upgrades[weak]) == weak_level + run.equipment_rules.rest_upgrade_levels, "スロットを指定しなければ、段階の低い装備付きのスロット")
 	# 持ち込みなしの見返り
 	var run_nb := RunState.new()
 	run_nb.start(56, _game(91))

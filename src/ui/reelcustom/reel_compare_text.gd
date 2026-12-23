@@ -164,6 +164,50 @@ static func _name(catalog: ReelCatalog, id: StringName) -> String:
 	return def.display_name if def != null else String(id)
 
 
+## 整備所の並べ替え: 前と後のリール全体を比べる（枚数は変わらないので、続き方・間隔・縦役・そろいやすさだけ）。
+static func make_arranged(before: ReelBuild, after: ReelBuild, game: SlotGame, catalog: ReelCatalog, rules: PlacementRules) -> String:
+	var s0 := before.role_strips()
+	var s1 := after.role_strips()
+	var out := _head("並べ替えの前 → 後")
+	var ctx := PlacementAdvisor.make_context(game)
+	var sp0 := ResonanceReport.spots(s0, game.rules, game.resonance_rules)
+	var sp1 := ResonanceReport.spots(s1, game.rules, game.resonance_rules)
+	var syms := SymbolMarkInfo.available(s1, load("res://data/symbol_set.tres"), game.rules.blank_symbol).filter(func(x: StringName) -> bool:
+		return not game.rules.is_bonus(x) and x != game.rules.wild_symbol and x != game.rules.blank_symbol)
+	var row := func(b: Array, a: Array, better: int) -> String:   # 左・中央・右を 1 行に
+		var line := ""
+		for r in 3:
+			var col: Color = GameTheme.SUB if a[r] == b[r] else (GameTheme.GOOD if (a[r] > b[r]) == (better > 0) else GameTheme.BAD)
+			line += "[cell]%s[/cell]" % _c(str(a[r]) if a[r] == b[r] else "%d→%d" % [b[r], a[r]], col)
+		return line
+	for part: Array in [["最大の連続", "max_run", 1], ["最大の間隔（コマ）", "max_gap", -1]]:
+		out += "[table=4]"
+		for h in [part[0], "左", "中央", "右"]:
+			out += "[cell]%s[/cell]" % _c(h, GameTheme.GOLD)
+		for id: StringName in syms:
+			var b := range(3).map(func(r: int) -> int: return ReelCompare.reel_metrics(s0[r].symbols, id, 18.0)[part[1]])
+			var a := range(3).map(func(r: int) -> int: return ReelCompare.reel_metrics(s1[r].symbols, id, 18.0)[part[1]])
+			out += "[cell]%s[/cell]" % _name(catalog, id) + row.call(b, a, part[2])
+		out += "[/table]\n"
+	out += _head("縦の 3 つ揃いになる停止位置") + "[table=4]"
+	var any := false
+	for id: StringName in syms:
+		var b := sp0.map(func(d: Dictionary) -> int: return (d.get(id, PackedInt32Array()) as PackedInt32Array).size())
+		var a := sp1.map(func(d: Dictionary) -> int: return (d.get(id, PackedInt32Array()) as PackedInt32Array).size())
+		if b.max() + a.max() > 0:
+			any = true
+			out += "[cell]%s[/cell]" % _name(catalog, id) + row.call(b, a, 1)
+	out += "[/table]\n" + ("" if any else _c("まだない", GameTheme.SUB) + "\n")
+	out += _head("横・斜めの揃いやすさ（試算）") + "[table=4]"
+	var in0 := HitRateSim.make_input(before, ctx)
+	var in1 := HitRateSim.make_input(after, ctx)
+	for id: StringName in syms.slice(0, 5):
+		var prof := HitRateSim.profile(id, rules.aim_error_mk)
+		out += _row("%sを狙う" % _name(catalog, id), _pct(HitRateSim.run(in0, prof).roles.get(id, 0.0)), _pct(HitRateSim.run(in1, prof).roles.get(id, 0.0)), 1, "%.1f%%")
+	out += _row("何か揃う（適当）", _pct(HitRateSim.run(in0, HitRateSim.profile()).any), _pct(HitRateSim.run(in1, HitRateSim.profile()).any), 1, "%.1f%%")
+	return out + "[/table]\n" + _c("目押しの正確さで変わる目安で、確定した確率ではない。", GameTheme.SUB) + "\n"
+
+
 ## 何も選んでいないとき: リールごとの絵柄の枚数。
 static func _counts(game: SlotGame, catalog: ReelCatalog, strips: Array[ReelStrip]) -> String:
 	var all := 0

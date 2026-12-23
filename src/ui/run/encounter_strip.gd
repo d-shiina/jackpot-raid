@@ -7,7 +7,8 @@ const RARITY := {
 }
 const TYPES := {"gold": "ゴールド", "equipment": "装備", "cabinet": "筐体", "lever": "起動核",
 	"button": "ボタン", "core_board": "魔導基板", "relic": "レリック", "relic_choice": "レリック",
-	"reel": "リール改造", "event": "選択肢"}
+	"reel": "リール改造", "event": "選択肢", "upgrade": "絵柄の強化", "enchant": "刻印", "evolve": "進化",
+	"forge": "装備の強化", "material": "素材"}
 var row: HBoxContainer
 var stack: VBoxContainer
 var footer: HBoxContainer
@@ -104,6 +105,8 @@ func choice(data: Dictionary, kind: String, number: int, enabled: bool, cb: Call
 	b.custom_minimum_size = Vector2(minf(525, (1728.0 - 24 * (total - 1)) / maxi(total, 1)), 0)
 	var rarity: Array = RARITY.get(str(data.get("rarity", "")), ["", "d8b56a"])
 	var accent := Color(rarity[1])
+	if kind == "boost":   # その場で効く強化は、種類ごとの名前と印にする
+		kind = str(data.get("kind", kind))
 	var tag := str(TYPES.get(str(data.get("slot_kind", kind)), "報酬"))
 	if rarity[0] != "":
 		tag += "   /   " + str(rarity[0])
@@ -127,6 +130,18 @@ func choice(data: Dictionary, kind: String, number: int, enabled: bool, cb: Call
 	var heading := GameTheme.label("%02d     %s" % [number, tag], &"note", accent)
 	_seal(b, str(data.get("slot_kind", kind)), accent)
 	heading.text += "　　　　"
+	if data.get("symbol") is Texture2D:
+		var pic := SymbolThumb.rect(data.symbol, 84.0)
+		pic.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		var back := PanelContainer.new()
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("E9E2CF")
+		plate.set_corner_radius_all(6)
+		back.add_theme_stylebox_override("panel", plate)
+		back.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		back.mouse_filter = MOUSE_FILTER_IGNORE
+		back.add_child(pic)
+		body.add_child(back)
 	var title := GameTheme.label(str(data.get("label", "")), &"heading", GameTheme.TEXT)
 	var desc := GameTheme.label(str(data.get("description", "")), &"body", Color("c7dbde"))
 	for l: Label in [heading, title, desc]:

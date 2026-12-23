@@ -486,18 +486,17 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	_earn_gear(b)
 	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
-	if g > 0:
-		_rewards.append({"kind": &"gold", "amount": g, "label": "%d ゴールド" % g, "description": "", "taken": false})
+	_gain_gold(g)   # ゴールドは選ぶ余地がないので、その場で受け取る（画面は last_battle の gold を出す）
 	match tier:
 		&"normal":
 			if rng.randi_range(0, 99) < rules.normal_relic_percent:
 				_rewards.append(_relic_reward(rules.rarity_weights))
 			if not slain.is_empty():
 				_add_spoils(enemy.spoils)
-			_rewards.append(_reel_reward(rules.evolve_normal_percent))
+			_rewards.append(_boost_reward())
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
-			_rewards.append(_reel_reward(rules.evolve_elite_percent))
+			_rewards.append(_reel_reward(rules.evolve_elite_percent, rules.elite_reel_weights))
 			if rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
 				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
 			_offer_rare(rules.rare_reel_elite_percent)
@@ -601,7 +600,7 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 			_gain_gold(int(r.amount))
 		&"relic":
 			_gain_relic(r.id)
-		&"relic_choice", &"reel", &"equipment":
+		&"relic_choice", &"reel", &"equipment", &"boost":
 			var choices: Array = r.choices
 			if choice < 0 or choice >= choices.size():
 				return {"ok": false, "error": "選択肢を選んでいない"}
@@ -611,6 +610,14 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 			elif r.kind == &"equipment":
 				_gain_equipment(c.id)
 				res["equipment"] = c.id
+			elif r.kind == &"boost":
+				var done := BattleBoost.apply(self, c)
+				if not done.ok:
+					return done
+				res["boost"] = c.duplicate()
+				res["cells"] = done.cells
+				if done.has("awakening"):
+					res["awakening"] = done.awakening
 			else:
 				_pending_edit = c.duplicate(true)
 				_pending_edit["source"] = &"battle_reward"
@@ -684,12 +691,22 @@ func _relic_choice_reward() -> Dictionary:
 	return {"kind": &"relic_choice", "label": "レリックを 1 つ選ぶ", "description": "", "choices": choices, "taken": false}
 
 
-func _reel_reward(evolve_percent: int) -> Dictionary:
+## ふつうの戦闘の報酬: 3 つから 1 つ選ぶと、その場で効く。進化が出たときは最後の品と入れ替える。
+func _boost_reward() -> Dictionary:
+	var choices := BattleBoost.offers(self, rules.boost_choices)
+	var evolved := _evolve_offers(rules.evolve_normal_percent, "evolve")
+	for i in evolved.size():
+		choices[choices.size() - evolved.size() + i] = BattleBoost.from_evolve(self, evolved[i])
+	return {"kind": &"boost", "label": "強化を 1 つ選ぶ", "description": "選ぶとすぐに効く", "choices": choices, "taken": false}
+
+
+## weights が空なら、すべての種類から引く。
+func _reel_reward(evolve_percent: int, weights: Dictionary = {}) -> Dictionary:
 	var choices := []
 	var seen := {}
 	for i in rules.reel_reward_choices:
 		for tries in 8:
-			var o := _reel_offer()
+			var o := _reel_offer(RunMap._weighted(weights, [], rng) if not weights.is_empty() else &"")
 			var key := "%s:%s" % [o.op, o.get("arg", "")]
 			if not seen.has(key):
 				seen[key] = true
@@ -763,6 +780,12 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var sym: StringName = syms[rng.randi_range(0, syms.size() - 1)]
 			var nd: SymbolData = cat.get_symbol(sym)
 			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "リールにコマを 1 つ足す"}
+		&"exchange":
+			var into: Array = rules.add_symbols.filter(func(id: StringName) -> bool: return id != &"wild" and _can_add(id))
+			if into.is_empty():
+				return _reel_offer(&"upgrade")
+			var ex: StringName = into[rng.randi_range(0, into.size() - 1)]
+			return {"op": &"convert", "arg": ex, "kind": kind, "label": "%s に替える" % cat.get_symbol(ex).display_name, "description": "選んだコマを別の絵柄に替える。コマ数は変わらない"}
 		&"remove":
 			return {"op": &"remove", "arg": &"", "kind": kind, "label": "コマを 1 つ削る", "description": "いらない絵柄を減らして、狙いやすくする"}
 		&"upgrade":
@@ -786,9 +809,11 @@ func _offer_rare(percent: int) -> void:
 
 
 ## いまのリールに施せるレア改造を、種類が重ならないように count 個。抽選は別の系列で、ほかの抽選をずらさない。
-func _rare_offers(count: int, tag: String) -> Array[Dictionary]:
+func _rare_offers(count: int, tag: String, except: Array[StringName] = []) -> Array[Dictionary]:
 	var r := _side_rng(tag)
 	var left := rules.rare_reel_weights.duplicate()
+	for k in except:
+		left.erase(k)
 	var out: Array[Dictionary] = []
 	while out.size() < count and not left.is_empty():
 		var kind: StringName = RunMap._weighted(left, [], r)
@@ -848,14 +873,8 @@ func _make_shop() -> void:
 		var e := relic_catalog.get_entry(id)
 		_shop.append({"kind": &"relic", "id": id, "label": e.label, "description": e.description, "rarity": e.rarity,
 			"price": _price(int(rules.relic_price.get(e.rarity, 150)), pct), "sold": false})
-	var kinds: Array = rules.reel_offer_weights.keys()
-	kinds.sort()
-	var used := {}
-	for i in rules.shop_reel_offers:
-		var o := _reel_offer()
-		if used.has(o.kind) and used.size() < kinds.size():
-			o = _reel_offer()
-		used[o.kind] = true
+	for kind in rules.shop_reel_kinds:
+		var o := _reel_offer(kind)
 		var base := int(rules.reel_offer_price.get(o.kind, 60))
 		if o.kind == &"remove":
 			base += rules.remove_price_step * _remove_bought
@@ -872,7 +891,7 @@ func _make_shop() -> void:
 		o["kind_offer"] = o.kind
 		o["kind"] = &"reel"
 		_shop[_shop.size() - 1] = o
-	var rare := _rare_offers(1, "rare_shop")
+	var rare := _rare_offers(1, "rare_shop", [&"convert"])   # 絵柄の交換は、ふつうの品で並ぶ
 	if not rare.is_empty():
 		var o := rare[0]
 		o["price"] = maxi(int(rules.rare_reel_price.get(o.kind, 140)) * pct / 100, 1)
@@ -957,7 +976,13 @@ func rest_options() -> Array[Dictionary]:
 		{"kind": &"upgrade", "label": "鍛える", "description": "コマを 1 つ強化（+25%）", "enabled": not _rest_done},
 		{"kind": &"forge", "label": "部位を鍛える", "description": "装備のスロットを 1 つ選んで、部位強化 +%d（無料）" % equipment_rules.rest_upgrade_levels,
 			"enabled": not _rest_done and equipment_rules.upgradable_slots.any(func(s: StringName) -> bool: return loadout.can_upgrade(s))},
+		{"kind": &"arrange", "label": "リールを整える", "description": "コマを好きに入れ替える。自動の並べ替えもできる", "enabled": not _rest_done and game != null},
 	]
+
+
+## 整備所の並べ替えの代金: つながり（隣り合う同じ絵柄とシナジー）が増えたぶん × 1 つの値段。
+static func arrange_cost(p_game: SlotGame, before: ReelBuild, after: ReelBuild) -> int:
+	return maxi(AutoPlacer.bonds_of(p_game, after) - AutoPlacer.bonds_of(p_game, before), 0) * p_game.build_rules.workshop_bond_price
 
 
 ## kind が forge のときは slot（強化するスロット）が要る。
@@ -980,6 +1005,9 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 			hp = mini(hp + max_hp * rules.rest_heal_percent / 100, max_hp)
 		&"upgrade":
 			_pending_edit = {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "コマを 1 つ強化", "description": "", "source": &"smith"}
+			res["reel_edit"] = _pending_edit.duplicate()
+		&"arrange":
+			_pending_edit = {"op": &"arrange", "arg": &"", "kind": &"arrange", "label": "リールを整える", "description": "", "source": &"workshop"}
 			res["reel_edit"] = _pending_edit.duplicate()
 		_:
 			return {"ok": false, "error": "知らない休み方"}
@@ -1097,18 +1125,26 @@ func apply_reel_edit(p_game: SlotGame, target: Dictionary) -> Dictionary:
 	return commit_reel_editor(game, ed)
 
 
-## リール編集画面で組んだ下書きを確定する。改造待ちの操作と同じ種類・同じ品を 1 回だけ施したものしか受け付けない。
+## リール編集画面で組んだ下書きを確定する。改造待ちの操作と同じ種類・同じ品を 1 回だけ施したもの（整備所は、入れ替えだけを何回でも）しか受け付けない。
 func commit_reel_editor(p_game: SlotGame, ed: ReelBuildEditor) -> Dictionary:
 	if _pending_edit.is_empty() or p_game == null or not ed.is_open():
 		return {"ok": false, "error": "改造待ちの操作がない"}
 	var h: Dictionary = ed.history[0] if ed.history.size() == 1 else {}
-	if h.is_empty() or h.op != StringName(_pending_edit.op) \
+	var cost := 0
+	if _pending_edit.op == "arrange":   # 整備所: 入れ替えだけ
+		if ed.history.is_empty() or not ed.history.all(func(x: Dictionary) -> bool: return x.op == &"swap"):
+			return {"ok": false, "error": "整備所では、コマの入れ替えだけができる"}
+		cost = arrange_cost(p_game, p_game.build, ed.draft)
+		if cost > gold:
+			return {"ok": false, "error": "ゴールドが足りない（つながりを増やす代金 %d）" % cost}
+	elif h.is_empty() or h.op != StringName(_pending_edit.op) \
 			or StringName(h.get("symbol", h.get("enchant", &""))) != StringName(_pending_edit.get("arg", &"")):
 		return {"ok": false, "error": "改造の内容が、選んだ品と違う"}
 	game = p_game
 	var c := game.commit_reel_edit(ed)
 	if not c.ok:
 		return c
+	gold -= cost
 	_pending_edit = {}
 	if screen == Screen.REWARD and _rewards.all(func(x: Dictionary) -> bool: return x.taken):
 		_after_rewards()
