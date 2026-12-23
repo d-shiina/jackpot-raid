@@ -615,7 +615,7 @@ func resonate(r: Dictionary, bolt_count: int, attack_percent: int, support: bool
 
 
 ## FULL BOARD の専用の報酬。目押しの平均と、同じ戦闘での繰り返しによる減衰が掛かる。
-func strike_full_board(f: Dictionary, grade_percent: int, attack_percent: int, support: bool, attack: bool) -> Array[Dictionary]:
+func strike_full_board(f: Dictionary, grade_percent: int, attack_percent: int, support: bool, attack: bool, line_mods: Array = []) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var sym: StringName = f.symbol
 	var e := resonance_rules.effect_of(sym)
@@ -639,6 +639,7 @@ func strike_full_board(f: Dictionary, grade_percent: int, attack_percent: int, s
 			events.append(_hit_player(mini(e.full_self_damage, maxi(player_hp - 1, 0)), true))
 		if e.full_attack > 0:
 			var amount := _role_scaled(e.full_attack * pct / 100 * grade_percent / 100, sym) * damage_percent() / 100 * attack_percent / 100
+			amount = amount * _best_line_percent(line_mods) / 100
 			var main := units[target]
 			for u in units:
 				if u == main or (u.alive() and e.full_others_percent > 0):
@@ -649,6 +650,17 @@ func strike_full_board(f: Dictionary, grade_percent: int, attack_percent: int, s
 			x["source"] = &"full_board"
 	_check_outcome(events)
 	return events
+
+
+## いちばん強いラインの、コマの強化と進化の倍率（%）。FULL BOARD にも掛け、進化したリールで 9 マスそろえるほうが損にならないようにする。
+func _best_line_percent(line_mods: Array) -> int:
+	var best := 100
+	for lm: Dictionary in line_mods:
+		var p := int(lm.get("power_percent", 100)) * int(lm.get("hits", 1))
+		if lm.has("wound"):
+			p = p * (100 + int(lm.wound) * (player_max_hp - player_hp) / player_max_hp) / 100
+		best = maxi(best, p)
+	return best
 
 
 ## 役の強化（一時的な強化・レリック・装備・シナジー・キャラクターの得意な役）。通常役と同じ段で掛ける。

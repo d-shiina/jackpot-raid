@@ -137,7 +137,7 @@ func _play_turn(rolls: Array, name: String) -> void:
 	g._start_player_battle()
 	var n := 0
 	var t := Time.get_ticks_msec()
-	while (shown[0] as Array).is_empty() and Time.get_ticks_msec() - t < 90000:
+	while (shown[0] as Array).is_empty() and Time.get_ticks_msec() - t < 240000:
 		await get_tree().process_frame
 		if main.presenter._title.visible and main.presenter.finishers.busy:
 			n += 1

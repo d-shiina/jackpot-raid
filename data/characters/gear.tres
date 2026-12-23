@@ -79,12 +79,12 @@ id = &"prayer_staff"
 hero = &"mage"
 slot = &"weapon"
 display_name = "祈りの杖"
-gain_text = "メテオと一緒に、味方全員を 5 回復しブロック 5"
+gain_text = "メテオと一緒に、味方全員を 4 回復しブロック 4"
 cost_text = "メテオの威力が下がる"
 unlock = {"blocked": 40}
 unlock_text = "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ"
 ability = {}
-ultimate = {"power": 26, "party_heal": 5, "party_block": 5, "description": "魔力 6。隕石を落とし、星の光で味方全員を 5 回復してブロック 5 を与える。"}
+ultimate = {"power": 24, "party_heal": 4, "party_block": 4, "description": "魔力 6。隕石を落とし、星の光で味方全員を 4 回復してブロック 4 を与える。"}
 creed = {}
 
 [sub_resource type="Resource" id="g6"]
@@ -121,13 +121,13 @@ id = &"backs"
 hero = &""
 slot = &"creed"
 display_name = "背水"
-gain_text = "HP が 40% 以下のとき攻撃 +20%"
+gain_text = "HP が 40% 以下のとき攻撃 +15%"
 cost_text = "HP が多いと働かない"
 unlock = {"low_hp": 1}
 unlock_text = "HP 25% 以下で勝つ"
 ability = {}
 ultimate = {}
-creed = {"kind": "backs", "percent": 20}
+creed = {"kind": "backs", "percent": 15}
 
 [sub_resource type="Resource" id="g9"]
 script = ExtResource("2")

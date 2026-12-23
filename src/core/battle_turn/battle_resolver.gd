@@ -105,7 +105,7 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		action.bolt_count, action.attack_percent, mods, false))
 	# 縦役（共鳴）と FULL BOARD。横・斜めの役のあとに、リールの順で反映する
 	if not action.full_board.is_empty():
-		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
+		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword"), action.line_mods))
 	for r: Dictionary in action.resonances:
 		events.append_array(battle.resonate(r, action.bolt_count, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
 	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える
