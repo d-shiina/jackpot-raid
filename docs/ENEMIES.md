@@ -2,7 +2,7 @@
 
 2026-12-23。計算は `src/core/enemy/` と `src/core/battle.gd`、数値は `tools/data/gen_enemies.py` の表から `data/enemies/*.tres` と `data/encounters.tres` を作る。画面は 6 章。
 
-**見た目はすべて仮**: 13 体とも石の番人のモデルを色と大きさで見分けている。敵ごとのモデルは別作業で制作中。
+専用の 3D モデルがあるのはモスリム・ミミック・モル。残りは石の番人のモデルを色と大きさで見分けている（仮）。
 
 ## 1. 一覧
 
@@ -58,6 +58,15 @@ HP とブレイクは表の基本の値。幕と戦った回数で強くなる�
 - 操作: A / D か、頭の上の表示を押して狙う相手を替える。E で説明を出したままにする。ゲームパッドでの切り替えは未対応。
 - 画面は `EnemyText.snapshot()` の写しを見せ、攻撃の進み具合に合わせて HP などをその写しだけ書き換える。
 - 予告の数字は `Battle.enemy_intent()`、受ける見込みは `Battle.preview_incoming()`（写しで実際に行動させた値）。
+
+### 専用の 3D モデル（D-053）
+
+`assets/models/enemies/<id>.glb`。`EnemyData.model` に id を書くと `Boss3D.set_model()` が `EnemyRig3D` で読み込む。ファイルが無ければ石の番人になる。
+
+- 作り方: Tripo Studio の GLB を `tools/blender/build_enemy.py <GLB> <id>` に通す。骨・ウェイト・動きは `ENEMIES` に足す。`gen_enemies.py` の `OWN_MODEL` にも id を足す。
+- 決まり: +Z が前、足元が原点、全高 1.0、雑魚は 2 万三角形まで（ボスは 6 万）。動きは `idle, attack, heavy, guard, hit, broken, down`。当たる瞬間は 0.5 秒と 0.8 秒。
+- `Charge` という骨は、固有ゲージ（蓄積・満腹度）に合わせてゲーム側が大きさを変える（`EnemyRig3D.CHARGE_SIZE`）。発光の強さは `GLOW`。
+- 確認: `tests/enemy_model_look.tscn`。
 
 ## 7. 確認
 
