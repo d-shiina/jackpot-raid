@@ -120,4 +120,4 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 
 [network]
 
-relay_url=""
+relay_url="wss://slot-the-spire-relay.gonti.workers.dev"
