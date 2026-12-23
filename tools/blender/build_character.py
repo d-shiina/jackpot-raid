@@ -1,7 +1,8 @@
 """Tripo Studio の人型 GLB（A ポーズ）を、骨と動きの付いたゲーム用 GLB にする。
 
-使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage> [三角形数=80000] [テクスチャ幅=2048]
+使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage> [三角形数=80000（髪を離すキャラは 88000）] [テクスチャ幅=2048]
 
+- 髪: 顔とつながっている髪を切り離して少し浮かせる（part_hair.py。少年だけ）。
 - 間引き: 頂点をつないでから Decimate。元は約 100 万三角形。
 - 骨: Godot の人型プロファイルと同じ名前（Hips, Spine, Chest, Neck, Head, LeftUpperArm …）。
   名前と動きは全キャラ共通なので、ジョブが増えても動きと装備の取り付け位置を使い回せる。
@@ -19,6 +20,9 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import part_hair
 
 # 関節の位置（左側だけ。右は x を反転）。arm_sep は「腕と胴を分ける x」を高さごとに並べたもの。
 CHARACTERS = {
@@ -286,8 +290,7 @@ def build_material(o, name, tex, tmp, no_glow):
     nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
     nt.links.new(tex_node(i_emi).outputs[0], bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = 1.0
-    o.data.materials.clear()
-    o.data.materials.append(mat)
+    o.data.materials[0] = mat   # 2 つ目は、髪の下に作り足した額（part_hair）
 
 
 # 動き。角度は度。X+ = 前へ倒す（脚と腕は X- で前へ振る）、Y = 横へ開閉、Z = ひねり（X+ が左）。
@@ -385,10 +388,10 @@ def bake(arm):
 def main():
     a = sys.argv[1:]
     src, dst, kind = a[:3]
-    tris = int(a[3]) if len(a) > 3 else 80000
+    tris = int(a[3]) if len(a) > 3 else 88000 if kind in part_hair.HAIR else 80000   # 髪の裏側と額のぶん
     tex = int(a[4]) if len(a) > 4 else 2048
     c = CHARACTERS[kind]
-    o = load_mesh(src, tris)
+    o = load_mesh(src, tris, before=(lambda m: part_hair.part_hair(m, kind)) if kind in part_hair.HAIR else None)
     with tempfile.TemporaryDirectory() as tmp:
         build_material(o, "player_" + kind, tex, tmp, c["no_glow"])
         arm = build_armature(c)
