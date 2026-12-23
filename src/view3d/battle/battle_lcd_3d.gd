@@ -62,7 +62,7 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_config = config
 	_view = SubViewport.new()
 	_view.name = "FieldView"
-	_view.msaa_3d = Viewport.MSAA_2X
+	SceneView3D.apply_quality(_view)   # 敵は小さく映るので、輪郭と模様のざらつきが目立つ
 	_view.positional_shadow_atlas_size = 0
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_view)

@@ -265,7 +265,8 @@ func set_dim(amount: float, seconds: float) -> void:
 	_dim_tween = create_tween().set_ignore_time_scale(true)
 	_dim_tween.tween_method(func(v: float) -> void:
 		_dim = v
-		environment.ambient_light_energy = _ambient * (1.0 - v), _dim, amount, maxf(seconds, 0.01))
+		environment.ambient_light_energy = _ambient * (1.0 - v)
+		FigureLook.set_studio(1.0 - v), _dim, amount, maxf(seconds, 0.01))
 
 
 func _process(delta: float) -> void:
