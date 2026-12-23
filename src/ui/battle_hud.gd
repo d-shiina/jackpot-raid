@@ -579,43 +579,41 @@ func _add_log_entry(head: String, lines: PackedStringArray) -> void:
 ## リールの上に目押しの評価を出す。at は画面座標。
 ## fb: AimFeedback.describe の結果（{} なら判定だけ）。detail: ずれをミリ秒でも出すか。
 func show_grade(at: Vector2, grade: String, fb: Dictionary = {}, detail: bool = false) -> void:
-	_show_aim_note(at + Vector2(0, 32), fb, detail)
-	var colors := {"PERFECT": Color(1.0, 0.85, 0.30), "GREAT": GameTheme.MANA, "GOOD": Color(0.95, 0.95, 0.90), "MISS": Color(0.68, 0.68, 0.68)}
-	var l := _label(grade, 34)
-	l.add_theme_color_override("font_color", colors.get(grade, Color.WHITE))
-	l.add_theme_color_override("font_outline_color", Color(0.20, 0.14, 0.10))
-	l.add_theme_constant_override("outline_size", 10)
-	_grade_layer.add_child(l)
-	l.position = at - l.get_minimum_size() * 0.5
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", l.position.y - 46.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.6)
-	tw.tween_callback(l.queue_free)
+	show_grade_on(_grade_layer, at, grade, fb, detail)
 
 
-## 判定の下に、早かったか遅かったかを出す。狙った絵柄が分かるときだけ（分からないときは何も出さない）。
-func _show_aim_note(at: Vector2, fb: Dictionary, detail: bool) -> void:
-	if fb.is_empty() or not fb.known:
-		return
-	var parts := PackedStringArray()
-	if fb.direction != &"":
-		parts.append("EARLY" if fb.direction == &"early" else "LATE")
-	if detail:
-		parts.append("%dms" % roundi(absi(int(fb.error_usec)) / 1000.0))
-	if parts.is_empty():
-		return
-	var l := _label("  ".join(parts), 22)
-	# 早い = 橙、遅い = 青。色だけに頼らず文字でも分かる
-	var color := Color(1.0, 0.74, 0.42) if fb.direction == &"early" else (Color(0.58, 0.78, 1.0) if fb.direction == &"late" else GameTheme.SUB)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.08, 0.10, 0.12))
-	l.add_theme_constant_override("outline_size", 8)
-	_grade_layer.add_child(l)
-	l.position = at - l.get_minimum_size() * 0.5
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", l.position.y - 46.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.9)
-	tw.tween_callback(l.queue_free)
+## 判定の色。PERFECT 白金 / GREAT 金 / GOOD 翡翠 / MISS 赤。
+const GRADE_COLORS := {"PERFECT": Color(1.0, 0.97, 0.88), "GREAT": Color(1.0, 0.80, 0.30), "GOOD": Color(0.38, 0.86, 0.62), "MISS": Color(1.0, 0.42, 0.38)}
+
+
+## 判定の札（名前、ずれ、狙った絵柄が止まった段）を parent に出す。練習モードも同じものを使う。
+static func show_grade_on(parent: Control, at: Vector2, grade: String, fb: Dictionary, detail: bool) -> void:
+	var texts := AimFeedback.texts(fb, detail)
+	var color: Color = GRADE_COLORS.get(grade, Color.WHITE)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", -4)
+	for row: Array in [[grade, 34, color], [texts[0], 26, color], [texts[1], 18, GameTheme.TEXT]]:
+		if row[0] == "":
+			continue
+		var l := Label.new()
+		l.text = row[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_font_size_override("font_size", row[1])
+		l.add_theme_color_override("font_color", row[2])
+		l.add_theme_color_override("font_outline_color", Color(0.07, 0.06, 0.05))
+		l.add_theme_constant_override("outline_size", 10)
+		box.add_child(l)
+	parent.add_child(box)
+	# 札の下の端を at に合わせる（行の数が変わっても、リールの窓に掛からない）
+	var size := box.get_combined_minimum_size()
+	box.position = at - Vector2(size.x * 0.5, size.y)
+	var hold := 1.5 if detail and texts[0] != "" else 0.7   # 読む行があるときは長めに残す
+	var tw := box.create_tween()
+	tw.tween_property(box, "position:y", box.position.y - 14.0, hold).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(box, "modulate:a", 0.0, 0.3).set_delay(hold - 0.3)
+	tw.tween_callback(box.queue_free)
 
 
 func _show_over(title: String, sub: String) -> void:

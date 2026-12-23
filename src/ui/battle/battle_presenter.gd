@@ -440,7 +440,7 @@ func _raise_seals(symbol: StringName, color: Color, k: float) -> void:
 	var cab := stage.cabinet
 	var goal := get_viewport().get_visible_rect().size * Vector2(0.5, 0.40)
 	for i in 3:
-		var from := stage.camera.unproject_position(cab.to_global(Vector3((i - 1) * Cabinet3D.LCD_PITCH, Cabinet3D.LCD_Y, Cabinet3D.LCD_Z)))
+		var from := stage.camera.unproject_position(cab.to_global(Vector3((i - 1) * Cabinet3D.LCD_PITCH, Cabinet3D.REEL_Y, Cabinet3D.LCD_Z)))
 		var up := from + Vector2((i - 1) * 70.0, -300.0)
 		var seal := Control.new()
 		seal.position = from

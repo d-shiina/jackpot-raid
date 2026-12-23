@@ -21,20 +21,23 @@ const LINE_STEPS := 12
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
 ## リールの配置。祭壇のモデル（tools/blender/build_altar.py）の寸法と合わせること。
-const REEL_R := 0.4108
+## リールの円筒 1 周ぶんのコマ数。多いほど平らに近く、3 段より上の絵柄（予告）が寝ずに見える。コマの高さは変わらない。
+const DRUM_KOMA := 17
+const REEL_R := 0.23464 * DRUM_KOMA / TAU
+## リールの手前の面の位置。円筒の大きさを変えても、ここは動かさない。
+const REEL_FRONT := 0.4108
+const REEL_Z := REEL_FRONT - REEL_R
 const REEL_W := 0.410
 const REEL_GAP := 0.09
 const REEL_Y := 1.155
 const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0
-## リールの円筒 1 周ぶんのコマ数。
-const DRUM_KOMA := 11
-## 円筒を描く範囲（リールの中心からの高さ）。窓より少し広く取り、3 段の外の絵柄をふちにのぞかせる。
-const WINDOW_HALF := 0.385
+## 円筒を描く範囲（リールの中心からの、下と上の端の高さ）。窓より少し広い。
+const REEL_CLIP := Vector2(-0.40, 0.56)
 ## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。祭壇のモデルの LCD_Z・WIN_* と合わせること。
 const LCD_Z := 0.432
-const LCD_Y := 1.169
+const LCD_Y := 1.2435
 const LCD_PITCH := 0.4955
-const LCD_WINDOW := Vector2(0.198, 0.316)
+const LCD_WINDOW := Vector2(0.198, 0.4115)
 const RECESS := preload("res://shaders/reel_recess.gdshader")
 ## 押せる範囲の半径（m、祭壇の座標）。
 const CORE_HIT := 0.19
@@ -82,6 +85,8 @@ var _movie := OS.has_feature("movie")
 
 func _ready() -> void:
 	machine = SlotMachine.new(config)
+	FxSettings.changed.connect(_sync_speed)
+	_sync_speed()
 	machine.slip_provider = _provide_slip
 	machine.reel_started.connect(func(reel: int) -> void: reel_views[reel].play_start_kick())
 	machine.reel_stop_accepted.connect(func(reel: int, info: Dictionary) -> void: last_stop_info[reel] = info)
@@ -100,7 +105,7 @@ func _ready() -> void:
 	aim_guide.name = "AimGuide"
 	add_child(aim_guide)
 	interior_light = OmniLight3D.new()
-	interior_light.position = Vector3(0.0, REEL_Y, REEL_R + 0.16)
+	interior_light.position = Vector3(0.0, REEL_Y, REEL_FRONT + 0.16)
 	interior_light.light_color = Color(1.0, 0.95, 0.82)
 	interior_light.omni_range = 1.1
 	interior_light.light_energy = 0.5
@@ -171,9 +176,21 @@ func pull_lever(start_fx: StringName = &"", fx_duration: float = 0.0) -> bool:
 	return ok
 
 
-## at は押した時刻（自動再生用。省略すると今）。
+## 選んだ基準の速さをロジックへ渡す。使われるのは次のレバーオンから。
+func _sync_speed() -> void:
+	machine.base_koma_per_sec = SlotConfig.SPEED_MODES[FxSettings.reel_speed_mode]
+
+
+## プレイヤーが見て押したリールの時刻 = 最後に描いたコマの時刻。
+## 入力はコマの始めにまとめて届くので、「いま」を使うと、まだ一度も描いていない 1 コマ先の位置で判定してしまう
+## （60fps で 16.7ms。docs/AIM_TUNING.md 3 章）。
+func seen_usec() -> int:
+	return _logic_time
+
+
+## at は押した時刻（自動再生用。省略すると、最後に描いた時刻）。
 func press_stop(reel: int, at: int = -1) -> bool:
-	var ok := machine.stop_reel(reel, now_usec() if at < 0 else at)
+	var ok := machine.stop_reel(reel, seen_usec() if at < 0 else at)
 	_button_press[reel] = 1.0
 	engine.press_stop(reel, ok)
 	stop_feedback.emit(reel, ok)
@@ -184,6 +201,11 @@ func press_stop(reel: int, at: int = -1) -> bool:
 func cell_position(reel: int, row: int) -> Vector3:
 	var v := reel_views[reel]
 	return v.global_transform * v.row_position(row)
+
+
+## リールの窓の上の端の中央（判定の札を出す場所）。
+func window_top(reel: int) -> Vector3:
+	return to_global(Vector3((reel - 1) * LCD_PITCH, LCD_Y + LCD_WINDOW.y, LCD_Z))
 
 
 func strip_index_at(reel: int, row: int) -> int:
@@ -321,10 +343,10 @@ func _build_reels() -> void:
 	for i in SlotMachine.REEL_COUNT:
 		var reel := Reel3D.new()
 		reel.name = "Reel_%d" % i
-		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, 0.0)
+		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, REEL_Z)
 		add_child(reel)
 		reel.drum_koma = DRUM_KOMA
-		reel.window_half = WINDOW_HALF
+		reel.clip_range = REEL_CLIP
 		reel.setup(config.strips[i], symbol_set, symbol_atlas, fx_config, REEL_R, REEL_W)
 		reel.apply_marking_config(marking_config, symbol_atlas)
 		reel.apply_win_config(WIN_LINE)
@@ -359,7 +381,7 @@ func _build_lines() -> void:
 
 ## リールの面の少し手前の点。p.y はリールの軸からの高さ。
 func _on_drum(p: Vector2) -> Vector3:
-	return Vector3(p.x, REEL_Y + p.y, sqrt(maxf(REEL_R * REEL_R - p.y * p.y, 0.0)) + 0.012)
+	return Vector3(p.x, REEL_Y + p.y, REEL_Z + sqrt(maxf(REEL_R * REEL_R - p.y * p.y, 0.0)) + 0.012)
 
 
 ## 役が揃ったライン（SlotGame の結果の wins）を見せる。光がラインを走り、通った絵柄から順に点火する。

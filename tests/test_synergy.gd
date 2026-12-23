@@ -326,7 +326,7 @@ func _test_hit_rate() -> void:
 	var hit := 0
 	var dmg := 0
 	var block := 0
-	var spins := 6000
+	var spins := 16000   # ブロックは出方のばらつきが大きいので多めに回す
 	var res := [{}]
 	g.turn_resolved.connect(func(r: Dictionary) -> void: res[0] = r)
 	g.lottery = BonusLottery.new(g.lottery.rules.duplicate())
@@ -353,7 +353,8 @@ func _test_hit_rate() -> void:
 			var d := best - rng.randi_range(0, 1999)
 			if d < 0:
 				d += 13000
-			t += (d * 1000 + 27) / 28
+			var v := model.cruise_speed()
+			t += (d * 1000000 + v - 1) / v
 			g.machine.stop_reel(reel, t)
 			t += 100000 + rng.randi_range(0, 500000)
 		t += 1000000

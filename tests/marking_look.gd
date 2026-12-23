@@ -50,7 +50,7 @@ func _run(main: Node, symbols: Array[StringName]) -> void:
 	bar._set_cursor(bar.icons.find_custom(func(i: MarkingIcon) -> bool: return i.symbol == symbols[0]))
 	await _wait(0.5)
 	await _shot("tooltip")
-	# 回転中（28 コマ/秒）。筐体の時計を止め、同じ位置で比べる
+	# 回転中（選んだ速さ、標準は 18 コマ/秒）。筐体の時計を止め、同じ位置で比べる
 	bar._set_cursor(-1)
 	cab.set_process(false)
 	for s: StringName in [&""] + symbols:
@@ -59,14 +59,14 @@ func _run(main: Node, symbols: Array[StringName]) -> void:
 			marking.toggle(s)
 		for i in 12:
 			for r in 3:
-				cab.reel_views[r].display(0.3 + r * 0.25, cab.config.reel_speed)
+				cab.reel_views[r].display(0.3 + r * 0.25, cab.machine.koma_per_sec())
 			await get_tree().process_frame
 		await _shot("spin_%s" % (s if s != &"" else &"off"))
 	# 何種類も指定した場合（将来の能力）と、同じ絵柄が並んだ場合の見分け。見た目だけをリールに渡す
 	var many: Array[StringName] = [&"sword", &"shield", &"heart"]
 	for v in cab.reel_views:
 		v.set_marks(many)
-	for speed: float in [cab.config.reel_speed, 0.0]:
+	for speed: float in [cab.machine.koma_per_sec(), 0.0]:
 		for i in 12:
 			for r in 3:
 				cab.reel_views[r].display(1.3 + r * 0.45 if speed > 0.0 else 2.0 + r, speed)

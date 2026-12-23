@@ -47,7 +47,7 @@ func _press_time(g: SlotGame, reel: int, t0: int, symbol: StringName) -> int:
 	var model := g.machine.reels[reel]
 	var strip: ReelStrip = g.machine.config.strips[reel]
 	var span := strip.length() * ReelModel.MK
-	for k in 400000:
+	for k in 700000:   # いちばん遅い 4.5 コマ/秒（18 × 25%）でも 1 周ぶん探す
 		var t := t0 + k * 10
 		var pos := model.pos_mk_at(t)
 		for idx in strip.length():

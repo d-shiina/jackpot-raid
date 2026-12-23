@@ -23,7 +23,7 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.155
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.155     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
 HALF = 49.2                               # リール窓の上下の端（度）
 CORE_X, BTN_X = -.90, (-.468, 0, .468)
 BOARD_X = 1.60
@@ -463,7 +463,7 @@ def arc_path(x, r, a0, a1, n=26):
 # 液晶の面と、リールの窓（Cabinet3D の LCD_* と合わせること）。
 # 液晶はリールの手前の端より少しだけ前にあり、窓を通して奥の円筒が見える。
 LCD_Z = .432
-WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .853, 1.485
+WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .832, 1.655     # 上の 1 コマぶんは、これから来る絵柄の予告
 
 
 def window_path(x, r, seg):
@@ -487,7 +487,7 @@ def reel_frames(p, s, S):
         x = (i - 1) * WIN_X
         path = window_path(x, .026, seg)
         # 側壁: 手前の端に細い金属の段、奥は光の届かない暗い面
-        sweep(p, path, [(.0, -.006), (.0, -.200), (.006, -.200), (.006, -.006)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
+        sweep(p, path, [(.0, -.006), (.0, -.330), (.006, -.330), (.006, -.006)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
         sweep(p, path, [(-.0035, -.030), (-.0035, -.022), (.004, -.022), (.004, -.030)], mt, mul(mc, .75), closed=True)
         # 液晶の切り口に沿う金のふち
         sweep(p, path, [(-.001, -.014), (.013, -.014), (.013, .003), (.009, .009), (.003, .009), (-.001, .003)], t, c, closed=True)
@@ -509,8 +509,8 @@ def reel_frames(p, s, S):
                 p.ball(.0085, pts[3 + 4 * i], (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
         elif s == "bastion":
             for sx in (-1, 1):
-                for k in range(4):
-                    p.ball(.007, (x + sx * (WIN_HW + .007), WIN_Y0 + .10 + k * .144, LCD_Z + .008), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
+                for k in range(5):
+                    p.ball(.007, (x + sx * (WIN_HW + .007), WIN_Y0 + .10 + k * .156, LCD_Z + .008), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
     crest(p, s, S)
 
 

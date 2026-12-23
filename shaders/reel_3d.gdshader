@@ -39,7 +39,8 @@ uniform float engrave = 0.45;
 uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
 // ---- マーキング（docs/SYMBOL_MARKING.md。見た目だけ）----
-// 対象のコマ: 金の発光枠・四隅の菱形・薄い金の背景・絵柄の細い輪郭。対象外: 明るさと鮮やかさを少し下げる。
+// 対象のコマ: 太い金の枠・左右のくさび・金色の背景・絵柄の輪郭。回転中もにじませない。
+// 対象外: 回転中だけ明るさと鮮やかさを下げる（mark_spin）。止まると元の色に戻る。
 // 枠と光はコマの内側だけに描き、画面のグロー（しきい値 1.25）にも掛からない明るさに抑える。隣のコマへはにじまない。
 // 位置の情報（k = 判定ラインからの距離）は使わない。どの段を通っても同じ強さで光る。
 uniform sampler2D mark_sdf : filter_linear, repeat_disable;   // 絵柄の形からの距離（SymbolAtlas.distance_texture）
@@ -49,10 +50,16 @@ uniform float mark_breath = 1.0;     // 停止中の呼吸（回転中は 1 で�
 uniform vec3 mark_color = vec3(1.0, 0.76, 0.22);
 uniform vec3 mark_ink = vec3(0.30, 0.17, 0.04);
 uniform vec4 mark_width = vec4(0.016, 0.010, 0.040, 0.016);  // 輪郭・締め線・枠・コマの端から枠までの隙間
-uniform vec4 mark_level = vec4(1.0, 0.45, 0.34, 1.0);        // 枠と輪郭・枠の内側の光・背景の染まり・四隅
+uniform vec4 mark_level = vec4(1.0, 0.45, 0.34, 1.0);        // 枠と輪郭・枠の内側の光・背景の染まり・左右のくさび
+uniform vec3 mark_back = vec3(1.0, 0.80, 0.36);              // 対象のコマの背景の色
+uniform float mark_spin = 0.0;                               // 回っている度合い（0 停止 〜 1 回転中）
 uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
-uniform float mark_blur = 0.2;
+uniform float mark_blur = 0.0;
+
+// ---- 予告の領域（上段よりさらに上。有効ラインにも縦役にも入らない）----
+uniform float preview_level = 0.62;                          // 対象外のコマの明るさ
+uniform vec3 preview_line = vec3(0.10, 0.34, 0.33);          // 上段との境目の線
 
 // ---- 役が揃ったコマ（data/win_line.tres）。発光量 G が 0 から 1 へ上がる途中で点火の閃光が出る ----
 uniform vec3 win_colors[32];
@@ -93,13 +100,12 @@ vec4 mark_layers(float s, float u) {
 	const float ROUND = 0.05;
 	vec2 b = abs(q) - h + ROUND;
 	float box = length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - ROUND;
-	// 四隅の菱形（色に頼らない目印）
-	vec2 e = abs(q) - h + 0.030;
-	float gem = (abs(e.x) + abs(e.y)) * 0.7071 - 0.048;
+	// 左右のくさび（色に頼らない目印）。コマの中心の高さを内向きに指すので、照準の矢印と重なった瞬間が中心
+	vec2 e = vec2(h.x - abs(q.x), abs(q.y));
+	float gem = max((e.x + e.y * 1.25 - 0.200) * 0.62, -e.x);
 	float frame = smoothstep(t + AA, t - AA, abs(box));
-	frame = max(frame, smoothstep(AA, -AA, gem) * mark_level.w);
-	float near = min(abs(box) - t, mix(1.0, gem, step(0.01, mark_level.w)));
-	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, near));
+	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, abs(box) - t));
+	ink = max(ink, smoothstep(AA, -AA, gem) * mark_level.w);   // くさびは濃い色で塗る（金の背景の上で見分けられるように）
 	float inner = box < 0.0 ? exp(box * 13.0) : 0.0;
 	return vec4(line, ink, frame, inner);
 }
@@ -164,6 +170,9 @@ void fragment() {
 		for (int i = 0; i < BLUR_TAPS; i++) {
 			float f = (float(i) + 0.5) / float(BLUR_TAPS) - 0.5;
 			float w = 1.0 - abs(f) * 0.6;
+			if (marked <= 0.0 && mark_mix > 0.0) {
+				w *= 1.0 - 0.999 * mark_flag(s + f * smear);   // 対象の絵柄を、隣のコマへにじませない
+			}
 			vec4 c = sample_strip(s + f * smear, UV.x, 0.0, g, dm);
 			sym += vec4(c.rgb * c.a, c.a) * w;
 			glow += g * w;
@@ -238,9 +247,9 @@ void fragment() {
 	}
 	sym_lit *= mix(1.0, mark_symbol_gain, marked);
 	if (marked > 0.0) {
-		// 対象のコマの背景を薄い金色に（絵柄は染めない）
+		// 対象のコマの背景を金色に（絵柄は染めない）
 		float tint = clamp(mark_level.z + mark.w * mark_level.y * mark_breath, 0.0, 1.0) * marked;
-		paper = mix(paper, paper * vec3(1.10, 0.90, 0.42), tint);
+		paper = mix(paper, mark_back * (0.90 + 0.10 * lit), tint);
 	}
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
@@ -260,7 +269,7 @@ void fragment() {
 	col *= 1.0 - dim * 0.72;
 	if (mark_mix > 0.0) {
 		// 対象外のコマ。成立して光っている絵柄（glow）は暗くしない
-		float other = mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0));
+		float other = mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0)) * mark_spin;
 		col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, mix(1.0, mark_other.y, other)) * mix(1.0, mark_other.x, other);
 		// 対象のコマ: 締め線（金の線は円筒の陰影のあとに乗せる）
 		float open = marked * (1.0 - smoothstep(0.10, 0.60, sym.a));   // 絵柄の色の上には重ねない（半透明の判子絵なので、早めに切る）
@@ -311,7 +320,9 @@ void fragment() {
 	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
 	float banded = 0.50 + 0.28 * smoothstep(0.24, 0.28, shade) + 0.22 * smoothstep(0.52, 0.56, shade);
 	shade = mix(shade, banded, 0.6);
-	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, abs(k));
+	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, k);        // 下の端だけ。上は予告として見せる
+	float ahead = smoothstep(-1.46, -1.54, k);
+	shade = mix(shade, mix(preview_level, 0.92, marked), ahead);
 	col *= shade;
 	if (marked > 0.0) {
 		// 金の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
@@ -320,6 +331,8 @@ void fragment() {
 		vec3 bright = mix(gold, vec3(1.0, 0.92, 0.58) * mark_level.x * mix(shade, 1.0, 0.5), smoothstep(0.55, 1.0, mark.z) * 0.45);
 		col = mix(col, bright, mark.z * marked);
 	}
+	// 3 段と予告の境目。回転しても動かない
+	col = mix(col, preview_line, smoothstep(0.030, 0.018, abs(k + 1.5)) * mix(0.85, 0.35, marked));
 	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);
 	col *= mix(0.30, 1.0, side);
 	// 白飛び止め: 色合いを保ったまま明るさの上限で抑える。成立の発光だけ、グローにわずかに掛かるところまで許す

@@ -181,7 +181,7 @@ func evaluate(target: Dictionary) -> Dictionary:
 	var strips: Array[ReelStrip] = (p.build as ReelBuild).role_strips()
 	var state := SynergyDetector.detect(strips, ctx.synergies, ctx.rules.wild_symbol)
 	var diff := ReelCompare.synergy_diff(_base_state, state)
-	var speed: float = session.game.base_config.reel_speed
+	var speed: float = session.game.machine.koma_per_sec()
 	c["state"] = state
 	c.diff = diff
 	c["before"] = ReelCompare.reel_metrics(draft.role_strips()[reel].symbols, role, speed)

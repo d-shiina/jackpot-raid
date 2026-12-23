@@ -4,6 +4,7 @@ extends SceneTree
 
 var _fail := 0
 var _count := 0
+var _clock := 0
 
 
 func _initialize() -> void:
@@ -203,7 +204,8 @@ func _spin(g: SlotGame) -> Dictionary:
 	var out: Array = [{}]
 	var cb := func(res: Dictionary) -> void: out[0] = res
 	g.turn_resolved.connect(cb)
-	var t := g.machine.reels[0].pos_mk_at(0) + 10000000
+	_clock += 10000000 + g.machine.reels[0].pos_mk_at(0)   # 時刻は戻さない（戻ると、レバーが通らない）
+	var t := _clock
 	g.machine.lever_on(t)
 	for i in 3:
 		t += 900000

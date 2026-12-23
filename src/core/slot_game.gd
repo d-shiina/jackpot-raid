@@ -118,6 +118,10 @@ var gauge: FateGauge
 ## プレイヤーが狙うと決めた絵柄（マーキング。&"" なら未指定）。レバーオンの前に表示側が入れる。
 ## 目押しの評価の基準になる。抽選・滑り・役の成立・ボーナスの報酬には使わない。
 var aim_target: StringName = &""
+## 入力の補正（マイクロ秒）。+ なら、押した時刻をその分だけ早かったとみなして評価する。止まる位置・抽選・ボーナスの報酬には使わない。
+var aim_offset_usec: int = 0
+## 刻印ありの判定の幅を緩和案にするか（比較用）。ボーナスの報酬の判定には使わない。
+var aim_relaxed: bool = false
 ## ボーナスの内部抽選。
 var lottery: BonusLottery
 ## 内部抽選の確率補正（筐体・レバー・魔導基板・レリック・セットボーナス・覚醒・特殊イベント）。BonusLottery の形式。
@@ -963,11 +967,19 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 	_stopped[reel] = info.target_index
 	# 目押しの評価: 入力した瞬間の位置だけで決める（滑り・止まった絵柄・内部成立は使わない）
 	var press := int(info.press_pos_mk)
-	var aim := judge_press(reel, press, _spin_target)
+	var speed := machine.reels[reel].cruise_speed()
+	var span := machine.config.strips[reel].length() * ReelModel.MK
+	var seen := posmod(press - speed * aim_offset_usec / 1000000, span)
+	var aim := judge_press(reel, seen, _spin_target)
+	# 狙ったコマ（評価の基準にしたコマ）と、実際に止まったコマの差。評価とは別に見せるだけ
+	var aimed_index := roundi((seen + int(aim.error_mk)) / float(ReelModel.MK))
+	var passed := posmod(int(info.target_index) - aimed_index, span / ReelModel.MK)
+	if passed > span / ReelModel.MK / 2:
+		passed -= span / ReelModel.MK
 	var stop_distance := _stop_distance(reel, info.target_index, press)
 	aim.merge({"reel": reel, "order": info.get("order", _aims.size()), "slip": info.slip, "speed_percent": machine.reel_speed_percent(reel),
 		"slowed": _slowed.has(reel), "press_pos_mk": press, "stop_distance_mk": stop_distance, "stop_grade": rules.aim_grade(stop_distance),
-		"manual": bool(info.get("manual", true)), "cruise_speed": machine.reels[reel].cruise_speed()})
+		"manual": bool(info.get("manual", true)), "cruise_speed": speed, "passed_koma": passed})
 	_aims[reel] = aim
 	reel_aimed.emit(aim)
 	reel_graded.emit(reel, info.slip, aim.grade_name)
@@ -987,7 +999,7 @@ func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary
 		error = posmod(-press_pos_mk, ReelModel.MK)
 		if error > ReelModel.MK / 2:
 			error -= ReelModel.MK
-	var grade := rules.aim_grade(absi(error), symbol == &"")
+	var grade := rules.aim_grade(absi(error), symbol == &"", aim_relaxed)
 	return {"grade": grade, "grade_name": rules.aim_grade_name(grade), "distance_mk": absi(error), "error_mk": error, "aim_symbol": symbol}
 
 
