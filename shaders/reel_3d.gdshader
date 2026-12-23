@@ -66,6 +66,9 @@ uniform vec3 win_colors[32];
 uniform vec3 win_level = vec3(0.88, 0.60, 0.80);   // 背景を暗く落とす量・放射する光・点火の閃光
 uniform float win_flash_on = 1.0;
 
+global uniform float toon_scene;      // 1 でアニメ調（平らな紙・墨の縁取り・2 段の陰）
+const float TOON_LINE = 0.020;         // 縁取りの太さ（コマの高さに対する比）
+
 const int BLUR_TAPS = 12;
 
 // 点火の瞬間に絵柄が少し膨らみ、光りきったあともわずかに大きい
@@ -127,7 +130,16 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	vec2 grid = vec2(atlas_grid);
 	vec2 cell = vec2(float(sym % atlas_grid.x), float(sym / atlas_grid.x));
 	local = clamp(local, vec2(0.012), vec2(0.988));
-	return textureLod(symbol_atlas, (cell + local) / grid, lod);
+	vec4 c = textureLod(symbol_atlas, (cell + local) / grid, lod);
+	if (toon_scene > 0.5) {
+		// 濃い墨の縁取りと、鮮やかで平らな色。回転中も同じ形なので、にじんでも絵柄の輪郭が残る
+		float dist = textureLod(mark_sdf, (cell + local) / grid, 0.0).r * mark_sdf_range;
+		float line = smoothstep(TOON_LINE + 0.006, TOON_LINE - 0.006, dist);
+		vec3 rich = max(mix(vec3(dot(c.rgb, vec3(0.299, 0.587, 0.114))), c.rgb, 1.30), vec3(0.0));
+		float a = smoothstep(0.10, 0.75, c.a);
+		c = vec4(mix(vec3(0.13, 0.10, 0.15), rich, a), max(a, line));
+	}
+	return c;
 }
 
 // 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
@@ -197,7 +209,7 @@ void fragment() {
 	float lamp_shape = 1.0 - 0.20 * pow(abs(UV.x * 2.0 - 1.0), 2.4);
 	float lit = mix(0.26, 1.0, clamp(lamp, 0.0, 1.0)) + max(lamp - 1.0, 0.0) * 0.6;
 	vec3 paper = paper_color * mix(vec3(0.5, 0.56, 0.56), backlight_color, clamp(lamp, 0.0, 1.0));
-	if (paper_tex_mix > 0.0) {
+	if (paper_tex_mix > 0.0 && toon_scene < 0.5) {
 		vec2 pq = abs(fract(vec2(UV.x * 0.35, UV.y * 2.5)) * 2.0 - 1.0);
 		// 絵の平均色で割って、紙の色は paper_color で決め、質感（むら・繊維）だけをもらう
 		vec3 detail = clamp(texture(paper_tex, pq).rgb / paper_tex_mean, 0.0, 1.06);
@@ -205,12 +217,12 @@ void fragment() {
 	}
 	paper *= lit * lamp_shape * backlight_strength * paper_gain;
 	float grain = fract(sin(dot(floor(vec2(UV.x * 80.0, s * 36.0)), vec2(12.9898, 78.233))) * 43758.5453);
-	paper *= 0.97 + 0.03 * grain;
+	paper *= toon_scene > 0.5 ? 1.0 : 0.97 + 0.03 * grain;
 	if (stone > 0.5) {
 		// 石の粒: 配列上の位置に固定した細かい斑点と、ゆるいむら
 		float speck = fract(sin(dot(floor(vec2(UV.x * 150.0, s * 70.0)), vec2(39.3468, 11.135))) * 24634.6345);
 		float cloud = sin(UV.x * 9.0 + s * 4.1) * sin(s * 7.3 - UV.x * 5.0);
-		paper *= 0.95 + 0.05 * cloud - 0.10 * step(0.93, speck);
+		paper *= toon_scene > 0.5 ? 1.0 : 0.95 + 0.05 * cloud - 0.10 * step(0.93, speck);
 	}
 
 	float dcell = fract(s + 0.5) - 0.5;   // コマの中での縦位置（+ が上）
@@ -231,7 +243,7 @@ void fragment() {
 		float right = smoothstep(1.0 - sx - 0.03, 1.0 - sx, UV.x);
 		paper *= 1.0 + 0.03 * top - 0.14 * bot - 0.10 * left - 0.10 * right;
 		// 刻印: 絵柄の上の内縁に影、下の外縁に光（止まっているときだけ。回転中は省く）
-		if (still > 0.5 && engrave > 0.0) {
+		if (still > 0.5 && engrave > 0.0 && toon_scene < 0.5) {
 			float g3;
 			float d3;
 			float e = 0.022;
@@ -245,7 +257,7 @@ void fragment() {
 	vec3 sym_lit = sym.rgb * (0.42 + 0.58 * lit * lamp_shape);
 	if (stone > 0.5) {
 		// 石に染み込んだ顔料: 少し石の色へ寄せる（色の識別は保つ）
-		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
+		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22 * (1.0 - toon_scene));
 	}
 	sym_lit *= mix(1.0, mark_symbol_gain, marked);
 	if (marked > 0.0) {
@@ -335,7 +347,7 @@ void fragment() {
 	float shade = pow(max(cos(angle * shade_curve), 0.0), 1.2);
 	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
 	float banded = 0.50 + 0.28 * smoothstep(0.24, 0.28, shade) + 0.22 * smoothstep(0.52, 0.56, shade);
-	shade = mix(shade, banded, 0.6);
+	shade = mix(shade, banded, mix(0.6, 1.0, toon_scene));
 	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, k);        // 下の端だけ。上は予告として見せる
 	float ahead = smoothstep(-1.46, -1.54, k);
 	shade = mix(shade, mix(preview_level, 0.92, marked), ahead);

@@ -25,6 +25,8 @@ uniform vec3 tex_tint : source_color = vec3(1.0);           // 光の当たる�
 uniform float smooth_falloff = 0.0;       // 1 で、点光源を距離でなめらかに暗くする（0 は段で切る）
 uniform float use_world = 0.0;            // 1 で、模様を物体ではなく世界の座標から作る（同じ形を並べても模様が揃わない）
 
+#include "res://shaders/toon_scene.gdshaderinc"
+
 varying vec3 obj_pos;
 varying vec3 obj_normal;
 
@@ -47,10 +49,13 @@ vec3 tri_sample(vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(6.0));
 	w /= (w.x + w.y + w.z);
 	vec3 q = abs(fract(p * tex_scale * 0.5) * 2.0 - 1.0);
-	vec3 cx = texture(tex, q.zy).rgb;
-	vec3 cy = texture(tex, q.xz).rgb;
-	vec3 cz = texture(tex, q.xy).rgb;
-	return cx * w.x + cy * w.y + cz * w.z;
+	vec3 c = texture(tex, q.zy).rgb * w.x + texture(tex, q.xz).rgb * w.y + texture(tex, q.xy).rgb * w.z;
+	if (toon_scene > 0.5) {
+		// 平らな塗りと、目地の線だけにする
+		vec3 f = texture(tex, q.zy, 4.5).rgb * w.x + texture(tex, q.xz, 4.5).rgb * w.y + texture(tex, q.xy, 4.5).rgb * w.z;
+		c = f * (1.0 - 0.45 * smoothstep(0.62, 0.50, dot(c, vec3(0.333)) / max(dot(f, vec3(0.333)), 1e-3)));
+	}
+	return c;
 }
 
 void vertex() {

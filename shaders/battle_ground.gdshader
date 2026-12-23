@@ -13,7 +13,7 @@ uniform float groove_energy = 0.55;
 uniform float radius = 13.0;
 uniform vec3 shade_tint = vec3(0.60, 0.76, 1.0);
 
-global uniform float toon_scene;   // 1 でアニメ調（石の細かい模様をならし、色を鮮やかに）
+#include "res://shaders/toon_scene.gdshaderinc"
 
 varying vec3 pos;
 
@@ -31,8 +31,14 @@ void fragment() {
 	float r = length(pos.xz);
 	float a = atan(pos.z, pos.x);
 	vec2 q = abs(fract(pos.xz * tex_scale * 0.5) * 2.0 - 1.0);
-	vec3 c = mix(texture(tex, q).rgb, texture(tex, q, 3.0).rgb, toon_scene) * stone_tint;
-	c = max(mix(vec3(dot(c, vec3(0.21, 0.72, 0.07))), c, 1.0 + 0.10 * toon_scene), vec3(0.0));
+	vec3 c = texture(tex, q).rgb;
+	if (toon_scene > 0.5) {
+		// 石ごとの色はぼかした絵から、目地はもとの絵の暗い筋から取り、平らな塗りとくっきりした線にする
+		vec3 flat_c = texture(tex, q, 4.5).rgb;
+		float ratio = dot(texture(tex, q, 0.8).rgb, vec3(0.333)) / max(dot(flat_c, vec3(0.333)), 1e-3);
+		c = flat_c * (0.95 - 0.62 * smoothstep(0.70, 0.60, ratio) + 0.10 * smoothstep(1.12, 1.18, ratio));
+	}
+	c = toon_vivid(c * stone_tint, 0.25);
 	float n = vnoise(pos.xz * 0.45) * 0.6 + vnoise(pos.xz * 1.7 + 4.0) * 0.4;
 	c *= mix(0.86, 1.06, vnoise(pos.xz * 0.23 + 9.0));
 	// 石の輪: 溝の線と、間に並ぶ刻印
@@ -67,7 +73,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = groove * (ring * 1.3 + g * 0.35) * groove_energy * worn * (1.0 - mossy) * (1.0 - outer);
+	EMISSION = c * toon_key(vec3(0.0, 1.0, 0.0)) * 0.40 * toon_scene + groove * (ring * 1.3 + g * 0.35) * groove_energy * worn * (1.0 - mossy) * (1.0 - outer);
 }
 
 void light() {
@@ -75,7 +81,7 @@ void light() {
 	float att = 0.55 * smoothstep(0.03, 0.12, ATTENUATION) + 0.45 * smoothstep(0.40, 0.60, ATTENUATION);
 	if (!LIGHT_IS_DIRECTIONAL) {
 		// 灯火と結晶は、距離でなめらかに暗くなる
-		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * mix(0.35, 1.0, lit) / PI;
+		DIFFUSE_LIGHT += LIGHT_COLOR * toon_steps(ATTENUATION) * mix(0.35, 1.0, lit) / PI;
 	} else {
 	DIFFUSE_LIGHT += LIGHT_COLOR * mix(shade_tint * 0.52 * (0.35 + 0.65 * att), vec3(1.0), lit * att) / PI;
 	}

@@ -22,6 +22,7 @@ func setup_view() -> void:
 	_vp.handle_input_locally = false
 	apply_quality(_vp)
 	add_child(_vp)
+	ToonLook.add_ink(_vp)
 	resized.connect(_fit_view)
 	get_viewport().size_changed.connect(_fit_view)
 	_fit_view()

@@ -4,6 +4,10 @@ extends Node3D
 ## 見せ方だけで、戦闘の結果や入力には関与しない。前は +Z、足元が原点。
 ## 使い方: scenes/characters/player_character.tscn を置き、data を差し替えると別のキャラクターになる。
 
+## アニメ調の値（character_toon.gdshader）。平らな塗り、明るい地の色、髪の輪。
+const HERO_LOOK := {"normal_depth": 0.05, "paint": 1.0, "hair_shine": 0.55, "saturation": 1.2, "shade_at": 0.05,
+	"key_color": Vector3(1.04, 1.02, 0.99), "shade_color": Vector3(0.56, 0.56, 0.74), "skin_shade": Vector3(0.84, 0.60, 0.56)}
+
 ## 1 回きりの動きが終わり、待機（または移動）へ戻った。
 signal action_finished(action: StringName)
 
@@ -115,7 +119,7 @@ func _build() -> void:
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 			src.albedo_color *= tint
-			var mat := ToonLook.make(src, {"normal_depth": 0.12})
+			var mat := ToonLook.make(src, HERO_LOOK, 2.2, 0.006)
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
 	_head = _skeleton.find_bone("Head") if ToonLook.enabled else -1

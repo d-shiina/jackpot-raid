@@ -101,7 +101,7 @@ static func create(enemy_id: StringName) -> EnemyRig3D:
 	rig._add_steam()
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():   # 同じ敵が並んでも、発光は 1 体ずつ変える
-			var mat := ToonLook.make(mi.mesh.surface_get_material(i), {"flatten": 1.5, "key_color": Vector3(0.72, 0.73, 0.74), "shade_color": Vector3(0.27, 0.33, 0.47)}, 2.8, 0.03)
+			var mat := ToonLook.make(mi.mesh.surface_get_material(i), {"flatten": 2.6, "normal_depth": 0.2, "saturation": 1.45, "steps": 1.0, "key_color": Vector3(0.76, 0.76, 0.76), "shade_color": Vector3(0.27, 0.33, 0.47)}, 3.4, 0.045)
 			mi.set_surface_override_material(i, mat)
 			rig._mats.append(mat)
 	rig.reels = EnemyReels3D.attach(rig._skeleton, enemy_id)   # 上の発光の対象に入れないよう、あとで付ける

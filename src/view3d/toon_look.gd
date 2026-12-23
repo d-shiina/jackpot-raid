@@ -10,6 +10,24 @@ const LINE := preload("res://shaders/character_outline.gdshader")
 static var enabled := true
 
 
+## 画面全体の輪郭線。3D の世界ごとに 1 つ置く（その世界を映すカメラすべてに掛かる）。
+static func add_ink(parent: Node) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/toon_ink.gdshader")
+	m.render_priority = Material.RENDER_PRIORITY_MIN
+	var mi := MeshInstance3D.new()
+	mi.name = "ToonInk"
+	mi.mesh = quad
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	mi.ignore_occlusion_culling = true
+	mi.visible = enabled
+	parent.add_child(mi)
+
+
 ## 全体を切り替える（作る前に呼ぶ）。
 static func use(on: bool) -> void:
 	enabled = on

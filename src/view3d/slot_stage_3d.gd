@@ -110,6 +110,7 @@ func _ready() -> void:
 		add_child(lamp)
 		_front.append(lamp)
 
+	ToonLook.add_ink(self)
 	fx_layer = Node3D.new()
 	add_child(fx_layer)
 

@@ -15,6 +15,9 @@ uniform float metal_scale = 0.0;       // 金属の地図（ORM の B）の効�
 uniform float metal_flat = 0.0;        // 地図の無い材質（武器）の金属の度合い
 uniform float normal_depth = 0.35;     // 凹凸の地図の効き。強いと陰が細かく割れて汚れる
 uniform float flatten = 0.0;           // 質感の細かい模様をならす量（ミップの段）
+uniform float steps = 0.0;             // 1 で、画像に描き込まれた濃淡も段に切る（敵の細かい質感を塗りにする）
+uniform float paint = 0.0;             // 1 で、描かれた線や柄は残し、面の中の細かいむらだけを平らな色にする（主人公）
+uniform float hair_shine = 0.0;        // 髪に描く輪のハイライト。head を渡したモデルだけ
 uniform float glow = 0.0;
 uniform vec3 glow_color = vec3(0.0);
 
@@ -47,9 +50,20 @@ float skin_of(vec3 c) {
 }
 
 void fragment() {
-	vec3 c = texture(tex, UV, flatten).rgb * tint.rgb * mix(vec3(1.0), COLOR.rgb, vertex_paint);
+	vec3 base = texture(tex, UV, flatten).rgb;
+	if (paint > 0.0) {
+		vec3 flat_c = textureLod(tex, UV, 2.5).rgb;
+		vec3 gap = abs(sqrt(base) - sqrt(flat_c));
+		base = mix(flat_c, base, max(smoothstep(0.03, 0.09, max(gap.r, max(gap.g, gap.b))), 1.0 - paint));
+	}
+	vec3 c = base * tint.rgb * mix(vec3(1.0), COLOR.rgb, vertex_paint);
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = max(mix(vec3(l), c, saturation), vec3(0.0));
+	if (steps > 0.0) {
+		float v = pow(max(l, 1e-4), 1.0 / 2.2) * 6.0;
+		float q = (floor(v) + smoothstep(0.40, 0.60, fract(v))) / 6.0;
+		c *= mix(1.0, pow(q, 2.2) / max(l, 1e-4), steps * 0.8);
+	}
 	float metal = texture(orm_tex, UV).b * metal_scale + metal_flat;
 	c = mix(c, c * c * 1.15, metal);   // 金属の地の色は明るく塗ってあるので、濃くして重さを出す
 
@@ -60,11 +74,23 @@ void fragment() {
 
 	float skin = 0.0;
 	face = 0.0;
+	float shine = 0.0;
 	if (head.w > 0.0) {
 		skin = skin_of(c);
 		vec3 from = world_pos - head.xyz;
 		float near = 1.0 - smoothstep(head.w, head.w * 1.25, length(from));
 		near *= smoothstep(-0.02, 0.04, dot(from, head_front) / head.w);
+		if (hair_shine > 0.0) {
+			// 髪の輪: 頭の球の高さで帯を置き、房ごとに上下へずらして手描きの切れ目にする
+			vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), head_front));
+			vec3 d = normalize(from);
+			float turn = atan(dot(d, side), dot(d, head_front));
+			float saw = abs(fract(turn * 3.2) - 0.5) * 0.11 + abs(fract(turn * 8.3 + 0.3) - 0.5) * 0.05;
+			float band = d.y - 0.60 - saw;
+			float seen = smoothstep(0.35, 0.60, dot(normalize(NORMAL), VIEW));
+			shine = smoothstep(-0.055, -0.045, band) * (1.0 - smoothstep(0.012, 0.022, band)) * seen;
+			shine *= (1.0 - skin) * (1.0 - smoothstep(head.w * 1.5, head.w * 1.7, length(from))) * hair_shine;
+		}
 		// 上下の傾きを弱め、陰の境目が頬を縦に通るようにする
 		from.y *= 0.35;
 		vec3 ball = normalize((VIEW_MATRIX * vec4(normalize(from), 0.0)).xyz);
@@ -80,6 +106,8 @@ void fragment() {
 	vec3 shade = mix(shade_color, skin_shade, skin);
 	vec3 col = c * mix(shade, key_color, lit);
 	col = mix(col, col * mix(vec3(1.0, 0.92, 0.98), vec3(1.10, 0.80, 0.74), skin), seam * 0.6);
+
+	col += (c * 0.9 + 0.05) * shine * mix(0.45, 1.0, lit);
 
 	// 金属: くっきりした帯とハイライト
 	if (metal > 0.0) {
