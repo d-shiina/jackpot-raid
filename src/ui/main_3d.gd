@@ -43,6 +43,7 @@ var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
 var monitor_fx: MonitorRoleFx
+var aim_callout: AimCallout
 ## 全画面の 3D 戦闘（液晶への突入・攻撃・敵の行動・復帰）の進行役。
 var presenter: BattlePresenter
 var rush_world: RushWorldFx
@@ -253,7 +254,7 @@ func _ready() -> void:
 	pause_menu.practice_requested.connect(open_practice)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：メニュー"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -347,7 +348,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			presenter.party.panel.cycle_watch(1 if event.physical_keycode == KEY_D else -1)
 		elif (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
 			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
-		elif event.physical_keycode == KEY_F and not presenter.active:
+		elif event.physical_keycode == KEY_C and not presenter.active:
 			_cycle_aid()
 		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
 			hud.toggle_info()
@@ -716,7 +717,7 @@ func is_in_battle() -> bool:
 func start_online_run(seed_run: int, seat: int) -> void:
 	_save_hold = true
 	_in_battle = false
-	marking.clear()
+	marking.reset()
 	game.party = null
 	_restart()
 	run.shared = true
@@ -743,7 +744,7 @@ func leave_online_run() -> void:
 		pause_menu.close()
 	run.shared = false
 	run.seat = 0
-	marking.clear()
+	marking.reset()
 	_restart()
 	_use_character(run_overlay.character_id)
 	run.start(seed_value, game)
@@ -895,7 +896,7 @@ func _new_run(bring: StringName = &"") -> void:
 	if _run_seq:
 		_run_seq.kill()
 		_run_seq = null
-	marking.clear()
+	marking.reset()
 	_restart()
 	run.party_size = run_overlay.party_size
 	_use_character(run_overlay.character_id)
@@ -954,6 +955,9 @@ func _setup_marking() -> void:
 		return SymbolMarkInfo.describe(game, cab.symbol_set, symbol, SymbolMarkInfo.sources_of(run))
 	marking_bar.board_point = stage.marking_point
 	hud.add_child(marking_bar)
+	aim_callout = AimCallout.new()
+	hud.get_parent().add_child(aim_callout)
+	aim_callout.setup(cab)
 	_sync_marking()
 
 
@@ -964,11 +968,11 @@ func _sync_marking() -> void:
 	marking_bar.set_symbols(SymbolMarkInfo.available(strips, stage.cabinet.symbol_set, RULES.blank_symbol))
 
 
-## 一覧を見せるか・変更できるか。変更はリールが止まっていて、操作の構図のときだけ。
+## 一覧を見せるか・変更できるか。操作の構図なら、リールの回転中も変更できる。
 func _marking_mode() -> MarkingBar.Mode:
 	if not stage.battle_camera.is_player_view() or _intro_playing or game.battle.outcome != Battle.Outcome.ONGOING:
 		return MarkingBar.Mode.HIDDEN
-	if marking.locked or not stage.cabinet.input_enabled or pause_menu.visible or (run != null and not _in_battle):
+	if not stage.cabinet.input_enabled or pause_menu.visible or (run != null and not _in_battle):
 		return MarkingBar.Mode.LOCKED
 	return MarkingBar.Mode.EDITABLE
 
@@ -1009,6 +1013,7 @@ func _setup_release(layer: CanvasLayer) -> void:
 	marking.changed.connect(_sync_aim_target)
 	FxSettings.changed.connect(_sync_guide)
 	_sync_aim_target()
+	_sync_guide()
 
 
 ## 運命解放を発動する（F・ゲームパッド・ゲージのクリック）。自分のターンのレバーオン前だけ。
@@ -1062,10 +1067,11 @@ func _sync_guide() -> void:
 
 ## マーキングした絵柄を、狙いの申告としてロジックへ渡す（目押しの評価と魔力の基準になる）。
 func _sync_aim_target() -> void:
-	var marks := marking.symbols_for(0)
-	game.aim_target = marks[0] if not marks.is_empty() else &""
+	var had := game.aim_target != &""
+	game.aim_target = marking.basis
 	gauge_hud.needs_mark = game.aim_target == &""
-	_sync_guide()
+	if had != (game.aim_target != &""):   # 帯の幅が変わるのは刻印の有無だけ。回転中の替えで作り直さない
+		_sync_guide()
 
 
 ## 1 リール止めた直後の判定。狙い（マーキング）が決まっているときは、早い・遅いも出す。
@@ -1162,10 +1168,16 @@ func _on_announce_cue(c: Dictionary) -> void:
 
 ## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。
 func _on_aim_prompt(info: Dictionary) -> void:
-	var names := {&"seven": "赤7", &"rainbow_seven": "虹7", &"bar": "BAR"}
 	var symbol: StringName = info.get("symbol", &"seven")
-	_show_notice("%s を狙え！" % names.get(symbol, String(symbol)), Color(1.0, 0.45, 0.38), 1.4)
-	stage.cabinet.flash_gems(1.0)
+	aim_callout.play(symbol, stage.cabinet.symbol_set.index_of(symbol))
+	var look := AimCallout.CONFIG
+	stage.flash.flash(Color(1.0, 0.80, 0.50), FxSettings.flash_amount(look.flash), 0.3)
+	stage.camera.shake(look.shake, 0.3)
+	stage.cabinet.flash_gems(2.2)
+	AudioManager.play(&"announce_strong", 2.0)
+	AudioManager.play(&"impact", -4.0)
+	if FxSettings.auto_mark:
+		marking.show_target(symbol)   # 絵柄の名前を出したあと。全リールが止まると元の刻印へ戻る
 
 
 ## 運命逆転（ゲーム効果で許された復活。結果はロジック側で確定済み）。

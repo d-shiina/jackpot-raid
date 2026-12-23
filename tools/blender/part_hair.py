@@ -1,0 +1,413 @@
+"""髪と顔がひと続きの人型モデルから、髪を切り離して少し浮かせる（build_character.py が間引く前に呼ぶ）。
+
+1. 色と形（出っ張り・くぼみの折れ目）で、面を髪とそれ以外に分ける。前髪の横や裏に塗られた肌の色も髪に含める。
+2. 髪の下に隠れていた額と頭皮を、まわりの肌となめらかにつながる面で作り足す。
+3. 髪に裏側を付けて閉じ、頭から離す向きへ浮かせる。
+4. テクスチャの境目のにじみ（髪に付いた肌の色、肌に付いた髪の色）を塗り直す。
+顔・目・耳の形と頂点は動かさない。
+"""
+import bpy
+import numpy as np
+import scipy.sparse as sp
+from numpy.polynomial.legendre import legvander2d
+from PIL import Image, ImageDraw
+from scipy.sparse.csgraph import connected_components
+from scipy.sparse.linalg import cg, spsolve
+
+SKIN = "skin_under_hair"   # 作り足した額の材質の名前
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+class Hair:
+    """c: 部位の寸法。low = 髪の下端の高さ、brow = 額の下端、cheek = こめかみの下端、top = 額の上端、wide = 額とこめかみの左右（度）、eyes = 目のある範囲（度）、center = 頭の中心、lift = 浮かせる量。"""
+
+    def __init__(self, o, c):
+        self.o, self.c = o, c
+        me = o.data
+        nv, nf = len(me.vertices), len(me.polygons)
+        self.P = np.empty(nv * 3, np.float32)
+        me.vertices.foreach_get("co", self.P)
+        self.P = self.P.reshape(-1, 3).astype(float)
+        self.F = np.empty(nf * 3, np.int32)
+        me.loops.foreach_get("vertex_index", self.F)
+        self.F = self.F.reshape(-1, 3)
+        self.UV = np.empty(nf * 6, np.float32)
+        me.uv_layers.active.data.foreach_get("uv", self.UV)
+        self.UV = self.UV.reshape(-1, 3, 2)
+        self.image = [i for i in bpy.data.images if "basecolor" in i.name][0]
+        w, h = self.image.size
+        px = np.empty(w * h * 4, np.float32)
+        self.image.pixels.foreach_get(px)
+        self.px = px.reshape(h, w, 4)
+        uv = self.UV.mean(1) % 1
+        self.col = self.px[(uv[:, 1] * h).astype(int).clip(0, h - 1), (uv[:, 0] * w).astype(int).clip(0, w - 1), :3].astype(float)
+        self.C = self.P[self.F].mean(1)
+        n = np.cross(self.P[self.F[:, 1]] - self.P[self.F[:, 0]], self.P[self.F[:, 2]] - self.P[self.F[:, 0]])
+        self.A = np.linalg.norm(n, axis=1)
+        self.N = n / np.maximum(self.A, 1e-12)[:, None]
+
+    def run(self):
+        self.link()
+        self.split()
+        self.shape()
+        self.paint()
+        self.rebuild()
+
+    def link(self):
+        """面どうしのつながり。"""
+        F, n = self.F, len(self.F)
+        e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+        f = np.tile(np.arange(n), 3)
+        k = e[:, 0].astype(np.int64) * (1 << 32) + e[:, 1]
+        o = np.argsort(k, kind="stable")
+        k, f, e = k[o], f[o], e[o]
+        m = np.nonzero(k[1:] == k[:-1])[0]
+        self.e, self.fa, self.fb = e[m], f[m], f[m + 1]
+        g = sp.coo_matrix((np.ones(len(m), np.float32), (self.fa, self.fb)), (n, n)).tocsr()
+        self.G = g + g.T
+
+    def biggest(self, mask):
+        k = np.nonzero(mask)[0]
+        _, lab = connected_components(self.G[k][:, k], directed=False)
+        r = np.zeros(len(mask), bool)
+        r[k[lab == np.bincount(lab).argmax()]] = True
+        return r
+
+    def grow(self, mask, rings):
+        for _ in range(rings):
+            mask = mask | (self.G @ mask.astype(np.float32) > 0)
+        return mask
+
+    def split(self):
+        c, C, N, col = self.c, self.C, self.N, self.col
+        z = C[:, 2]
+        brown, skin = c["is_hair"](col), c["is_skin"](col)
+        # 額とこめかみの面を、頭の軸からの距離 = 多項式(向き, 高さ) で当てはめる。前髪に塗られた肌の色は、出っ張りとして外していく
+        lon, R = np.degrees(np.arctan2(C[:, 0], -C[:, 1])), np.hypot(C[:, 0], C[:, 1])
+        facing = (N[:, :2] * C[:, :2]).sum(1) / np.maximum(R, 1e-6)
+        front = (abs(lon) < c["wide"]) & (z > np.where(abs(lon) < c["eyes"], c["brow"], c["cheek"])) & (z < c["top"]) & (R > .08)
+        s = fr = skin & front & (facing > .6)
+        B = legvander2d(lon[front] / 80, (z[front] - (c["brow"] + .02)) / .07, [6, 3])
+        for i in range(16):
+            t, w = s[front], self.A[s] ** .5
+            calm = np.eye(B.shape[1]) * (self.A[s].sum() * 1e-5) ** .5
+            k = np.linalg.lstsq(np.vstack([B[t] * w[:, None], calm]), np.concatenate([R[s] * w, np.zeros(len(calm))]), rcond=None)[0]
+            h = np.full(len(C), 9.0)
+            h[front] = R[front] - B @ k
+            s = fr & (abs(h) < max(.005 * .75 ** i, .0009))
+        hair0 = self.biggest(brown & (z > c["low"]))
+        near = self.grow(hair0, 14)
+        flat = front & (abs(h) < .0012) & (facing > .75)   # 額の面に乗っているなら、色が茶でも肌
+        seed_skin = (~near & ~hair0) | flat
+        seed_skin |= skin & ~front & (facing > .3) & ~self.grow(~skin, 3)
+        seed_hair = hair0 & ~self.grow(~hair0, 2) & ~front
+        seed_hair |= front & near & ((h > .0022) | (facing < -.2)) & (h > .0004)
+        seed_hair &= ~seed_skin
+        # 残りは、くぼんだ折れ目で分かれやすい重みを付けて、近いほうへ割り当てる
+        a, b = self.fa, self.fb
+        d = C[b] - C[a]
+        ang = np.arccos(np.clip((N[a] * N[b]).sum(1), -1, 1))
+        w = np.linalg.norm(self.P[self.e[:, 1]] - self.P[self.e[:, 0]], axis=1) / (np.linalg.norm(d, axis=1) + 1e-9)
+        w = np.clip(w * np.where(((N[b] - N[a]) * d).sum(1) < 0, np.exp(-(ang / .18) ** 2) + 1e-4, 1.0), 1e-5, 20)
+        n = len(C)
+        W = sp.coo_matrix((w, (a, b)), (n, n)).tocsr()
+        W = W + W.T
+        L = sp.diags(np.asarray(W.sum(1)).ravel()) - W
+        u = seed_hair.astype(float)
+        i = np.nonzero(near & ~seed_hair & ~seed_skin)[0]
+        M = L[i][:, i].tocsr()
+        u[i], bad = cg(M, -(L[i] @ u), x0=hair0[i].astype(float), rtol=1e-6, maxiter=4000, M=sp.diags(1 / M.diagonal()))
+        assert bad == 0
+        self.hair = ~self.biggest(~self.biggest(u > .5))
+        # 頂点ごとの、額の面からの高さ（髪を切る線に使う。額の範囲の端では切らない）
+        P = self.P
+        vl, vr = np.degrees(np.arctan2(P[:, 0], -P[:, 1])), np.hypot(P[:, 0], P[:, 1])
+        fade = (1 - smooth(c["wide"] - 9, c["wide"], abs(vl))) * smooth(c["cheek"] - .004, c["cheek"] + .006, P[:, 2]) * (1 - smooth(c["top"] - .015, c["top"], P[:, 2]))
+        self.q = np.full(len(P), 9.0)
+        i = np.nonzero((fade > 0) & (P[:, 1] < c["ear"]))[0]
+        self.q[i] = vr[i] - legvander2d(vl[i] / 80, (P[i, 2] - (c["brow"] + .02)) / .07, [6, 3]) @ k - c["trim"] * fade[i]
+        self.q[i[fade[i] < .02]] = 9.0
+        self.brown, self.skin, self.front = brown, skin, front
+        # 眉・まつ毛・目（まとまった、肌でない面）は触らない。残りの小さな暗い面は、肌に付いた髪の色
+        dark = ~self.hair & ~skin & (z > c["low"])
+        k = np.nonzero(dark)[0]
+        _, lab = connected_components(self.G[k][:, k], directed=False)
+        size = np.bincount(lab)
+        self.smear = np.zeros(n, bool)
+        self.smear[k[size[lab] < c["feature"]]] = True
+        self.feature = dark & ~self.smear
+        print("髪の面", self.hair.sum(), "うち肌の色が塗られていた面", (self.hair & skin).sum())
+
+    def shape(self):
+        P, F, c = self.P, self.F, self.c
+        nv = len(P)
+        in_hair, in_skin = np.zeros(nv, bool), np.zeros(nv, bool)
+        in_hair[F[self.hair]] = True
+        in_skin[F[~self.hair]] = True
+        rim = in_hair & in_skin
+        E = np.unique(self.e, axis=0)
+        g = sp.coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), (nv, nv)).tocsr()
+        g = g + g.T
+        deg = np.asarray(g.sum(1)).ravel()
+        L = sp.diags(1 / np.maximum(deg, 1)) @ g - sp.identity(nv)
+        # 髪の下の面: 境目のまわりも少しだけならして、折れ目の丸みを消す
+        keep = np.zeros(nv, bool)
+        keep[F[self.feature]] = True
+        soft = rim.copy()
+        for _ in range(c["soften"]):
+            soft |= g @ soft.astype(float) > 0
+        soft &= self.near_forehead(P) & ~keep
+        free = np.nonzero((in_hair & ~rim) | soft)[0]
+        # 境目からの距離（髪の内側、辺の長さで測る）
+        self.dist = self.distance(g, E, rim, in_hair)
+        K = (L.T @ L).tocsr()
+        S = P.copy()
+        S[free] = 0
+        S[free] = spsolve(K[free][:, free].tocsc(), -(K[free] @ S))
+        o = P - c["center"]
+        o /= np.linalg.norm(o, axis=1)[:, None]
+        S -= o * (.012 * smooth(.012, .05, self.dist) * in_hair)[:, None]   # 奥は髪の溝より内側へ
+        self.S = S
+        self.trim()
+        # 作り足す面と、まわりの肌の色: 境目から離れたきれいな肌の色を、なめらかに広げる
+        ring = self.hair.copy()
+        ring = self.grow(ring, c["repaint"]) & ~self.hair & ~self.feature & (self.C[:, 1] < c["ear"])
+        self.ring = ring | (self.grow(self.smear & self.front, 5) & self.front & ~self.hair)
+        w, h = self.image.size
+        vc = np.zeros((nv, 3))
+        vc[F.ravel()] = np.repeat(self.col, 3, 0)
+        redo = in_hair.copy()
+        redo[F[self.ring]] = True
+        clean = np.zeros(nv, bool)
+        clean[F[self.skin & ~self.ring & ~self.hair]] = True
+        k = np.nonzero(redo | (~clean & self.near_forehead(P) & ~keep))[0]
+        known = clean.astype(float)
+        known[k] = 0
+        # 肌でないもの（布や目）からは色をもらわない
+        idx = np.nonzero((known > 0) | np.isin(np.arange(nv), k))[0]
+        gg = g[idx][:, idx]
+        lap = sp.diags(np.asarray(gg.sum(1)).ravel() + 1e-6) - gg
+        fr = known[idx] == 0
+        x = vc[idx]
+        x[fr] = 0
+        base = np.median(self.col[self.skin & ~self.ring & (self.C[:, 2] > c["brow"])], 0)
+        x[fr] = spsolve(lap[fr][:, fr].tocsc(), -(lap[fr] @ x) + 1e-6 * base)
+        vc[idx] = x
+        self.vc = vc
+        self.rim, self.in_hair = rim, in_hair
+
+    def trim(self):
+        """髪の縁を、額から一定の高さの線で切りそろえ、裏側を付けて浮かせる。"""
+        c = self.c
+        F, UV, V = self.F[self.hair], self.UV[self.hair], self.P
+        q = self.q[F]
+        up = q > 0
+        n = up.sum(1)
+        tris, uvs = [F[n == 3]], [UV[n == 3]]
+        extra, nv = [], len(V)
+        key, at = [], []
+        for count in (1, 2):   # 1 つだけ上なら三角形、2 つ上なら四角形が残る
+            k = np.nonzero(n == count)[0]
+            lone = np.argmax(up[k] if count == 1 else ~up[k], 1)
+            o = (lone[:, None] + np.arange(3)) % 3
+            f, u, w = np.take_along_axis(F[k], o, 1), np.take_along_axis(UV[k], o[..., None], 1), np.take_along_axis(q[k], o, 1)
+            cut = []
+            for b in (1, 2):
+                t = w[:, 0] / (w[:, 0] - w[:, b])
+                lo, hi = np.minimum(f[:, 0], f[:, b]), np.maximum(f[:, 0], f[:, b])
+                key.append(lo.astype(np.int64) * nv + hi)
+                at.append(V[f[:, 0]] + (V[f[:, b]] - V[f[:, 0]]) * t[:, None])
+                cut.append((nv + sum(len(x) for x in extra), u[:, 0] + (u[:, b] - u[:, 0]) * t[:, None]))
+                extra.append(at[-1])
+            i1, i2 = (np.arange(len(k)) + s for s, _ in cut)
+            u1, u2 = cut[0][1], cut[1][1]
+            if count == 1:
+                tris.append(np.stack([f[:, 0], i1, i2], 1)); uvs.append(np.stack([u[:, 0], u1, u2], 1))
+            else:
+                tris += [np.stack([i1, f[:, 1], f[:, 2]], 1), np.stack([i1, f[:, 2], i2], 1)]
+                uvs += [np.stack([u1, u[:, 1], u[:, 2]], 1), np.stack([u1, u[:, 2], u2], 1)]
+        T, U = np.concatenate(tris), np.concatenate(uvs)
+        pos = np.concatenate([V] + extra)
+        # 同じ辺の上の切り口をまとめ、使う頂点だけにする
+        _, first, inv = np.unique(np.concatenate(key), return_index=True, return_inverse=True)
+        T = np.where(T >= nv, nv + first[inv[np.maximum(T - nv, 0)]], T)
+        used, inv = np.unique(T, return_inverse=True)
+        T, pos = inv.reshape(-1, 3), pos[used]
+        ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
+        T, U = T[ok], U[ok]
+        m = len(pos)
+        # 切り離された小さなかけらを捨てる
+        E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
+        E, cnt = np.unique(E, axis=0, return_counts=True)
+        g = sp.coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), (m, m)).tocsr()
+        g = g + g.T
+        _, lab = connected_components(g, directed=False)
+        good = lab == np.bincount(lab).argmax()
+        ok = good[T[:, 0]]
+        T, U = T[ok], U[ok]
+        line = E[(cnt == 1) & good[E[:, 0]]]
+        rim = np.zeros(m, bool)
+        rim[line.ravel()] = True
+        L = sp.coo_matrix((np.ones(len(line)), (line[:, 0], line[:, 1])), (m, m)).tocsr()
+        L = L + L.T
+        k = np.nonzero(rim)[0]
+        lk = L[k][:, k]
+        deg = np.asarray(lk.sum(1)).ravel()[:, None]
+        for step in (.5, -.53) * 12:   # 縮ませずに縁の線をならす
+            pos[k] += step * ((lk @ pos[k]) / deg - pos[k])
+        for _ in range(3):   # 縁のすぐ内側もなじませる
+            k2 = np.nonzero((g @ rim.astype(float) > 0) & ~rim & good)[0]
+            pos[k2] = .5 * pos[k2] + .5 * (g[k2] @ pos) / np.asarray(g[k2].sum(1)).ravel()[:, None]
+        w = np.linalg.norm(pos[E[:, 0]] - pos[E[:, 1]], axis=1) + 1e-7
+        from scipy.sparse.csgraph import dijkstra
+        d = dijkstra(sp.coo_matrix((w, (E[:, 0], E[:, 1])), (m, m)).tocsr(), directed=False, indices=k, min_only=True, limit=.08)
+        d[~np.isfinite(d)] = .08
+        # 裏側: 縁に張った、なめらかな面
+        K = sp.diags(1 / np.maximum(np.asarray(g.sum(1)).ravel(), 1)) @ g - sp.identity(m)
+        K = (K.T @ K).tocsr()
+        free = np.nonzero(~rim & good)[0]
+        back = pos.copy()
+        back[free] = spsolve(K[free][:, free].tocsc(), -(K[free][:, k] @ pos[k]))
+        o = pos - c["center"]
+        o /= np.linalg.norm(o, axis=1)[:, None]
+        back -= o * (.012 * smooth(.012, .05, d) * ~rim)[:, None]
+        move = o * c["lift"](pos)[:, None]
+        self.hair_mesh = (T, U, pos + move, back + move, d, rim)
+
+    def near_forehead(self, P):
+        c = self.c
+        return (P[:, 2] > c["brow"] - .065) & (P[:, 1] < c["ear"])
+
+    def distance(self, g, E, start, inside):
+        from scipy.sparse.csgraph import dijkstra
+        w = np.linalg.norm(self.P[E[:, 0]] - self.P[E[:, 1]], axis=1) + 1e-7
+        n = len(self.P)
+        k = np.nonzero(inside)[0]
+        G = sp.coo_matrix((w, (E[:, 0], E[:, 1])), (n, n)).tocsr()
+        d = np.zeros(n)
+        d[k] = dijkstra(G[k][:, k], directed=False, indices=np.nonzero(start[k])[0], min_only=True, limit=.08)
+        d[~np.isfinite(d)] = .08
+        return d
+
+    def mask(self, faces, size, pad):
+        im = Image.new("L", (size, size), 0)
+        d = ImageDraw.Draw(im)
+        for t in self.UV[faces] * size - .5:
+            pts = [tuple(p) for p in t]
+            d.polygon(pts, fill=1)
+            if pad:
+                d.line(pts + pts[:1], fill=1, width=pad)
+        return np.array(im).astype(bool)
+
+    def paint(self):
+        """髪に塗られていた肌の色を、髪の色に塗り直す（肌の側は、作り足す面が受け持つ）。"""
+        size = self.px.shape[0]
+        near_hair = self.hair & (self.dist[self.F].min(1) < .03)
+        self.hair_color = np.median(self.col[self.hair & self.brown], 0)
+        rgb = self.px[..., :3]
+        m = self.mask(near_hair, size, 3)
+        off = smooth(.05, .12, np.linalg.norm(rgb[m] - self.hair_color, axis=1))[:, None]
+        rgb[m] = rgb[m] * (1 - off) + self.hair_color * off
+        self.image.pixels.foreach_set(self.px.ravel())
+        self.image.update()
+
+    def rebuild(self):
+        F, UV, nv = self.F, self.UV, len(self.P)
+        under = self.hair & (self.dist[F].min(1) < .045)   # 隠れて見えない奥は作らない
+        T, U, front, back, d, rim = self.hair_mesh
+        hid = d[T].min(1) < .045
+        m = len(front)
+        touched = self.in_hair | self.near_forehead(self.P)
+        V = np.concatenate([np.where(touched[:, None], self.S, self.P), front, back])
+        share = np.where(rim, np.arange(m) + nv, np.arange(m) + nv + m)   # 裏側は、縁の頂点を表と共有する
+        shown = ~self.hair & ~self.ring
+        new = under | self.ring
+        d = self.S - self.c["center"]
+        sphere = np.stack([np.arctan2(d[:, 0], -d[:, 1]) / (2 * np.pi) + .5, np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])) / np.pi + .5], 1)
+        used = np.unique(F[new])
+        self.bake(sphere[used], self.vc[used] * self.shade(self.dist[used]))
+        faces = [F[shown], F[new], T + nv, share[T[hid]][:, ::-1]]
+        uvs = [UV[shown], sphere[F[new]], U, U[hid][:, ::-1]]
+        mats = np.concatenate([np.full(len(f), i) for f, i in zip(faces, (0, 1, 0, 0))]).astype(np.int32)
+        faces, uvs = np.concatenate(faces), np.concatenate(uvs)
+        used, inv = np.unique(faces, return_inverse=True)
+        faces = inv.reshape(-1, 3).astype(np.int32)
+        me = bpy.data.meshes.new("Body")
+        me.vertices.add(len(used))
+        me.vertices.foreach_set("co", V[used].astype(np.float32).ravel())
+        me.loops.add(faces.size)
+        me.loops.foreach_set("vertex_index", faces.ravel())
+        me.polygons.add(len(faces))
+        me.polygons.foreach_set("loop_start", np.arange(0, faces.size, 3, dtype=np.int32))
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs.astype(np.float32).ravel())
+        me.materials.append(self.o.data.materials[0])
+        me.materials.append(self.skin_material())
+        me.polygons.foreach_set("material_index", mats)
+        me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
+        me.update()
+        me.validate()
+        self.o.data = me
+
+    @staticmethod
+    def shade(dist):
+        """髪の下へ入るほど暗く、少し赤みに寄せる。"""
+        t = smooth(0, .012, dist)[:, None]
+        return 1 - t * np.array([.26, .33, .38])
+
+    def bake(self, uv, color, size=512):
+        """作り足した面の色を、頭の中心から見た向きの画像に焼く。"""
+        from scipy.interpolate import griddata
+        y, x = np.mgrid[0:size, 0:size]
+        at = np.stack([(x + .5) / size, (y + .5) / size], -1)
+        px = np.ones((size, size, 4), np.float32)
+        v = griddata(uv, color, at, "linear")
+        near = griddata(uv, color, at, "nearest")
+        px[..., :3] = np.where(np.isfinite(v), v, near)
+        self.skin_image = bpy.data.images.new(SKIN, size, size)
+        self.skin_image.pixels.foreach_set(px.ravel())
+        self.skin_image.pack()
+
+    def skin_material(self):
+        mat = bpy.data.materials.new(SKIN)
+        mat.use_nodes = True
+        t = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        t.image = self.skin_image
+        b = mat.node_tree.nodes["Principled BSDF"]
+        mat.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
+        b.inputs["Roughness"].default_value = .7
+        b.inputs["Metallic"].default_value = 0.0
+        return mat
+
+
+def _hsv(col):
+    r, g, b = col.T
+    mx = col.max(1)
+    return mx, (mx - col.min(1)) / np.maximum(mx, 1e-3), np.degrees(np.arctan2(np.sqrt(3) * (g - b), 2 * r - g - b))
+
+
+def _brown(col):
+    v, s, h = _hsv(col)
+    return (v < .42) & (h > 15) & (h < 50) & (s > .45)
+
+
+def _skin(col):
+    v, s, h = _hsv(col)
+    return (v > .6) & (h > 10) & (h < 45) & (s > .25) & (s < .65)
+
+
+HAIR = {
+    "explorer": {
+        "low": .70, "brow": .845, "cheek": .782, "top": .93, "wide": 70, "eyes": 48, "center": (0, .0, .85), "soften": 6, "repaint": 7, "feature": 400, "trim": .0028, "ear": -.02,
+        "is_hair": _brown, "is_skin": _skin,
+        # 前と横は離し、うなじと頭頂はほとんど動かさない
+        "lift": lambda P: .0055 * (1 - .75 * smooth(.0, .09, P[:, 1])) * (1 - .45 * smooth(.90, .97, P[:, 2])),
+    },
+}
+
+
+def part_hair(o, kind):
+    Hair(o, HAIR[kind]).run()

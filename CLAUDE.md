@@ -47,7 +47,7 @@
   RUSH の回転は通常スピンを減らさず、敵も動かない（`SlotGame.rush_spin_available()`）。
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
-  描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。
+  描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。回転中も変えられ、「狙え！」の絵柄は自動で付く（D-064）。評価へ渡すのは見えている刻印ではなく `SymbolMarking.basis`。
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
@@ -56,7 +56,7 @@
 - **図柄の分岐進化・3 スピンの締めの一撃・真覚醒の戦い方・武器と心得・協力の支援（D-066〜D-071）。** 新しい図柄の系統は作らず、特殊絵柄を段階でつないだ（`tools/data/gen_symbols.py`、`docs/REEL_BUILD.md` 9 章）。
   ターンの最後の一撃と覚醒ゲージの計算は `BattleFinishers`（`src/core/`）、見せ方は `FinisherStage`・`AwakenHud`、残りスピンで届く組み合わせの表示は `TurnRules.guide` → `StockPanel`（最大 3 つ、推奨は付けない）。
   覚醒の戦い方は `AwakenStyleData`、武器と心得は `CharacterGearTable`（`CharacterKit.with_gear` で差分を重ねる。強さは横並び＝初期装備との差 5 ポイント以内、数値の成長は付けない）。
-  支援の宛先は F キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
+  支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
@@ -119,6 +119,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先>
 $GODOT --path . --resolution 1920x1080 res://tests/relic_look.tscn -- <出力先> <接尾辞> # レリックの一覧（Tab）の静止画
 python3 tools/art/build_ui_kit.py && $GODOT --headless --path . -s tools/ui/build_theme.gd   # UI の素材（assets/ui/）と ui/theme.tres を作り直す。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マーキングの操作の確認（マウス・キー・十字キー。要ディスプレイ）
+$GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/aim_callout_look.tscn -- <出力先> seven,bar   # 「狙え！」の表示の静止画
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
 $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
 $GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn -- <出力先>   # 役が揃ったラインの演出の静止画（約 2 分半）
@@ -177,7 +178,7 @@ $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_lo
 # 操作の確認（input / marking / rush / play / run の _check）は、最後の引数に fast を付けると 3D を粗く描いて速くなる
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [shrine|thunder|blood|bastion]   # 筐体単体の撮影
-python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化（要 bpy numpy pillow）。その後 --import
+python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化。少年は髪を顔から離す（part_hair.py、D-065。要 bpy numpy pillow scipy）。その後 --import
 python3 tools/blender/render_portrait.py assets/models/player_explorer.glb $PWD/assets/art/portraits/player_explorer.png 0.845 0.34   # HUD の顔を 3D モデルから撮る（魔法使いは 0.815 0.40）
 $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
 python3 tools/art/build_prop_textures.py && python3 tools/blender/build_props.py   # 小物の質感と部品を作り直す（要 bpy numpy pillow scipy、数秒）。その後 --import
@@ -214,7 +215,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/resonance.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/resonance_fx.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/aim_callout.tres`・`data/resonance_fx.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。

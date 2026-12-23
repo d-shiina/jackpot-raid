@@ -95,6 +95,12 @@ var input_offset_ms: int = 0:
 	set(v):
 		input_offset_ms = clampi(roundi(v / float(OFFSET_STEP)) * OFFSET_STEP, -OFFSET_LIMIT, OFFSET_LIMIT)
 		changed.emit()
+## 「狙え！」の絵柄を、その回転の間だけ自動で刻印するか。見た目だけで、評価の基準は変えない。
+var auto_mark: bool = true:
+	set(v):
+		auto_mark = v
+		changed.emit()
+
 ## 刻印した絵柄の判定の幅を、緩和案（GameRules.aim_window_relaxed_mk）にするか。比較用。
 var aim_relaxed: bool = false:
 	set(v):

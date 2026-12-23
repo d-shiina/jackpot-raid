@@ -12,7 +12,10 @@ var _set: SymbolSet = load("res://data/symbol_set.tres")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_test_state()
-	_test_lock()
+	_test_spinning()
+	_test_auto()
+	_test_auto_no_leak()
+	_test_same_stops(300)
 	_test_strips()
 	_test_future_scopes()
 	_test_info()
@@ -58,24 +61,176 @@ func _test_state() -> void:
 	_check(copy.is_empty(), "古いセーブ（記録なし）は未指定")
 
 
-func _test_lock() -> void:
+func _names(m: SymbolMarking, reel: int = 0) -> String:
+	return ",".join(m.symbols_for(reel))
+
+
+## 回転中も変えられる。評価の基準は、刻印の有無だけ回転の始めのまま。
+func _test_spinning() -> void:
+	var g := _game()
+	var m := SymbolMarking.new()
+	m.follow_machine(g.machine)
+	m.changed.connect(func() -> void: g.aim_target = m.basis)
+	var aims := []
+	g.reel_aimed.connect(func(a: Dictionary) -> void: aims.append(a))
+	var targets := []
+	g.machine.reel_stop_accepted.connect(func(_r: int, info: Dictionary) -> void: targets.append(info.target_index))
+	m.toggle(&"sword")
+	g.machine.lever_on(0)
+	_check(m.spinning and m.toggle(&"bar") and _names(m) == "bar" and m.basis == &"bar", "回転中に別の絵柄へ替えられる")
+	_check(m.clear() and m.is_empty() and m.basis == &"bar", "回転中に解除できる。評価の基準は最後の刻印のまま（幅が変わらない）")
+	_check(m.toggle(&"seven") and m.basis == &"seven", "回転中に付け直せる")
+	var t := 2000000
+	g.machine.advance(t)
+	g.machine.stop_reel(0, t)
+	var first := str(aims[0])
+	_check(aims[0].aim_symbol == &"seven", "最初の停止のときの刻印が、評価の基準になる")
+	_check(m.toggle(&"gem") and _names(m) == "gem", "1 本止めたあとも変えられる")
+	g.machine.stop_reel(1, t + 100000)
+	m.toggle(&"heart")
+	g.machine.advance(t + 1000000)
+	_check(str(aims[0]) == first and g.machine.reels[0].stopped_index() == posmod(targets[0], g.machine.reels[0].strip_len), "停止済みのリールの評価と位置は変わらない")
+	_check(aims[1].aim_symbol == &"seven", "最初の停止のあとに替えても、この回転の評価の基準は変わらない")
+	g.machine.stop_reel(2, t + 1000000)
+	g.machine.advance(t + 2000000)
+	_check(not m.spinning and _names(m) == "heart" and m.basis == &"heart", "自動の刻印が無い回転では、替えた刻印がそのまま残る")
+	g.start_battle()
+	_check(m.has_mark(&"heart"), "次の戦闘へ持ち越す")
+	# 刻印なしで回し始めた回転
+	var g2 := _game()
+	var m2 := SymbolMarking.new()
+	m2.follow_machine(g2.machine)
+	g2.machine.lever_on(0)
+	_check(m2.toggle(&"bar") and m2.has_mark(&"bar") and m2.basis == &"", "刻印なしで回し始めたら、付けてもこの回転の評価は刻印なしのまま")
+	_stop_all(g2)
+	_check(m2.basis == &"bar", "次の回転からは基準になる")
+
+
+func _stop_all(g: SlotGame, from: int = 2000000) -> void:
+	g.machine.advance(from)
+	for r in 3:
+		g.machine.stop_reel(r, from + r * 100000)
+	g.machine.advance(from + 2000000)
+
+
+## 「狙え！」の間だけの自動の刻印。
+func _test_auto() -> void:
 	var g := _game()
 	var m := SymbolMarking.new()
 	m.follow_machine(g.machine)
 	m.toggle(&"sword")
 	g.machine.lever_on(0)
-	_check(m.locked and not m.toggle(&"bar") and not m.clear() and m.has_mark(&"sword"), "レバーオンのあとは変更できず、指定は残る")
-	var t := 2000000
-	g.machine.advance(t)
-	g.machine.stop_reel(0, t)
-	g.machine.stop_reel(1, t)
-	g.machine.advance(t + 1000000)
-	_check(m.locked, "2 本止めても変更できない")
-	g.machine.stop_reel(2, t + 1000000)
-	g.machine.advance(t + 2000000)
-	_check(not m.locked and m.toggle(&"bar"), "全停止のあとは変更できる")
-	g.start_battle()
-	_check(m.has_mark(&"bar"), "次の戦闘へ持ち越す")
+	m.show_target(&"bar")
+	_check(m.is_auto() and _names(m) == "bar", "明示された絵柄だけが付く")
+	_check(m.basis == &"sword", "自動の刻印は評価の基準にしない")
+	_check(str(m.to_dict()).contains("sword") and not str(m.to_dict()).contains("bar"), "セーブには元の刻印を入れる")
+	_stop_all(g)
+	_check(not m.is_auto() and _names(m) == "sword" and m.basis == &"sword", "全停止で元の刻印へ戻る")
+	# 途中で自分で変える
+	g = _game()
+	m = SymbolMarking.new()
+	m.follow_machine(g.machine)
+	m.toggle(&"sword")
+	g.machine.lever_on(0)
+	m.show_target(&"bar")
+	_check(m.toggle(&"seven") and _names(m) == "seven" and m.basis == &"seven", "自動の刻印の間も、自分で替えられる（評価の基準も移る）")
+	_check(m.clear() and m.is_empty() and m.basis == &"seven", "自動の刻印の間も解除できる")
+	_stop_all(g)
+	_check(_names(m) == "sword" and m.basis == &"sword", "自分で変えたあとも、全停止で元へ戻る")
+	# 元が未指定・同じ絵柄
+	g = _game()
+	m = SymbolMarking.new()
+	m.follow_machine(g.machine)
+	g.machine.lever_on(0)
+	m.show_target(&"bar")
+	_check(m.basis == &"", "刻印なしなら、自動で付いても刻印なしの評価")
+	_stop_all(g)
+	_check(m.is_empty(), "元が未指定なら、未指定へ戻る")
+	g = _game()
+	m = SymbolMarking.new()
+	m.follow_machine(g.machine)
+	m.toggle(&"bar")
+	g.machine.lever_on(0)
+	m.show_target(&"bar")
+	_check(_names(m) == "bar", "すでに同じ絵柄なら、そのまま（解除にならない）")
+	_stop_all(g)
+	_check(_names(m) == "bar" and m.basis == &"bar", "同じ絵柄は、戻っても残る")
+	g = _game()
+	m = SymbolMarking.new()
+	m.follow_machine(g.machine)
+	m.toggle(&"sword")
+	g.machine.lever_on(0)
+	m.show_target(&"bar")
+	m.reset()
+	_stop_all(g)
+	_check(m.is_empty() and m.basis == &"", "新しいランへ移ったら、元の刻印も戻らない")
+
+
+## 「狙え！」が出るのは告知済みのフラグを持ち越した回転だけ。成立しただけでは刻印は動かない。
+func _test_auto_no_leak() -> void:
+	for flag: StringName in [&"seven", &"rainbow_seven", &"bar"]:
+		var g := _game()
+		var m := SymbolMarking.new()
+		m.follow_machine(g.machine)
+		g.aim_prompt.connect(func(info: Dictionary) -> void: m.show_target(info.symbol))
+		m.toggle(&"sword")
+		g.bonus_flag = flag
+		g.announcer.announced = false
+		g.machine.lever_on(0)
+		_check(not m.is_auto() and _names(m) == "sword", "%s が成立していても、告知前は自動で付かない" % flag)
+		g = _game()
+		m = SymbolMarking.new()
+		m.follow_machine(g.machine)
+		g.aim_prompt.connect(func(info: Dictionary) -> void: m.show_target(info.symbol))
+		m.toggle(&"sword")
+		g.bonus_flag = flag
+		g.announcer.announced = true
+		g.machine.lever_on(0)
+		_check(m.is_auto() and _names(m) == String(flag), "%s を狙えと出た回転だけ付く" % flag)
+
+
+## 評価の基準までつないでも、回転中の変更で、停止位置・滑り・速さ・内部成立・乱数が変わらない。
+func _test_same_stops(games: int) -> void:
+	var diff := 0
+	var auto := [0]
+	for n in games:
+		var logs := []
+		for change: bool in [false, true]:
+			var g := _game(SEED + n)
+			var m := SymbolMarking.new()
+			m.follow_machine(g.machine)
+			m.changed.connect(func() -> void: g.aim_target = m.basis)
+			if change:
+				g.aim_prompt.connect(func(info: Dictionary) -> void:
+					auto[0] += 1
+					m.show_target(info.symbol))
+			m.toggle(&"sword")
+			if n % 3 == 0:
+				g.bonus_flag = [&"bar", &"seven", &"rainbow_seven"][n / 3 % 3]
+				g.announcer.announced = true
+			if n % 5 == 0:
+				g.rush.enter(0, &"debug")
+			var rows := []
+			g.machine.reel_stop_accepted.connect(func(reel: int, info: Dictionary) -> void: rows.append([reel, info]))
+			var t := 0
+			g.machine.lever_on(t)
+			t += 1500000
+			for r in 3:
+				t += 37000 * (n % 11 + r + 1)
+				g.machine.advance(t)
+				if change:
+					m.toggle(_set.symbols[(n + r) % _set.symbols.size()].id)
+				rows.append(g.machine.reels.map(func(x: ReelModel) -> int: return x.pos_mk_at(t)))
+				rows.append(g.machine.reel_speed_percent(r))
+				g.machine.stop_reel(r, t)
+				if change and n % 2 == 0:
+					m.clear()
+			g.machine.advance(t + 2000000)
+			rows.append([g.bonus_flag, g.rng.game.state, g.rng.effect.state, g.rng.announce.state, g.machine.reels.map(func(x: ReelModel) -> int: return x.stopped_index())])
+			logs.append(str(rows))
+		diff += 1 if logs[0] != logs[1] else 0
+	_check(diff == 0, "回転中に替えても、停止位置・滑り・速さ・内部成立・乱数が一致（%d 組、違い %d）" % [games, diff])
+	_check(auto[0] > games / 4, "「狙え！」の自動の刻印を含む（%d 回）" % auto[0])
 
 
 func _strips(rows: Array) -> Array[ReelStrip]:
@@ -158,7 +313,7 @@ func _test_players() -> void:
 	a.toggle(&"sword")
 	b.toggle(&"seven")
 	ga.machine.lever_on(0)
-	_check(a.locked and not b.locked and a.has_mark(&"sword") and b.has_mark(&"seven") and b.toggle(&"bar"), "プレイヤーごとに独立")
+	_check(a.spinning and not b.spinning and a.has_mark(&"sword") and b.has_mark(&"seven") and b.toggle(&"bar"), "プレイヤーごとに独立")
 
 
 ## 同じシード・同じ操作なら、マーキングの有無や内容で結果が 1 つも変わらない。
@@ -191,6 +346,7 @@ func _play(spins: int, with_marking: bool) -> Dictionary:
 	if with_marking:
 		marking.follow_machine(g.machine)
 		marking.changed.connect(func() -> void: out.toggles += 1)
+		g.aim_prompt.connect(func(info: Dictionary) -> void: marking.show_target(info.symbol))
 	var hand := RandomNumberGenerator.new()   # 押すタイミング（両方で同じ）
 	hand.seed = 99
 	var t := 0
@@ -215,7 +371,7 @@ func _play(spins: int, with_marking: bool) -> Dictionary:
 			g.machine.advance(t)
 			g.machine.stop_reel(r, t)
 			if with_marking:
-				marking.toggle(&"seven")   # 回転中の操作は断られる
+				marking.toggle(&"seven")   # 回転中にも変える
 		t += 400000
 		g.machine.advance(t)
 	out["rng"] = [g.rng.game.state, g.rng.effect.state, g.rng.fx.state, g.rng.announce.state]

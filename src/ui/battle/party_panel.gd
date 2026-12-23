@@ -147,7 +147,7 @@ func _draw() -> void:
 	for i in party.allies.size():
 		_row(i, Rect2(28.0, 308.0 + i * (ROW + GAP), WIDTH, ROW))
 	if can_aid:
-		OrnateDraw.text(self, GameTheme.sans(true), Vector2(30.0, 308.0 + party.allies.size() * (ROW + GAP) + 14.0), "F：支援（盾・ハート・宝石）を渡す相手", 16, GameTheme.SUB)
+		OrnateDraw.text(self, GameTheme.sans(true), Vector2(30.0, 308.0 + party.allies.size() * (ROW + GAP) + 14.0), "C：支援（盾・ハート・宝石）を渡す相手", 16, GameTheme.SUB)
 	if waiting:
 		_spectate(_watched())
 

@@ -44,6 +44,7 @@ static func load_settings() -> void:
 	FxSettings.boss_intro = bool(cfg.get_value("fx", "boss_intro", true))
 	FxSettings.dof_enabled = bool(cfg.get_value("fx", "dof_enabled", true))
 	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
+	FxSettings.auto_mark = bool(cfg.get_value("aim", "auto_mark", true))
 	# 以前の "detail" は既定がオフで、触っていなくても false が保存されている。新しい名前にして、既定のオンを効かせる
 	FxSettings.aim_detail = bool(cfg.get_value("aim", "error_text", true))
 	FxSettings.reel_speed_mode = int(cfg.get_value("aim", "reel_speed_mode", SlotConfig.SPEED_DEFAULT))
@@ -66,6 +67,7 @@ static func save_settings() -> void:
 	cfg.set_value("fx", "boss_intro", FxSettings.boss_intro)
 	cfg.set_value("fx", "dof_enabled", FxSettings.dof_enabled)
 	cfg.set_value("aim", "guide", FxSettings.aim_guide)
+	cfg.set_value("aim", "auto_mark", FxSettings.auto_mark)
 	cfg.set_value("aim", "error_text", FxSettings.aim_detail)
 	cfg.set_value("aim", "reel_speed_mode", FxSettings.reel_speed_mode)
 	cfg.set_value("aim", "input_offset_ms", FxSettings.input_offset_ms)
@@ -159,7 +161,7 @@ func _build() -> void:
 	UiKit.check(right, "背景のぼかし", FxSettings.dof_enabled, func(on: bool) -> void: FxSettings.dof_enabled = on)
 	UiKit.heading(root, "操作")
 	var help := Label.new()
-	help.text = "SPACE：起動核　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　T：ターンを終える　　F：運命解放\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
+	help.text = "SPACE：起動核　　Shift+SPACE：防御回転　　J / K / L：左・中・右リールの停止　　← → ↑（Z X S）：刻印（回転中も可）　　T：ターンを終える　　F：運命解放　　C：協力の支援先\n数字キー：マップや報酬の選択　　Enter：先へ進む　　Esc：このメニュー"
 	help.add_theme_font_size_override("font_size", 20)
 	help.add_theme_color_override("font_color", INK)
 	root.add_child(help)
@@ -196,6 +198,8 @@ static func aim_options(box: Node, at_once: bool = false) -> void:
 	offset.value_changed.connect(show_ms)
 	show_ms.call(offset.value)
 	_note(box, "いつも「遅い」と出るなら ＋、「早い」なら − へ。\n評価だけを直し、リールの止まる位置は変わらない。")
+	if not at_once:   # 練習には「狙え！」が無い
+		UiKit.check(box, "「狙え！」の絵柄を自動で刻印", FxSettings.auto_mark, func(on: bool) -> void: FxSettings.auto_mark = on)
 	UiKit.check(box, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
 	UiKit.check(box, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
 
