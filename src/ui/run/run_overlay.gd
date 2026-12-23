@@ -18,6 +18,8 @@ signal bestiary_requested
 signal relics_requested
 ## タイトルで「オンラインで遊ぶ」を選んだ。
 signal online_requested
+## タイトルで「設定」を選んだ。
+signal settings_requested
 ## オンライン: マップで行きたいマスを選んだ（全員の票がそろうと go が呼ばれる）。
 signal voted(node: int)
 ## オンライン: 冒険の記録を見終わった。
@@ -39,6 +41,8 @@ var party_size := 1
 ## 新しいランで使う主人公（CharacterKit.id）。
 var character_id: StringName = CharacterKit.DEFAULT
 var character_screen: CharacterSelectScreen
+## タイトルの画面（起動直後と、ランをやめたあと）。
+var title_screen: TitleScreen
 
 var _title: Label
 var _stats: Label
@@ -121,6 +125,15 @@ func _ready() -> void:
 	character_screen = CharacterSelectScreen.new()
 	character_screen.chosen.connect(_on_character_chosen)
 	character_screen.canceled.connect(func() -> void: show_title(_can_continue))
+	title_screen = TitleScreen.new()
+	title_screen.start_requested.connect(_start_new)
+	title_screen.continue_requested.connect(func() -> void:
+		_title_shown = false
+		continue_requested.emit())
+	title_screen.party_changed.connect(func(n: int) -> void: party_size = n)
+	title_screen.online_requested.connect(func() -> void: online_requested.emit())
+	title_screen.bestiary_requested.connect(func() -> void: bestiary_requested.emit())
+	title_screen.settings_requested.connect(func() -> void: settings_requested.emit())
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
@@ -165,6 +178,7 @@ func _ready() -> void:
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	_footer.add_theme_constant_override("separation", 14)
 	root.add_child(_footer)
+	add_child(title_screen)
 	add_child(character_screen)   # 主人公の選択は、どの画面よりも前
 
 
@@ -182,10 +196,7 @@ func bind(p_run: RunState, p_game: SlotGame) -> void:
 func refresh() -> void:
 	if run == null or not is_inside_tree():
 		return
-	if _strip != null:
-		remove_child(_strip)
-		_strip.queue_free()
-		_strip = null
+	_drop_strip()
 	var screen: int = run.screen
 	visible = screen != RunState.Screen.BATTLE
 	if not visible:
@@ -212,10 +223,11 @@ func refresh() -> void:
 	_camp.visible = camp_on
 	_panel.visible = true
 	_scene(&"")
-	_rule.visible = not _title_shown
 	if _title_shown:
-		_build_title()
+		_panel.visible = false
+		title_screen.open(_can_continue, party_size)
 		return
+	title_screen.release()
 	if _prep:
 		_title.text = "出発の準備"
 		_scene(&"bench")
@@ -275,6 +287,8 @@ func press_hotkey(n: int) -> bool:
 
 ## 「先へ進む・出る」を押す。
 func press_enter() -> bool:
+	if visible and _title_shown:
+		return title_screen.activate()
 	if visible and _map != null and _map.visible:
 		return _map.confirm()
 	if not visible or _enter_button == null or _enter_button.disabled:
@@ -288,6 +302,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if input_blocked or not visible or character_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
 		return
 	var button: JoyButton = (event as InputEventJoypadButton).button_index
+	if _title_shown:
+		if title_screen.press_pad(button):
+			get_viewport().set_input_as_handled()
+		return
 	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
 		_map.move_selection(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 		get_viewport().set_input_as_handled()
@@ -317,7 +335,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	var code: Key = (event as InputEventKey).physical_keycode
 	var handled := false
-	if code >= KEY_1 and code <= KEY_9:
+	if _title_shown and title_screen.press_key(code):
+		handled = true
+	elif code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)
 	elif (code == KEY_ENTER or code == KEY_KP_ENTER) and not _camp.visible and _strip == null:
 		handled = press_enter()
@@ -346,59 +366,6 @@ func show_title(can_continue: bool = false) -> void:
 	refresh()
 
 
-func _build_title() -> void:
-	_title.text = ""
-	_stats.text = ""
-	_clear(_relics)
-	_relics.visible = false
-	var name := _label("Slot the Spire", 96, GOLD_LIGHT)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	name.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	name.add_theme_color_override("font_outline_color", Color(0.25, 0.16, 0.05))
-	name.add_theme_constant_override("outline_size", 10)
-	_body.add_child(name)
-	var sub := _label("雲海の遺跡に眠る石の筐体で、番人たちを打ち破れ", 28, INK)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(sub)
-	var help := _label("SPACE：起動核を押す　　J / K / L：左・中・右のリールを止める\n絵柄を有効ラインにそろえると攻撃・防御・回復。赤 7 がそろうと RUSH。\n1 ターンに 3 回まわすと、敵が動く。", 22, INK_DIM)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_body.add_child(help)
-	_message.text = ""
-	_footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	if _can_continue:
-		var fresh := _button("はじめから", func() -> void:
-			_title_shown = false
-			_footer.alignment = BoxContainer.ALIGNMENT_END
-			AudioManager.play(&"ui_select")
-			_start_new())
-		_footer.add_child(fresh)
-	var size := _button(_party_text(), func() -> void: pass)
-	size.pressed.connect(func() -> void:
-		party_size = party_size % PartyRules.MAX + 1
-		size.text = _party_text()
-		AudioManager.play(&"ui_select"))
-	_footer.add_child(size)
-	_footer.add_child(_button("オンラインで遊ぶ", func() -> void:
-		AudioManager.play(&"ui_open")
-		online_requested.emit()))
-	_footer.add_child(_button("敵の図鑑", func() -> void: bestiary_requested.emit()))
-	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
-		_title_shown = false
-		_footer.alignment = BoxContainer.ALIGNMENT_END
-		AudioManager.play(&"ui_select")
-		if _can_continue:
-			continue_requested.emit()
-		else:
-			_start_new())
-
-
-func _party_text() -> String:
-	return "人数：ひとり" if party_size == 1 else "人数：%d 人（仲間はコンピューター）" % party_size
-
-
 # ---- 出発の準備（制作と持ち込み） ----
 
 func _catalog_or_load() -> EquipmentCatalog:
@@ -423,9 +390,21 @@ func _has_prep() -> bool:
 ## 新しいラン: 主人公を選ぶ →（制作した装備があれば）出発の準備 → マップ。
 func _start_new() -> void:
 	_title_shown = false
+	title_screen.visible = false
 	_message.text = ""
 	visible = true
+	# ランの終わりの記録はあとから足した画面なので、残すと選択画面の手前に重なり、クリックも奪う
+	_drop_strip()
+	_enter_button = null
+	character_screen.move_to_front()
 	character_screen.open(character_id)
+
+
+func _drop_strip() -> void:
+	if _strip != null:
+		remove_child(_strip)
+		_strip.queue_free()
+		_strip = null
 
 
 func _on_character_chosen(id: StringName) -> void:

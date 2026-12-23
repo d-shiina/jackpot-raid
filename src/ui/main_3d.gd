@@ -251,6 +251,7 @@ func _ready() -> void:
 		run_overlay.relics_requested.connect(toggle_relic_list)
 		run_overlay.bestiary_requested.connect(open_bestiary)
 		run_overlay.online_requested.connect(online.open_lobby)
+		run_overlay.settings_requested.connect(open_menu)
 		run_overlay.voted.connect(online.vote)
 		run_overlay.online_left.connect(online.quit)
 		run = RunState.new()
@@ -346,11 +347,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode == KEY_ESCAPE:
 			# 設定とメニュー。リールが回っている間は開かない（目押しを邪魔しない）
 			if stage.cabinet.machine.state == SlotMachine.State.IDLE and not reel_editor.visible:
-				stage.cabinet.input_enabled = false
-				if run_overlay:
-					run_overlay.input_blocked = true
-				pause_menu.online = _online()
-				pause_menu.open()
+				open_menu()
 		elif event.physical_keycode == KEY_T:
 			# 回転権を残してターンを終える（RUSH 中・演出中・メニュー中はできない）
 			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
@@ -752,6 +749,17 @@ func toggle_relic_list() -> void:
 	if run == null or relic_list == null or pause_menu.visible:
 		return
 	relic_list.toggle(run.relics())
+
+
+## 設定とメニュー（Esc、タイトルの「設定」）。
+func open_menu() -> void:
+	stage.cabinet.input_enabled = false
+	if run_overlay:
+		run_overlay.input_blocked = true
+	pause_menu.online = _online()
+	# タイトルでは、捨てるランがまだない
+	pause_menu.show_new_run = run_enabled and not (run_overlay != null and run_overlay.title_screen.visible)
+	pause_menu.open()
 
 
 ## 敵の図鑑を開く（タイトルとマップから。B）。
