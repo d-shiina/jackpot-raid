@@ -13,6 +13,8 @@ var enemies: Array[EnemyData] = []
 var selected := 0
 ## 中央の姿に重ねている変異（空なら素の姿）。
 var worn: StringName = &""
+## 中央で見ている別の姿のモデル（空ならいつもの姿）。
+var form: StringName = &""
 
 var _overkill: OverkillRules = preload("res://data/overkill_rules.tres")
 var _collection: Collection
@@ -99,6 +101,7 @@ static func first_act(e: EnemyData) -> int:
 func select(i: int) -> void:
 	selected = clampi(i, 0, enemies.size() - 1)
 	worn = &""
+	form = &""
 	for k in _rows.size():
 		_rows[k].button_pressed = k == selected
 	_yaw = 0.35
@@ -111,6 +114,13 @@ func select(i: int) -> void:
 ## 見つけた変異の姿に着替える（同じものをもう一度押すと素の姿へ）。
 func wear(id: StringName) -> void:
 	worn = &"" if worn == id else id
+	_show_model()
+	_fill_chips()
+
+
+## 別の姿（第 2 形態・擬態）を見る。
+func show_form(id: StringName) -> void:
+	form = id
 	_show_model()
 	_fill_chips()
 
@@ -322,6 +332,7 @@ func _show_model() -> void:
 		look = e.duplicate(true)
 		EnemyMutations.apply(look, [worn] as Array[StringName])
 	_model.reset_pose()
+	_model.set_model(form if form != &"" else e.model)
 	_model.set_look(e.tint if on else Color(0.03, 0.05, 0.06), look.scale, e.glow if on else Color(0.02, 0.04, 0.05, 1.0))
 	_model.eye_light.visible = on
 	if worn == &"" or not on:
@@ -401,30 +412,40 @@ func _fill_chips() -> void:
 		_chips.remove_child(c)
 		c.queue_free()
 	var e := enemies[selected]
-	if not known(e) or tier_of(e) == &"boss" or tier_of(e) == &"rare":   # ボスとレア敵は変異しない
+	if not known(e):
+		return
+	for f: Array in EnemyRig3D.FORMS.get(e.id, []):
+		var on: bool = form == f[0] or (form == &"" and e.model == f[0])
+		_chips.add_child(_chip(f[1], GameTheme.GOLD, true, on, "この姿を見る", show_form.bind(f[0])))
+	if tier_of(e) == &"boss" or tier_of(e) == &"rare":   # ボスとレア敵は変異しない
 		return
 	var found: Dictionary = _collection.enemy_record(e.id).mutations
 	for m in EnemyMutations.TABLE.entries:
 		var on := found.has(m.id)
-		var b := Button.new()
-		b.text = m.display_name if on else "？"
-		b.disabled = not on
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(84, 36)
-		b.add_theme_font_override("font", GameTheme.sans(true))
-		b.add_theme_font_size_override("font_size", 18)
-		b.tooltip_text = m.text if on else "まだ出会っていない変異"
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			var s := StyleBoxFlat.new()
-			s.bg_color = Color(m.aura.darkened(0.35 if worn == m.id else 0.72), 0.95) if on else Color(0.06, 0.10, 0.12, 0.85)
-			s.border_color = Color(m.aura, 1.0 if worn == m.id or state == "hover" else 0.6) if on else Color(GameTheme.SUB, 0.25)
-			s.set_border_width_all(2)
-			s.set_corner_radius_all(18)
-			b.add_theme_stylebox_override(state, s)
-		b.pressed.connect(func() -> void:
-			AudioManager.play(&"ui_select", -4.0)
-			wear(m.id))
-		_chips.add_child(b)
+		_chips.add_child(_chip(m.display_name if on else "？", m.aura, on, worn == m.id, m.text if on else "まだ出会っていない変異", wear.bind(m.id)))
+
+
+## 姿を選ぶ丸い札。
+func _chip(text: String, color: Color, on: bool, chosen: bool, tip: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = not on
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(84, 36)
+	b.add_theme_font_override("font", GameTheme.sans(true))
+	b.add_theme_font_size_override("font_size", 18)
+	b.tooltip_text = tip
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(color.darkened(0.35 if chosen else 0.72), 0.95) if on else Color(0.06, 0.10, 0.12, 0.85)
+		s.border_color = Color(color, 1.0 if chosen or state == "hover" else 0.6) if on else Color(GameTheme.SUB, 0.25)
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(18)
+		b.add_theme_stylebox_override(state, s)
+	b.pressed.connect(func() -> void:
+		AudioManager.play(&"ui_select", -4.0)
+		action.call())
+	return b
 
 
 static func where(e: EnemyData) -> String:

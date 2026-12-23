@@ -135,5 +135,37 @@ def hammer():
     export("skull_hammer")
 
 
+def staff():
+    """星読みの杖: 細い柄の先に、三日月の金具が星の結晶を抱く。"""
+    reset()
+    wood = material("wood", (.16, .10, .07), 0, .7)
+    gold = material("gold", (.78, .54, .20), .75, .34)
+    core = material("core", (.12, .72, .72), 0, .25, (.20, .95, 1.0), 2.8)
+    tube("shaft", -.34, .44, .0105, .0125, wood, 10)
+    for z in (-.33, -.10, -.06, .06, .10, .34):
+        tube("ring", z, z + .012, .0155, .0155, gold, 10, .002)
+    tube("foot", -.38, -.335, .004, .014, gold, 10, .002)
+    tube("neck", .43, .475, .013, .024, gold, 12, .003)
+    # 三日月: 前後（Y）の面に開いた弧。中ほどが太く、両端は尖る
+    rings = []
+    for i in range(15):
+        a = math.radians(-222 + 264 * i / 14)
+        w = .003 + .017 * math.sin(math.pi * i / 14) ** .8
+        c = (math.cos(a) * .092, .565 + math.sin(a) * .092)
+        u = (math.cos(a), math.sin(a))
+        rings.append([(-.008, c[0] - u[0] * w, c[1] - u[1] * w), (.008, c[0] - u[0] * w, c[1] - u[1] * w),
+                      (.008, c[0] + u[0] * w, c[1] + u[1] * w), (-.008, c[0] + u[0] * w, c[1] + u[1] * w)])
+    loft("crescent", rings, gold, .002)
+    # 結晶: 縦に長い八面体と、まわりを巡る小さな星
+    def octa(name, y, z, r, h):
+        v = [(0, y, z - h), (0, y, z + h)] + [(r * math.cos(k * math.pi / 2), y + r * math.sin(k * math.pi / 2), z) for k in range(4)]
+        add(name, v, [(0, 2 + (k + 1) % 4, 2 + k) for k in range(4)] + [(1, 2 + k, 2 + (k + 1) % 4) for k in range(4)], core)
+    octa("star", 0, .572, .040, .066)
+    for a in (28, 152, 90):
+        octa("spark", math.cos(math.radians(a)) * .128, .572 + math.sin(math.radians(a)) * .128, .009, .017)
+    export("star_staff")
+
+
 sword()
 hammer()
+staff()

@@ -144,6 +144,7 @@ func _run(main: Node) -> void:
 		print("     左中右リール: %d / %d / %d コマ" % [game.build.length(0), game.build.length(1), game.build.length(2)])
 		break
 	_check(ov.press_enter(), "終わりの画面から新しいランを始められる")
+	ov.character_screen.confirm()
 	await get_tree().process_frame
 	# ボスの素材を持っていると、出発の準備（制作と持ち込み）を挟む
 	if ov._prep:

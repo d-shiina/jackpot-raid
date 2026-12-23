@@ -44,6 +44,13 @@ func release() -> bool:
 	return true
 
 
+## キャラクターの固有能力で得た魔力。実際に増えたぶんを返す。
+func gain(amount: int) -> int:
+	var before := mana
+	mana = clampi(mana + amount, 0, rules.gauge_max)
+	return mana - before
+
+
 ## 1 回転の終わり。all_perfect: プレイヤー自身が 3 リールを止めて、すべて PERFECT だったか。
 ## released: この回転が運命解放中だったか。
 ## 戻り値: { gained, streak, became_full, release_ended }

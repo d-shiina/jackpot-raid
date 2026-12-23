@@ -8,6 +8,8 @@ extends RefCounted
 
 var rules: PartyRules
 var allies: Array[PartyAlly] = []
+## 人間どうしの通信か（NetParty）。仲間のスピンはあとから届く。
+var online: bool = false
 ## いまの幕（仲間の成長に使う）。
 var act: int = 1
 
@@ -64,13 +66,26 @@ func ready_ms() -> int:
 	return allies.reduce(func(m: int, a: PartyAlly) -> int: return maxi(m, a.ready_ms()), 0)
 
 
+## 仲間のスピンが出そろい、解決へ進めるか（コンピューターの仲間はターンの始めに決まっている）。
+func can_resolve() -> bool:
+	return true
+
+
+## 1 人ずつの戦闘と貯めた行動。計算する順（NetParty は席の順）。
+func _sides(lead: SlotGame) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{"battle": lead.battle, "stock": lead.stock}]
+	for a in allies:
+		out.append({"battle": a.game.battle, "stock": a.game.stock})
+	return out
+
+
 ## 全員の行動をまとめて反映する。戻り値は TurnActionBuffer.resolve と同じ形に、party（人ごとの計画）と links を足したもの。
 func resolve(lead: SlotGame) -> Dictionary:
-	var sides := [{"battle": lead.battle, "stock": lead.stock}]
-	for a in allies:
-		sides.append({"battle": a.game.battle, "stock": a.game.stock})
 	var plans: Array[Dictionary] = []
 	var events: Array[Dictionary] = []
+	_before_resolve(lead, events)
+	var sides := _sides(lead)
+	var chief: Battle = sides[0].battle   # 全員にかかる計算をする人（どの端末でも同じ人）
 	for s in sides:
 		var stock: TurnActionBuffer = s.stock
 		var b: Battle = s.battle
@@ -83,20 +98,32 @@ func resolve(lead: SlotGame) -> Dictionary:
 		stock.actions = []
 	for i in sides.size():
 		var b: Battle = sides[i].battle
-		b.target = lead.battle.target   # 全員が、代表の狙っている敵を攻撃する
+		if online:
+			b.ensure_target()   # それぞれが自分の狙った敵を攻撃する
+		else:
+			b.target = lead.battle.target   # 全員が、代表の狙っている敵を攻撃する
 		if not b.fallen:
 			(sides[i].stock as TurnActionBuffer).finish_plan(b, plans[i])
 			_take(plans[i], b.member, events)
-			lead.battle.target = b.target
-	var links := _links(lead.battle, plans, events)
-	BattleResolver.tell_overkill(lead.battle, events)
-	var out := plans[0].duplicate()
+			if not online:
+				lead.battle.target = b.target
+	chief.ensure_target()
+	var links := _links(chief, plans, events)
+	BattleResolver.tell_overkill(chief, events)
+	for b in lead.battle.everyone():
+		b.ensure_target()
+	var out: Dictionary = plans.filter(func(x: Dictionary) -> bool: return x.member == 0)[0].duplicate()
 	out.events = events
 	out.damage = TurnActionBuffer.summarize(events).damage
 	out.killed = lead.battle.outcome == Battle.Outcome.WIN
 	out["party"] = plans
 	out["links"] = links
 	return out
+
+
+## 解決の直前（NetParty が、届いた行動と抜けた人を反映する）。
+func _before_resolve(_lead: SlotGame, _events: Array[Dictionary]) -> void:
+	pass
 
 
 ## 1 人ぶんの出来事に番号を付けて、全体の並びへ移す。

@@ -1,10 +1,15 @@
 class_name CharacterData
 extends Resource
-## プレイヤーキャラクター 1 人ぶんの見た目のデータ。見た目だけで、抽選・戦闘・セーブには関わらない。
+## プレイヤーキャラクター 1 人ぶんの見た目のデータ。見た目だけで、性能は同じ id の CharacterKit（data/characters/kits/）にある。
 ## 骨の名前と動きは全キャラ共通（tools/blender/build_character.py）。増やすときは GLB とこのデータを足すだけでよい。
 
 @export var id: StringName = &""
 @export var display_name: String = ""
+## 戦闘で手に持つ武器（assets/models/weapons/ の名前）と、通常攻撃の見せ方（&"blade" = 駆け寄って斬る、&"magic" = その場から撃つ）。
+@export var weapon: String = "fate_sword"
+@export var attack_style: StringName = &"blade"
+## このキャラクターの色（選択画面・必殺技の表示）。
+@export var color := Color(0.12, 0.92, 0.74)
 @export var model: PackedScene
 ## HUD の顔（512×512、透過）。いまは 3D モデルから撮ったもの（tools/blender/render_portrait.py）。
 @export var portrait: Texture2D

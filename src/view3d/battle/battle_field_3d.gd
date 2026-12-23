@@ -110,7 +110,7 @@ func enemy_size(i: int = -1) -> float:
 func reset_ally() -> void:
 	ally.position = ally_markers[0].position
 	ally.rotation.y = ally_yaw()
-	arm("fate_sword")
+	arm(ally.data.weapon)
 	ally.play_stance()
 
 
@@ -127,7 +127,7 @@ func set_mates(list: Array[AllyData]) -> void:
 		m.height = config.ally_height
 		m.name = "Mate%d" % (i + 1)
 		add_child(m)
-		m.hold((load("res://assets/models/weapons/%s.glb" % ("skull_hammer" if list[i].front else "fate_sword")) as PackedScene).instantiate())
+		m.hold((load("res://assets/models/weapons/%s.glb" % (m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer")) as PackedScene).instantiate())
 		mates.append(m)
 		reset_mate(i)
 

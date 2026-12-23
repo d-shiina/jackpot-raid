@@ -16,6 +16,12 @@ signal continue_requested
 ## レリックの札が押された（効果の一覧を開く）
 signal bestiary_requested
 signal relics_requested
+## タイトルで「オンラインで遊ぶ」を選んだ。
+signal online_requested
+## オンライン: マップで行きたいマスを選んだ（全員の票がそろうと go が呼ばれる）。
+signal voted(node: int)
+## オンライン: 冒険の記録を見終わった。
+signal online_left
 
 const GOLD := UiSkin.GOLD
 const GOLD_LIGHT := UiSkin.GOLD_LIGHT
@@ -30,6 +36,9 @@ var run: RunState
 var game: SlotGame
 ## 次に始めるランの人数（自分を含む。2 人以上なら仲間はコンピューター）。
 var party_size := 1
+## 新しいランで使う主人公（CharacterKit.id）。
+var character_id: StringName = CharacterKit.DEFAULT
+var character_screen: CharacterSelectScreen
 
 var _title: Label
 var _stats: Label
@@ -65,6 +74,9 @@ var _open_reward := -1
 var _last_screen := -1
 ## 真の間はキー入力を受けない（設定メニューが上に出ているとき）。
 var input_blocked := false
+## オンラインのランか（マップで選ぶと、進まずに票を入れる）。
+var online := false
+var _going := false
 ## タイトルを出しているか（起動直後だけ）。
 var _title_shown := false
 var _can_continue := false
@@ -106,6 +118,9 @@ func _ready() -> void:
 		_message.text = ""
 		run.leave())
 	add_child(_camp)
+	character_screen = CharacterSelectScreen.new()
+	character_screen.chosen.connect(_on_character_chosen)
+	character_screen.canceled.connect(func() -> void: show_title(_can_continue))
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
@@ -150,6 +165,7 @@ func _ready() -> void:
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	_footer.add_theme_constant_override("separation", 14)
 	root.add_child(_footer)
+	add_child(character_screen)   # 主人公の選択は、どの画面よりも前
 
 
 func bind(p_run: RunState, p_game: SlotGame) -> void:
@@ -269,7 +285,7 @@ func press_enter() -> bool:
 
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
 func _unhandled_input(event: InputEvent) -> void:
-	if input_blocked or not visible or not (event is InputEventJoypadButton) or not event.pressed:
+	if input_blocked or not visible or character_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
 		return
 	var button: JoyButton = (event as InputEventJoypadButton).button_index
 	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
@@ -297,7 +313,7 @@ func hotkey_count() -> int:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if input_blocked or not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if input_blocked or not visible or character_screen.visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code: Key = (event as InputEventKey).physical_keycode
 	var handled := false
@@ -335,7 +351,7 @@ func _build_title() -> void:
 	_stats.text = ""
 	_clear(_relics)
 	_relics.visible = false
-	var name := _label("JACKPOT RAID", 96, GOLD_LIGHT)
+	var name := _label("Slot the Spire", 96, GOLD_LIGHT)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	name.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -365,6 +381,9 @@ func _build_title() -> void:
 		size.text = _party_text()
 		AudioManager.play(&"ui_select"))
 	_footer.add_child(size)
+	_footer.add_child(_button("オンラインで遊ぶ", func() -> void:
+		AudioManager.play(&"ui_open")
+		online_requested.emit()))
 	_footer.add_child(_button("敵の図鑑", func() -> void: bestiary_requested.emit()))
 	_footer_button("つづきから" if _can_continue else "はじめる", func() -> void:
 		_title_shown = false
@@ -372,10 +391,8 @@ func _build_title() -> void:
 		AudioManager.play(&"ui_select")
 		if _can_continue:
 			continue_requested.emit()
-		elif _has_prep() or party_size != run.party_size:
-			_start_new()
 		else:
-			refresh())
+			_start_new())
 
 
 func _party_text() -> String:
@@ -403,8 +420,16 @@ func _has_prep() -> bool:
 	return false
 
 
+## 新しいラン: 主人公を選ぶ →（制作した装備があれば）出発の準備 → マップ。
 func _start_new() -> void:
 	_title_shown = false
+	_message.text = ""
+	visible = true
+	character_screen.open(character_id)
+
+
+func _on_character_chosen(id: StringName) -> void:
+	character_id = id
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	if _has_prep():
 		_prep = true
@@ -495,6 +520,7 @@ func _build_map() -> void:
 	_map.visible = true
 	_map_hud.visible = true
 	_map.instant = map_instant
+	_map.vote_only = online
 	var order: Array[int] = []
 	for n: Dictionary in run.next_nodes():
 		order.append(int(n.id))
@@ -524,7 +550,7 @@ func _on_map_selection(id: int) -> void:
 	if _hud_hint == null:
 		return
 	var idx := _map.order_ids.find(id)
-	_hud_hint.text = "" if idx < 0 else "%d　%s　　クリック / Enter で進む" % [idx + 1, _map.describe(id)]
+	_hud_hint.text = "" if idx < 0 else "%d　%s　　クリック / Enter で%s" % [idx + 1, _map.describe(id), "票を入れる（みんなの票で決まる）" if online else "進む"]
 
 
 ## マップの上に重ねる小さな HUD（左上: 幕とエリア、右上: HP とゴールド、小さなボタン）。
@@ -590,7 +616,50 @@ func _build_map_hud() -> void:
 	_map_hud.add_child(hint_box)
 
 
+## オンラインのランを始める（タイトルを片付ける）。
+func begin_online() -> void:
+	online = true
+	_title_shown = false
+	_prep = false
+	_footer.alignment = BoxContainer.ALIGNMENT_END
+
+
+## オンラインのランが終わった。タイトルへ戻る。
+func end_online(can_continue: bool) -> void:
+	online = false
+	_viewing_reels = false
+	_viewing_equipment = false
+	if reel_screen.visible:
+		reel_screen.close()
+	show_title(can_continue)
+
+
+## オンライン: 全員の行き先が決まった。マップを見ていれば歩いて、ほかを開いていれば閉じて進む。
+func go(id: int) -> void:
+	_going = true
+	if _map.visible and _map.order_ids.has(id):
+		_map.vote_only = false
+		_map.travel_to(id)
+		return
+	_viewing_equipment = false
+	if _viewing_reels:
+		_viewing_reels = false
+		reel_screen.close()
+	_choose_node(id)
+
+
+## 行き先の短い名前（「2　戦闘」など。番号はマップの数字キー）。
+func node_text(id: int) -> String:
+	var i := _map.order_ids.find(id)
+	return "ほかの道" if i < 0 else "%d　%s" % [i + 1, _map.describe(id)]
+
+
 func _choose_node(id: int) -> void:
+	if online and not _going:
+		AudioManager.play(&"ui_select")
+		voted.emit(id)
+		return
+	_going = false
 	var r: Dictionary = run.choose_node(id)
 	if not r.get("ok", false):
 		_say(str(r.get("error", "そこへは進めません")), false)
@@ -820,9 +889,13 @@ func _build_end(won: bool) -> void:
 		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relics().size()], &"body", GameTheme.TEXT)
 	_strip.record([["総回転数", st.get("spins", 0)], ["総ダメージ", st.get("dealt", 0)],
 		["最大の一撃", st.get("max_hit", 0)], ["RUSH 最大連チャン", st.get("max_chain", 0)], ["獲得ゴールド", st.get("gold_earned", 0)]])
-	_enter_button = _strip.finish("新しいランを始める", func() -> void:
+	_enter_button = _strip.finish("部屋を出てタイトルへ" if online else "新しいランを始める", func() -> void:
 		_message.text = ""
-		_start_new(), "")
+		if online:
+			online_left.emit()
+		else:
+			_can_continue = false   # 終わったランのセーブは、もう無い
+			_start_new(), "")
 
 
 # ---- リールカスタマイズ ----

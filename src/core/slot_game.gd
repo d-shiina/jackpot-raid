@@ -81,6 +81,10 @@ signal mana_gained(info: Dictionary)
 ## 運命解放を発動した / 効果が終わった。
 signal release_started(snapshot: Dictionary)
 signal release_ended
+## 必殺技の予約・固有能力の段階が変わった（character_snapshot()）。
+signal character_changed(snapshot: Dictionary)
+## 固有能力が働いた。turn_resolved より先に届く。{ chain: 連撃の段階, percent, mana: 得た魔力, role: 働いた役 }
+signal ability_triggered(info: Dictionary)
 
 var machine: SlotMachine
 var rules: GameRules
@@ -92,6 +96,9 @@ var stock: TurnActionBuffer
 var party: Party
 ## 仲間（コンピューター）の筐体か。RUSH の回転もその場では反映せず貯め、スピンが尽きたら PARTY_WAIT で止まる。
 var is_ally: bool = false
+## RUSH の回転もターンの終わりにまとめて反映するか（仲間の筐体と、オンライン協力の全員）。
+var defers_rush: bool:
+	get: return is_ally or (party != null and party.online)
 ## RUSH の調整値。
 var rush_rules: RushRules
 ## 筐体の設定（ランをまたがない。start_run でリセット）。
@@ -129,8 +136,12 @@ var catalog: ReelCatalog
 var build_rules: ReelBuildRules
 ## このプレイヤーのリール構成（ラン中の個体データ）。役の判定は machine.config.strips（= build.role_strips()）。
 var build: ReelBuild
-## ラン開始時の配列（ラン開始で戻す）。
+## ラン開始時の配列（ラン開始で戻す）。キャラクターごとの初期リール。
 var base_config: SlotConfig
+## キャラクターを選ぶ前の共通の設定（ラインなどの元）。
+var common_config: SlotConfig
+## 固有能力と必殺技（docs/CHARACTERS.md）。キャラクターなしなら何も起きない。
+var hero: CharacterState = CharacterState.new()
 ## ラン中に増えた最大 HP（不死の心臓など）。戦闘をまたいで残る。
 var run_max_hp_bonus: int = 0
 ## 戦闘・役の判定に効くレリックの効果（ランごと、BattleRelicData）。
@@ -229,7 +240,8 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	build_rules = load("res://data/reel_build_rules.tres")
 	synergies = SynergyCatalog.load_default()
 	stock = TurnActionBuffer.new(load("res://data/turn_rules.tres"))
-	base_config = machine.config
+	common_config = machine.config
+	base_config = common_config
 	reel_build_changed.connect(_refresh_synergies)   # 表示側より先に判定し直す
 	machine.lever_pulled.connect(_on_lever)
 	machine.reel_started.connect(_on_reel_started)
@@ -237,6 +249,12 @@ func _init(p_machine: SlotMachine, p_rules: GameRules, p_rng: RngService, p_rush
 	machine.reel_stopped.connect(_on_reel_stopped)
 	machine.all_reels_stopped.connect(_on_all_stopped)
 	start_run()
+
+
+## キャラクターを替える（ランの始まり・セーブの読み込みの前に呼び、そのあと必ず start_run を呼ぶ）。null なら共通の性能。
+func set_character(kit: CharacterKit) -> void:
+	hero = CharacterState.new(kit)
+	base_config = kit.config_from(common_config) if kit != null else common_config
 
 
 ## ラン開始。設定を初期値へ戻し、RUSH 関連のレリック効果とボーナスのフラグを外す。
@@ -299,6 +317,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	_reversal_left = time_mods.reversal_charges
 	free_spins = 0
 	gauge.reset()
+	hero.begin_battle()
 	_released_spin = false
 	_prepare_next_spin()
 	battle_started.emit()
@@ -343,6 +362,70 @@ func release_fate() -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- 必殺技
+
+## 必殺技を予約できるか。自分のターンのレバーオン前で、このターンにまだ予約していないときだけ。
+func can_use_ultimate() -> bool:
+	return can_play() and hero.kit != null and hero.kit.ultimate != null and hero.paid == 0 and gauge.mana >= hero.cost(gauge.rules.gauge_max)
+
+
+## 必殺技を予約する。魔力はここで払い、技はターンの最後の攻撃として出る。
+func use_ultimate() -> bool:
+	if not can_use_ultimate():
+		return false
+	hero.paid = hero.cost(gauge.rules.gauge_max)
+	gauge.mana -= hero.paid
+	stock.pending = _ultimate_action()
+	_tell_ultimate()
+	return true
+
+
+## 予約を取り消して、払った魔力を戻す（レバーオン前だけ）。
+func cancel_ultimate() -> bool:
+	if hero.paid == 0 or not can_play():
+		return false
+	gauge.mana = mini(gauge.mana + hero.paid, gauge.rules.gauge_max)
+	hero.paid = 0
+	stock.pending = null
+	_tell_ultimate()
+	return true
+
+
+func _tell_ultimate() -> void:
+	mana_changed.emit(gauge.snapshot())
+	character_changed.emit(character_snapshot())
+	stock_changed.emit()
+
+
+## いまの連撃の段階で出る必殺技。
+func _ultimate_action() -> SpinAction:
+	var a := SpinAction.new()
+	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage)
+	a.attack_percent = 100 + battle_mods.attack_bonus_percent
+	return a
+
+
+## ターンの終わり: 予約した必殺技を、最後の行動として貯める。
+func _commit_ultimate() -> void:
+	if stock.pending == null:
+		return
+	stock.add(_ultimate_action())
+	stock.pending = null
+	hero.used += 1
+	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
+
+
+## HUD 用。{ id, ready, reserved, cost, name, chain, chain_percent, chain_max, resonance, resonance_max }
+func character_snapshot() -> Dictionary:
+	if hero.kit == null:
+		return {"id": &""}
+	var k := hero.kit
+	return {"id": k.id, "ready": can_use_ultimate(), "reserved": hero.paid > 0,
+		"cost": hero.paid if hero.paid > 0 else hero.cost(gauge.rules.gauge_max), "name": k.ultimate.display_name if k.ultimate != null else "",
+		"ability": k.ability.display_name if k.ability != null else "", "chain": hero.chain_stage, "chain_percent": hero.chain_bonus(),
+		"chain_max": hero.max_stage(), "resonance": hero.resonance, "resonance_max": k.ability.mana_turn_cap if k.ability != null else 0}
+
+
 ## デバッグ用: 魔力を最大にする（debug_enabled のときだけ）。
 func debug_fill_mana() -> void:
 	if debug_enabled and not gauge.is_active():
@@ -382,6 +465,7 @@ func finish_player_presentation() -> void:
 	elif _has_spin():
 		_set_phase(Phase.PLAYER_READY)
 	elif is_ally:
+		_commit_ultimate()
 		_set_phase(Phase.PARTY_WAIT)
 	else:
 		_start_player_battle()
@@ -389,13 +473,14 @@ func finish_player_presentation() -> void:
 
 ## 協力: まだスピンを見せ終わっていない仲間を待っている。全員がそろった（または待たずに進む）ときに呼ぶ。
 func finish_party_wait() -> void:
-	if phase == Phase.PARTY_WAIT and not is_ally:
+	if phase == Phase.PARTY_WAIT and not is_ally and (party == null or party.can_resolve()):
 		_resolve_player_battle()
 
 
 ## 全スピンが終わった: 貯めた成立役を戦闘へまとめて反映する（ここで 1 回だけ。演出を飛ばしても結果は同じ）。
 func _start_player_battle() -> void:
-	if party != null and not auto_advance:
+	_commit_ultimate()
+	if party != null and (party.online or not auto_advance):
 		_set_phase(Phase.PARTY_WAIT)
 	else:
 		_resolve_player_battle()
@@ -451,6 +536,16 @@ func pass_turn() -> bool:
 	spins_left = 0
 	free_spins = 0
 	_start_player_battle()   # 貯めた役があればそれで戦う
+	return true
+
+
+## オンライン協力の時間切れ: 残りの回転を捨ててターンを終える。RUSH の残りは次のターンへ持ち越す。
+func force_end_turn() -> bool:
+	if phase != Phase.PLAYER_READY or not defers_rush or battle.outcome != Battle.Outcome.ONGOING:
+		return false
+	spins_left = 0
+	free_spins = 0
+	_start_player_battle()
 	return true
 
 
@@ -515,6 +610,7 @@ func _begin_turn() -> void:
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
 	if rush.is_active():
 		rush_phase.begin([0])
+	hero.begin_turn()
 	_haste_cleared = false
 	_apply_haste()
 	if battle.fallen:
@@ -606,11 +702,14 @@ func _push_battle_mods() -> void:
 	battle.counter_percent = synergy_mods.counter_percent
 
 
-## 役ごとの効果 +%（レリック・装備 ＋ シナジー。同じ段で足す）。
+## 役ごとの効果 +%（レリック・装備 ＋ シナジー ＋ キャラクターの得意な役。同じ段で足す）。
 func role_power_total() -> Dictionary:
 	var out := battle_mods.role_power_bonus.duplicate()
 	for role: StringName in synergy_mods.role_power:
 		out[role] = int(out.get(role, 0)) + int(synergy_mods.role_power[role])
+	if hero.kit != null:
+		for role: StringName in hero.kit.role_power:
+			out[role] = int(out.get(role, 0)) + hero.kit.role_power[role]
 	return out
 
 
@@ -696,7 +795,8 @@ func set_equipment_effects(effects: Array[Resource]) -> void:
 
 ## いまの最大 HP（基本 × RUSH レリックの % ＋ラン中の増加＋戦闘レリック）。戦闘をまたいで同じ式。
 func player_max_hp() -> int:
-	return maxi(rules.player_max_hp * (100 + rush_mods.max_hp_percent) / 100, 1) + run_max_hp_bonus + battle_mods.max_hp_add
+	var base := hero.kit.max_hp if hero.kit != null else rules.player_max_hp
+	return maxi(base * (100 + rush_mods.max_hp_percent) / 100, 1) + run_max_hp_bonus + battle_mods.max_hp_add
 
 
 ## 次のレバーオンを防御回転にするか（Shift+Space）。
@@ -1054,6 +1154,21 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if bonus != &"" and lot_mods.after_bonus_free_spin_bp > 0 and rng.effect.randi_range(0, 9999) < lot_mods.after_bonus_free_spin_bp:
 		free_spins += 1
 		result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"chain_board"})
+	# キャラクターの固有能力。RUSH の回転と運命解放中の回転では働かない
+	var skilled: bool = result.all_perfect and own and _spin_target != &""
+	var ability := {}
+	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
+		var roles := []
+		for w in wins:
+			if not roles.has(w.symbol):
+				roles.append(w.symbol)
+		var pct := hero.advance_chain(roles, skilled)
+		attack = attack * (100 + pct) / 100
+		var was_full := gauge.is_full()
+		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled))
+		if pct > 0 or got > 0:
+			ability = {"chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
+	result["ability"] = ability
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false
 	result.attack_percent = attack
@@ -1072,6 +1187,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.line_multipliers = mults
 	action.bolt_count = bolt_count
 	action.attack_percent = attack
+	action.chain_stage = int(ability.get("chain", 0))
 	if _released_spin:
 		var gr := gauge.rules
 		action.release_effect = {"attack": gr.attack_percent, "guard": gr.guard_percent, "heal": gr.heal_percent, "add": gr.combine == &"add"}
@@ -1081,12 +1197,12 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
 	result["action"] = action
-	result["stocked"] = not _rush_spin or is_ally
+	result["stocked"] = not _rush_spin or defers_rush
 	if battle.outcome == Battle.Outcome.ONGOING:
 		action.follows = _roll_follows(wins)
 		action.slow_hits = _slow_success_hits()
 		battle.spin_count += 1
-		if _rush_spin and not is_ally:
+		if _rush_spin and not defers_rush:
 			result.player_events.append_array(BattleResolver.resolve_now(battle, action))
 			_log_events(result.player_events)
 			if battle.outcome == Battle.Outcome.WIN:
@@ -1099,7 +1215,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			result.player_events.append_array(stock.preview_action(battle, action))
 		# RUSH の進行（突入・継続・ストック・昇格）
 		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
-		if not _rush_spin and rush.is_active() and not is_ally:
+		if not _rush_spin and rush.is_active() and not defers_rush:
 			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))
@@ -1107,7 +1223,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	_log_spin(result)
 	_emit_rush(result.rush_events)
 	_fire_announce(&"all_stop")
-	var mana := gauge.on_spin_end(result.all_perfect and own and _spin_target != &"", _released_spin)
+	var mana := gauge.on_spin_end(skilled, _released_spin)
 	result["mana"] = mana
 	_prepare_next_spin()
 	if not reversal.is_empty():
@@ -1115,6 +1231,11 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	mana_changed.emit(gauge.snapshot())
 	if int(mana.gained) > 0 or mana.became_full:
 		mana_gained.emit(mana)
+	if not ability.is_empty():
+		ability_triggered.emit(ability)
+	if stock.pending != null:
+		stock.pending = _ultimate_action()   # 連撃の段階で技の回数が変わる
+	character_changed.emit(character_snapshot())
 	if mana.release_ended:
 		release_ended.emit()
 	_set_phase(Phase.SPIN_RESULT)

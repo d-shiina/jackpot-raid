@@ -60,6 +60,7 @@ var _pending: Array[Dictionary] = []   # 次の着弾と一緒に見せる出来
 var _walls := {}               # 敵ごとの、見せているバリア
 ## 協力の仲間の見せ方（1 人のときは何もしない）。
 var party: PartyStage
+var ultimate: UltimateStage
 var _player_hp := 0
 var _block := 0
 
@@ -99,6 +100,7 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	_layer.add_child(_skip_hint)
 	hud.plate_point = _plate_point
 	party = PartyStage.new()
+	ultimate = UltimateStage.new(self)
 	add_child(party)
 	party.setup(self)
 	attack_fx.target = Vector3.ZERO
@@ -121,6 +123,10 @@ func sync(hold_player: bool = false) -> void:
 		if fresh:
 			_downed[u.index] = false
 		stage.field.enemies[u.index].slumped = u.broken > 0
+		stage.field.enemies[u.index].set_charge(_charge_of(u))
+		stage.field.enemies[u.index].set_state(_state_of(u))
+		if not active:
+			_match_form(u)
 		if not active and u.hp <= 0 and not _downed[u.index] and units.size() > 1:
 			_fall(u.index)   # RUSH の回転で倒れた敵は、筐体の画面のまま崩れる
 	if not active:
@@ -165,11 +171,71 @@ func _line_up() -> void:
 	for u in units:
 		var e := stage.field.enemies[u.index]
 		e.reset_pose()
+		e.set_model(EnemyRig3D.DISGUISE.get(u.data.model, u.data.model) if u.hp == u.max_hp and game.battle.turn <= 1 else u.data.model)
 		e.set_look(u.data.tint, u.data.scale, u.data.glow)
 		_downed.append(not u.alive())
 		e.visible = u.alive()
 		stage.field.auras[u.index].setup(u.data, stage.BATTLE_CONFIG.enemy_height * e.look_scale)
 		_shell(u.index, u.barrier)
+
+
+## 敵のモデルに見せる溜まり具合（0〜1）。固有ゲージのある敵はその値、蓄積する敵は次の大技までの近さ。
+func _charge_of(u: EnemyUnit) -> float:
+	if u.data.trait_id == &"stockpile":
+		return u.intent_index % u.data.actions.size() / maxf(u.data.actions.size() - 1.0, 1.0)
+	if u.data.trait_id == &"overcharge":   # ゲージは「中断まで」なので、溜めたターンの数で見せる
+		return clampf(u.intent_index / 3.0, 0.0, 1.0)
+	var g := EnemyTraits.gauge(game.battle, u)
+	return 0.0 if g.is_empty() else float(g.value) / maxf(float(g.max), 1.0)
+
+
+## 敵の固有の状態を、姿に写す形にする（EnemyRig3D.set_state）。
+func _state_of(u: EnemyUnit) -> Dictionary:
+	var state := {"hold": u.broken == 0 and (u.note(&"shell") > 0 or u.note(&"counter") > 0)}
+	match u.data.trait_id:
+		&"warden": state["lost"] = u.phase > 0
+		&"countdown": state["tick"] = u.param(&"count", 3) - u.note(&"left")
+	return state
+
+
+## HP や段階に合った姿か確かめて、違えば替える。替えたら true。
+func _match_form(u: EnemyUnit) -> bool:
+	if _downed[u.index]:
+		return false
+	match u.data.id:
+		&"mol": return stage.field.enemies[u.index].change_form(&"mol_second" if u.phase > 0 else &"mol")
+		&"ordia": return _last_stand(u) and stage.field.enemies[u.index].change_form(&"ordia_final")   # 回復しても元の姿には戻らない
+	return false
+
+
+## オルディアの最終形態（核が 2 つ同時に働く HP）。敵の番の計算はもう済んでいる（回復していることがある）ので、見せている HP で決める。
+func _last_stand(u: EnemyUnit) -> bool:
+	return _hp[u.index] * 100 <= u.max_hp * u.param(&"fast_hp_percent", 40)
+
+
+## オルディアの HP が減って、真の姿を現す。
+func _awaken(token: int) -> bool:
+	for u in game.battle.units:
+		if u.data.id != &"ordia" or not u.alive() or not _last_stand(u) or stage.field.enemies[u.index].form() != &"ordia":
+			continue
+		_focus(u.index)
+		var at := stage.field.enemy_center(u.index)
+		var gold := Color(1.0, 0.86, 0.50)
+		_show_title("%s が真の姿を現す" % stage_name(u.index), 1.1, gold)
+		_look_close(u.index)
+		AudioManager.play(&"battle_charge", -3.0)
+		BattleVfx.column(stage.field.fx_layer, at - Vector3(0, stage.field.enemy_size(u.index) * 0.48, 0), 2.6, 7.0, gold, 1.1)
+		if not await _wait(0.45, token):
+			return false
+		_match_form(u)
+		stage.field.enemies[u.index].flash(gold, 1.4, 0.6)
+		BattleVfx.star(stage.field.fx_layer, at, 7.0, gold, 0.45)
+		BattleVfx.ring(stage.field.fx_layer, at, 9.0, gold, 0.6)
+		AudioManager.play(&"battle_smash", -3.0)
+		stage.camera.shake(0.6, 0.5)
+		if not await _wait(0.75, token):
+			return false
+	return true
 
 
 ## 構図と演出の中心にする敵を替える。
@@ -511,6 +577,17 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	_swing = 0
 	for n in order.size():
 		var hits: Array = groups[order[n]]
+		var ult := _ultimate_of(plan, order[n])
+		if not ult.is_empty():
+			if closed:
+				field.reset_ally()
+			if not await ultimate.play(ult, hits, token):
+				return false
+			near = _near_point()
+			closed = not ally.is_magic()
+			if closed:
+				ally.position = near
+			continue
 		var total := 0
 		var amounts: Array[int] = []
 		var self_damage := 0
@@ -557,10 +634,10 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				closed = false
 			if not await _play_special(symbol, total, name_text, token):
 				return false
-			closed = true
+			closed = not ally.is_magic()
 		else:
 			var p := PRESENTATIONS.pick(symbol)
-			var cast := p.style == AttackPresentation.Style.CAST
+			var cast := p.style == AttackPresentation.Style.CAST or ally.is_magic()
 			if cast and closed:
 				# 唱える技は間合いを取り直す（構図が切り替わる瞬間に戻す）
 				field.reset_ally()
@@ -608,6 +685,7 @@ func _flush_pending() -> void:
 			&"break_gain": hud.show_break(int(e.value), int(e.max), i)
 			&"trait_gauge":
 				hud.show_gauge(int(e.value), int(e.max), i)
+				stage.field.enemies[i].set_charge(float(e.value) / maxf(float(e.max), 1.0))
 				_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
 
 
@@ -677,6 +755,7 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				stage.field.enemies[i].jolt(0.14, 0.4)
 				AudioManager.play(&"battle_smash", -6.0)
 				_look_close(i)
+				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
 				wait = 0.55
 			&"enemy_phase":
 				_show_title("%s の様子が変わった" % stage_name(i), 0.9, Color(1.0, 0.62, 0.52))
@@ -684,6 +763,9 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				AudioManager.play(&"battle_charge", -4.0)
 				stage.camera.shake(0.6, 0.5)
 				_look_close(i)
+				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
+				if _match_form(game.battle.units[i]):
+					stage.field.enemies[i].flash(Color(1.0, 0.42, 0.34), 1.3, 0.5)
 				wait = 0.85
 			&"enemy_status":
 				if int(e.stacks) > 0:
@@ -836,6 +918,8 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 	var shot: StringName = &"IMPACT" if brief or p.strike_shots.is_empty() else p.strike_shots[n % p.strike_shots.size()]
 	var hits := _merge(amounts, 1 if brief else 4)
 	_show_title(name_text, 0.6)
+	if ally.is_magic() and p.style != AttackPresentation.Style.CAST:
+		return await _play_magic(p, symbol, hits, color, shot, n, token)
 	match p.style:
 		AttackPresentation.Style.CAST:
 			var hit := BattleMoves.hit_time(&"cast")
@@ -881,7 +965,7 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 			if not await _wait(p.recover + 0.12, token):
 				return false
 			fx.trail.on = false
-			field.arm("fate_sword")
+			field.arm(ally.data.weapon)
 		_:
 			director.shot(shot, 0.0)
 			fx.trail.follow(field.weapon)
@@ -908,6 +992,53 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 					return false
 				fx.trail.on = false
 	return true
+
+
+## 魔法使いの通常攻撃: その場から星の弾を撃つ。叩きつける役（ドクロ）は、敵の足元から突き上げる。
+func _play_magic(p: AttackPresentation, symbol: StringName, hits: Array[int], color: Color, shot: StringName, n: int, token: int) -> bool:
+	var field := stage.field
+	var ally := field.ally
+	var heavy := p.style == AttackPresentation.Style.HEAVY
+	director.shot(&"ALLY" if n % 2 == 0 else &"BEHIND", 0.0)
+	for i in hits.size():
+		var end := i == hits.size() - 1
+		var power := _power(hits[i], n)
+		var move: StringName = [&"spell_a", &"spell_b"][_swing % 2]
+		_swing += 1
+		ally.play_battle(move)
+		if not await _wait(BattleMoves.hit_time(move), token):
+			return false
+		var tip := fx.weapon_tip()
+		UltimateFx.cast_flash(field.fx_layer, tip, color)
+		AudioManager.play(&"magic_shot", -5.0, 1.0 + 0.06 * i)
+		var fly := 0.17
+		var k := maxf(director.rate * stage.BATTLE_CONFIG.speed, 0.01)
+		var at := fx.contact_point(0.2)
+		for s in (3 if end else 2):
+			UltimateFx.shot(field.fx_layer, tip, at + Vector3(0, 0.35 * (s - 1), 0), color, fly / k, 1.0 + 0.6 * power)
+		if not await _wait(fly * 0.6, token):
+			return false
+		director.shot(shot, 0.0)
+		if not await _wait(fly * 0.4, token):
+			return false
+		if heavy:
+			fx.smash(color, maxf(power, 0.5), _symbol_texture(symbol))
+			AudioManager.play(&"battle_smash", -4.0)
+		else:
+			UltimateFx.shot_hit(field.fx_layer, at, fx.enemy_foot(), color, power)
+			AudioManager.play(&"magic_hit", -4.0 + 3.0 * power)
+		_land(symbol, hits[i], power, heavy, p.shake, 1.0 if i % 2 == 0 else -1.0)
+		if not await _wait(0.12 if not end else p.recover * 0.8, token):
+			return false
+	return true
+
+
+## この番号の行動が必殺技なら、その中身（違えば空）。
+func _ultimate_of(plan: Dictionary, number: int) -> Dictionary:
+	for a: SpinAction in plan.get("actions", []):
+		if a.number == number and not a.ultimate.is_empty():
+			return a.ultimate
+	return {}
 
 
 ## 多すぎるヒットは最後の 1 振りにまとめる。
@@ -1019,17 +1150,29 @@ func _play_special(symbol: StringName, total: int, name_text: String, token: int
 func _strike_finale(symbol: StringName, total: int, color: Color, cuts: int, token: int) -> bool:
 	var field := stage.field
 	var ally := field.ally
-	fx.dash(color)
-	AudioManager.play(&"battle_dash", 0.0)
-	fx.trail.follow(field.weapon)
-	_trail(color)
-	ally.play_battle(&"iai_ready")
-	if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.13, token):
-		return false
-	director.shot(&"FINISH", 0.0)
-	ally.play_battle(&"iai_cut", 0.0)
-	fx.slash(&"iai_cut", color, 1.0, false)
-	AudioManager.play(&"battle_slash_heavy", -2.0)
+	if ally.is_magic():
+		# 魔法使いは駆け寄らず、杖を振り下ろして光の槍を放つ
+		ally.play_battle(&"call_star", 0.0)
+		AudioManager.play(&"magic_shot", 0.0)
+		for i in 5:
+			UltimateFx.shot(field.fx_layer, fx.weapon_tip(), fx.contact_point(0.5 * (i - 2)), color, 0.13 / maxf(director.rate * stage.BATTLE_CONFIG.speed, 0.01), 1.8)
+		if not await _wait(0.13, token):
+			return false
+		director.shot(&"FINISH", 0.0)
+		UltimateFx.shot_hit(field.fx_layer, fx.contact_point(), fx.enemy_foot(), color, 1.0)
+		AudioManager.play(&"magic_hit")
+	else:
+		fx.dash(color)
+		AudioManager.play(&"battle_dash", 0.0)
+		fx.trail.follow(field.weapon)
+		_trail(color)
+		ally.play_battle(&"iai_ready")
+		if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.13, token):
+			return false
+		director.shot(&"FINISH", 0.0)
+		ally.play_battle(&"iai_cut", 0.0)
+		fx.slash(&"iai_cut", color, 1.0, false)
+		AudioManager.play(&"battle_slash_heavy", -2.0)
 	stage.boss.jolt(0.10, 0.9)
 	stage.boss.flash(color, 0.9, 0.3)
 	if not await _wait(0.10, token):   # 振り抜いた姿まで動かしてから
@@ -1229,6 +1372,8 @@ func _play_enemy(events: Array) -> void:
 	_reset_ally()
 	var split := split_turns(events)
 	var acts: Array = split.acts
+	if not await _awaken(token):
+		return
 	for n in acts.size():
 		if not await _play_enemy_act(acts[n], n, token):
 			return
@@ -1297,6 +1442,7 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	var label := ""
 	var note := ""
 	var stopped := false
+	var kind: StringName
 	var unit := stage.field.focus
 	var mates := {}                   # 仲間の番号 → 受けた攻撃の並び
 	var downs: Array[int] = []        # この行動で倒れた人
@@ -1310,7 +1456,8 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 		match e.type:
 			&"enemy_action":
 				label = str(e.get("label", ""))
-				stopped = e.get("kind", &"") == &"broken"
+				kind = e.get("kind", &"")
+				stopped = kind == &"broken"
 				unit = int(e.get("unit", 0))
 			&"reflect":
 				reflect += int(e.amount)
@@ -1349,6 +1496,7 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 	if not await _wait(0.34 if n == 0 else 0.24, token):
 		return false
 	game.begin_enemy_attack()
+	_own_cue(unit, kind)
 	var at := stage.field.enemy_center()
 	if attacks.is_empty() and mates.is_empty():
 		if stopped:
@@ -1406,6 +1554,14 @@ func _play_enemy_act(events: Array, n: int, token: int) -> bool:
 			return false
 	_flush_pending()
 	return await _play_loud(loud, token)
+
+
+## 固有の行動の合図を、敵の姿に送る。ミミックは、まねた役の絵柄を口のリールにそろえる。
+func _own_cue(i: int, kind: StringName) -> void:
+	var boss := stage.field.enemies[i]
+	boss.cue(kind)
+	if kind == &"mimic" and game.battle.last_role != &"":
+		boss.roll_reels([game.battle.last_role, game.battle.last_role, game.battle.last_role])
 
 
 ## 敵の行動のうち、仲間に起きたこと。true なら、敵に起きたこととして続けて扱う。

@@ -33,6 +33,8 @@ func _run(main: Node) -> void:
 	var run: RunState = main.run
 	await _shot("title")
 	main.run_overlay.press_enter()
+	main.run_overlay.character_screen.confirm()
+	run = main.run
 	main.pause_menu.open()
 	await _shot("menu")
 	main.pause_menu.close()
@@ -75,6 +77,7 @@ func _run(main: Node) -> void:
 	run.collection.blueprints.append(&"blood_lever")
 	ov._viewing_equipment = false
 	ov._start_new()
+	ov.character_screen.confirm()
 	await _shot("prep")
 	ov._craft(&"thunder_button")
 	print("check craft owned=", int(run.collection.owned.get(&"thunder_button", 0)), " core=", int(run.collection.materials[&"thunder_core"]))

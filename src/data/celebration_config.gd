@@ -2,7 +2,7 @@ class_name CelebrationConfig
 extends Resource
 ## 祝福演出（docs/CELEBRATION.md）の見た目の調整値。結果には効かない。時刻と音は assets/audio/celebration/score.json。
 
-## 段階ごとの見た目。1 段階 = 1 色を守り、虹色は虹 7 と最上位 RUSH だけに使う（格の違いが一目で分かるように。D-053）。
+## 段階ごとの見た目。1 段階 = 1 色を守り、虹色は虹 7 と最上位 RUSH だけに使う（格の違いが一目で分かるように。D-057）。
 ## color / color2: 光の色（sRGB）。wave: 衝撃波の色。tint / tint_amount: 解放のあと画面全体をその色へ染める度合い
 ## words: 立体の題字 [[文字, 何番目の着地で出るか, 大きさ（省くと 1）], …]。word_size: 大きさ。word_drop: 下げる量（神の顔を隠さないためなど）。word_gap: 1 行目だけ上げる量
 ## word_motion: 出方（slam 手前から叩きつけ / drop 上から落ちる / sides 左右から突っ込む / far 遠くから近づく / descend 巨大なまま降りてくる）

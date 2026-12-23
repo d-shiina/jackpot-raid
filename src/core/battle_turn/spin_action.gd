@@ -38,6 +38,10 @@ var heal_to_block_percent: int = 0
 var heal_to_block_id: StringName = &""
 ## 減速中のリールを狙いどおり止めた効果 [{ reel, damage, mana }]
 var slow_hits: Array = []
+## 連撃の段階（表示用。増加は attack_percent に入っている）。
+var chain_stage: int = 0
+## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
+var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。
 var support_done: bool = false
 
@@ -91,11 +95,13 @@ func copy_for_preview() -> SpinAction:
 
 
 func is_miss() -> bool:
-	return wins.is_empty()
+	return wins.is_empty() and ultimate.is_empty()
 
 
 ## 表示用の見出し（「剣・盾」「ハズレ」など）。
 func title() -> String:
+	if not ultimate.is_empty():
+		return str(ultimate.name)
 	if wins.is_empty():
 		return "防御" if guard_spin else "ハズレ"
 	var names := PackedStringArray()

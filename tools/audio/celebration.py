@@ -806,7 +806,7 @@ def top_lock() -> np.ndarray:
 
 
 # 段階の一覧。hits は文字が着地する拍（解放からの拍数）。bgm_beat は BGM が入る拍。loud は最大 300ms の RMS の目標。
-# 格が上がるほど、長く、大きく、闇が深くなる（D-053）。画面が消えるのは cut の音を持つ段階だけ。
+# 格が上がるほど、長く、大きく、闇が深くなる（D-057）。画面が消えるのは cut の音を持つ段階だけ。
 TIERS = {
     "normal": dict(fn=tier_normal, label="通常当たり", bpm=140, phases=[0, 0, 0, 0.15, 0.25, 0.35], hits=[], bgm_beat=None, loud=-16.0),
     "bar": dict(fn=tier_bar, label="BAR", bpm=126, phases=[0.5, 0.7, 0.2, 0.4, 1.4, 0.7], hits=[1, 2.5, 4], bgm_beat=None, loud=-11.5, lamps=False),

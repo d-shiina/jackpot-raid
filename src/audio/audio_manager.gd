@@ -69,6 +69,14 @@ const SOUND_BUS := {
 	&"rare_lever": &"Battle",
 	&"rare_appear": &"Battle",
 	&"overkill": &"Battle",
+	&"ult_leap": &"Battle",   # 必殺技と魔法使いの攻撃（docs/CHARACTERS.md）
+	&"ult_slash": &"Battle",
+	&"ult_dive": &"Battle",
+	&"meteor_chant": &"Battle",
+	&"meteor_fall": &"Battle",
+	&"meteor_impact": &"Battle",
+	&"magic_shot": &"Battle",
+	&"magic_hit": &"Battle",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

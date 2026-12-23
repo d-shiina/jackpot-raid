@@ -42,6 +42,8 @@ var _focus_target := Vector3.ZERO
 var _sel := -1
 var _hover := -1
 var _busy := false
+## 選んでも歩かない（オンラインの投票。決まったら外して travel_to を呼ぶ）。
+var vote_only := false
 var _time := 0.0
 var _cols := 5
 var _rows := 12
@@ -585,7 +587,7 @@ func travel_to(id: int) -> void:
 	if _busy or not order_ids.has(id):
 		return
 	_select(id)
-	if instant:
+	if instant or vote_only:
 		picked.emit(id)
 		return
 	_busy = true
