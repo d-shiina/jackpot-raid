@@ -50,7 +50,7 @@ def main():
             f.write("\n".join([
                 '[gd_resource type="Resource" script_class="SymbolData" format=3]', "",
                 '[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]',
-                '[ext_resource type="Texture2D" path="res://assets/symbols/%s.svg" id="2"]' % base, "", "[resource]",
+                '[ext_resource type="Texture2D" path="res://assets/symbols/%s.png" id="2"]' % base, "", "[resource]",
                 'script = ExtResource("1")', 'id = &"%s"' % sid, 'display_name = "%s"' % name, 'texture = ExtResource("2")',
                 "glow_color = Color(%g, %g, %g, 1)" % GLOW[glow], 'base_symbol = &"%s"' % base, 'rarity = &"%s"' % rarity, 'element = &"%s"' % element,
                 'evolves_from = &"%s"' % source, "evolved_only = %s" % str(only).lower(), 'evolve_path = "%s"' % path,
