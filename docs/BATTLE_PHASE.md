@@ -13,7 +13,7 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 | SPINNING / REEL_STOPPING | 回転と停止 | | ○ | |
 | RESULT_RESOLVING / SPIN_RESULT | 役を判定してストックへ。敵の HP はまだ減らない | | | |
 | ACTION_RESOLUTION | 3 回転ぶんをまとめて戦闘へ反映（ここで 1 回だけ） | | | |
-| SLOT_TO_BATTLE | 役の光が液晶へ集まり、カメラが液晶へ飛び込む | | | ○ |
+| SLOT_TO_BATTLE | 役の光が起動核へ集まり、力が主人公へ渡って、カメラが液晶へ飛び込む | | | ○ |
 | PLAYER_BATTLE | 3D 戦場で支援 → 攻撃を順に見せる | | | ○ |
 | ENEMY_PREPARING / ATTACK / RESOLVING | 敵の行動（倒した敵は動かない） | | | ○ |
 | BATTLE_TO_SLOT | 液晶を抜けて筐体へ戻る | | | |
@@ -74,6 +74,7 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 | 構図 | 使う場面 |
 | --- | --- |
 | WIDE | 突入・復帰のつなぎ目。液晶に映る構図と同じ |
+| BESTOW | 筐体の力を受け取る（背中ごし。長い版だけ） |
 | ALLY | 支援・踏み込み |
 | IMPACT | 自分の攻撃・敵が崩れる |
 | ENEMY | 敵の行動の予備動作 |
@@ -171,9 +172,23 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 | `tests/menu_look.tscn` | 設定メニューが画面に収まるか |
 | `tests/battle_turn_look.tscn` / `battle_field_look.tscn` | 1 ターンの連続写真、戦場の構図 |
 
+### 筐体の力が主人公へ渡る（`PowerTransfer`、D-082）
+
+| 拍 | 見えるもの | 時間（`battle_stage.tres`） |
+| --- | --- | --- |
+| 集まる | 貯めた役の光が、起動核へ 1 つずつ入る。奥の戦場が沈む | `power_gather_time` |
+| 伸びる | 核の花弁が開き、役の色の帯（`PowerStream3D`）が主人公の頭上へ噴き上がって降りる。届くと主人公が武器を掲げる | `power_pour_time` |
+| 突入 | 帯を引いたまま、祭壇が沈んで戦場へ | `dive_time` |
+| 宿る | 残りの帯が手前から背中へ流れ込み、武器が光る。1 つめの組み合わせの名前はここで出す | `power_receive_time` |
+
+- 長い版は、戦闘の最初のターンと組み合わせの成立したターン。ほかは `power_brief` 倍の短い版（構図は WIDE のまま）。設定「最短」では「宿る」を省く。
+- 大当たりのターンは、図柄が重なる間に同じ帯が伸び、戦場では短い版。武器の光は攻撃が終わると消える。
+- 核の開き具合は `ActivationCore3D.release_to()`。花弁（`core_petal_*`）の付け根を外へ回すので、新しい起動核のモデルも同じ部品分けにすればそのまま動く。
+- 音は `power_release`・`power_receive`（`tools/audio/battle_sfx.py`）。確認は `tests/power_look.tscn`。
+
 ### 大当たりのターンの突入
 
-3 回転の中に BAR・赤 7・虹 7 があるターンは、ふつうの溜め（0.42 秒）の代わりに専用の突入になる（`BattlePresenter._gather_jackpot`）。
+3 回転の中に BAR・赤 7・虹 7 があるターンは、ふつうの溜めの代わりに専用の突入になる（`BattlePresenter._gather_jackpot`）。
 BGM が止まり映像が沈む（0.26 秒）→ 祭壇の装甲と光輪が開き、リールの窓から図柄が 3 つ浮かぶ（0.62 秒）→ 中央で重なる（0.34 秒）→ 長めの飛び込み（0.51 秒）。
 時間は `data/battle_stage.tres` の `jackpot_*`。必殺技の設定に従い、「出さない」「最短」と、「初回だけ」の 2 回目以降はふつうの突入。複数あるときは虹 7 > 赤 7 > BAR の順で図柄を選ぶ。
 

@@ -31,6 +31,8 @@ extends Resource
 	&"IMPACT": {"pos": Vector3(4.9, 2.2, 3.6), "target": Vector3(-0.1, 2.0, -3.2), "fov": 46.0},
 	&"ENEMY": {"pos": Vector3(-2.9, 1.3, 3.0), "target": Vector3(0.7, 2.3, -4.2), "fov": 50.0},
 	&"HIT": {"pos": Vector3(2.6, 2.0, 7.6), "target": Vector3(-1.4, 1.3, 2.4), "fov": 44.0},
+	# 筐体の力を受け取る（背中ごしに見上げ、奥に敵）
+	&"BESTOW": {"pos": Vector3(-3.1, 0.75, 6.5), "target": Vector3(-1.15, 1.55, 1.2), "fov": 46.0},
 	# 攻撃ごとの構図（AttackPresentation から名前で選ぶ）
 	&"SLASH_L": {"pos": Vector3(-4.4, 1.7, 1.8), "target": Vector3(0.5, 2.0, -3.4), "fov": 48.0},
 	&"SLASH_LOW": {"pos": Vector3(2.6, 0.5, 2.2), "target": Vector3(0.4, 2.3, -3.6), "fov": 56.0},
@@ -88,8 +90,12 @@ extends Resource
 ## 液晶へ飛び込むまで / 突き抜けたあと最初の構図に落ち着くまで。合計が突入の長さ。
 @export var dive_time: float = 0.30
 @export var emerge_time: float = 0.22
-## 飛び込む前の溜め（ストックのエネルギーが筐体へ集まる）。
-@export var gather_time: float = 0.42
+## 筐体の力が主人公へ渡る長さ（PowerTransfer）: 役の光が起動核へ集まる / 核から主人公へ伸びる / 戦場で受け取って武器に宿る。
+@export var power_gather_time: float = 0.50
+@export var power_pour_time: float = 0.78
+@export var power_receive_time: float = 1.10
+## 短い版（最初のターンでも、組み合わせの成立したターンでもないとき）の長さの割合。
+@export_range(0.2, 1.0) var power_brief: float = 0.45
 ## 大当たりのターンだけの突入: 静寂 / 祭壇の目覚め / 図柄が中央で重なる / 飛び込みの長さの倍率。
 @export var jackpot_hush_time: float = 0.26
 @export var jackpot_awake_time: float = 0.62

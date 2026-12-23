@@ -36,6 +36,7 @@
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
+- **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
@@ -99,6 +100,7 @@ $GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 �
 $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・やり直し・勝敗・RUSH の撃破の確認（約 40 秒）
 $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
+$GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/power_look.tscn -- <出力先> full,brief,grand,miss [mage]   # 筐体の力が主人公へ渡るところの連続写真（--headless なら後始末の確認だけ、数秒）
 $GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
 $GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/slot_view_look.tscn -- <出力先> mosslim/gear_rat,gear_rat,lamp_wisp   # 筐体の画面で敵がリールに隠れないか（敵の組を / で区切る。省くと全部。はみ出しがあれば失敗）
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図

@@ -91,6 +91,8 @@ const SOUND_BUS := {
 	&"battle_block": &"Battle",
 	&"battle_hurt": &"Battle",
 	&"battle_finale": &"Battle",
+	&"power_release": &"Battle",   # 筐体の力が主人公へ渡る
+	&"power_receive": &"Battle",
 	&"rare_lever": &"Battle",
 	&"rare_appear": &"Battle",
 	&"overkill": &"Battle",

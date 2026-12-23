@@ -6,7 +6,7 @@ extends SubViewport
 
 const WEAPONS: Array[String] = ["fate_sword", "star_staff", "skull_hammer"]
 ## 先に読んでおく音（名前の先頭）。
-const SOUNDS: Array[String] = ["battle_", "magic_", "impact", "overkill", "fate_enter", "glow"]
+const SOUNDS: Array[String] = ["battle_", "power_", "magic_", "impact", "overkill", "fate_enter", "glow"]
 ## 出した VFX が消えるまで待つ秒数。
 const SECONDS := 1.6
 
@@ -65,6 +65,7 @@ func _build(presenter: BattlePresenter) -> void:
 		func() -> void: UltimateFx.meteor(_field, at + Vector3.UP * 2.0, at, 0.5, 0.2),
 		func() -> void: UltimateFx.shot(_field, at + Vector3.LEFT, at, c, 0.15),
 		_trail,
+		_stream,
 		_slab,
 		_barrier,
 		func() -> void: presenter.fx.screen.punch(Vector2.ZERO, 0.0, 0.0, Color.WHITE, 0.1),   # 強さ 0 なので見えない
@@ -109,6 +110,17 @@ func _trail() -> void:
 	trail.follow(holder)
 	trail.on = true
 	create_tween().tween_property(holder, "position:x", 1.0, 0.4)
+
+
+## 筐体から主人公へ流れる力の帯。
+func _stream() -> void:
+	var s := PowerStream3D.new()
+	_field.add_child(s)
+	s.from = func() -> Vector3: return Vector3(-1, 2, 0)
+	s.to = func() -> Vector3: return Vector3(1, 2, 0)
+	s.colors = [Color(0.2, 0.5, 0.45)]
+	s.head = 1.0
+	s.step(0.0)
 
 
 ## 大当たりの延べ板（金属の材質）。

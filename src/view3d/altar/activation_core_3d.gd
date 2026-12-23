@@ -20,6 +20,8 @@ var ready_glow := false
 var dim := 0.0
 ## 真覚醒で外周装甲が開いている量（0〜1）。
 var open := 0.0
+## 貯めた力を放っている量（0〜1）。花弁が外へ開き、結晶とリングが浮く（release_to で動かす）。
+var release := 0.0
 var crystal: MeshInstance3D
 var base: MeshInstance3D
 
@@ -46,6 +48,8 @@ var _lit := 0.0
 var _time := 0.0
 var _beat := 0.0
 var _skin: Dictionary = {}
+var _release_to := 0.0
+var _release_speed := 0.0
 
 
 func build(p_config: AltarFxConfig) -> void:
@@ -119,6 +123,19 @@ func absorb(amount: float = 1.0) -> void:
 	_charge = maxf(_charge, amount)
 
 
+## 力を放つ量を amount へ、seconds かけて動かす。0 秒ならすぐ。
+func release_to(amount: float, seconds: float) -> void:
+	_release_to = amount
+	_release_speed = absf(amount - release) / seconds if seconds > 0.0 else 0.0
+	if seconds <= 0.0:
+		release = amount
+
+
+## 光の出口（結晶のすぐ上、ワールド座標）。
+func release_point() -> Vector3:
+	return _pivot.global_transform * Vector3(0, 0.09, 0)
+
+
 ## 「押せ！」の状態にする / 戻す。
 func set_push_prompt(on: bool) -> void:
 	mode = Mode.PUSH if on else Mode.SPIN
@@ -141,16 +158,18 @@ func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	_time += real
 	_t += real
+	release = move_toward(release, _release_to, real * _release_speed)
 	var c := config
 	_push = move_toward(_push, 1.0 if mode == Mode.PUSH else 0.0, real * 3.5)
 	var on := (1.0 - 0.8 * dim) * (1.0 if ready_glow or mode == Mode.PUSH else 0.25)
+	on = maxf(on, release)   # 操作を暗くしている間も、力を放つ核だけは光る
 	_lit = move_toward(_lit, on, real * 6.0)
 	# 沈み込み: すぐ沈んで、少し保って戻る
 	var depth := smoothstep(0.0, c.sink_time, _t) * (1.0 - smoothstep(c.rise_at, c.press_end, _t))
 	if not _accepted:
 		depth *= 0.35
 	var breathe := 0.003 * sin(_time * 2.2) * _lit
-	_pivot.position.y = -c.press_depth * depth + breathe + 0.060 * _push + 0.018 * open
+	_pivot.position.y = -c.press_depth * depth + breathe + 0.060 * _push + 0.018 * open + 0.075 * release
 	# 中の光: 中心へ集まってから、リングと回路へ抜ける
 	var gather := 0.0
 	var burst := 0.0
@@ -161,13 +180,14 @@ func _process(delta: float) -> void:
 			_boost = c.ring_boost
 	_boost = move_toward(_boost, 0.0, real * c.ring_boost * 1.1)
 	_charge = move_toward(_charge, 0.0, real * 2.2)
-	var rate := c.ring_speed * _lit + _boost + 9.0 * _push
+	var rate := c.ring_speed * _lit + _boost + 9.0 * _push + 12.0 * release
 	_spin_a += rate * real
 	_spin_b -= rate * 1.45 * real
 	_outer.rotation.y = _spin_a
 	_inner.rotation.y = _spin_b
 	_emblem.rotation.y = _spin_a * 0.35
-	_inner.position.y = 0.020 + 0.018 * _push - 0.010 * depth
+	_inner.position.y = 0.020 + 0.018 * _push - 0.010 * depth + 0.050 * release
+	_outer.position.y = 0.026 + 0.022 * release
 	# 脈動（血の祭壇）
 	_beat = 0.0
 	if float(_skin.beat) > 0.0:
@@ -177,7 +197,7 @@ func _process(delta: float) -> void:
 	if float(_skin.jitter) > 0.0:
 		flick = 0.5 * AltarLib.since(0.93, FxSettings.rng.randf()) if not FxSettings.reduce_flashing else 0.0
 	var pulse := (0.5 + 0.5 * sin(_time * 3.0)) * _lit
-	var energy := 0.16 + 0.60 * _lit + 0.18 * pulse + 0.35 * _beat * _lit + 0.8 * _charge + 0.4 * _push
+	var energy := 0.16 + 0.60 * _lit + 0.18 * pulse + 0.35 * _beat * _lit + 0.8 * _charge + 0.4 * _push + 0.15 * release
 	_shell.set_shader_parameter("energy", energy)
 	_shell.set_shader_parameter("core", 0.35 + 0.35 * _lit + 1.1 * gather + 0.5 * _push + 0.25 * _beat)
 	_shell.set_shader_parameter("core_size", lerpf(0.055, 0.030, gather) * (1.0 + 0.8 * burst))
@@ -187,11 +207,11 @@ func _process(delta: float) -> void:
 	_emblem_mat.set_shader_parameter("glow", 0.12 + 0.55 * _lit + 0.9 * gather + 0.5 * _charge + 0.3 * _beat)
 	_rune.set_shader_parameter("amount", 0.30 + 0.65 * _lit + 1.0 * clampf(_boost / c.ring_boost, 0.0, 1.0) + 0.6 * _push)
 	_circle.set_shader_parameter("spin", _spin_b * 0.5)
-	_circle.set_shader_parameter("amount", (0.34 + 0.10 * pulse) * _lit * (1.0 - 0.5 * dim) + 0.9 * burst + 0.8 * _push + 0.45 * open)
-	_circle_node.scale = Vector3.ONE * (1.0 + 0.22 * burst + 0.25 * _push + 0.35 * open)
+	_circle.set_shader_parameter("amount", (0.34 + 0.10 * pulse) * _lit * (1.0 - 0.5 * dim) + 0.9 * burst + 0.8 * _push + 0.45 * open + 0.5 * release)
+	_circle_node.scale = Vector3.ONE * (1.0 + 0.22 * burst + 0.25 * _push + 0.35 * open + 0.40 * release)
 	_light.light_color = _color().lerp(Color.WHITE, 0.25)
-	_light.light_energy = 0.02 + 0.06 * _lit + 0.22 * burst + 0.14 * _push + 0.08 * open
+	_light.light_energy = 0.02 + 0.06 * _lit + 0.22 * burst + 0.14 * _push + 0.08 * open + 0.08 * release
 	for i in PETALS:
 		# 真覚醒では外へ開き、押すと少し締まる
-		_petals[i].rotation.x = deg_to_rad(c.petal_open_deg) * open + deg_to_rad(-6.0) * depth
-		_petals[i].position.y = 0.030 + 0.012 * open
+		_petals[i].rotation.x = deg_to_rad(c.petal_open_deg) * maxf(open, release) + deg_to_rad(-6.0) * depth
+		_petals[i].position.y = 0.030 + 0.012 * maxf(open, release)

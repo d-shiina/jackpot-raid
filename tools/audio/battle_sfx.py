@@ -158,6 +158,31 @@ def battle_buff():
     return fit(m.out(), 1.05)
 
 
+def power_release():
+    """起動核が開いて力が放たれる: 金具の外れる音 → 昇っていく風と、澄んだ和音。"""
+    m = Mix(1.3)
+    m.add(0.0, dsp.thump(0.25, 170, 52, 0.08), 0.55)
+    m.add(0.0, _ring(392, 0.6, 0.14, 9401), 0.16)
+    m.add(0.03, _whoosh(0.85, 260, 5200, 0.62, 9402, 1.5), 0.55)
+    for i, n in enumerate(["D4", "A4", "E5", "A5", "D6"]):
+        m.add(0.05 + 0.06 * i, glass(note(n), 0.9, 0.26, seed=9403 + i), 0.17, -0.6 + 0.3 * i)
+    m.add(0.10, sparkle(0.9, 70, 3000, 9000, seed=9409, tau=0.04) * np.linspace(1, 0, n_of(0.9))[:, None], 0.16)
+    return fit(dsp.reverb(m.out(), 0.22, 1.2), 1.25)
+
+
+def power_receive():
+    """受け取った力が武器に宿る: 低い一打と、刃の鳴り、広がる和音。"""
+    m = Mix(1.7)
+    m.add(0.0, S._hot_kick(0.42, 180, 44, 0.14, 3.4), 0.85)
+    m.add(0.0, dsp.sub(0.8, 73.4, 0.30, 0.002), 0.35)
+    m.add(0.0, dsp.noise_burst(0.16, 900, 7600, 0.045, 9421), 0.40)
+    m.add(0.01, _ring(740, 1.3, 0.42, 9422), 0.22, 0.15)
+    for i, n in enumerate(["D4", "A4", "D5", "F#5", "A5"]):
+        m.add(0.02 * i, glass(note(n), 1.2, 0.40, seed=9423 + i), 0.19, -0.5 + 0.25 * i)
+    m.add(0.05, _whoosh(0.6, 3600, 500, 0.12, 9429, 1.4), 0.30)
+    return fit(dsp.reverb(m.out(), 0.20, 1.3), 1.6)
+
+
 def battle_block():
     """防ぎ切った: 硬い金属の跳ね返り。"""
     m = Mix(1.2)
@@ -331,7 +356,7 @@ def magic_hit():
 if __name__ == "__main__":
     for fn in (battle_swing, battle_swing_heavy, battle_slash, battle_slash_heavy, battle_smash, battle_thunder, battle_charge, battle_dash,
                battle_summon, battle_guard_up, battle_buff, battle_block, battle_hurt, battle_finale, rare_lever, rare_appear, overkill,
-               ult_leap, ult_slash, ult_dive, meteor_chant, meteor_fall, meteor_impact, magic_shot, magic_hit):
+               ult_leap, ult_slash, ult_dive, meteor_chant, meteor_fall, meteor_impact, magic_shot, magic_hit, power_release, power_receive):
         x, _ = finish(fn(), {"id": fn.__name__, "cat": "役成立", "loop": False, "hot": True})
         write_wav(OUT / f"{fn.__name__}.wav", x)
         print(f"{fn.__name__:22s} {len(x) / 48000:.2f}s  peak {abs(x).max():.2f}")

@@ -3,7 +3,7 @@ extends Node
 ## 全画面の 3D 戦闘の進行役（表示層）。SlotGame が確定させた結果（player_battle_resolved / enemy_turn_resolved）を順に見せ、
 ## 見せ終わったら finish_player_battle() / finish_enemy_turn() で知らせる。計算はしない。飛ばしても結果は変わらない。
 ##
-## 流れ: 札が光る → エネルギーが液晶へ → 液晶へ飛び込む → 支援 → 攻撃（スピン順）→ 敵の行動 → 液晶を抜けて筐体へ（docs/BATTLE_PHASE.md）。
+## 流れ: 札が光る → 力が起動核へ集まり、核から主人公へ渡る（PowerTransfer）→ 液晶へ飛び込む → 武器に力が宿る → 支援 → 攻撃（スピン順）→ 敵の行動 → 液晶を抜けて筐体へ（docs/BATTLE_PHASE.md）。
 
 ## 早送りの倍率。
 const SKIP_RATE := 8.0
@@ -62,6 +62,8 @@ var _walls := {}               # 敵ごとの、見せているバリア
 var party: PartyStage
 var ultimate: UltimateStage
 var finishers: FinisherStage
+## 筐体の力が主人公へ渡るところ。
+var power: PowerTransfer
 var _player_hp := 0
 var _block := 0
 
@@ -103,6 +105,9 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	party = PartyStage.new()
 	ultimate = UltimateStage.new(self)
 	finishers = FinisherStage.new(self)
+	power = PowerTransfer.new()
+	add_child(power)
+	power.setup(self)
 	add_child(party)
 	party.setup(self)
 	attack_fx.target = Vector3.ZERO
@@ -155,6 +160,7 @@ func reset() -> void:
 	fx.screen.stop()
 	_apply_rate()
 	energy.clear()
+	power.reset()
 	barrier.clear()
 	_pending.clear()
 	_line_up()
@@ -317,10 +323,11 @@ func _play_player(plan: Dictionary) -> void:
 	if grand:
 		await _gather_jackpot(jackpot, token)
 	elif stock_n > 0:
-		await _gather(token)
+		await power.pour(plan, token)
 	if token != _token:
 		return
 	AudioManager.play(&"fate_enter", -2.0 if grand else -6.0)
+	power.brighten()
 	director.dive(func() -> void:
 		if token == _token:
 			game.begin_player_battle(), stage.BATTLE_CONFIG.jackpot_dive_stretch if grand else 1.0)
@@ -330,10 +337,17 @@ func _play_player(plan: Dictionary) -> void:
 		return
 	if grand:
 		_end_grand()
-	if not await _wait(0.12, token):
+	var combos: Array = plan.combos
+	if stock_n > 0:
+		power.full = power.full and not grand
+		if not await power.receive(token, _combo_text(combos[0]) if not combos.is_empty() else ""):
+			return
+		if power.full:
+			combos = combos.slice(1)   # 1 つめの名前は、力が宿る瞬間に出した
+	elif not await _wait(0.12, token):
 		return
-	for c: Dictionary in plan.combos:
-		_show_title(str(c.label) + ("・" + str(SpinAction.NAMES.get(c.role, "")) if c.role != &"" else ""), 0.7)
+	for c: Dictionary in combos:
+		_show_title(_combo_text(c), 0.7)
 		AudioManager.play(&"glow", -3.0)
 		if not await _wait(0.34, token):
 			return
@@ -361,6 +375,7 @@ func _play_player(plan: Dictionary) -> void:
 			return
 	if before_sync.is_valid():
 		before_sync.call("自分たちの番")
+	power.calm()
 	hud.sync(game.battle)
 	sync()
 	var over := game.battle.outcome != Battle.Outcome.ONGOING   # このあとの呼び出しで敵の番まで計算が進むので、先に見ておく
@@ -370,20 +385,8 @@ func _play_player(plan: Dictionary) -> void:
 		_set_fast(false)
 
 
-## 札が光り、3 つのエネルギーが液晶へ集まる。筐体の宝石と液晶の縁が応える。
-func _gather(token: int) -> bool:
-	var time := stage.BATTLE_CONFIG.gather_time
-	stage.stock_panel.flash(time)
-	stage.cabinet.flash_gems(1.4)
-	AudioManager.play(&"glow", -4.0)
-	var to := stage.lcd.screen_center() + Vector3(0, 0, 0.06)
-	var fly := time * 0.55
-	for i in stage.stock_panel.entries.size():
-		var e: Dictionary = stage.stock_panel.entries[i]
-		var color: Color = e.color if not (e.action as SpinAction).is_miss() else Color(0.35, 0.55, 0.55)
-		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), to, color, time * 0.18 + i * time * 0.11, fly, func() -> void:
-			stage.lcd.pulse(0.7))
-	return await _wait(time, token)
+func _combo_text(c: Dictionary) -> String:
+	return str(c.label) + ("・" + str(SpinAction.NAMES.get(c.role, "")) if c.role != &"" else "")
 
 
 ## このターンの攻撃に大当たりの役があれば、その図柄（複数ならいちばん強いもの）。
@@ -422,12 +425,12 @@ func _gather_jackpot(symbol: StringName, token: int) -> bool:
 	_raise_seals(symbol, color, k)
 	if not await _wait(config.jackpot_awake_time, token):
 		return false
-	var to := stage.lcd.screen_center() + Vector3(0, 0, 0.06)
 	for i in stage.stock_panel.entries.size():
-		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), to, color, i * 0.04, config.jackpot_merge_time * 0.8, func() -> void:
-			stage.lcd.pulse(1.0))
+		energy.launch(stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i)), power.core_point(), color, 0.0, config.jackpot_merge_time * 0.45 / k)
 	AudioManager.play(&"glow", 0.0)
-	if not await _wait(config.jackpot_merge_time, token):
+	power.full = true
+	var tint: Array[Color] = [FX_COLOR.get(symbol, color), Color(1.0, 0.72, 0.26)]
+	if not await power.open(tint, config.jackpot_merge_time, token):
 		return false
 	# 飛び込みながら、奥の戦場が明るく戻る
 	_grand.kill()
