@@ -171,7 +171,7 @@ func _build_reels(root: Node3D) -> void:
 		reel.position = Vector3((i - 1) * REEL_PITCH, 0, 0)
 		holder.add_child(reel)
 		reel.drum_koma = DRUM_KOMA
-		reel.window_half = WINDOW_HALF
+		reel.clip_range = Vector2(-WINDOW_HALF, WINDOW_HALF)
 		reel.setup(strips[i], SYMBOLS, atlas, REEL_FX, REEL_R, REEL_W)
 		reel.apply_win_config(WIN_LINE)
 		_reels.append(reel)

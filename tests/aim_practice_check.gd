@@ -1,5 +1,6 @@
 extends Node
 ## 練習モードの確認: 敵が動かず回り続けるか、記録・速さの即時変更・1 本だけの練習・補正の提案が働くか、本番の保存に触れないか。
+## 出力先のかわりに title と書くと、タイトルから入って戻るまでの画面の移り変わりを確かめる。
 ## 使い方: godot --headless --path . res://tests/aim_practice_check.tscn
 ##         画面つきで出力先を渡すと静止画も撮る: godot --path . --resolution 1920x1080 res://tests/aim_practice_check.tscn -- <出力先>
 
@@ -12,6 +13,9 @@ var _p: AimPractice
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_out = args[0] if args.size() > 0 else ""
+	if _out == "title":
+		_run_title.call_deferred()
+		return
 	if _out != "":
 		DirAccess.make_dir_recursive_absolute(_out)
 	_run.call_deferred()
@@ -88,6 +92,39 @@ func _run() -> void:
 	_check(FileAccess.file_exists("user://run_save.dat") == had_save, "ランのセーブに触れない")
 	print("%d checks, %d failed" % [_count, _fail])
 	get_tree().quit(1 if _fail > 0 else 0)
+
+
+## タイトル → 練習 → タイトル。
+func _run_title() -> void:
+	var tree := get_tree()
+	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
+	main.save_path = ""
+	tree.root.add_child(main)
+	tree.current_scene = main   # この確認の場面は残したまま、画面の移り変わりを本番と同じにする
+	await _frames(5)
+	var t: TitleScreen = main.run_overlay.title_screen
+	var item := t.items.filter(func(i: TitleMenuItem) -> bool: return i.text == "目押しの練習")
+	_check(t.visible and item.size() == 1, "タイトルに「目押しの練習」がある")
+	t.select(t.items.find(item[0]))
+	t.activate()
+	await _until(func() -> bool: return tree.current_scene is AimPractice)
+	await _frames(3)
+	_check(tree.current_scene is AimPractice, "練習の画面へ移る")
+	_check(not get_window().disable_3d, "練習の筐体（奥の 3D）が描かれる")
+	var p := tree.current_scene as AimPractice
+	p.record_path = ""
+	p.leave()
+	await _until(func() -> bool: return tree.current_scene != null and not tree.current_scene is AimPractice)
+	await _frames(5)
+	_check(tree.current_scene.run_overlay.title_screen.visible, "戻るとタイトル")
+	tree.current_scene.pause_menu.show_practice = false
+	tree.current_scene.open_menu()
+	_check(tree.current_scene.pause_menu.show_practice, "戦闘の外で開いた設定にも「目押しの練習」が出る")
+	tree.current_scene._in_battle = true
+	tree.current_scene.open_menu()
+	_check(not tree.current_scene.pause_menu.show_practice, "戦闘中の設定には出ない")
+	print("%d checks, %d failed" % [_count, _fail])
+	tree.quit(1 if _fail > 0 else 0)
 
 
 ## 刻印した絵柄（なければ剣）から err ミリ秒（+ = 遅い）ずらして止める。時刻を渡すので描画の速さによらない。

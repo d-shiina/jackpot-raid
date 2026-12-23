@@ -79,7 +79,7 @@ $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・A
 $GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入力の補正・判定の幅・ずれの表示・練習の記録のテスト（必須・数秒）
-$GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る）
+$GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/aim_look.tscn -- <出力先> spin,grade,menu sword   # 目押しの見え方の静止画
 for p in 0 1 2; do $GODOT --headless --path . -s tools/sim/aim_speed_sim.gd -- 5000 /tmp/spd$p.json $p/3 & done; wait   # 速さ × 幅 × 打ち手の試算（数分）→ python3 tools/sim/aim_speed_report.py docs/reports/AIM_SPEED_REPORT.md /tmp/spd?.json
 $GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングのテスト（必須・約 10 秒。有無で結果が変わらないことの比較を含む）
