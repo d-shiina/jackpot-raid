@@ -30,6 +30,8 @@ var style: StringName = &"blade"
 
 var _time := 0.0
 var _pulse := 0.0
+var _gained := 0
+var _tell: Tween
 var _ability: Label
 var _name: Label
 var _note: Label
@@ -64,6 +66,21 @@ func apply(s: Dictionary) -> void:
 	_refresh()
 
 
+## 固有能力が働いた。段階の粒を光らせ、得た魔力をしばらく見せる。
+func trigger(info: Dictionary) -> void:
+	_pulse = 1.0
+	_gained = int(info.get("mana", 0))
+	_refresh()
+	if _gained > 0:
+		if _tell:
+			_tell.kill()
+		_tell = create_tween().set_ignore_time_scale(true)
+		_tell.tween_interval(1.6)
+		_tell.tween_callback(func() -> void:
+			_gained = 0
+			_refresh())
+
+
 func _refresh() -> void:
 	if _ability == null:
 		return
@@ -74,11 +91,13 @@ func _refresh() -> void:
 		_ability.text = "%s　攻撃力 +%d%%" % [snap.ability, snap.chain_percent] if int(snap.chain_percent) > 0 else str(snap.ability)
 	else:
 		_ability.text = "%s　%d / %d" % [snap.ability, snap.resonance, snap.resonance_max]
-	_ability.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.5))
+	if _gained > 0:
+		_ability.text += "　魔力 +%d" % _gained
+	_ability.add_theme_color_override("font_color", GameTheme.HILITE if _gained > 0 else color.lerp(Color.WHITE, 0.5))
 	_name.text = str(snap.name)
 	var lack: int = int(snap.cost) - mana
 	if snap.reserved:
-		_note.text = "予約中　V：取り消す"
+		_note.text = "予約中（戦闘の最後）　V：取り消す"
 	elif snap.ready:
 		_note.text = "V：発動　魔力 %d" % snap.cost
 	else:
@@ -110,12 +129,13 @@ func _draw() -> void:
 	var ready: bool = snap.ready
 	var reserved: bool = snap.reserved
 	var breathe := 0.5 + 0.5 * sin(_time * (1.2 if FxSettings.reduce_flashing else 2.6))
+	draw_rect(Rect2(8, 4, SIZE.x - 14, 30), Color(0.03, 0.09, 0.11, 0.78))
 	# 段階の粒（右上）
 	var chain := int(snap.chain_max) > 0
 	var n := int(snap.chain_max if chain else snap.resonance_max)
 	var on := int(snap.chain if chain else snap.resonance)
 	for i in n:
-		var at := Vector2(380 - (n - 1 - i) * 24.0, 20)
+		var at := Vector2(376 - (n - 1 - i) * 24.0, 19)
 		var r := 8.0 + (3.0 * _pulse if i == on - 1 else 0.0)
 		var pts := PackedVector2Array([at + Vector2(0, -r * 1.25), at + Vector2(r * 0.8, 0), at + Vector2(0, r * 1.25), at + Vector2(-r * 0.8, 0)])
 		draw_colored_polygon(pts, color.lerp(Color.WHITE, 0.6 * _pulse) if i < on else Color(0.07, 0.15, 0.17, 0.92))

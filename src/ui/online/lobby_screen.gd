@@ -162,7 +162,9 @@ func _characters() -> void:
 	h.add_child(GameTheme.label("主人公", &"body", GameTheme.SUB))
 	for id in CHARACTERS:
 		var d: CharacterData = load("res://data/characters/%s.tres" % id)
-		h.add_child(FantasyButton.make(d.display_name, _pick.bind(id), id == _character))
+		h.add_child(FantasyButton.make(CharacterKit.load_id(d.id).job, _pick.bind(id), id == _character))
+	var kit := CharacterKit.load_id(StringName(_character))
+	_body.add_child(_text("HP %d　　固有能力：%s　　必殺技：%s（魔力 %d）" % [kit.max_hp, kit.ability.display_name, kit.ultimate.display_name, kit.ultimate.cost], &"note", GameTheme.SUB))
 
 
 func _pick(id: String) -> void:
@@ -265,6 +267,8 @@ func _seat(s: int) -> Control:
 	face.modulate = NetParty.seat_tint(s)
 	v.add_child(face)
 	v.add_child(_text(str(who.name), &"heading"))
+	var kit := CharacterKit.load_id(d.id)
+	v.add_child(_text("%s　HP %d" % [kit.job, kit.max_hp], &"note", d.color.lerp(Color.WHITE, 0.45)))
 	v.add_child(_text("部屋の主" if s == 0 else ("準備できた" if who.ready else "準備中"), &"note", GameTheme.MANA if who.ready else GameTheme.SUB))
 	return p
 

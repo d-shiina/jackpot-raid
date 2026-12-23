@@ -522,6 +522,7 @@ func _update_turn_ui() -> void:
 		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
 	_sync_shards()
+	_on_character_changed(game.character_snapshot())
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
 	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
 
@@ -621,6 +622,7 @@ func _load_run() -> bool:
 	run = loaded
 	run.changed.connect(_on_run_changed)
 	_in_battle = false
+	_use_character(run.character_id)
 	marking.load_dict(d.get("marking", {}))
 	_sync_marking()
 	run_overlay.bind(run, game)
@@ -664,6 +666,7 @@ func start_online_run(seed_run: int, seat: int) -> void:
 	run.shared = true
 	run.seat = seat
 	run.party_size = 1   # コンピューターの仲間は入れない
+	_use_character((load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]) as CharacterData).id)
 	run_overlay.begin_online()
 	run.start(seed_run, game)
 	run.offer_starting_equipment()
@@ -686,6 +689,7 @@ func leave_online_run() -> void:
 	run.seat = 0
 	marking.clear()
 	_restart()
+	_use_character(run_overlay.character_id)
 	run.start(seed_value, game)
 	run.offer_starting_equipment()
 	var saved := _read_save()
@@ -795,6 +799,15 @@ func _finish_run_battle(won: bool) -> void:
 		_update_turn_ui())
 
 
+## このランの主人公を決める（性能は RunState、見た目は PlayerCharacter3D）。
+func _use_character(id: StringName) -> void:
+	run.character_id = id
+	run_overlay.character_id = id
+	for i in PlayerCharacter3D.ROSTER.size():
+		if (load(PlayerCharacter3D.ROSTER[i]) as CharacterData).id == id:
+			PlayerCharacter3D.show_as(get_tree(), i)
+
+
 ## 新しいランを最初から。
 func _new_run(bring: StringName = &"") -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
@@ -810,6 +823,7 @@ func _new_run(bring: StringName = &"") -> void:
 	marking.clear()
 	_restart()
 	run.party_size = run_overlay.party_size
+	_use_character(run_overlay.character_id)
 	run.start(0, game, bring)
 	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
 	if bring == &"":
@@ -922,13 +936,12 @@ func toggle_ultimate() -> bool:
 		return false
 	if game.cancel_ultimate():
 		AudioManager.play(&"mark_clear")
-		_show_notice("取り消した", GameTheme.SUB, 0.7)
+		gauge_hud.absorb()   # 戻った魔力は、待たずに見せる
 		return true
 	if not game.use_ultimate():
 		return false
 	AudioManager.play(&"battle_charge", -4.0)
 	stage.camera.shake(0.12, 0.2)
-	_show_notice("%s　戦闘の最後に放つ" % game.hero.kit.ultimate.display_name, GameTheme.HILITE, 1.2)
 	return true
 
 
@@ -942,13 +955,12 @@ func _on_character_changed(s: Dictionary) -> void:
 				ultimate_hud.color = d.color
 	ultimate_hud.mana = game.gauge.mana
 	ultimate_hud.apply(s)
-	_update_turn_ui()
 
 
-## 固有能力が働いた。札の粒と、短い知らせで見せる。
+## 固有能力が働いた。札の粒と、得た魔力で見せる。
 func _on_ability(info: Dictionary) -> void:
-	if int(info.get("mana", 0)) > 0:
-		gauge_hud.absorb()
+	ultimate_hud.trigger(info)
+	release_fx.on_ability(info)
 
 
 ## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。

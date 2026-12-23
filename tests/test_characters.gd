@@ -123,7 +123,8 @@ func _test_chain() -> void:
 	for i in 4:
 		h.advance_chain(sword, false)
 		got.append(h.mana_for(sword, false))
-	_check(got == [0, 1, 1, 0], "連撃の魔力 %s" % [got])
+	var want := Array(h.kit.ability.chain_mana)
+	_check(got.slice(0, want.size()) == want and got[want.size()] == 0, "連撃の魔力は段階ごとに 1 度だけ %s" % [got])
 	var mage := CharacterState.new(CharacterKit.load_id(&"mage"))
 	_check(mage.advance_chain(sword, true) == 0 and mage.chain_stage == 0, "魔法使いに連撃は無い")
 

@@ -36,6 +36,9 @@ var run: RunState
 var game: SlotGame
 ## 次に始めるランの人数（自分を含む。2 人以上なら仲間はコンピューター）。
 var party_size := 1
+## 新しいランで使う主人公（CharacterKit.id）。
+var character_id: StringName = CharacterKit.DEFAULT
+var character_screen: CharacterSelectScreen
 
 var _title: Label
 var _stats: Label
@@ -115,6 +118,9 @@ func _ready() -> void:
 		_message.text = ""
 		run.leave())
 	add_child(_camp)
+	character_screen = CharacterSelectScreen.new()
+	character_screen.chosen.connect(_on_character_chosen)
+	character_screen.canceled.connect(func() -> void: show_title(_can_continue))
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
@@ -159,6 +165,7 @@ func _ready() -> void:
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	_footer.add_theme_constant_override("separation", 14)
 	root.add_child(_footer)
+	add_child(character_screen)   # 主人公の選択は、どの画面よりも前
 
 
 func bind(p_run: RunState, p_game: SlotGame) -> void:
@@ -278,7 +285,7 @@ func press_enter() -> bool:
 
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
 func _unhandled_input(event: InputEvent) -> void:
-	if input_blocked or not visible or not (event is InputEventJoypadButton) or not event.pressed:
+	if input_blocked or not visible or character_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
 		return
 	var button: JoyButton = (event as InputEventJoypadButton).button_index
 	if _map.visible and (button == JOY_BUTTON_DPAD_LEFT or button == JOY_BUTTON_DPAD_RIGHT):
@@ -306,7 +313,7 @@ func hotkey_count() -> int:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if input_blocked or not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if input_blocked or not visible or character_screen.visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code: Key = (event as InputEventKey).physical_keycode
 	var handled := false
@@ -384,10 +391,8 @@ func _build_title() -> void:
 		AudioManager.play(&"ui_select")
 		if _can_continue:
 			continue_requested.emit()
-		elif _has_prep() or party_size != run.party_size:
-			_start_new()
 		else:
-			refresh())
+			_start_new())
 
 
 func _party_text() -> String:
@@ -415,8 +420,16 @@ func _has_prep() -> bool:
 	return false
 
 
+## 新しいラン: 主人公を選ぶ →（制作した装備があれば）出発の準備 → マップ。
 func _start_new() -> void:
 	_title_shown = false
+	_message.text = ""
+	visible = true
+	character_screen.open(character_id)
+
+
+func _on_character_chosen(id: StringName) -> void:
+	character_id = id
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	if _has_prep():
 		_prep = true

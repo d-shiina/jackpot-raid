@@ -53,6 +53,15 @@ func on_gained(info: Dictionary) -> void:
 	_wait = FALLBACK_DELAY
 
 
+## 固有能力で得た魔力（SlotGame.ability_triggered）。目押しで得たぶんがあれば、同じ粒に乗せる。
+func on_ability(info: Dictionary) -> void:
+	if int(info.mana) <= 0:
+		return
+	if _pending.is_empty():
+		_wait = FALLBACK_DELAY
+	_pending = {"gained": int(_pending.get("gained", 0)) + int(info.mana), "became_full": _pending.get("became_full", false) or info.became_full}
+
+
 ## 魔法陣が解放した瞬間に、その中心（ワールド座標）から飛ばす。
 func burst_from(world_position: Vector3) -> void:
 	if _pending.is_empty():

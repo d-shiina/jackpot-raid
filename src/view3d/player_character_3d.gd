@@ -77,7 +77,12 @@ static func create(p_height: float) -> PlayerCharacter3D:
 
 ## 次のキャラクターに切り替え、画面に出ているぶんも差し替える。
 static func cycle(tree: SceneTree) -> void:
-	selected = (selected + 1) % ROSTER.size()
+	show_as(tree, (selected + 1) % ROSTER.size())
+
+
+## i 番のキャラクターの見た目にする。
+static func show_as(tree: SceneTree, i: int) -> void:
+	selected = i
 	tree.set_group(GROUP, &"data", load(ROSTER[selected]))
 
 
