@@ -81,6 +81,7 @@ static func meteor(parent: Node3D, from: Vector3, to: Vector3, size: float, seco
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.tween_property(root, "global_position", to, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(body, "rotation", Vector3(2.6, 1.4, 0.8), seconds)
+	tw.tween_interval(0.12)   # 着弾の光に包まれるまで残す（先に消えると、何も無い瞬間が見える）
 	tw.tween_callback(root.queue_free)
 
 

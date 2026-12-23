@@ -108,8 +108,8 @@ break_points = 0
 
 [resource]
 script = ExtResource("1")
-enemy_hp_percent = PackedInt32Array(100, 150, 200, 255)
-enemy_attack_percent = PackedInt32Array(100, 130, 140, 150)
+enemy_hp_percent = PackedInt32Array(100, 195, 235, 305)
+enemy_attack_percent = PackedInt32Array(100, 155, 150, 165)
 break_percent = PackedInt32Array(100, 170, 240, 300)
 targets = PackedInt32Array(1, 1, 2, 2)
 ally_attack_by_act = PackedInt32Array(100, 165, 480)

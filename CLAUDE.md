@@ -32,7 +32,7 @@
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
-- **キャラクターは性能が違う（D-055、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
+- **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。

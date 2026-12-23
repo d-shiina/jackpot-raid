@@ -97,7 +97,7 @@ func _refresh() -> void:
 	_name.text = str(snap.name)
 	var lack: int = int(snap.cost) - mana
 	if snap.reserved:
-		_note.text = "予約中（戦闘の最後）　V：取り消す"
+		_note.text = "予約中（戦闘の最後）　V：取消"
 	elif snap.ready:
 		_note.text = "V：発動　魔力 %d" % snap.cost
 	else:
