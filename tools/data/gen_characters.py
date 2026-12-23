@@ -54,7 +54,7 @@ def describe(c):
         steps = "→".join("+%d%%" % p for p in a["chain_percent"][1:])
         a["description"] = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（%s）。続けて決めると魔力も得る。" % steps
     else:
-        a["description"] = "雷か宝石が成立した回転で、魔力を %d 得る（1 ターンに %d まで）。" % (a["mana_per_spin"], a["mana_turn_cap"])
+        a["description"] = "雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。" % (a["mana_per_spin"], a["mana_turn_cap"])
     if u["style"] == "blade":
         u["description"] = "魔力 %d。跳び上がって %d 回斬りつける。連撃の段階が高いほど、斬る回数が増える。" % (u["cost"], u["hits"])
     else:

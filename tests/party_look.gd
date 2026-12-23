@@ -1,7 +1,7 @@
 extends Node
 ## 協力（仲間はコンピューター）の画面の確認: スロットの間の仲間の様子、待つ間の観戦、同時攻撃・連携・被弾。
 ## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/party_look.tscn -- <出力先> <敵のid,…> [代表の役,…] [仲間の役（; で区切る）] [何コマおき] [slot]
-## 仲間の役を渡すと、その役が成立したことにする（連携を撮るため。渡さなければ仲間が自分で回した結果）。slot は筐体の画面だけ。
+## 仲間の役を渡すと、その役が成立したことにする（ult はその仲間の必殺技。連携を撮るため。渡さなければ仲間が自分で回した結果）。slot は筐体の画面だけ。
 
 const Pack := preload("res://tests/enemy_pack.gd")
 
@@ -44,7 +44,11 @@ func _ready() -> void:
 			var s := game.party.allies[i].game.stock
 			s.clear()
 			for r in list[i].split(","):
-				s.add(_action(r))
+				var a := _action("sword" if r == "ult" else r)
+				if r == "ult":   # その仲間の必殺技
+					a.wins.clear()
+					a.ultimate = game.party.allies[i].game.hero.kit.ultimate.pack(2)
+				s.add(a)
 	if args.has("hurt"):   # 盾守と自分を瀕死にして、倒れるところを撮る
 		for a in game.party.allies:
 			a.game.battle.player_hp = 3 if a.member == 2 else a.game.battle.player_hp

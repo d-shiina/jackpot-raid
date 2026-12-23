@@ -14,6 +14,7 @@ var seat := -1
 var battles := 0
 var spins := 0
 var rushes := 0
+var ults := 0
 var _next := 0
 var _was := false
 var _printed := ""
@@ -95,7 +96,7 @@ func _shot(name: String) -> void:
 
 
 func _done(word: String) -> void:
-	print("END %s seat=%d battles=%d spins=%d rush=%d resyncs=%d act=%d node=%d" % [word, seat, battles, spins, rushes, _resyncs, main.run.act, main.run.current_id])
+	print("END %s seat=%d battles=%d spins=%d rush=%d ult=%d resyncs=%d act=%d node=%d" % [word, seat, battles, spins, rushes, ults, _resyncs, main.run.act, main.run.current_id])
 	if hosting and word == "ok":
 		await get_tree().create_timer(3.0).timeout   # 仲間が終わるまで部屋を残す
 	get_tree().quit()
@@ -186,6 +187,9 @@ func _battle() -> void:
 			if seat == 1 and spins % 7 == 2:
 				game.debug_enter_rush(1)   # RUSH の回転もまとめて送られるか
 			main._need_release = false
+			if spins % 4 == 1:
+				game.debug_fill_mana()   # 必殺技もまとめて送られ、全員で同じ結果になるか
+				ults += 1 if main.toggle_ultimate() else 0
 			if main.stage.cabinet.pull_lever():
 				spins += 1
 				rushes += 1 if game.rush.is_active() else 0

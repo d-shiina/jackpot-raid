@@ -6,7 +6,7 @@ const HEIGHT := 1.75
 const FRONT := Vector3(0.15, 0.0, 0.0)
 const TARGET := Vector3(2.0, 0.0, -5.2)
 const CAM := [Vector3(1.75, 1.55, 6.3), Vector3(1.75, 1.02, 0.0), 36.0]       # 位置、見る点、画角
-const CAM_SHOW := [Vector3(3.0, 1.0, 7.4), Vector3(3.0, 2.5, -2.4), 50.0]    # 必殺技を見せるとき
+const CAM_SHOW := [Vector3(2.7, 1.0, 7.0), Vector3(2.7, 2.3, -2.4), 44.0]    # 必殺技を見せるとき
 
 var heroes: Array[PlayerCharacter3D] = []
 var picked := -1
@@ -245,10 +245,10 @@ func _meteor(h: PlayerCharacter3D, token: int) -> void:
 	BattleVfx.gather(_fx, FRONT + Vector3(0.4, 2.1, 0), 2.0, 60, color, 0.8)
 	if not await _wait(0.75, token):
 		return
-	var sky := TARGET + Vector3(1.6, 8.2, -2.6)
+	var sky := TARGET + Vector3(-0.3, 6.4, -3.0)
 	var fall := (TARGET - sky).normalized()
-	UltimateFx.sigil(_fx, sky, 3.9, color, 2.0, -fall, 0.3)
-	UltimateFx.sigil(_fx, sky - fall, 2.4, Color(1.0, 0.66, 0.30), 1.8, -fall, 0.35)
+	UltimateFx.sigil(_fx, sky, 3.1, color, 2.0, -fall, 0.3)
+	UltimateFx.sigil(_fx, sky - fall, 1.9, Color(1.0, 0.66, 0.30), 1.8, -fall, 0.35)
 	if not await _wait(0.65, token):
 		return
 	h.play_battle(&"call_star", 0.0)

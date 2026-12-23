@@ -81,11 +81,11 @@ func _run(main: Node, quick: bool) -> void:
 		await _film(screen.stage, "preview_explorer")
 	await _key(KEY_RIGHT)
 	_check(screen.index == 1, "→ で魔法使いに替わる")
-	await _frames(12)
+	await _frames(7)
 	await _shot("select_mage")
 	_check(screen._info.get_combined_minimum_size().y <= screen._info.size.y + 0.5 and screen._panel.get_global_rect().end.y < screen.size.y - 100, "魔法使いの説明が枠に収まる")
 	if not quick:
-		await _frames(8)
+		await _frames(14)
 		_check(screen.stage.showing, "選ぶと必殺技のプレビューが始まる")
 		await _film(screen.stage, "preview_mage")
 	await _key(KEY_BACKSPACE)

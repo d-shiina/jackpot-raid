@@ -32,6 +32,7 @@
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
+- **キャラクターは性能が違う（D-055、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 敵ごとの 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
@@ -123,6 +124,11 @@ $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/enemies_look.t
 python3 tools/blender/build_enemy.py <Tripo の GLB> <敵の id>   # 敵の GLB に骨と動きを付けて assets/models/enemies/ へ（D-053、要 bpy numpy pillow）。その後 --import
 $GODOT --path . --fixed-fps 15 --resolution 960x540 res://tests/enemy_model_look.tscn -- <出力先> mosslim [heavy,down]   # 専用モデルの敵の動きの一覧
 $GODOT --path . --resolution 1920x1080 res://tests/moves_look.tscn -- <出力先>   # 主人公の戦闘の動きの一覧
+$GODOT --headless --path . -s tests/test_characters.gd   # キャラクターの性能・必殺技・セーブの互換のテスト（必須・数秒）
+python3 tools/data/gen_characters.py   # キャラクターの性能・初期リールを表から生成（数値はこの表で直す）
+$GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/character_select_look.tscn -- <出力先> <接尾辞> [quick]   # 主人公を選ぶ画面の操作の確認と静止画
+$GODOT --headless --path . --fixed-fps 12 res://tests/ultimate_check.tscn -- <出力先> <explorer|mage>   # 必殺技の予約・取り消し・発動の確認
+python3 tools/sim/character_report.py docs/reports/CHARACTER_REPORT.md <run_sim の JSON …>   # キャラクターの比較（run_sim.gd の 6 番目の引数が explorer / mage）
 python3 tools/audio/altar_sfx.py              # 起動核・欠片・停止結晶・覚醒の音を合成して audio/sfx/ へ。その後 --import
 $GODOT --headless --path . res://tests/altar_check.tscn   # 欠片と残り回転数の一致、装備の見た目（約 30 秒）
 $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> idle,press,spin   # 祭壇の画面の静止画（種類はスクリプトの冒頭）
@@ -207,6 +213,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |
 | `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
 | `docs/BATTLE_UPDATE.md` | 大規模アップデートのまとめ（資料の場所・回帰テスト・必要な素材・未実装・既知の問題） |
+| `docs/CHARACTERS.md` | キャラクターの性能・必殺技・選ぶ画面・増やし方 |
 | `docs/DEBUG_ROOM.md` | デバッグルームの使い方 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
