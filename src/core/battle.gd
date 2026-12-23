@@ -68,6 +68,12 @@ var enemy_strength_percent: int:
 var ai_seed: int = 0
 var break_rules: BreakRules = preload("res://data/break_rules.tres")
 var overkill_rules: OverkillRules = preload("res://data/overkill_rules.tres")
+var resonance_rules: ResonanceRules = preload("res://data/resonance.tres")
+## このターンに共鳴で回復した量と、この戦闘で共鳴・複合役から得たゴールド（+%）。どちらも上限がある。
+var resonance_healed: int = 0
+var resonance_gold: int = 0
+## 狂戦士の刻印: ドクロの共鳴で払った HP の見返り（この戦闘の攻撃力 +%）。
+var resonance_rage: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
@@ -309,6 +315,7 @@ func damage_percent() -> int:
 	var add := gem_stacks * (rules.gem_bonus_percent + gem_bonus_add)
 	if rules.gem_bonus_cap_percent > 0:
 		add = mini(add, rules.gem_bonus_cap_percent)
+	add += resonance_rage
 	return (100 + add) * (100 - mini(player_status.power(&"attack_down"), 75)) / 100
 
 
@@ -408,7 +415,11 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 		if rel != 100 and release_effect.get("add", false):
 			aim += rel - 100
 			rel = 100
-		var amount := base * mult * line_bonus * aim / 100
+		# 複合役は、同時成立ボーナスに足す（掛けない。倍率の上に倍率が重なって膨らむのを防ぐ）
+		var form := 0
+		if wi < line_mods.size():
+			form = int((line_mods[wi] as Dictionary).get("formation_add", 0))
+		var amount := base * mult * (line_bonus * 100 + (form if sym != &"heart" else 0)) * aim / 10000
 		if rel != 100:
 			amount = amount * rel / 100
 		if sealed.get("role", &"") == sym:
@@ -448,15 +459,133 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
 				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line})
+				if form > 0:   # 回復は増やさず、増えるはずのぶんをブロックにする（無限に回復し続けられないように）
+					events.append(add_block(base * mult * form * aim / 10000, &"formation"))
 			&"gem":
 				var add := maxi(base * mult * line_bonus, 1)
 				gem_stacks += add
 				events.append({"type": &"gem", "amount": add, "symbol": sym, "line": w.line})
+				_gain_gold(form / 10, events)
 		if _check_outcome(events):
 			break
 	for sym in used_charge:
 		charge_percent.erase(sym)
 	return events
+
+
+## 縦役（共鳴）1 つを反映する。r は SpinAction.resonances の 1 件。乱数も時刻も使わない。
+## 計算順: 役の威力 × 共鳴の割合 × 強さ（PERFECT・レリック）× 複合役（切り上げ）→ 役の強化 → 宝石 → 攻撃力 → 弱点など。
+## 目押しの平均・同時成立・運命解放・ターンの組み合わせの倍率は掛からない。
+## support / attack: この段で扱うのが、支援（ブロック・回復・ゴールド）か攻撃か。
+func resonate(r: Dictionary, bolt_count: int, attack_percent: int, support: bool, attack: bool) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var sym: StringName = r.symbol
+	var e := resonance_rules.effect_of(sym)
+	if e == null or outcome != Outcome.ONGOING or sealed.get("role", &"") == sym:
+		return events
+	var strength := int(r.get("strength", 100))
+	var formation := int(r.get("formation", 100))
+	var power := int(rules.role_power.get(sym, 0))
+	if support:
+		if e.block_percent > 0:
+			events.append(add_block(_role_scaled(ResonanceJudge.amount(power, e.block_percent, strength, formation), sym), &"resonance"))
+		if e.heal_percent > 0:
+			var want := (player_max_hp * e.heal_percent * strength + 9999) / 10000
+			var healed := _resonance_heal(want)
+			events.append(healed)
+			var spill := (want - int(healed.amount)) * int(r.get("overflow", 0)) / 100
+			if spill > 0:
+				events.append(add_block(spill, &"resonance"))
+		_gain_gold(e.gold_percent * strength / 100 + int(r.get("gold", 0)), events)
+		if int(r.get("gem", 0)) > 0:
+			gem_stacks += int(r.gem)
+			events.append({"type": &"gem", "amount": int(r.gem), "symbol": &"gem", "line": -1, "source": &"resonance"})
+	if attack:
+		if e.self_damage > 0:
+			events.append(_hit_player(maxi(e.self_damage + skull_self_add, 0), true))
+			var rage := mini(int(r.get("rage", 0)), resonance_rules.rage_battle_cap - resonance_rage)
+			if rage > 0:
+				resonance_rage += rage
+				events.append({"type": &"rage", "percent": rage, "total": resonance_rage, "source": &"resonance"})
+		var amount := ResonanceJudge.amount(power * (maxi(bolt_count, 3) if sym == &"bolt" else 1), e.attack_percent, strength, formation)
+		if e.strike_power > 0:
+			amount += ResonanceJudge.amount(e.strike_power, 100, strength, formation)
+		if amount > 0:
+			var strike := _role_scaled(amount, sym) * damage_percent() / 100 * attack_percent / 100
+			_attack_enemies(strike, sym, -1, events)
+			# 追撃（連鎖する雷・剣士の剣の共鳴）。元になるのは共鳴の威力だけで、追撃がさらに追撃を呼ぶことはない
+			var chase := strike * int(r.get("chase", 0)) / 100
+			if chase > 0 and not alive_units().is_empty():
+				_attack_enemies(chase, sym, -1, events)
+		if int(r.get("twin", 0)) > 0 and not alive_units().is_empty():
+			_attack_enemies(int(r.twin) * damage_percent() / 100 * attack_percent / 100, sym, -1, events)
+	for x in events:
+		if not x.has("source") and (x.type == &"damage_enemy" or x.type == &"damage_player"):
+			x["source"] = &"resonance"
+		x["reel"] = r.reel
+	_check_outcome(events)
+	return events
+
+
+## FULL BOARD の専用の報酬。目押しの平均と、同じ戦闘での繰り返しによる減衰が掛かる。
+func strike_full_board(f: Dictionary, grade_percent: int, attack_percent: int, support: bool, attack: bool) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var sym: StringName = f.symbol
+	var e := resonance_rules.effect_of(sym)
+	if e == null or outcome != Outcome.ONGOING or sealed.get("role", &"") == sym:
+		return events
+	var pct := int(f.get("percent", 100))
+	if support:
+		if e.full_heal_percent > 0:
+			var before := player_hp
+			player_hp = mini(player_hp + player_max_hp * e.full_heal_percent * pct / 10000, player_max_hp)
+			events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": -1, "source": &"full_board"})
+		if e.full_block > 0:
+			events.append(add_block(_role_scaled(e.full_block * pct / 100 * grade_percent / 100, sym), &"full_board"))
+		if e.full_gem > 0:
+			var add := maxi(e.full_gem * pct / 100, 1)
+			gem_stacks += add
+			events.append({"type": &"gem", "amount": add, "symbol": sym, "line": -1, "source": &"full_board"})
+		_gain_gold(e.full_gold_percent * pct / 100, events)
+	if attack:
+		if e.full_self_damage > 0:
+			events.append(_hit_player(mini(e.full_self_damage, maxi(player_hp - 1, 0)), true))
+		if e.full_attack > 0:
+			var amount := _role_scaled(e.full_attack * pct / 100 * grade_percent / 100, sym) * damage_percent() / 100 * attack_percent / 100
+			var main := units[target]
+			for u in units:
+				if u == main or (u.alive() and e.full_others_percent > 0):
+					_attack_unit(u, amount if u == main else amount * e.full_others_percent / 100, sym, -1, events)
+			_retarget(events)
+	for x in events:
+		if not x.has("source"):
+			x["source"] = &"full_board"
+	_check_outcome(events)
+	return events
+
+
+## 役の強化（一時的な強化・レリック・装備・シナジー・キャラクターの得意な役）。通常役と同じ段で掛ける。
+func _role_scaled(amount: int, sym: StringName) -> int:
+	if role_boost.get("role", &"") == sym:
+		amount = amount * (100 + int(role_boost.percent)) / 100
+	return amount * (100 + int(role_power_bonus.get(sym, 0))) / 100
+
+
+## 共鳴による回復。1 ターンの合計に上限がある。
+func _resonance_heal(amount: int) -> Dictionary:
+	var left := maxi(player_max_hp * resonance_rules.heal_turn_cap_percent / 100 - resonance_healed, 0)
+	var before := player_hp
+	player_hp = mini(player_hp + mini(amount, left), player_max_hp)
+	resonance_healed += player_hp - before
+	return {"type": &"heal", "amount": player_hp - before, "symbol": &"heart", "line": -1, "source": &"resonance"}
+
+
+## 共鳴・複合役のゴールド（戦闘後の報酬の +%）。1 戦闘の合計に上限がある。
+func _gain_gold(percent: int, events: Array[Dictionary]) -> void:
+	var n := mini(percent, resonance_rules.gold_battle_cap - resonance_gold)
+	if n > 0:
+		resonance_gold += n
+		events.append({"type": &"gold_bonus", "percent": n, "source": &"resonance"})
 
 
 ## 運命解放による通常役の効果（%）。ボーナス役と宝石（倍率の段階）には掛けない。
@@ -504,6 +633,8 @@ func apply_triggers(triggers: Array) -> Array[Dictionary]:
 			events.append({"type": &"max_hp_gain", "amount": g, "cell": cell})
 		if e.has(&"gold_percent"):
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": cell})
+		if e.has(&"golden"):
+			_gain_gold(int(e[&"golden"]), events)
 		if _check_outcome(events):
 			break
 	return events
@@ -558,6 +689,7 @@ func resolve_enemy() -> Array[Dictionary]:
 		return all[0].resolve_enemy()   # どの端末でも、先頭の席の人の Battle が敵の番を進める
 	for b in all:
 		b.reel_haste = {}   # 前のターンの干渉は 1 ターンだけ
+		b.resonance_healed = 0
 	for u in units:
 		if not u.alive():
 			continue

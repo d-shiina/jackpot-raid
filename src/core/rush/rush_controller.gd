@@ -102,6 +102,14 @@ func apply_aim_reward(extra: Dictionary, rng: RandomNumberGenerator) -> Array[Di
 	return events
 
 
+## 役以外の効果でストックを得る（赤 7 の共鳴など）。RUSH 中だけ。突入や昇格は起こさない。
+func grant_stock(amount: int, source: StringName) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if state.mode == RushState.Mode.RUSH and amount > 0:
+		_gain_stock(events, amount, source, &"")
+	return events
+
+
 ## 設定の出来事（MachineSetting.change の戻り値）を受け取り、天国への扉などの効果を起こす。
 func on_setting_events(setting_events: Array[Dictionary]) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []

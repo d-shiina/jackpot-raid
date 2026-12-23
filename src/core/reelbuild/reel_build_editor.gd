@@ -4,7 +4,9 @@ extends RefCounted
 ## 戦闘中は始められない。報酬・ショップ・鍛冶屋・イベントなど出どころごとに回数の上限がある（ReelBuildRules）。
 ## 操作の戻り値: { "ok": bool, "error": String }。失敗した操作は下書きを変えない。
 
-const OPS: Array[StringName] = [&"add", &"remove", &"convert", &"duplicate", &"upgrade", &"swap", &"enchant"]
+const OPS: Array[StringName] = [&"add", &"remove", &"convert", &"duplicate", &"upgrade", &"swap", &"enchant", &"align", &"transplant", &"engrave", &"gild"]
+## ボーナス絵柄も動かせる操作（枚数の上限は ReelBuildRules.rare_bonus_cap）。
+const RARE_MOVES: Array[StringName] = [&"duplicate", &"align", &"transplant"]
 const REEL_NAMES: Array[String] = ["左リール", "中央リール", "右リール"]
 
 var rules: ReelBuildRules
@@ -15,6 +17,8 @@ var target: ReelBuild
 var draft: ReelBuild
 var source: StringName = &""
 var ops_left: int = -1
+## 複製でボーナス絵柄を扱ってよいか（レア改造のときだけ真）。
+var rare: bool = false
 ## 蹴飛ばし検査（重い）を、いまの下書きについて済ませてあるか。ReelEditSession が別スレッドで検査したときだけ立てる。
 var kick_checked: bool = false
 ## 行った操作の記録。[{ "op", ... }]
@@ -84,7 +88,7 @@ func convert_cell(reel: int, index: int, symbol: StringName) -> Dictionary:
 
 ## コマ (reel, index) を複製して to_reel の at に入れる。強化値・エンチャントも写す。
 func duplicate_cell(reel: int, index: int, to_reel: int, at: int) -> Dictionary:
-	var e := _pre(reel, index)
+	var e := _pre(reel, index, rare)
 	if not e.ok:
 		return e
 	if to_reel < 0 or to_reel >= draft.reel_count():
@@ -95,6 +99,7 @@ func duplicate_cell(reel: int, index: int, to_reel: int, at: int) -> Dictionary:
 	var c := src.copy()
 	c.instance_id = draft.new_cell(&"").instance_id
 	c.is_locked = false
+	c.seal = 0   # 共鳴刻印は写さない（3 コマで 1 組のため）
 	var cells: Array = draft.reels[to_reel]
 	cells.insert(clampi(at, 0, cells.size()), c)
 	return _after(to_reel, {"op": &"duplicate", "reel": reel, "index": index, "to_reel": to_reel, "at": at})
@@ -143,6 +148,129 @@ func enchant(reel: int, index: int, enchant_id: StringName) -> Dictionary:
 	if ench.element != &"none":
 		c.element = ench.element
 	return _after(reel, {"op": &"enchant", "reel": reel, "index": index, "enchant": enchant_id})
+
+
+## 整列: 同じ役の絵柄を、選んだコマのとなりへ最大 3 個まで集める。総数は変わらない。近いものから寄せる。
+func align(reel: int, index: int) -> Dictionary:
+	var e := _pre(reel, index, true)
+	if not e.ok:
+		return e
+	var cells: Array = draft.reels[reel]
+	var n := cells.size()
+	var picked: ReelCell = cells[index]
+	var role := draft.catalog.role_of(picked.symbol_id)
+	if role == game_rules.blank_symbol:
+		return _err("ブランクは整列できない")
+	var run := 1
+	while run < n and draft.catalog.role_of(draft.cell_at(reel, index + run).symbol_id) == role:
+		run += 1
+	var down := 1
+	while down < n and draft.catalog.role_of(draft.cell_at(reel, index - down).symbol_id) == role:
+		down += 1
+	if run + down - 1 >= 3:
+		return _err("もう 3 つ以上並んでいる")
+	var others: Array = []
+	for i in n:
+		if i != index and draft.catalog.role_of((cells[i] as ReelCell).symbol_id) == role and not (cells[i] as ReelCell).is_locked:
+			others.append({"d": mini(posmod(i - index, n), posmod(index - i, n)), "i": i, "cell": cells[i]})
+	if others.is_empty():
+		return _err("寄せる同じ絵柄がない")
+	others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d or (a.d == b.d and a.i < b.i))
+	var moved := others.slice(0, 2)
+	for m: Dictionary in moved:
+		cells.erase(m.cell)
+	var at := cells.find(picked)
+	for k in moved.size():
+		cells.insert(at + 1 if k == 0 else at, moved[k].cell)   # 1 つ目は上、2 つ目は下へ。選んだコマが中央になる
+	return _after(reel, {"op": &"align", "reel": reel, "index": index})
+
+
+## 移植: コマを別のリールへ移す。強化・刻印も一緒に移る。at は移す先の挿入位置。
+func transplant(from_reel: int, from_index: int, reel: int, at: int) -> Dictionary:
+	var e := _pre(from_reel, from_index, true)
+	if not e.ok:
+		return e
+	if reel < 0 or reel >= draft.reel_count() or reel == from_reel:
+		return _err("別のリールを選ぶ")
+	if draft.length(from_reel) <= rules.min_cells:
+		return _err("コマ数の下限 %d" % rules.min_cells)
+	if draft.length(reel) >= rules.max_cells:
+		return _err("コマ数の上限 %d" % rules.max_cells)
+	if _last_bonus(from_reel, from_index):
+		return _err(LAST_BONUS)
+	var c: ReelCell = draft.reels[from_reel][from_index]
+	(draft.reels[from_reel] as Array).remove_at(from_index)
+	var cells: Array = draft.reels[reel]
+	cells.insert(clampi(at, 0, cells.size()), c)
+	return _after(reel, {"op": &"transplant", "from_reel": from_reel, "from_index": from_index, "reel": reel, "at": at})
+
+
+const LAST_BONUS := "このリールで最後のボーナス絵柄なので、抜くと大当たりが揃わなくなる"
+
+
+## リール reel に、絵柄 symbol をもう 1 枚入れられるか。
+func has_room(reel: int, symbol: StringName) -> bool:
+	var role := draft.catalog.role_of(symbol)
+	var cap := rules.max_same_symbol
+	if role == game_rules.wild_symbol:
+		cap = mini(cap, rules.max_wild)
+	elif game_rules.is_bonus(role):
+		cap = rules.rare_bonus_cap
+	elif role == game_rules.blank_symbol:
+		cap = rules.max_cells
+	return draft.length(reel) < rules.max_cells and int(draft.role_counts(reel).get(role, 0)) < cap
+
+
+func _last_bonus(reel: int, index: int) -> bool:
+	var role := draft.catalog.role_of(draft.cell_at(reel, index).symbol_id)
+	return game_rules.is_bonus(role) and int(draft.role_counts(reel).get(role, 0)) <= 1
+
+
+## 移植の 1 段目（コマを抜いた姿）を調べるためだけの操作。履歴に残しても RunState は受け付けない。
+func take(reel: int, index: int) -> Dictionary:
+	var e := _pre(reel, index, true)
+	if not e.ok:
+		return e
+	if draft.length(reel) <= rules.min_cells:
+		return _err("コマ数の下限 %d" % rules.min_cells)
+	if _last_bonus(reel, index):
+		return _err(LAST_BONUS)
+	var id := draft.cell_at(reel, index).symbol_id
+	if not range(draft.reel_count()).any(func(r: int) -> bool: return r != reel and has_room(r, id)):
+		return _err("ほかのリールには、もう入らない（枚数の上限）")
+	(draft.reels[reel] as Array).remove_at(index)
+	return _after(reel, {"op": &"take", "reel": reel, "index": index})
+
+
+## 共鳴刻印: 選んだコマを中央とする連続 3 マスに刻む。その 3 マスの縦役（共鳴）が強まる。間にコマが入ると効かなくなる。
+func engrave(reel: int, index: int) -> Dictionary:
+	var e := _pre(reel, index, true)
+	if not e.ok:
+		return e
+	var strip: ReelStrip = draft.role_strips()[reel]
+	if ResonanceJudge.vertical_at(strip, index, game_rules, preload("res://data/resonance.tres")) == &"":
+		return _err("共鳴が成立する 3 マスの中央を選ぶ")
+	var trio: Array[ReelCell] = [draft.cell_at(reel, index - 1), draft.cell_at(reel, index), draft.cell_at(reel, index + 1)]
+	if trio.any(func(c: ReelCell) -> bool: return c.seal > 0):
+		return _err("もう共鳴刻印がある")
+	var id := trio[1].instance_id
+	for c in trio:
+		c.seal = id
+	return _after(reel, {"op": &"engrave", "reel": reel, "index": index})
+
+
+## 黄金化: コマが役か共鳴に含まれると、効果とゴールドが増える。
+func gild(reel: int, index: int) -> Dictionary:
+	var e := _pre(reel, index, true)
+	if not e.ok:
+		return e
+	var c: ReelCell = draft.reels[reel][index]
+	if c.golden:
+		return _err("もう黄金になっている")
+	if draft.catalog.role_of(c.symbol_id) == game_rules.blank_symbol:
+		return _err("ブランクを黄金にしても効果がない")
+	c.golden = true
+	return _after(reel, {"op": &"gild", "reel": reel, "index": index})
 
 
 ## 直前の操作を取り消す（回数も戻す）。
@@ -216,7 +344,7 @@ func config_of(build: ReelBuild) -> SlotConfig:
 	return c
 
 
-func _pre(reel: int, index: int = -1, _unused: bool = false) -> Dictionary:
+func _pre(reel: int, index: int = -1, allow_bonus: bool = false) -> Dictionary:
 	if draft == null:
 		return _err("改造を始めていない")
 	if ops_left == 0:
@@ -224,19 +352,19 @@ func _pre(reel: int, index: int = -1, _unused: bool = false) -> Dictionary:
 	if reel < 0 or reel >= draft.reel_count():
 		return _err("リール番号が範囲外")
 	if index >= 0:
-		var c := _check_cell(reel, index)
+		var c := _check_cell(reel, index, allow_bonus)
 		if not c.ok:
 			return c
 	return _ok()
 
 
-func _check_cell(reel: int, index: int) -> Dictionary:
+func _check_cell(reel: int, index: int, allow_bonus: bool = false) -> Dictionary:
 	if reel < 0 or reel >= draft.reel_count() or index < 0 or index >= draft.length(reel):
 		return _err("コマの位置が範囲外")
 	var cell: ReelCell = draft.reels[reel][index]
 	if cell.is_locked:
 		return _err("固定されたコマは改造できない")
-	if _is_bonus(cell.symbol_id) and not rules.bonus_editable:
+	if _is_bonus(cell.symbol_id) and not rules.bonus_editable and not allow_bonus:
 		return _err("ボーナス絵柄のコマは通常の改造の対象外")
 	return _ok()
 
@@ -272,9 +400,13 @@ func _limits(reel: int) -> Dictionary:
 	var counts := draft.role_counts(reel)
 	var was := target.role_counts(reel)
 	for role: StringName in counts:
-		if role == game_rules.blank_symbol or game_rules.is_bonus(role):
+		if role == game_rules.blank_symbol:
 			continue
 		if int(counts[role]) <= int(was.get(role, 0)):
+			continue
+		if game_rules.is_bonus(role):
+			if int(counts[role]) > rules.rare_bonus_cap:
+				return _err("%sのボーナス絵柄が上限の %d 枚を超える" % [REEL_NAMES[reel], rules.rare_bonus_cap])
 			continue
 		if role == game_rules.wild_symbol and int(counts[role]) > rules.max_wild:
 			return _err("%sのワイルドが上限の %d 枚を超える" % [REEL_NAMES[reel], rules.max_wild])
@@ -293,6 +425,10 @@ func _replay(h: Dictionary) -> void:
 		&"upgrade": upgrade(h.reel, h.index)
 		&"swap": swap(h.reel, h.index, h.reel_b, h.index_b)
 		&"enchant": enchant(h.reel, h.index, h.enchant)
+		&"align": align(h.reel, h.index)
+		&"transplant": transplant(h.from_reel, h.from_index, h.reel, h.at)
+		&"engrave": engrave(h.reel, h.index)
+		&"gild": gild(h.reel, h.index)
 
 
 func _is_bonus(symbol: StringName) -> bool:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fate_gear"
+display_name = "運命の歯車"
+description = "1 戦闘に 1 回、複合役が成立すると追加の回転を 1 つ得る。"
+formation_free_spin = true
+needs_vertical = &"any"

@@ -288,6 +288,10 @@ func _draw_cell(k: int, tile: Rect2) -> void:
 		return
 	var c := cells[i]
 	draw_line(Vector2(tile.position.x, y + h * 0.5), Vector2(tile.end.x, y + h * 0.5), Color(0.45, 0.40, 0.30, 0.35), 1.0)
+	if c.get("golden", false):
+		draw_rect(Rect2(tile.position.x, y - h * 0.5, tile.size.x, h), Color(1.0, 0.76, 0.20, 0.38))
+	if c.get("seal", false):
+		draw_rect(Rect2(tile.end.x - 9.0, y - h * 0.5, 9.0, h), Color("7A3FD0"))
 	var s := icon_size()
 	var at := Vector2(_icon_x(), y)
 	var tint := Color.WHITE
@@ -421,12 +425,21 @@ func _draw_shade(tile: Rect2) -> void:
 ## 場所の印（形で意味が分かるように: 星 = 新しいシナジー、三角 = 強化、十字 = 通常、× = 消失、横棒 = 置けない）。
 func _draw_mark(k: int, tile: Rect2) -> void:
 	var i := posmod(k, cells.size())
-	if not marks.has(i):
-		return
-	var m: Dictionary = marks[i]
 	var y := _slot_y(k) if slots else _cell_y(k)
 	if y < -20.0 or y > size.y + 20.0:
 		return
+	if marks.has(i):
+		_draw_badge(i, y, tile)
+	if goal_slots.has(i):
+		var g := Vector2(tile.end.x - 26.0, y)
+		var pulse := 0.5 + 0.5 * sin(time * 5.0)
+		draw_circle(g, 21.0 + 2.0 * pulse, Color(GameTheme.BG, 0.95))
+		draw_arc(g, 21.0 + 2.0 * pulse, 0.0, TAU, 32, GameTheme.MANA, 3.0, true)
+		draw_texture_rect(goal_slots[i], Rect2(g - Vector2(15, 15), Vector2(30, 30)), false)
+
+
+func _draw_badge(i: int, y: float, tile: Rect2) -> void:
+	var m: Dictionary = marks[i]
 	var st: StringName = m.status
 	var s2: StringName = m.get("status2", &"")
 	var on := i == target
@@ -439,12 +452,6 @@ func _draw_mark(k: int, tile: Rect2) -> void:
 	badge(self, Vector2(x, y), r, st)
 	if s2 != &"":
 		badge(self, Vector2(x + r * 2.1, y), r, s2)
-	if goal_slots.has(i):
-		var g := Vector2(tile.end.x - 26.0, y)
-		var pulse := 0.5 + 0.5 * sin(time * 5.0)
-		draw_circle(g, 21.0 + 2.0 * pulse, Color(GameTheme.BG, 0.95))
-		draw_arc(g, 21.0 + 2.0 * pulse, 0.0, TAU, 32, GameTheme.MANA, 3.0, true)
-		draw_texture_rect(goal_slots[i], Rect2(g - Vector2(15, 15), Vector2(30, 30)), false)
 
 
 ## 右端の全体図（1 周ぶん）。見えている範囲と、注目の場所。

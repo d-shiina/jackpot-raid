@@ -13,7 +13,11 @@ mana_roles = Array[StringName]([&"bolt", &"gem"])
 mana_per_spin = 2
 mana_perfect_add = 1
 mana_turn_cap = 4
-description = "雷か宝石が成立した回転で、魔力を 2 得る（1 ターン 4 まで）。"
+resonance_mana = Dictionary[StringName, int]({&"bolt": 1})
+gem_resonance_stacks = 1
+formation_ultimate_percent = 15
+formation_ultimate_cap = 45
+description = "雷か宝石が成立した回転で、魔力を 2 得る（1 ターン 4 まで）。雷の共鳴でさらに +1、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +15%（45% まで）。"
 
 [sub_resource type="Resource" id="ultimate"]
 script = ExtResource("3")

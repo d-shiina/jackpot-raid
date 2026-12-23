@@ -5,6 +5,13 @@
 [resource]
 script = ExtResource("1")
 relic_rarity = {
+&"resonance_stone": &"uncommon",
+&"twin_gears": &"uncommon",
+&"cross_sigil": &"rare",
+&"chain_lightning": &"uncommon",
+&"phoenix_plume": &"uncommon",
+&"berserker_mark": &"rare",
+&"fate_gear": &"rare",
 &"compromise_demon": &"rare",
 &"forbidden_pact": &"rare",
 &"demon_duplicator": &"rare",

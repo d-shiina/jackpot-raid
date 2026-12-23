@@ -86,6 +86,9 @@ signal character_changed(snapshot: Dictionary)
 ## 固有能力が働いた。turn_resolved より先に届く。{ chain: 連撃の段階, percent, mana: 得た魔力, role: 働いた役 }
 signal ability_triggered(info: Dictionary)
 
+## リールが止まった瞬間に縦役が成立した（予告。確定は全停止の result.resonance）。{ reel, symbol, perfect }
+signal resonance_ready(info: Dictionary)
+
 var machine: SlotMachine
 var rules: GameRules
 var rng: RngService
@@ -99,6 +102,8 @@ var is_ally: bool = false
 ## RUSH の回転もターンの終わりにまとめて反映するか（仲間の筐体と、オンライン協力の全員）。
 var defers_rush: bool:
 	get: return is_ally or (party != null and party.online)
+## 縦役（共鳴）と複合役の調整値。
+var resonance_rules: ResonanceRules = preload("res://data/resonance.tres")
 ## RUSH の調整値。
 var rush_rules: RushRules
 ## 筐体の設定（ランをまたがない。start_run でリセット）。
@@ -224,6 +229,15 @@ var _guard_this_spin: bool = false
 ## この回転が運命解放中か（レバーオンで決まる）。
 var _released_spin: bool = false
 var _haste_cleared: bool = false
+## ワイルドの共鳴で、次に成立する通常役へ足す威力（+%）。
+var _next_role_percent: int = 0
+## 赤 7 の共鳴による、次の RUSH の突入時のストックと、この戦闘で渡したストックの数。
+var _entry_stock: int = 0
+var _resonance_stock: int = 0
+var _resonance_mana: int = 0
+## 運命の歯車（1 戦闘に 1 回の追加の回転）を使ったか。
+var _formation_spin_used: bool = false
+var _full_boards: int = 0
 ## この回転の aim_target（最初の停止で固定する。回っているあいだは狙いを変えられる）。
 var _spin_target: StringName = &""
 
@@ -323,6 +337,11 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	gauge.reset()
 	hero.begin_battle()
 	_released_spin = false
+	_next_role_percent = 0
+	_entry_stock = 0
+	_resonance_stock = 0
+	_formation_spin_used = false
+	_full_boards = 0
 	_prepare_next_spin()
 	battle_started.emit()
 	mana_changed.emit(gauge.snapshot())
@@ -405,6 +424,7 @@ func _tell_ultimate() -> void:
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
 	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage)
+	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	return a
 
@@ -415,6 +435,7 @@ func _commit_ultimate() -> void:
 		return
 	stock.add(_ultimate_action())
 	stock.pending = null
+	hero.ultimate_boost = 0
 	hero.used += 1
 	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
 
@@ -615,6 +636,7 @@ func _begin_turn() -> void:
 	if rush.is_active():
 		rush_phase.begin([0])
 	hero.begin_turn()
+	_resonance_mana = 0
 	_haste_cleared = false
 	_apply_haste()
 	if battle.fallen:
@@ -988,13 +1010,123 @@ func _stop_distance(reel: int, index: int, press_pos_mk: int) -> int:
 	return mini(d, span - d)
 
 
-func _on_reel_stopped(reel: int, _index: int) -> void:
+func _on_reel_stopped(reel: int, index: int) -> void:
 	_stop_count += 1
+	var s := ResonanceJudge.vertical_at(machine.config.strips[reel], index, rules, resonance_rules)
+	if s != &"":
+		resonance_ready.emit({"reel": reel, "symbol": s, "perfect": _is_perfect(reel)})
 	if _stop_count == 1:
 		_fire_announce(&"first_stop")
 	elif _stop_count == 2:
 		_on_second_stop(reel)
 		_fire_announce(&"second_stop")
+
+
+## プレイヤー自身が PERFECT で止めたリールか。
+func _is_perfect(reel: int) -> bool:
+	var a: Dictionary = _aims.get(reel, {})
+	return int(a.get("grade", 9)) == 0 and bool(a.get("manual", false))
+
+
+## 縦役と複合役を、この回転の行動へ入れる。line_mods には複合役の倍率と、ワイルドの共鳴の強化を足す。
+## 戻り値は result.resonance（表示と記録用）。
+func _judge_resonance(action: SpinAction, line_mods: Array) -> Dictionary:
+	var out := ResonanceJudge.evaluate(machine.config, rules, resonance_rules, action.stop_indices, action.wins)
+	var percent := {}
+	for f: Dictionary in out.formations:
+		percent[f.symbol] = f.percent
+	out["boost"] = 0
+	for i in action.wins.size():
+		var w := action.wins[i]
+		var m: Dictionary = (line_mods[i] as Dictionary).duplicate()
+		if int(percent.get(w.symbol, 100)) != 100:
+			m["formation_add"] = int(percent[w.symbol]) - 100
+		if _next_role_percent > 0 and not rules.is_bonus(w.symbol):
+			m["power_percent"] = int(m.get("power_percent", 100)) * (100 + _next_role_percent) / 100
+			out.boost = _next_role_percent
+		line_mods[i] = m
+	if int(out.boost) > 0:
+		_next_role_percent = 0
+	for v: Dictionary in out.verticals:
+		v["perfect"] = _is_perfect(v.reel)
+		v["strength"] = 100 + (resonance_rules.perfect_add_percent if v.perfect else 0) + battle_mods.resonance_power_add \
+			+ build.resonance_add(v.reel, action.stop_indices[v.reel], build_rules)
+		v["formation"] = int(percent.get(v.symbol, 100))
+		_resonance_extras(v, action.stop_indices[v.reel])
+	if battle_mods.twin_strike_power > 0 and out.verticals.size() >= 2:
+		out.verticals[0]["twin"] = battle_mods.twin_strike_power
+	action.formations = out.formations
+	action.line_mods = line_mods
+	if out.full != &"":
+		action.full_board = {"symbol": out.full, "percent": resonance_rules.full_repeat(_full_boards)}
+		_full_boards += 1
+	else:
+		action.resonances = out.verticals
+	return out
+
+
+## 共鳴 1 つに付く、レリック・キャラクター・黄金のコマの効果。戦闘はここで確定した値だけを使う（ほかの端末でも同じ結果になる）。
+func _resonance_extras(v: Dictionary, index: int) -> void:
+	var chase := battle_mods.bolt_resonance_chase if v.symbol == &"bolt" else 0
+	if hero.kit != null and hero.kit.ability != null:
+		var a := hero.kit.ability
+		chase += a.chase_percent if v.symbol == a.chase_role else 0
+		if v.symbol == &"gem" and a.gem_resonance_stacks > 0:
+			v["gem"] = a.gem_resonance_stacks
+	if chase > 0:
+		v["chase"] = chase
+	if v.symbol == &"heart" and battle_mods.heart_overflow_block > 0:
+		v["overflow"] = battle_mods.heart_overflow_block
+	if v.symbol == &"skull" and battle_mods.skull_rage_percent > 0:
+		v["rage"] = battle_mods.skull_rage_percent
+	var golden := 0
+	for d in [-1, 0, 1]:
+		golden += build_rules.golden_gold if build.cell_at(v.reel, index + d).golden else 0
+	if golden > 0:
+		v["gold"] = golden
+
+
+## 縦役のうち、戦闘の外に効くもの（この回転の攻撃力・次の役の強化・魔力）。戻り値は得た魔力。
+func _resonance_gains(action: SpinAction) -> int:
+	var mana := 0
+	var perfect_add := hero.kit.ability.perfect_resonance_mana if hero.kit != null and hero.kit.ability != null else 0
+	if battle_mods.cross_mana > 0 and action.formations.any(func(f: Dictionary) -> bool: return f.id == &"cross"):
+		mana += battle_mods.cross_mana
+	for r: Dictionary in action.resonances:
+		var e := resonance_rules.effect_of(r.symbol)
+		if e == null:
+			continue
+		var strength := int(r.strength)
+		action.attack_percent = action.attack_percent * (100 + e.spin_attack_percent * strength / 100) / 100
+		_next_role_percent = maxi(_next_role_percent, e.next_role_percent * strength / 100)
+		mana += e.mana + (resonance_rules.perfect_mana + perfect_add if r.perfect else 0)
+	mana = mini(mana, resonance_rules.mana_turn_cap - _resonance_mana)
+	if not action.full_board.is_empty():
+		var e := resonance_rules.effect_of(action.full_board.symbol)
+		mana += e.full_mana * int(action.full_board.percent) / 100 if e != null else 0
+	# RUSH と運命解放の回転では魔力を得ない（魔力が魔力を呼ぶ循環を防ぐ。固有能力と同じ）
+	if _rush_spin or _released_spin:
+		return 0
+	_resonance_mana += mini(mana, resonance_rules.mana_turn_cap - _resonance_mana)
+	return gauge.gain(mana + hero.resonance_mana(action.resonances))
+
+
+## 赤 7 の共鳴: RUSH 中ならストック、通常時なら次の突入に付ける。突入そのものは起こさない。1 戦闘の合計に上限がある。
+func _resonance_rush(action: SpinAction, rush_events: Array[Dictionary]) -> Array[Dictionary]:
+	var got := 0
+	for r: Dictionary in action.resonances:
+		var e := resonance_rules.effect_of(r.symbol)
+		got += e.rush_stock if e != null else 0
+	got = mini(got, resonance_rules.rush_stock_battle_cap - _resonance_stock)
+	_resonance_stock += got
+	var entered := rush_events.any(func(x: Dictionary) -> bool: return x.type == &"rush_enter")
+	if rush.mode() == RushState.Mode.RUSH:
+		if entered:
+			got += _entry_stock
+			_entry_stock = 0
+		return rush.grant_stock(got, &"resonance")
+	_entry_stock += got
+	return []
 
 
 ## 第 2 停止: リーチなら ASSIST_SLOW（ゲーム効果）と運命干渉（見せ方）を決める。
@@ -1193,13 +1325,22 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.grades = grades
 	action.grade_name = result.grade_name
 	action.wins = wins
-	action.line_mods = cell_info.line_mods
 	action.grade_percent = grade_percent
 	action.line_bonus = bonus_line
 	action.line_multipliers = mults
 	action.bolt_count = bolt_count
 	action.attack_percent = attack
 	action.chain_stage = int(ability.get("chain", 0))
+	result["resonance"] = _judge_resonance(action, cell_info.line_mods)
+	if not action.formations.is_empty() and not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
+		action.attack_percent = action.attack_percent * (100 + hero.advance_formation(action.formations)) / 100
+		action.chain_stage = hero.chain_stage
+		if battle_mods.formation_free_spin and not _formation_spin_used:
+			_formation_spin_used = true
+			free_spins += 1
+			result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"fate_gear"})
+	result.resonance["mana"] = _resonance_gains(action) if battle.outcome == Battle.Outcome.ONGOING else 0
+	result.attack_percent = action.attack_percent
 	if _released_spin:
 		var gr := gauge.rules
 		action.release_effect = {"attack": gr.attack_percent, "guard": gr.guard_percent, "heal": gr.heal_percent, "add": gr.combine == &"add"}
@@ -1227,6 +1368,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			result.player_events.append_array(stock.preview_action(battle, action))
 		# RUSH の進行（突入・継続・ストック・昇格）
 		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
+		result.rush_events.append_array(_resonance_rush(action, result.rush_events))
 		if not _rush_spin and rush.is_active() and not defers_rush:
 			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
@@ -1264,6 +1406,13 @@ func _log_spin(result: Dictionary) -> void:
 		L["guard_spins"] = int(L.get("guard_spins", 0)) + 1
 	if result.bonus != &"":
 		L["bonuses"] = int(L.get("bonuses", 0)) + 1
+	for v: Dictionary in result.resonance.verticals:
+		L["resonances"] = int(L.get("resonances", 0)) + 1
+		if v.perfect:
+			L["perfect_resonances"] = int(L.get("perfect_resonances", 0)) + 1
+	for f: Dictionary in result.resonance.formations:
+		var key := "form_" + String(f.id)
+		L[key] = int(L.get(key, 0)) + 1
 	for g: int in result.reel_grades:
 		if g == 0:
 			L["perfects"] = int(L.get("perfects", 0)) + 1

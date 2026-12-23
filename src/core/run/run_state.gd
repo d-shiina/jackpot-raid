@@ -261,6 +261,7 @@ func choose_node(id: int) -> Dictionary:
 			screen = Screen.EVENT
 		&"treasure":
 			_rewards = [_relic_reward(rules.rarity_weights)]
+			_offer_rare(rules.rare_reel_treasure_percent)
 			screen = Screen.REWARD
 	changed.emit()
 	return {"ok": true, "screen": screen}
@@ -459,11 +460,13 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 			_rewards.append(_reel_reward())
 			if rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
 				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
+			_offer_rare(rules.rare_reel_elite_percent)
 		&"boss":
 			_rewards.append(_relic_choice_reward())
 			var sid := _boss_set(enemy.id)
 			_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
 			_gain_material(sid)
+			_offer_rare(100)
 	last_battle["gold"] = g
 	screen = Screen.REWARD
 	changed.emit()
@@ -603,8 +606,22 @@ func _after_rewards() -> void:
 	screen = Screen.MAP
 
 
+## 抽選に入れないレリック: 持っているものと、いまのリールでは効果の出ない共鳴のレリック。
+func _relics_out() -> Array[StringName]:
+	var out := relic_ids.duplicate()
+	var have := {}
+	if game != null:
+		for d in ResonanceReport.spots(game.build.role_strips(), game.rules, game.resonance_rules):
+			have.merge(d)
+	for id in relic_catalog.ids:
+		var r := relic_catalog.entries[id].res as BattleRelicData
+		if r != null and r.needs_vertical != &"" and not (have.has(r.needs_vertical) or (r.needs_vertical == &"any" and not have.is_empty())):
+			out.append(id)
+	return out
+
+
 func _relic_reward(weights: Dictionary) -> Dictionary:
-	var id := relic_catalog.pick(rng, weights, relic_ids)
+	var id := relic_catalog.pick(rng, weights, _relics_out())
 	if id == &"":
 		return {"kind": &"gold", "amount": 50, "label": "50 ゴールド", "description": "（レリックが尽きた）", "taken": false}
 	var e := relic_catalog.get_entry(id)
@@ -616,9 +633,9 @@ func _relic_choice_reward() -> Dictionary:
 	var picked: Array[StringName] = []
 	var w := {&"uncommon": 50, &"rare": 50}
 	for i in rules.boss_relic_choices:
-		var id := relic_catalog.pick(rng, w, relic_ids, picked)
+		var id := relic_catalog.pick(rng, w, _relics_out(), picked)
 		if id == &"":
-			id = relic_catalog.pick(rng, rules.rarity_weights, relic_ids, picked)
+			id = relic_catalog.pick(rng, rules.rarity_weights, _relics_out(), picked)
 		if id == &"":
 			break
 		picked.append(id)
@@ -684,6 +701,64 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 	return {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "コマを 1 つ強化", "description": ""}
 
 
+## レア改造（強敵・ボス・宝箱）。確率 percent で、報酬に 1 つ足す。受け取らなくてもよい。
+func _offer_rare(percent: int) -> void:
+	if _side_rng("rare_roll").randi_range(0, 99) >= percent:
+		return
+	var choices := _rare_offers(rules.rare_reel_choices, "rare_reel")
+	if not choices.is_empty():
+		_rewards.append({"kind": &"reel", "label": "レア改造", "description": "リールの並びそのものを変える、特別な改造", "rarity": &"rare", "choices": choices, "taken": false})
+
+
+## いまのリールに施せるレア改造を、種類が重ならないように count 個。抽選は別の系列で、ほかの抽選をずらさない。
+func _rare_offers(count: int, tag: String) -> Array[Dictionary]:
+	var r := _side_rng(tag)
+	var left := rules.rare_reel_weights.duplicate()
+	var out: Array[Dictionary] = []
+	while out.size() < count and not left.is_empty():
+		var kind: StringName = RunMap._weighted(left, [], r)
+		left.erase(kind)
+		var arg: StringName = rules.add_symbols[r.randi_range(0, rules.add_symbols.size() - 1)] if kind == &"convert" else &""
+		if _rare_possible(kind, arg):
+			out.append(_rare_offer(kind, arg))
+	return out
+
+
+func _rare_offer(kind: StringName, arg: StringName) -> Dictionary:
+	var br := game.build_rules if game != null else SymbolEffects.RULES
+	var text: Array = {
+		&"duplicate": ["複製", "選んだコマを、すぐ隣に 1 つ増やす。強化も写す（共鳴刻印は写らない）"],
+		&"align": ["整列", "同じ絵柄を、選んだコマの隣へ最大 3 つまで集める。枚数は変わらない"],
+		&"transplant": ["移植", "コマを 1 つ、別のリールの好きな場所へ移す"],
+		&"engrave": ["共鳴刻印", "同じ絵柄が並ぶ 3 マスに刻む。その 3 マスの共鳴の効果 +%d%%" % br.seal_strength],
+		&"gild": ["黄金化", "そのコマが揃うと、効果 +%d%% と戦闘後のゴールド +%d%%" % [br.golden_power, br.golden_gold]],
+		&"convert": ["変換", "選んだコマを別の絵柄に変える"],
+	}[kind]
+	var label: String = text[0]
+	if kind == &"convert":
+		var d := (game.catalog if game != null else ReelCatalog.load_default()).get_symbol(arg)
+		label = "%sに変換" % (d.display_name if d != null else String(arg))
+	return {"op": kind, "arg": arg, "kind": kind, "label": label, "description": text[1], "rarity": &"rare", "rare": true}
+
+
+## その改造を施せる場所が 1 つでもあるか（報酬や代金を無駄にさせない）。
+func _rare_possible(op: StringName, arg: StringName) -> bool:
+	if game == null:
+		return op != &"engrave"
+	var ed := ReelBuildEditor.new(game.build_rules, game.rules, game.base_config)
+	ed.begin(game.build, &"debug", false)
+	ed.ops_left = -1
+	ed.rare = true
+	for r in game.build.reel_count():
+		for i in game.build.length(r):
+			var target := {"reel": r, "index": i}
+			if op == &"transplant":
+				target = {"from_reel": r, "from_index": i, "reel": (r + 1) % game.build.reel_count(), "at": 0}
+			if ReelEditSession.apply_op(ed, op, arg, target).ok:
+				return true
+	return false
+
+
 # ---------------------------------------------------------------- ショップ
 
 func _make_shop() -> void:
@@ -691,7 +766,7 @@ func _make_shop() -> void:
 	var picked: Array[StringName] = []
 	var pct := 100 + (game.battle_mods.shop_price_percent if game != null else 0)
 	for i in rules.shop_relics:
-		var id := relic_catalog.pick(rng, rules.rarity_weights, relic_ids, picked)
+		var id := relic_catalog.pick(rng, rules.rarity_weights, _relics_out(), picked)
 		if id == &"":
 			break
 		picked.append(id)
@@ -710,6 +785,14 @@ func _make_shop() -> void:
 		if o.kind == &"remove":
 			base += rules.remove_price_step * _remove_bought
 		o["price"] = _price(base, pct)
+		o["sold"] = false
+		o["kind_offer"] = o.kind
+		o["kind"] = &"reel"
+		_shop.append(o)
+	var rare := _rare_offers(1, "rare_shop")
+	if not rare.is_empty():
+		var o := rare[0]
+		o["price"] = maxi(int(rules.rare_reel_price.get(o.kind, 140)) * pct / 100, 1)
 		o["sold"] = false
 		o["kind_offer"] = o.kind
 		o["kind"] = &"reel"
@@ -752,6 +835,8 @@ func buy(index: int) -> Dictionary:
 		return {"ok": false, "error": "売り切れ"}
 	if gold < int(it.price):
 		return {"ok": false, "error": "ゴールドが足りない"}
+	if it.kind == &"reel" and it.get("rare", false) and not _rare_possible(it.op, it.arg):
+		return {"ok": false, "error": "いまのリールには施せる場所がない"}
 	if it.kind == &"reel" and it.op == &"add" and not _can_add(it.arg):
 		return {"ok": false, "error": "どのリールも上限で、もう置けない"}
 	var res := {"ok": true}
@@ -764,7 +849,7 @@ func buy(index: int) -> Dictionary:
 			_gain_equipment(it.id)
 			res["equipment"] = it.id
 		&"reel":
-			_pending_edit = {"op": it.op, "arg": it.arg, "kind": it.kind_offer, "label": it.label, "description": it.description, "source": &"shop"}
+			_pending_edit = {"op": it.op, "arg": it.arg, "kind": it.kind_offer, "label": it.label, "description": it.description, "source": &"shop", "rare": it.get("rare", false)}
 			res["reel_edit"] = _pending_edit.duplicate()
 			if it.kind_offer == &"remove":
 				_remove_bought += 1
@@ -890,9 +975,9 @@ func _apply_effects(eff: Dictionary, source: StringName) -> Dictionary:
 		hp = mini(hp + max_hp * int(eff.heal_percent) / 100, max_hp)
 	if eff.has("relic"):
 		var w: Dictionary = rules.rarity_weights if StringName(eff.relic) != &"rare" else {&"rare": 1}
-		var id := relic_catalog.pick(rng, w, relic_ids)
+		var id := relic_catalog.pick(rng, w, _relics_out())
 		if id == &"":
-			id = relic_catalog.pick(rng, rules.rarity_weights, relic_ids)
+			id = relic_catalog.pick(rng, rules.rarity_weights, _relics_out())
 		if id != &"":
 			_gain_relic(id)
 			res["relic"] = id
@@ -921,6 +1006,7 @@ func apply_reel_edit(p_game: SlotGame, target: Dictionary) -> Dictionary:
 	var ed := game.begin_reel_edit(StringName(_pending_edit.get("source", &"event")))
 	if ed == null:
 		return {"ok": false, "error": "いまは改造できない"}
+	ed.rare = bool(_pending_edit.get("rare", false))
 	var r := ReelEditSession.apply_op(ed, StringName(_pending_edit.op), StringName(_pending_edit.get("arg", &"")), target)
 	if not r.ok:
 		ed.cancel()

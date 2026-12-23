@@ -38,6 +38,8 @@ static func salvage(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 			events.append({"type": &"max_hp_gain", "amount": int(e[&"max_hp_gain"]), "cell": t.cell, "spin": action.number, "step": &"support"})
 		if e.has(&"gold_percent"):
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": t.cell, "spin": action.number, "step": &"support"})
+		if e.has(&"golden"):
+			battle._gain_gold(int(e[&"golden"]), events)
 	return events
 
 
@@ -80,6 +82,8 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		var w: Dictionary = action.wins[i]
 		if not pick.call(w.symbol):
 			continue
+		if not action.full_board.is_empty():
+			continue   # FULL BOARD: ラインごとの効果の代わりに、専用の報酬を 1 回だけ出す
 		wins.append(w)
 		var m: Dictionary = (action.line_mods[i] as Dictionary).duplicate() if i < action.line_mods.size() else {}
 		var add := int(bonus.get(w.symbol, 0))
@@ -98,6 +102,11 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 		events.append_array(battle.on_action(action, action.rush or pick.call(&"shield")))   # 支援も一緒に扱うのは RUSH の回転だけ
 	events.append_array(battle.resolve_player(wins, action.grade_percent, action.line_bonus, action.line_multipliers,
 		action.bolt_count, action.attack_percent, mods, false))
+	# 縦役（共鳴）と FULL BOARD。横・斜めの役のあとに、リールの順で反映する
+	if not action.full_board.is_empty():
+		events.append_array(battle.strike_full_board(action.full_board, action.grade_percent, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
+	for r: Dictionary in action.resonances:
+		events.append_array(battle.resonate(r, action.bolt_count, action.attack_percent, pick.call(&"shield"), pick.call(&"sword")))
 	# 特殊絵柄の発動。そのコマを含むラインの与ダメージを添える
 	var by_line := {}
 	for e in events:
@@ -124,7 +133,7 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 			continue
 		var base := 0
 		for e in events:
-			if e.type == &"damage_enemy" and e.symbol == f.role and int(e.line) >= 0:
+			if e.type == &"damage_enemy" and e.symbol == f.role and (int(e.line) >= 0 or e.get("source", &"") == &"full_board"):
 				base += int(e.amount) + int(e.blocked)
 		for e in battle.strike(base * int(f.power_percent) / 100, f.symbol):
 			if e.type == &"damage_enemy":

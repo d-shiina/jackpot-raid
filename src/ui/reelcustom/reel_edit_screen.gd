@@ -11,6 +11,8 @@ const KOMA := [44.0, 74.0, 104.0, 140.0]
 const OP_TEXT := {
 	&"add": ["絵柄を追加", "入れる場所を選ぶ"], &"remove": ["コマを取り除く", "取り除くコマを選ぶ"], &"upgrade": ["コマを強化", "強化するコマを選ぶ"],
 	&"enchant": ["刻印を付ける", "刻印を付けるコマを選ぶ"], &"convert": ["絵柄を変える", "変えるコマを選ぶ"], &"duplicate": ["コマを複製", "複製するコマを選ぶ（すぐ上に入る）"],
+	&"align": ["整列", "同じ絵柄を集めるコマを選ぶ"], &"transplant": ["移植", "移すコマを選ぶ → 別のリールの入れる場所を選ぶ"],
+	&"engrave": ["共鳴刻印", "3 つ並んだ絵柄の、まん中を選ぶ"], &"gild": ["黄金化", "黄金にするコマを選ぶ"],
 	&"free": ["自由編集（デバッグ）", "絵柄を選んで置く。コマのドラッグで交換"], &"view": ["いまのリール", "並びと、発動中のシナジー"],
 }
 const MODES: Array[StringName] = [&"best", &"cluster", &"even", &"manual"]
@@ -39,8 +41,11 @@ var _advisor: PlacementAdvisor
 var _offer: Dictionary = {}
 var _hover: Dictionary = {}
 var _pinned: Dictionary = {}
+## 移植で抜いたコマ { from_reel, from_index }（まだ入れる場所を選んでいない）。
+var _origin: Dictionary = {}
 var _placed: Dictionary = {}      # 下書きに置いた内容（比較の表示用）
 var _placed_list: Array[Dictionary] = []
+var _placed_from: ReelBuild          # 直前に施す前の下書き
 var _marked := false
 var _goal: StringName = &""
 var _zoom := 2
@@ -308,6 +313,7 @@ func _button(bar: Control, id: StringName, text: String, cb: Callable, primary: 
 # ---------------------------------------------------------------- 下書きが変わったとき
 
 func _on_draft_changed() -> void:
+	_origin = {}
 	_hover = {}
 	_pinned = {}
 	suggestions = []
@@ -322,7 +328,7 @@ func _on_draft_changed() -> void:
 			var c := build().cell_visual(r, i)
 			var def := build().catalog.get_symbol(c.symbol_id)
 			list.append({"texture": SymbolThumb.of(def.texture), "name": def.display_name, "upgrade": c.upgrade_level,
-				"enchant": c.enchantment_id != &"", "locked": c.is_locked})
+				"enchant": c.enchantment_id != &"", "locked": c.is_locked, "seal": c.seal > 0, "golden": c.golden})
 		views[r].set_cells(list)
 		views[r].marks = {}
 		views[r].target = -1
@@ -346,6 +352,12 @@ func _start_scan() -> void:
 	if session.is_free():
 		_advisor.op = _free_op()
 		_advisor.arg = _offer.get("free_arg", &"bolt")
+	elif _advisor.op == &"transplant":
+		if _origin.is_empty():
+			_advisor.op = &"take"
+		else:
+			_advisor.origin = _origin
+			_advisor.arg = build().cell_at(_origin.from_reel, _origin.from_index).symbol_id
 	_advisor.begin_scan()
 
 
@@ -373,11 +385,11 @@ func _process(delta: float) -> void:
 
 
 func _apply_marks() -> void:
-	var slots := _advisor.op == &"add"
+	var slots := _advisor.op in PlacementAdvisor.SLOT_OPS
 	for v in views:
 		v.slots = slots
 		v.marks = {}
-		v.ghost_kind = {&"add": &"add", &"remove": &"remove", &"convert": &"replace"}.get(_advisor.op, &"mark")
+		v.ghost_kind = {&"add": &"add", &"transplant": &"add", &"remove": &"remove", &"take": &"remove", &"convert": &"replace"}.get(_advisor.op, &"mark")
 		var def := build().catalog.get_symbol(_advisor.arg)
 		v.ghost = SymbolThumb.of(def.texture) if def != null else null
 	for c in _advisor.candidates:
@@ -460,6 +472,12 @@ func place(c: Dictionary) -> bool:
 		AudioManager.play(&"ui_cancel")
 		_say(c.error, GameTheme.BAD)
 		return false
+	if _advisor.op == &"take":
+		_origin = {"from_reel": c.reel, "from_index": c.slot}
+		AudioManager.play(&"ui_select")
+		_say("%sを抜いた。別のリールの、入れる場所を選ぶ（「元に戻す」で選び直せる）。" % _advisor.place_text(c), GameTheme.TEXT)
+		_restart_pick()
+		return true
 	# 試算がまだなら、その候補だけ先に済ませる（1 件 20ms ほど）
 	if (c.sim as Array).is_empty():
 		_advisor.simulate_one(c)
@@ -470,13 +488,14 @@ func place(c: Dictionary) -> bool:
 	c["base_state"] = _advisor.base_state()
 	var o := _advisor.op
 	_placed_list.append(c)
+	_placed_from = build().copy()
 	var r := session.place(c.target, o, _advisor.arg)
 	if not r.ok:
 		_placed_list.pop_back()
 		_say(r.error, GameTheme.BAD)
 		return false
 	AudioManager.play(&"reel_set")
-	_say("%sに配置した。「変更を確定」を押すまで元に戻せる。" % c.place if o == &"add" else "%sに施した。「変更を確定」を押すまで元に戻せる。" % c.place, GameTheme.TEXT)
+	_say("%sに配置した。「変更を確定」を押すまで元に戻せる。" % c.place if o in PlacementAdvisor.SLOT_OPS else "%sに施した。「変更を確定」を押すまで元に戻せる。" % c.place, GameTheme.TEXT)
 	var v := views[c.reel]
 	var at := _new_index(c)
 	if at >= 0:
@@ -485,11 +504,30 @@ func place(c: Dictionary) -> bool:
 	return true
 
 
+## 移植で、抜くコマを決めた・取り消したあとに、場所選びをやり直す。
+func _restart_pick() -> void:
+	_hover = {}
+	_pinned = {}
+	suggestions = []
+	for v in views:
+		v.marks = {}
+		v.set_target(-1)
+	_start_scan()
+	_refresh_left()
+	_refresh_links()
+	_refresh_right()
+
+
+func _cell_id(from: ReelBuild, c: Dictionary) -> int:
+	return from.cell_at(c.reel, c.slot).instance_id
+
+
 ## 操作のあと、注目のコマの番号（取り除いたときは -1）。
 func _new_index(c: Dictionary) -> int:
 	match c.op:
 		&"remove": return -1
 		&"duplicate": return c.slot + 1
+		&"align": return build().find(_cell_id(_placed_from, c)).y
 	return c.slot
 
 
@@ -512,6 +550,12 @@ func _celebrate(c: Dictionary) -> void:
 
 func undo() -> void:
 	burst.stop()
+	if not _origin.is_empty():
+		_origin = {}
+		AudioManager.play(&"ui_cancel")
+		_say("抜くコマを選び直す。", GameTheme.TEXT)
+		_restart_pick()
+		return
 	if session != null and session.undo():
 		AudioManager.play(&"ui_cancel")
 		_say("元に戻した。", GameTheme.TEXT)
@@ -526,8 +570,11 @@ func redo() -> void:
 	var a := PlacementAdvisor.new(session, _service)
 	a.op = h.op
 	a.arg = StringName(h.get("symbol", h.get("enchant", &"")))
+	if h.op == &"transplant":
+		a.origin = {"from_reel": h.from_reel, "from_index": h.from_index}
+		a.arg = build().cell_at(h.from_reel, h.from_index).symbol_id
 	a.begin_scan()
-	var c := a.evaluate({"reel": h.reel, "at": h.at} if h.op == &"add" else {"reel": h.reel, "index": h.index})
+	var c := a.evaluate(a.target_of(h.reel, h.at if h.op in PlacementAdvisor.SLOT_OPS else h.index))
 	if c.ok:
 		a.simulate_one(c)
 		c.merge({"changes": a.changes_of(c), "op": a.op, "arg": a.arg, "place": a.place_text(c), "base_state": a.base_state()}, true)
@@ -614,11 +661,30 @@ func _refresh_goal() -> void:
 	for v in views:
 		v.goal_slots = {}
 	if _goal == &"":
+		_show_sight()
 		return
 	for p in SynergyProgress.goal_places(build().role_strips(), game.synergies.get_synergy(_goal)):
 		views[p.reel].goal_slots[p.at] = SymbolThumb.of(build().catalog.get_symbol(p.symbol).texture)
 		if views[p.reel].marks.is_empty():
 			views[p.reel].slots = true
+
+
+## 賢者の瞳: 同じ絵柄が 2 つ並ぶ場所に、共鳴を完成させる絵柄を輪で出す。
+func _show_sight() -> void:
+	if not game.battle_mods.resonance_sight:
+		return
+	for r in 3:
+		var strip := build().role_strips()[r]
+		var n := strip.length()
+		for i in n:
+			var role: StringName = strip.symbols[i]
+			if role != strip.symbols[(i + 1) % n] or role == game.rules.blank_symbol or role == game.rules.wild_symbol or game.rules.is_bonus(role) \
+					or int(build().role_counts(r).get(role, 0)) >= game.build_rules.max_same_symbol:
+				continue
+			if ResonanceJudge.vertical_at(strip, i, game.rules, game.resonance_rules) == &"" and ResonanceJudge.vertical_at(strip, i + 1, game.rules, game.resonance_rules) == &"":
+				views[r].goal_slots[(i + 1) % n] = SymbolThumb.of(build().catalog.get_symbol(role).texture)
+		if views[r].marks.is_empty():
+			views[r].slots = true
 
 
 # ---------------------------------------------------------------- 表示
@@ -650,7 +716,7 @@ func _refresh_buttons() -> void:
 	(_buttons[&"cancel"] as Button).text = "キャンセル" if editing else "戻る"
 	if not editing:
 		return
-	(_buttons[&"undo"] as Button).disabled = not session.can_undo()
+	(_buttons[&"undo"] as Button).disabled = not session.can_undo() and _origin.is_empty()
 	(_buttons[&"redo"] as Button).disabled = not session.can_redo()
 	var st: StringName = session.check_state() if session.is_changed() else &"none"
 	(_buttons[&"confirm"] as Button).disabled = st != &"ok"
@@ -671,7 +737,9 @@ func _refresh_left() -> void:
 	_clear(_tabs)
 	var op: StringName = _offer.get("op", &"view")
 	var arg: StringName = _offer.get("free_arg", &"bolt") if op == &"free" else StringName(_offer.get("arg", &""))
-	var def := build().catalog.get_symbol(arg) if op in [&"add", &"convert", &"free"] else null
+	if not _origin.is_empty():
+		arg = build().cell_at(_origin.from_reel, _origin.from_index).symbol_id
+	var def := build().catalog.get_symbol(arg) if op in [&"add", &"convert", &"free"] or not _origin.is_empty() else null
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_symbol_box.add_child(row)
@@ -688,7 +756,7 @@ func _refresh_left() -> void:
 		if def.description != "":
 			text = def.description + "\n" + text
 		texts.add_child(_wrap(text, &"note"))
-		if session != null and session.can_place():
+		if session != null and session.can_place() and op in [&"add", &"free"]:
 			texts.add_child(_wrap("リールへドラッグしても置ける", &"note", GameTheme.SUB))
 	else:
 		var medal := IconMedal.new()
@@ -698,7 +766,7 @@ func _refresh_left() -> void:
 		texts.add_child(GameTheme.label(OP_TEXT.get(op, ["", ""])[0], &"body", GameTheme.HILITE))
 		var ench: EnchantData = build().catalog.enchants.get(arg)
 		texts.add_child(_wrap("%s：%s" % [ench.display_name, ench.description] if ench != null else
-			("効果 +%d%%（1 コマにつき %d 段まで）" % [game.build_rules.upgrade_power_percent, game.build_rules.max_upgrade] if op == &"upgrade" else OP_TEXT.get(op, ["", ""])[1]), &"note"))
+			("効果 +%d%%（1 コマにつき %d 段まで）" % [game.build_rules.upgrade_power_percent, game.build_rules.max_upgrade] if op == &"upgrade" else String(_offer.get("description", OP_TEXT.get(op, ["", ""])[1]))), &"note"))
 	row.add_child(texts)
 	if op == &"free":
 		_related.add_child(_palette())
@@ -711,7 +779,7 @@ func _refresh_left() -> void:
 			continue
 		_related.add_child(SynergyRow.make(r, build().catalog, s.id == _goal, _set_goal.bind(s.id if s.id != _goal else &"")))
 		shown += 1
-		if shown >= (4 if session != null else 9):
+		if shown >= (9 if session == null else (4 if def != null else 1)):   # コマを選ぶ操作は候補の文が長い
 			break
 	if shown == 0:
 		_related.add_child(_wrap("この絵柄のシナジーはない。目押しと役の成立率で選ぶ。", &"note", GameTheme.SUB))
@@ -801,7 +869,9 @@ func _refresh_links() -> void:
 			for id: StringName in now:
 				if not after.has(id):
 					out.append(_link(id, Array(now[id].cells), &"lost"))
+			_resonance_links(out, r, c)
 		else:
+			_resonance_links(out, r, {})
 			for id: StringName in now:
 				var fresh_one: bool = not _placed.is_empty() and _placed.reel == r and (_placed.diff.gained.has(id) or _placed.diff.raised.has(id))
 				out.append(_link(id, Array(now[id].cells), &"new" if fresh_one else &"active"))
@@ -809,29 +879,44 @@ func _refresh_links() -> void:
 		views[r].links = out
 
 
+## 縦役の線。シナジーと同じ描き方で、名前は「剣の共鳴」。候補を見ている間は、成立後の姿と、失われるものを重ねる。
+func _resonance_links(out: Array[Dictionary], reel: int, c: Dictionary) -> void:
+	var strips := build().role_strips()
+	var now := ResonanceReport.spots([strips[reel]] as Array[ReelStrip], game.rules, game.resonance_rules)[0]
+	if c.is_empty():
+		var placed: Array = _placed.resonance.diff.gained if not _placed.is_empty() and _placed.get("reel", -1) == reel and _placed.has("resonance") else []
+		for x in ResonanceReport.runs(now, strips[reel].length()):
+			out.append(_resonance_link(x.symbol, x.cells, &"new" if placed.has(x.symbol) else &"active"))
+		return
+	var after: Dictionary = c.resonance.spots1
+	for x in ResonanceReport.runs(after, (c.build as ReelBuild).length(reel)):
+		var kind: StringName = &"new" if c.resonance.diff.gained.has(x.symbol) else (&"boost" if c.resonance.diff.raised.has(x.symbol) else &"active")
+		out.append(_resonance_link(x.symbol, _to_current(PackedInt32Array(x.cells), c), kind))
+	for x in ResonanceReport.runs(now, strips[reel].length()):
+		if c.resonance.diff.lost.has(x.symbol):
+			out.append(_resonance_link(x.symbol, x.cells, &"lost"))
+
+
+func _resonance_link(symbol: StringName, link_cells: Array, kind: StringName) -> Dictionary:
+	var win: WinLineConfig = preload("res://data/win_line.tres")
+	return {"cells": link_cells, "color": win.color_of(symbol).lerp(GameTheme.HILITE, 0.25), "name": build().catalog.get_symbol(symbol).display_name + "の共鳴", "kind": kind}
+
+
 func _link(id: StringName, link_cells: Array, kind: StringName) -> Dictionary:
 	var s := game.synergies.get_synergy(id)
 	return {"cells": link_cells, "color": s.color, "name": s.display_name, "kind": kind}
 
 
-## 施したあとの番号 → いまの番号（仮配置のコマは -1）。
+## 施したあとの番号 → いまの番号（仮配置のコマは -1）。コマの個体で突き合わせる。
 func _to_current(after: PackedInt32Array, c: Dictionary) -> Array:
-	var at: int = -1
 	var o: StringName = _advisor.op if _advisor != null else &""
-	if o == &"add":
-		at = c.slot
-	elif o == &"duplicate":
-		at = c.slot + 1
+	var n := build().length(c.reel)
 	var out := []
 	for j in after:
-		if o == &"remove":
-			out.append(j + 1 if j >= c.slot else j)
-		elif at < 0:
-			out.append(j)
-		elif j == at:
-			out.append(-1 if o == &"add" else c.slot)
-		else:
-			out.append(j - 1 if j > at else j)
+		var at := build().find((c.build as ReelBuild).cell_at(c.reel, j).instance_id)
+		out.append(at.y if at.x == c.reel else (-1 if o in PlacementAdvisor.SLOT_OPS else c.slot))
+	if o == &"align" and out.any(func(x: int) -> bool: return posmod(x - out[0] + 2, n) > 4):
+		return [c.slot]   # 離れたコマが集まる。長い線は引かず、集まる場所だけを示す
 	return out
 
 
@@ -937,7 +1022,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		JOY_BUTTON_DPAD_DOWN: move_cursor(0, -1)
 		JOY_BUTTON_A: press_accept()
 		JOY_BUTTON_B:
-			if session != null and session.can_undo():
+			if session != null and (session.can_undo() or not _origin.is_empty()):
 				undo()
 			else:
 				cancel()

@@ -29,11 +29,22 @@ RELICS = [
     ("tower_shield", "大盾", "防御回転の基礎ブロック +6。", {"guard_block_add": 6}),
     ("war_drum", "戦太鼓", "敵へのダメージ +15%。", {"attack_bonus_percent": 15}),
     ("lucky_purse", "招き財布", "戦闘で得るゴールド +30%。", {"gold_percent": 30}),
+    # 共鳴（縦役）と複合役（D-063）
+    ("resonance_stone", "共鳴石", "縦役（共鳴）の効果 +50%。", {"resonance_power_add": 50, "needs_vertical": "any"}),
+    ("twin_gears", "双子の歯車", "同じ回転で縦役が 2 つ以上そろうと、威力 18 の追撃。", {"twin_strike_power": 18, "needs_vertical": "any"}),
+    ("cross_sigil", "十字の聖印", "CROSS が成立すると、魔力 +2。", {"cross_mana": 2, "needs_vertical": "any"}),
+    ("chain_lightning", "連鎖する雷", "雷の共鳴のたび、その 60% の雷撃をもう 1 回放つ。", {"bolt_resonance_chase": 60, "needs_vertical": "bolt"}),
+    ("phoenix_plume", "不死鳥の羽", "ハートの共鳴であふれた回復を、ブロックに変える。", {"heart_overflow_block": 100, "needs_vertical": "heart"}),
+    ("berserker_mark", "狂戦士の刻印", "ドクロの共鳴で HP を払うたび、この戦闘の攻撃力 +10%（50% まで）。", {"skull_rage_percent": 10, "needs_vertical": "skull"}),
+    ("fate_gear", "運命の歯車", "1 戦闘に 1 回、複合役が成立すると追加の回転を 1 つ得る。", {"formation_free_spin": True, "needs_vertical": "any"}),
+    ("sage_eye", "賢者の瞳", "リール編集で、共鳴にできる場所が光る。縦役の効果 +15%。", {"resonance_sight": True, "resonance_power_add": 15, "needs_vertical": "any"}),
     ("merchant_seal", "商人の印章", "ショップの値段 2 割引。", {"shop_price_percent": -20}),
 ]
 
 
 def val(v):
+    if isinstance(v, str):
+        return '&"%s"' % v
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, int):

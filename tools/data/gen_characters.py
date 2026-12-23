@@ -22,7 +22,8 @@ CHARACTERS = {
                    "7 雷 ・ 剣 盾 宝 B 心 剣 雷 髑 R 盾 剣 W 心 B ・ ・ 剣 盾"],
         "favored": ["sword", "shield"],
         "ability": {"id": "chain", "display_name": "連撃",
-                    "chain_percent": [0, 10, 20, 25], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1]},
+                    "chain_percent": [0, 10, 20, 25], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
+                    "chase_role": "sword", "chase_percent": 50, "formation_chain_steps": 1, "perfect_resonance_mana": 1},
         "ultimate": {"id": "heaven_slash", "display_name": "天翔斬", "style": "blade", "cost": 5, "cost_step": 3,
                      "role": "sword", "power": 10, "hits": 3, "hits_per_chain": 1, "break_points": 4},
         "build_name": "連撃ビルド", "build_text": "剣と盾を絡め、3 回転とも攻撃役を狙う。剣の効果を上げる装備や、回転を増やすレリックと好相性。",
@@ -37,7 +38,8 @@ CHARACTERS = {
                    "7 宝 ・ 雷 盾 ・ B 心 雷 宝 ・ R 盾 雷 W 心 B 宝 雷 剣 盾"],
         "favored": ["bolt", "gem"],
         "ability": {"id": "resonance", "display_name": "魔力共鳴",
-                    "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4},
+                    "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
+                    "resonance_mana": {"bolt": 1}, "gem_resonance_stacks": 1, "formation_ultimate_percent": 15, "formation_ultimate_cap": 45},
         "ultimate": {"id": "meteor", "display_name": "メテオ", "style": "meteor", "cost": 6, "cost_step": 3,
                      "role": "bolt", "power": 40, "hits": 1, "others_percent": 60, "gem_percent": 10, "gem_cap_percent": 60, "break_points": 12},
         "build_name": "メテオビルド", "build_text": "雷と宝石で魔力を集め、宝石を重ねてからメテオを落とす。宝石や雷を強める装備、盾で耐えるレリックと好相性。",
@@ -52,9 +54,10 @@ def describe(c):
     a, u = c["ability"], c["ultimate"]
     if "chain_percent" in a:
         steps = "→".join("+%d%%" % p for p in a["chain_percent"][1:])
-        a["description"] = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（%s）。続けて決めると魔力も得る。" % steps
+        a["description"] = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（%s）。続けて決めると魔力も得る。剣の共鳴で追撃（%d%%）、攻撃役の複合役で段階がもう 1 つ進む。" % (steps, a["chase_percent"])
     else:
-        a["description"] = "雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。" % (a["mana_per_spin"], a["mana_turn_cap"])
+        a["description"] = "雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。雷の共鳴でさらに +%d、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +%d%%（%d%% まで）。" % (
+            a["mana_per_spin"], a["mana_turn_cap"], a["resonance_mana"]["bolt"], a["formation_ultimate_percent"], a["formation_ultimate_cap"])
     if u["style"] == "blade":
         u["description"] = "魔力 %d。跳び上がって %d 回斬りつける。連撃の段階が高いほど、斬る回数が増える。" % (u["cost"], u["hits"])
     else:
@@ -69,7 +72,7 @@ def lit(v):
     return str(v)
 
 
-NAMES = {"id", "style", "role"}
+NAMES = {"id", "style", "role", "chase_role"}
 
 
 def fields(d):
@@ -77,6 +80,8 @@ def fields(d):
     for k, v in d.items():
         if k in ("chain_percent", "chain_mana"):
             out.append("%s = PackedInt32Array(%s)" % (k, ", ".join(map(str, v))))
+        elif k == "resonance_mana":
+            out.append('%s = Dictionary[StringName, int]({%s})' % (k, ", ".join('&"%s": %d' % kv for kv in v.items())))
         elif k == "mana_roles":
             out.append('%s = Array[StringName]([%s])' % (k, ", ".join('&"%s"' % x for x in v)))
         else:

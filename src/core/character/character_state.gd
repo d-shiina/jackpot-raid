@@ -13,6 +13,8 @@ var resonance: int = 0
 var used: int = 0
 ## 予約した必殺技に払った魔力（0 なら予約していない）。
 var paid: int = 0
+## 複合役でたまった、次の必殺技の威力（+%）。使うと 0 に戻る。
+var ultimate_boost: int = 0
 
 
 func _init(p_kit: CharacterKit = null) -> void:
@@ -21,6 +23,7 @@ func _init(p_kit: CharacterKit = null) -> void:
 
 func begin_battle() -> void:
 	used = 0
+	ultimate_boost = 0
 	begin_turn()
 
 
@@ -42,6 +45,33 @@ func advance_chain(roles: Array, all_perfect: bool) -> int:
 	chain_count += 1
 	chain_stage = mini(chain_stage + 1 + (kit.ability.chain_perfect_steps if all_perfect else 0), max_stage())
 	return chain_bonus()
+
+
+## 攻撃役の複合役: 連撃を余分に進め、増えたぶんの与ダメージ（%）を返す。連撃が始まっている回転だけ。
+func advance_formation(formations: Array) -> int:
+	if kit == null or kit.ability == null:
+		return 0
+	var a := kit.ability
+	if a.formation_ultimate_percent > 0 and not formations.is_empty():
+		ultimate_boost = mini(ultimate_boost + a.formation_ultimate_percent, a.formation_ultimate_cap)
+	if a.formation_chain_steps == 0 or chain_stage == 0 or not formations.any(func(f: Dictionary) -> bool: return not SpinAction.is_support(f.symbol)):
+		return 0
+	var before := chain_bonus()
+	chain_stage = mini(chain_stage + a.formation_chain_steps, max_stage())
+	return chain_bonus() - before
+
+
+## 縦役で得る、固有能力の魔力（魔力共鳴と同じ上限）。
+func resonance_mana(resonances: Array) -> int:
+	if kit == null or kit.ability == null:
+		return 0
+	var n := 0
+	for r: Dictionary in resonances:
+		n += int(kit.ability.resonance_mana.get(r.symbol, 0))
+	if kit.ability.mana_turn_cap > 0:
+		n = clampi(n, 0, maxi(kit.ability.mana_turn_cap - resonance, 0))
+	resonance += n
+	return n
 
 
 func max_stage() -> int:

@@ -54,8 +54,8 @@ func push(action: SpinAction, events: Array) -> void:
 	if s.heal > 0: parts.append("回復 +%d" % s.heal)
 	if s.gem > 0: parts.append("攻撃力アップ")
 	var color := GameTheme.SUB
-	if not action.wins.is_empty():
-		color = CATEGORY_COLOR.get(SpinAction.category(action.wins[0].symbol), GameTheme.HILITE)
+	if not action.is_miss():
+		color = CATEGORY_COLOR.get(SpinAction.category(action.lead_role()), GameTheme.HILITE)
 	entries.append({"action": action, "text": "　".join(parts), "color": color})
 	total = maxi(total, entries.size())
 	current = entries.size() if entries.size() < total else -1
@@ -149,6 +149,10 @@ func _draw() -> void:
 		var lines := {}
 		for w in a.wins:
 			lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
+		for v: Dictionary in a.resonances:
+			if not roles.has(v.symbol):
+				roles.append(v.symbol)
+			lines[v.symbol] = int(lines.get(v.symbol, 0)) + 1
 		for k in mini(roles.size(), 3):
 			var s := 42.0 * (1.0 + 0.18 * pop)
 			var c := Vector2(x + 21.0, r.get_center().y)

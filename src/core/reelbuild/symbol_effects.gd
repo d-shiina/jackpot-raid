@@ -10,14 +10,16 @@ extends RefCounted
 ##   reflect_percent    このターン、ブロックで防いだダメージの % を反撃（最大値）
 ##   charge_next_percent 同じ役の次の成立の威力 +%（コマごと 1 回、次の成立で消える）
 ##   max_hp_gain        ラン中の最大 HP +（コマごと 1 回）
-##   gold_percent       ゴールド獲得量 +%（ゴールドは未実装。出来事だけ出す）
+##   gold_percent       ゴールド獲得量 +%
+##   golden             黄金化したコマ。戦闘後のゴールド +%（共鳴のゴールドと同じ上限に数える）
 ##
 ## 重複発動のルール（docs/REEL_BUILD.md 5 章）:
 ##   - 威力系（power_percent・hits・強化）は「ラインごと」に掛かる。同じコマが 2 ラインに乗れば 2 ラインとも強くなる。
 ##   - 発動系（それ以外）は「1 回転につきコマごと 1 回」。複数ラインに乗っても 1 回だけ。
 
 const LINE_KEYS: Array[StringName] = [&"power_percent", &"hits"]
-const TRIGGER_KEYS: Array[StringName] = [&"self_damage", &"lifesteal_percent", &"reflect_percent", &"charge_next_percent", &"max_hp_gain", &"gold_percent"]
+const TRIGGER_KEYS: Array[StringName] = [&"self_damage", &"lifesteal_percent", &"reflect_percent", &"charge_next_percent", &"max_hp_gain", &"gold_percent", &"golden"]
+const RULES: ReelBuildRules = preload("res://data/reel_build_rules.tres")
 
 
 ## コマ 1 つの効果（定義の効果 ＋ エンチャント ＋ 強化）。
@@ -30,6 +32,9 @@ static func cell_effect(cell: ReelCell, catalog: ReelCatalog, upgrade_power_perc
 		_merge(out, (catalog.enchants[cell.enchantment_id] as EnchantData).effect)
 	if cell.upgrade_level > 0:
 		out[&"power_percent"] = int(out.get(&"power_percent", 100)) + cell.upgrade_level * upgrade_power_percent
+	if cell.golden:
+		out[&"power_percent"] = int(out.get(&"power_percent", 100)) + RULES.golden_power
+		out[&"golden"] = RULES.golden_gold
 	return out
 
 

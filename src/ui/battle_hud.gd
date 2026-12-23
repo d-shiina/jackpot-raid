@@ -454,7 +454,8 @@ func show_player(value: int, block: int) -> void:
 func show_result(result: Dictionary, turn: int) -> void:
 	var lines := PackedStringArray()
 	var wins: Array = result.wins
-	if wins.is_empty():
+	var res: Dictionary = result.get("resonance", {"verticals": [], "formations": [], "full": &""})
+	if wins.is_empty() and res.verticals.is_empty():
 		lines.append("ハズレ")
 	else:
 		var names := PackedStringArray()
@@ -463,8 +464,14 @@ func show_result(result: Dictionary, turn: int) -> void:
 		var head := "・".join(names)
 		if wins.size() > 1:
 			head += "　%dライン同時 ×%d" % [wins.size(), result.line_bonus]
-		head += "　%s ×%.1f" % [result.grade_name, result.grade_percent / 100.0]
-		lines.append(head)
+		if not wins.is_empty():
+			head += "　%s ×%.1f" % [result.grade_name, result.grade_percent / 100.0]
+			lines.append(head)
+		if res.full == &"":
+			for v: Dictionary in res.verticals:
+				lines.append("%s%sの共鳴" % ["PERFECT　" if v.perfect else "", SYMBOL_NAMES.get(v.symbol, String(v.symbol))])
+		for f: Dictionary in res.formations:
+			lines.append("%s%s" % [f.label, "　×%.2f" % (f.percent / 100.0) if f.id != &"full_board" else ""])
 		var detail := PackedStringArray()
 		var dmg := 0
 		var block := 0

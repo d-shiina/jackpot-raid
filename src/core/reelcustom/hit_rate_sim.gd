@@ -6,6 +6,7 @@ extends RefCounted
 ##
 ## 計算の条件（画面にも出す。CONDITIONS）:
 ##   順押し（左→中→右）、内部成立なし、通常の回転速度の回転。RUSH・宝石の段階・敵のブロック・HP の上限は含めない。
+##   縦役（共鳴）と複合役は含める。前後の回転に続くもの（ワイルドの共鳴の強化、FULL BOARD の繰り返しの減衰、ターンごとの上限）は含めない。
 ## make_input() はメインスレッドで呼ぶ。run() は入力の表だけを読むので、別スレッドで呼んでよい。
 
 const CONDITIONS := "順押し・内部成立なしの通常回転"
@@ -92,7 +93,65 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	var follows := []
 	for f in syn.follows:
 		follows.append([ids.find(f.role), float(f.chance_bp) / 10000.0, int(f.power_percent)])
-	return {"ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
+	# 縦役: 停止位置ごとの共鳴の絵柄（-1 = なし）と、3 マスがすべて同じ絵柄か（FULL BOARD の判定用）、ワイルドの枚数
+	var res: ResonanceRules = ctx.get("resonance", preload("res://data/resonance.tres"))
+	var vert: Array[PackedInt32Array] = []
+	var mono: Array[PackedInt32Array] = []
+	var wilds: Array[PackedInt32Array] = []
+	var adds: Array[PackedInt32Array] = []   # 停止位置ごとの共鳴の強さへの上乗せ（刻印・黄金）
+	for r in strips.size():
+		var s := strips[r]
+		var ad := PackedInt32Array()
+		for i in s.length():
+			ad.append(build.resonance_add(r, i, SymbolEffects.RULES))
+		adds.append(ad)
+		var v := PackedInt32Array()
+		var mo := PackedInt32Array()
+		var wi := PackedInt32Array()
+		for i in s.length():
+			var sym := ResonanceJudge.vertical_at(s, i, rules, res)
+			var n := 0
+			for d in [-1, 0, 1]:
+				n += 1 if s.symbol_at(i + d) == rules.wild_symbol else 0
+			v.append(ids.find(sym) if sym != &"" else -1)
+			# 9 マスそろい用: この 3 マスが 1 種類の絵柄（とワイルド）だけなら、その絵柄
+			var only: StringName = &""
+			for d in [-1, 0, 1]:
+				var x := s.symbol_at(i + d)
+				if x != rules.wild_symbol:
+					only = x if only == &"" or only == x else rules.blank_symbol
+			mo.append(ids.find(only) if only != &"" and only != rules.blank_symbol and not (n > 0 and rules.is_bonus(only)) else -1)
+			wi.append(n)
+		vert.append(v)
+		mono.append(mo)
+		wilds.append(wi)
+	var bits := PackedInt32Array()
+	for line in cfg.paylines:
+		bits.append(ResonanceRules.line_bit(line))
+	# 複合役の表 [ラインの組（8 ビット） + 256 × 9 マスそろったか] → 倍率と番号（-1 = なし）
+	var form_percent := PackedInt32Array()
+	var form_index := PackedInt32Array()
+	for i in 512:
+		var n := 0
+		for b in 8:
+			n += (i >> b) & 1
+		var f := res.formation_for(i & 255, n, i >= 256)
+		form_percent.append(f.percent if f != null else 100)
+		form_index.append(res.formations.find(f) if f != null else -1)
+	var effects := []
+	for id in ids:
+		var e := res.effect_of(id)
+		effects.append({} if e == null else {"attack": e.attack_percent, "block": e.block_percent, "strike": e.strike_power, "heal": e.heal_percent, "gold": e.gold_percent,
+			"mana": e.mana, "full_attack": e.full_attack, "full_block": e.full_block, "full_heal": e.full_heal_percent, "full_gem": e.full_gem})
+	# 共鳴に続く追撃（% 。絵柄ごと）
+	var chase := PackedInt32Array()
+	var ability: CharacterAbility = ctx.get("ability")
+	for id in ids:
+		chase.append((bm.bolt_resonance_chase if id == &"bolt" else 0) + (ability.chase_percent if ability != null and ability.chase_role == id else 0))
+	var resonance := {"vert": vert, "mono": mono, "wilds": wilds, "bits": bits, "form_percent": form_percent, "form_index": form_index,
+		"form_ids": res.formations.map(func(f: FormationData) -> StringName: return f.id), "effects": effects, "max_wild": res.full_max_wild,
+		"strength": 100 + bm.resonance_power_add, "adds": adds, "twin": bm.twin_strike_power, "chase": chase, "perfect_add": res.perfect_add_percent, "perfect_mana": res.perfect_mana, "max_hp": int(ctx.get("max_hp", rules.player_max_hp))}
+	return {"resonance": resonance, "ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
 		"center_wild": judge.has("center_wild"), "copy_left": judge.has("copy_left_to_right"), "role_power": role_power, "role_add": role_add, "line_diag": line_diag, "uniq": uniq, "grades": grades, "grade_of": grade_of, "bonus": bonus, "kind": kind,
 		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "windows": rules.aim_window_mk, "free_windows": rules.aim_window_free_mk, "max_slip": cfg.max_slip,
 		"assist_slip": rules.assist_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol),
@@ -101,13 +160,15 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 
 ## 入力が同じなら結果も同じ。キャッシュの鍵。
 static func key_of(input: Dictionary, profiles: Array) -> int:
-	return hash([input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
+	var r: Dictionary = input.resonance
+	return hash([r.vert, r.strength, r.adds, r.twin, r.chase, r.max_hp, input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
 		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, profiles])
 
 
 ## 試算。戻り値:
 ## { roles: { 役: 1 ライン以上そろう割合 }, lines: { 役: 平均ライン数 }, any, multi, perfect（1 リールあたり）,
-##   damage, block, heal, gem（1 回転あたりの平均） }
+##   damage, block, heal, gem（1 回転あたりの平均）,
+##   resonance: { 役: その縦役が 1 本以上成立する割合 }, perfect_resonance, formations: { 複合役: 割合 }, resonance_damage（damage のうち縦役と FULL BOARD のぶん）, gold（+%）, mana }
 static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 	var reels: Array = input.reels
 	var k: int = input.k
@@ -132,6 +193,26 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 	var wild: int = input.wild
 	var bolt: int = input.bolt
 	var lines := line_mult.size()
+	var rz: Dictionary = input.resonance
+	var vert: Array[PackedInt32Array] = rz.vert
+	var mono: Array[PackedInt32Array] = rz.mono
+	var wilds: Array[PackedInt32Array] = rz.wilds
+	var bits: PackedInt32Array = rz.bits
+	var form_percent: PackedInt32Array = rz.form_percent
+	var form_index: PackedInt32Array = rz.form_index
+	var effects: Array = rz.effects
+	var perfect_gain: int = rz.perfect_add
+	var strength0: int = rz.strength
+	var res_p := PackedFloat32Array()
+	res_p.resize(k)
+	var form_p := PackedFloat32Array()
+	form_p.resize((rz.form_ids as Array).size())
+	var perfect_res := 0.0
+	var res_damage := 0.0
+	var gold := 0.0
+	var mana := 0.0
+	var masks := PackedInt32Array()
+	masks.resize(k)
 	var aim: int = (input.ids as Array).find(prof.aim) if prof.aim != &"" else -1
 	var w: Array[PackedFloat32Array] = []
 	var mix: Array[PackedFloat32Array] = []
@@ -229,11 +310,31 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 						count += 1
 						win_l.append(l)
 						win_m.append(m)
-				if count == 0:
+				var v := [vert[0][a], vert[1][b], vert[2][c]]
+				var has_vert: bool = v[0] >= 0 or v[1] >= 0 or v[2] >= 0
+				if count == 0 and not has_vert:
 					continue
-				any += p
+				if count > 0:
+					any += p
 				if count >= 2:
 					multi += p
+				# 縦役と複合役（ResonanceJudge.evaluate と同じ）
+				masks.fill(0)
+				for i in count:
+					masks[win_m[i]] |= bits[win_l[i]]
+				for r in 3:
+					if v[r] >= 0:
+						masks[v[r]] |= ResonanceRules.VERTICAL << r
+				var full := -1
+				if mono[0][a] >= 0 and mono[0][a] == mono[1][b] and mono[0][a] == mono[2][c] and masks[mono[0][a]] != 0 \
+						and wilds[0][a] + wilds[1][b] + wilds[2][c] <= rz.max_wild:
+					full = mono[0][a]
+				if has_vert or count >= 2:
+					for m in k:
+						if masks[m] != 0 and (full < 0 or m == full):
+							var fi := form_index[masks[m] + (256 if m == full else 0)]
+							if fi >= 0:
+								form_p[fi] += p
 				# 目押しの効果の分布（3 リールの平均。端数の切り捨ても本番と同じ）
 				var gp := PackedFloat32Array()
 				gp.resize(grades.size())
@@ -246,6 +347,57 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 				seen.fill(0)
 				var lb := line_bonus[count]
 				var bolt_n := maxi(bolts[0][a] + bolts[1][b] + bolts[2][c], 3)
+				if full >= 0:
+					var fe: Dictionary = effects[full]
+					for gi in gp.size():
+						var g: int = grades[gi]
+						var d: int = int(fe.full_attack) * g / 100 * role_add[full] / 100 * attack / 100
+						damage += gp[gi] * d
+						res_damage += gp[gi] * d
+						for f: Array in input.follows:
+							if f[0] == full:
+								damage += gp[gi] * f[1] * d * f[2] / 100.0
+						block += gp[gi] * (int(fe.full_block) * g / 100 * role_add[full] / 100)
+					var fh: int = int(rz.max_hp) * int(fe.full_heal) / 100
+					heal += p * fh
+					block += p * fh * input.heal_to_block
+					gem += p * int(fe.full_gem)
+				elif has_vert:
+					var stops: Array = [s0, s1, s2]
+					var at := [a, b, c]
+					for r in 3:
+						var m: int = v[r]
+						if m < 0:
+							continue
+						if seen[m] == 0:
+							seen[m] = 1
+							res_p[m] += p
+						var q: float = stops[r].q[at[r]] / stops[r].p[at[r]]
+						perfect_res += p * q
+						var ef: Dictionary = effects[m]
+						if ef.is_empty():
+							continue
+						var fo := form_percent[masks[m]]
+						mana += p * (int(ef.mana) + q * int(rz.perfect_mana))
+						var pw: int = role_power[m] * (bolt_n if m == bolt else 1)
+						for x in 2:
+							var st: int = strength0 + rz.adds[r][at[r]] + (perfect_gain if x == 1 else 0)
+							var pr := p * (q if x == 1 else 1.0 - q)
+							var d := ResonanceJudge.amount(pw, ef.attack, st, fo) + ResonanceJudge.amount(ef.strike, 100, st, fo)
+							d = d * role_add[m] / 100 * attack / 100
+							d += d * int(rz.chase[m]) / 100
+							damage += pr * d
+							res_damage += pr * d
+							block += pr * (ResonanceJudge.amount(pw, ef.block, st, fo) * role_add[m] / 100)
+							var hl: int = (int(rz.max_hp) * int(ef.heal) * st + 9999) / 10000
+							heal += pr * hl
+							block += pr * hl * input.heal_to_block
+							gold += pr * (int(ef.gold) * st / 100)
+					if rz.twin > 0 and int(v[0] >= 0) + int(v[1] >= 0) + int(v[2] >= 0) >= 2:
+						var td: float = p * (int(rz.twin) * attack / 100)
+						damage += td
+						res_damage += td
+					seen.fill(0)
 				for i in count:
 					var l := win_l[i]
 					var m := win_m[i]
@@ -253,6 +405,9 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					if seen[m] == 0:
 						seen[m] = 1
 						role_p[m] += p
+					if full >= 0:
+						continue
+					var form := form_percent[masks[m]] - 100
 					var i0 := posmod(a - rows[l * 3], n0)
 					var i1 := posmod(b - rows[l * 3 + 1], n1)
 					var i2 := posmod(c - rows[l * 3 + 2], n2)
@@ -261,13 +416,14 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					var kd := kind[m]
 					if kd == 0:
 						gem += p * lb * line_mult[l]
+						gold += p * (form / 10)
 						continue
 					var h: int = maxi(input.hits[0][i0], maxi(input.hits[1][i1], input.hits[2][i2]))
 					for gi in gp.size():
 						var q := gp[gi]
 						if q <= 0.0:
 							continue
-						var amount: int = role_power[m] * line_mult[l] * lb * int(grades[gi]) / 100 * role_add[m] / 100
+						var amount: int = role_power[m] * line_mult[l] * (lb * 100 + (form if kd != 4 else 0)) * int(grades[gi]) / 10000 * role_add[m] / 100
 						match kd:
 							1, 2:
 								var d: int = amount * (bolt_n if kd == 2 else 1) * mod / 100 * attack / 100 * h
@@ -279,14 +435,22 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 								block += q * (amount * mod / 100)
 							4:
 								heal += q * (amount * mod / 100)
-								block += q * (amount * mod / 100) * input.heal_to_block
+								block += q * ((amount * mod / 100) * input.heal_to_block + role_power[m] * line_mult[l] * form * int(grades[gi]) / 10000)
 	var roles := {}
 	var lines_out := {}
+	var resonance := {}
+	var formations := {}
+	for i in form_p.size():
+		if form_p[i] > 0.0:
+			formations[rz.form_ids[i]] = form_p[i]
 	for i in k:
 		if role_p[i] > 0.0:
 			roles[input.ids[i]] = role_p[i]
 			lines_out[input.ids[i]] = role_l[i]
-	return {"roles": roles, "lines": lines_out, "any": any, "multi": multi, "perfect": perfect / 3.0, "damage": damage, "block": block, "heal": heal, "gem": gem}
+		if res_p[i] > 0.0:
+			resonance[input.ids[i]] = res_p[i]
+	return {"roles": roles, "lines": lines_out, "any": any, "multi": multi, "perfect": perfect / 3.0, "damage": damage, "block": block, "heal": heal, "gem": gem,
+		"resonance": resonance, "perfect_resonance": perfect_res, "formations": formations, "resonance_damage": res_damage, "gold": gold, "mana": mana}
 
 
 ## 1 リールぶんの滑り制御（ReelControl.choose_slip と同じ。フラグなし）。停止位置ごとの確率 p と、
@@ -295,6 +459,8 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 	var n := live.size()
 	var p := PackedFloat32Array()
 	p.resize(n)
+	var q := PackedFloat32Array()   # そのうち PERFECT で止めた確率
+	q.resize(n)
 	var e := PackedFloat32Array()
 	var u: int = (input.uniq as Array).size()
 	e.resize(n * u)
@@ -330,8 +496,9 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 		var m1 := m0 + u + 1
 		for x in u:
 			e[stop * u + x] += w0 * mix[m0 + x] + w1 * mix[m1 + x]
+		q[stop] += w0 * mix[m0 + u] + w1 * mix[m1 + u]
 		perfect += w0 * mix[m0 + u] + w1 * mix[m1 + u]
-	return {"p": p, "e": e, "perfect": perfect}
+	return {"p": p, "q": q, "e": e, "perfect": perfect}
 
 
 ## 押す位置の区間ごとの目押しの評価 [(滑りなしで止まるコマ * 2 + 半コマ) * (u + 1) + 効果の種類]。最後の 1 つは PERFECT の割合。
