@@ -11,7 +11,7 @@ tier = &"normal"
 weight = 10
 cost = 10
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e1"]
@@ -22,7 +22,7 @@ tier = &"normal"
 weight = 10
 cost = 10
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e2"]
@@ -33,7 +33,7 @@ tier = &"normal"
 weight = 10
 cost = 10
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e3"]
@@ -44,7 +44,7 @@ tier = &"normal"
 weight = 10
 cost = 11
 min_battles = 1
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e4"]
@@ -55,7 +55,7 @@ tier = &"normal"
 weight = 8
 cost = 14
 min_battles = 2
-hp_percent = 62
+hp_percent = 69
 attack_percent = 80
 
 [sub_resource type="Resource" id="e5"]
@@ -66,7 +66,7 @@ tier = &"normal"
 weight = 8
 cost = 14
 min_battles = 2
-hp_percent = 72
+hp_percent = 80
 attack_percent = 85
 
 [sub_resource type="Resource" id="e6"]
@@ -77,7 +77,7 @@ tier = &"normal"
 weight = 10
 cost = 12
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e7"]
@@ -88,7 +88,7 @@ tier = &"normal"
 weight = 10
 cost = 12
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e8"]
@@ -99,7 +99,7 @@ tier = &"normal"
 weight = 8
 cost = 12
 min_battles = 0
-hp_percent = 100
+hp_percent = 112
 attack_percent = 100
 
 [sub_resource type="Resource" id="e9"]
@@ -110,7 +110,7 @@ tier = &"normal"
 weight = 8
 cost = 14
 min_battles = 1
-hp_percent = 62
+hp_percent = 69
 attack_percent = 75
 
 [sub_resource type="Resource" id="e10"]
@@ -121,7 +121,7 @@ tier = &"normal"
 weight = 8
 cost = 16
 min_battles = 2
-hp_percent = 62
+hp_percent = 69
 attack_percent = 75
 
 [sub_resource type="Resource" id="e11"]
@@ -132,7 +132,7 @@ tier = &"normal"
 weight = 8
 cost = 17
 min_battles = 1
-hp_percent = 48
+hp_percent = 53
 attack_percent = 65
 
 [sub_resource type="Resource" id="e12"]
@@ -143,7 +143,7 @@ tier = &"normal"
 weight = 8
 cost = 16
 min_battles = 1
-hp_percent = 60
+hp_percent = 67
 attack_percent = 70
 
 [sub_resource type="Resource" id="e13"]
@@ -154,8 +154,8 @@ tier = &"elite"
 weight = 10
 cost = 20
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 125
+attack_percent = 112
 
 [sub_resource type="Resource" id="e14"]
 script = ExtResource("2")
@@ -165,8 +165,8 @@ tier = &"elite"
 weight = 8
 cost = 24
 min_battles = 0
-hp_percent = 80
-attack_percent = 85
+hp_percent = 100
+attack_percent = 95
 
 [sub_resource type="Resource" id="e15"]
 script = ExtResource("2")
@@ -176,8 +176,8 @@ tier = &"elite"
 weight = 10
 cost = 22
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 125
+attack_percent = 112
 
 [sub_resource type="Resource" id="e16"]
 script = ExtResource("2")
@@ -187,8 +187,8 @@ tier = &"elite"
 weight = 10
 cost = 24
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 125
+attack_percent = 112
 
 [sub_resource type="Resource" id="e17"]
 script = ExtResource("2")
@@ -198,8 +198,8 @@ tier = &"boss"
 weight = 10
 cost = 40
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 140
+attack_percent = 110
 
 [sub_resource type="Resource" id="e18"]
 script = ExtResource("2")
@@ -209,8 +209,8 @@ tier = &"boss"
 weight = 10
 cost = 45
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 165
+attack_percent = 125
 
 [sub_resource type="Resource" id="e19"]
 script = ExtResource("2")
@@ -220,8 +220,8 @@ tier = &"boss"
 weight = 10
 cost = 50
 min_battles = 0
-hp_percent = 100
-attack_percent = 100
+hp_percent = 195
+attack_percent = 135
 
 [resource]
 script = ExtResource("1")
