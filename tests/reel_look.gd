@@ -38,6 +38,31 @@ func _ready() -> void:
 			await hold(0.3, cab.machine.koma_per_sec(), 5)
 			await shot("spin_%s" % "ABC"[s])
 	FxSettings.mark_style = style
+	if "allsym" in want:   # 帯の素材ごとに、すべての絵柄が読めるか
+		main.marking.clear()
+		var kinds: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"seven", &"bar", &"blank", &"rainbow_seven", &"wild", &"sword"]
+		for page in 2:
+			for r in 3:
+				for row in 3:
+					cab.reel_views[r].strip.symbols[cab.strip_index_at(r, 1 - row)] = kinds[mini(page * 9 + row * 3 + r, kinds.size() - 1)]
+				cab.reel_views[r].rebuild_strip()
+			for f in ReelFxConfig.SURFACE_NAMES.size():
+				cab.fx_config.surface = f as ReelFxConfig.Surface
+				cab.apply_fx_config()
+				await hold(0.0, 0.0, 3)
+				await shot("all%d_%d" % [page, f])
+	if "surface" in want:   # 帯の素材の比較（停止・回転・刻印・成立）
+		for f in ReelFxConfig.SURFACE_NAMES.size():
+			cab.fx_config.surface = f as ReelFxConfig.Surface
+			cab.apply_fx_config()
+			main.marking.clear()
+			await hold(0.0, 0.0, 3)
+			await shot("surface%d_stop" % f)
+			await hold(0.3, cab.machine.koma_per_sec(), 3)
+			await shot("surface%d_spin" % f)
+			main.marking.toggle(symbol)
+			await hold(0.0, 0.0, 5)
+			await shot("surface%d_mark" % f)
 	if "lab" in want:   # 開発用の比較パネル（F8）
 		main._toggle_reel_lab()
 		await hold(0.3, cab.machine.koma_per_sec(), 5)
@@ -59,6 +84,9 @@ func _ready() -> void:
 		for m: int in 2:
 			await hold(0.0 if m == 0 else 0.2, 0.0 if m == 0 else cab.machine.koma_per_sec(), 5)
 			await shot("rainbow_%d" % m)
+	if "glass" in want:   # 硝子の帯での PERFECT と役の成立
+		cab.fx_config.surface = ReelFxConfig.Surface.GLASS
+		cab.apply_fx_config()
 	if "win" in want:
 		cab.play_win([{"line": 1, "symbol": symbol}, {"line": 3, "symbol": &"bolt"}])
 		for i in 6:

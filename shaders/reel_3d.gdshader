@@ -151,6 +151,7 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 }
 
 #include "rainbow_seven.gdshaderinc"
+#include "reel_surface.gdshaderinc"
 
 // 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
 uniform vec3 clip_origin = vec3(0.0);
@@ -247,6 +248,7 @@ void fragment() {
 	float still = step(abs(smear), 0.02);
 	float carve_dark = 0.0;
 	float carve_light = 0.0;
+	paper = surface_paper(paper, UV.x, s, dcell, smear, lit * lamp_shape);
 	if (stone < 0.5) {
 		paper *= 1.0 - cell_line * smoothstep(0.488, 0.496, abs(dcell));
 	}
@@ -275,6 +277,9 @@ void fragment() {
 	if (stone > 0.5) {
 		// 石に染み込んだ顔料: 少し石の色へ寄せる（色の識別は保つ）
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
+	}
+	if (!rainbow) {
+		sym_lit = mix(surface_symbol(sym_lit, UV.x, s, smear, visible_id), sym_lit, mark_style == 0 ? marked : 0.0);   // 金の灯りの上では、いつもの色のまま
 	}
 	sym_lit *= mix(symbol_light, mark_symbol_gain, marked);
 	if (marked > 0.0 && mark_style == 2) {
@@ -382,7 +387,7 @@ void fragment() {
 	if (mark_style == 0 && mark_mix > 0.0) {
 		shade = mix(shade, max(shade, 0.92), marked * smoothstep(1.46, 1.54, -k));
 	}
-	col *= shade;
+	col = mix(surface_shade(col, k, UV.x), col, clamp(max(glow, marked * 0.6), 0.0, 1.0)) * shade;
 	if (marked > 0.0) {
 		// 輪郭の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
 		vec3 gold = mark_style > 0 ? mark_platinum * mix(0.94, 1.0, mark_breath) * mix(shade, 1.0, 0.5) : mark_color * mark_level.x * mark_breath * mix(shade, 1.0, 0.5);
