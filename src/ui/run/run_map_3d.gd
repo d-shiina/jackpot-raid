@@ -3,11 +3,17 @@ extends SceneView3D
 ## ランのマップ（斜め上から見下ろす立体の遺跡迷宮）。RunState.map_nodes() をそのまま並べる。
 ## 下（手前）から上（奥）へ進む。部屋・橋・柱・置物は部品として組み立て、自動生成されたマップに合わせる。
 ## 選べる部屋は金色の床紋様が光り、マウス・数字キー・ゲームパッドで選ぶと、旅人が歩いてから picked を出す。
+## 見る場所はスクロール・拡大縮小でき、床に予定の道を書き込める（MapSketch、描くのは MapInk）。
 ## ここでは結果を決めない（選んだ部屋の番号を渡すだけ）。
 
 signal picked(id: int)
 ## 選択中の部屋が変わった（-1 = なし）。
 signal selection_changed(id: int)
+## 書き込みの命令（MapSketch.apply と同じ形）。自分の画面には反映ずみ。
+signal sketched(op: Dictionary)
+## 1 本書き終えた・消した（保存の合図）。
+signal sketch_done
+signal tool_changed
 
 const SPX := 5.2
 const SPZ := 5.0
@@ -19,6 +25,23 @@ const TRAVEL_TIME := 1.1
 const PLAYER_TILT := 20.0
 const GOLD := Color(1.0, 0.80, 0.30)
 const TEAL := Color(0.30, 0.95, 0.85)
+## カメラ: 床までの距離と傾き（近いとき・全体を見るとき）、いちばん近づける倍率。
+const CAM_DIST := 38.2
+const PITCH_NEAR := 45.0
+const PITCH_FAR := 49.0
+const ZOOM_MIN := 0.75
+## この倍率より引くと、部屋の名前を出す。
+const ZOOM_LABELS := 1.45
+## ホイール 1 目盛りで進む量（床の長さ）と、押したまま動かすときの速さ（毎秒）。
+const WHEEL_STEP := 4.0
+const KEY_SPEED := 26.0
+## これだけ動いたらクリックではなくドラッグ（画面の点）。
+const DRAG_START := 8.0
+const ERASE_RADIUS := 20.0
+## 書いている途中の線を仲間へ送る間隔（秒）。
+const SEND_EVERY := 0.12
+enum Tool { HAND, PEN, ERASER }
+enum Drag { NONE, PRESS, PAN, DRAW, ERASE }
 const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "石碑", &"treasure": "宝物庫"}
 
 var nodes: Array = []
@@ -35,6 +58,8 @@ var _player_light: OmniLight3D
 var _face := 0.0
 var _yaw := 0.0
 var _rooms: Dictionary = {}     # id -> { root, base_mat, circle_mat, prop, label, pos }
+## いまの場所から行ける先すべて { id: true }
+var _ahead: Dictionary = {}
 var _links: Array = []          # { a, b, mat, points }
 var _key := ""
 var _focus := Vector3.ZERO
@@ -50,6 +75,31 @@ var _rows := 12
 var _spinners: Array[Node3D] = []
 var _walk: Tween
 
+## 書き込み。sketch は RunState のもの。
+var sketch: MapSketch
+var act := 1
+var seat := 0
+var tool := Tool.HAND
+## 行き先の票 { 席: { node, name } }（オンラインだけ）。
+var votes: Dictionary = {}
+var ink: MapInk
+## いま見ている床の位置（x, z）と倍率。_follow の間は旅人を追う。
+var _view := Vector2.ZERO
+var _view_target := Vector2.ZERO
+var _zoom := 1.0
+var _zoom_target := 1.0
+var _zoom_all := 2.6
+var _view_all := Vector2.ZERO
+var _follow := true
+var _snap := true
+var _drag := Drag.NONE
+var _drag_button := MOUSE_BUTTON_NONE
+var _drag_from := Vector2.ZERO
+var _stroke_id := 0
+var _last_point := Vector2.INF
+var _unsent := PackedVector2Array()
+var _send_wait := 0.0
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -57,6 +107,11 @@ func _ready() -> void:
 	_world = Node3D.new()
 	_vp.add_child(_world)
 	_build_environment()
+	ink = MapInk.new()
+	ink.map = self
+	add_child(ink)
+	resized.connect(_fit_all)
+	visibility_changed.connect(_end_drag)
 
 
 ## マップを渡す。形が変わったときだけ作り直し、それ以外は状態（通過・選べる）だけ更新する。
@@ -69,6 +124,9 @@ func show_map(p_nodes: Array, p_order: Array[int]) -> void:
 	if key != _key:
 		_key = key
 		_rebuild()
+		_fit_all()
+		_follow = true
+		_snap = true
 	_busy = false
 	_update_states()
 	if _sel < 0 or not order_ids.has(_sel):
@@ -518,6 +576,7 @@ func _update_states() -> void:
 		ahead[id] = true
 		for l in _by_id(id).get("links", []):
 			stack.append(int(l))
+	_ahead = ahead
 	for n: Dictionary in nodes:
 		var id := int(n.id)
 		var room: Dictionary = _rooms.get(id, {})
@@ -590,7 +649,9 @@ func travel_to(id: int) -> void:
 	if instant or vote_only:
 		picked.emit(id)
 		return
+	_end_drag()
 	_busy = true
+	follow_player()
 	var path: Array[Vector3] = []
 	var cur := _current_id()
 	for l: Dictionary in _links:
@@ -635,9 +696,17 @@ func _process(delta: float) -> void:
 	_player_light.position = _player.position + Vector3(0, 3.6, 3.2)
 	_focus_target = _player.position
 	_focus = _focus.lerp(_focus_target, 1.0 - exp(-delta * 4.0))
-	var look := Vector3(_focus.x * 0.25, _focus.y, _focus.z - SPZ * 1.7)
-	_cam.position = look + Vector3(0, 27.0, 27.0)
-	_cam.look_at(look, Vector3.UP)
+	if _follow:
+		_view_target = Vector2(_focus.x * 0.25, _focus.z - SPZ * 1.7)
+	var ease_in := 1.0 if _snap else 1.0 - exp(-delta * 10.0)
+	_snap = false
+	_view = _view.lerp(_view_target, ease_in)
+	_zoom = lerpf(_zoom, _zoom_target, ease_in)
+	if absf(_zoom - _zoom_target) < 0.002:
+		_zoom = _zoom_target
+	_place_camera()
+	_flush_stroke(delta)
+	var look := _floor(_view)
 	var leaves := _world.find_child("Leaves", true, false) as Node3D
 	if leaves:
 		leaves.position = look + Vector3(0, 7.0, 0)
@@ -655,17 +724,201 @@ func _process(delta: float) -> void:
 		s.rotation.z += delta * dir * (0.25 if g.has_meta(&"slow") else 0.9)
 
 
-func _node_at(pos: Vector2) -> int:
+# ---- 見る場所 ----
+
+## 床の位置（x, z）→ 立体の位置。床は奥へ行くほど高い 1 枚の坂とみなす。
+static func _floor(p: Vector2) -> Vector3:
+	return Vector3(p.x, -p.y * RISE / SPZ, p.y)
+
+
+func _camera_at(view: Vector2, zoom: float) -> Transform3D:
+	var far := clampf((zoom - 1.0) / maxf(_zoom_all - 1.0, 0.01), 0.0, 1.0)
+	var pitch := deg_to_rad(lerpf(PITCH_NEAR, PITCH_FAR, far))
+	var look := _floor(view)
+	var pos := look + Vector3(0, sin(pitch), cos(pitch)) * CAM_DIST * zoom
+	return Transform3D(Basis.IDENTITY, pos).looking_at(look, Vector3.UP)
+
+
+func _place_camera() -> void:
+	_cam.transform = _camera_at(_view, _zoom)
+
+
+## 立体の位置 → この画面の位置。カメラの後ろなら Vector2.INF。
+func screen_of(world: Vector3) -> Vector2:
+	return _project(_cam.transform, world)
+
+
+func _project(cam: Transform3D, world: Vector3) -> Vector2:
+	var v := cam.affine_inverse() * world
+	if v.z > -0.1:
+		return Vector2.INF
+	var k := size.y * 0.5 / (tan(deg_to_rad(_cam.fov) * 0.5) * -v.z)
+	return size * 0.5 + Vector2(v.x, -v.y) * k
+
+
+## この画面の位置 → 床の位置（x, z）。
+func floor_at(pos: Vector2) -> Vector2:
+	var t := tan(deg_to_rad(_cam.fov) * 0.5) / (size.y * 0.5)
+	var dir := _cam.transform.basis * Vector3((pos.x - size.x * 0.5) * t, (size.y * 0.5 - pos.y) * t, -1.0)
+	var from := _cam.transform.origin
+	var slope := RISE / SPZ
+	var down := dir.y + dir.z * slope
+	if down > -0.001:   # 地平線より上（この傾きでは起きない）
+		return _view
+	var hit := from - dir * ((from.y + from.z * slope) / down)
+	return Vector2(hit.x, hit.z)
+
+
+## 1 幕ぶんが画面に収まる倍率と位置を求める。
+func _fit_all() -> void:
+	if nodes.is_empty() or size.y < 1.0:
+		return
+	var front := _floor(Vector2(0, SPZ * 0.95 + 1.5))
+	var back := _floor(Vector2(0, -_rows * SPZ - 5.5)) + Vector3(0, 6.0, 0)
+	var steps := 60
+	for i in steps:
+		_zoom_all = 1.2 + 0.05 * i
+		# 手前の端を画面の下に合わせ、奥の端が入れば決まり
+		var lo := back.z
+		var hi := front.z
+		for k in 16:
+			var mid := (lo + hi) * 0.5
+			if _project(_camera_at(Vector2(0, mid), _zoom_all), front).y > size.y * 0.90:
+				lo = mid
+			else:
+				hi = mid
+		_view_all = Vector2(0, hi)
+		if _project(_camera_at(_view_all, _zoom_all), back).y >= size.y * 0.03:
+			break
+	_zoom_target = clampf(_zoom_target, ZOOM_MIN, _zoom_all)
+
+
+func is_overview() -> bool:
+	return _zoom_target > 1.0 + (_zoom_all - 1.0) * 0.6
+
+
+## 全体を見る ⇔ いまの場所へ戻る。
+func toggle_overview() -> void:
+	if is_overview():
+		follow_player()
+	elif not _busy:
+		_follow = false
+		_zoom_target = _zoom_all
+		_view_target = _view_all
+	tool_changed.emit()
+
+
+func follow_player() -> void:
+	_follow = true
+	_zoom_target = 1.0
+	tool_changed.emit()
+
+
+## 床の上で見る場所を動かす（x: 右、y: 手前が正）。
+func scroll_by(d: Vector2) -> void:
+	if _busy:
+		return
+	_follow = false
+	_view_target = _clamped(_view_target + d)
+
+
+func _clamped(v: Vector2) -> Vector2:
+	var half := float(_cols) * SPX * 0.5
+	return Vector2(clampf(v.x, -half, half), clampf(v.y, -_rows * SPZ - 2.0, 0.0))
+
+
+## 倍率を変える（k > 1 で引く）。at の下の床が動かないようにする。
+func zoom_by(k: float, at: Vector2) -> void:
+	if _busy:
+		return
+	_follow = false
+	var next := clampf(_zoom_target * k, ZOOM_MIN, _zoom_all)
+	var under := floor_at(at)
+	_view_target = _clamped(under + (_view_target - under) * (next / _zoom_target))
+	_zoom_target = next
+	tool_changed.emit()
+
+
+# ---- 書き込み ----
+
+func set_tool(t: Tool) -> void:
+	_end_drag()
+	tool = Tool.HAND if tool == t else t
+	mouse_default_cursor_shape = Control.CURSOR_ARROW if tool == Tool.HAND else Control.CURSOR_CROSS
+	tool_changed.emit()
+
+
+func undo_sketch() -> void:
+	_end_drag()
+	var mine := sketch.of_seat(act, seat)
+	if not mine.is_empty():
+		_send({"op": "erase", "act": act, "id": mine[-1].id})
+		sketch_done.emit()
+
+
+func clear_sketch() -> void:
+	_end_drag()
+	if not sketch.of_seat(act, seat).is_empty():
+		_send({"op": "clear", "act": act})
+		sketch_done.emit()
+
+
+func _send(op: Dictionary) -> bool:
+	var ok := sketch.apply(seat, op)
+	if ok:
+		sketched.emit(op)
+	return ok
+
+
+func _draw_to(pos: Vector2) -> void:
+	var p := floor_at(pos)
+	if _last_point != Vector2.INF and p.distance_to(_last_point) < 0.10 * _zoom:
+		return
+	_last_point = p
+	_unsent.append(p)
+	ink.live = _unsent
+
+
+## 溜めた点を線へ足して送る。待たせずに見せるぶんは MapInk が live から描く。
+func _flush_stroke(delta: float, now: bool = false) -> void:
+	_send_wait -= delta
+	if _unsent.is_empty() or (_send_wait > 0.0 and not now):
+		return
+	_send_wait = SEND_EVERY
+	var points := _unsent
+	_unsent = PackedVector2Array()
+	ink.live = _unsent
+	if not _send({"op": "add", "act": act, "id": _stroke_id, "p": points}):
+		# 1 本が長すぎるときは、続きを新しい線にする
+		_stroke_id = sketch.next_id(seat)
+		if not points.is_empty():
+			_send({"op": "add", "act": act, "id": _stroke_id, "p": points})
+
+
+func _erase_at(pos: Vector2) -> void:
+	for s in sketch.of_seat(act, seat):
+		if ink.near(s.points, pos, ERASE_RADIUS):
+			_send({"op": "erase", "act": act, "id": s.id})
+
+
+func _end_drag() -> void:
+	if _drag == Drag.DRAW:
+		_flush_stroke(0.0, true)
+	if _drag == Drag.DRAW or _drag == Drag.ERASE:
+		sketch_done.emit()
+	_drag = Drag.NONE
+
+
+# ---- マウス ----
+
+## pos に近い部屋。only_open なら進める部屋だけ。
+func _node_at(pos: Vector2, only_open: bool = true) -> int:
 	var best := -1
-	var best_d := 90.0
-	for id in order_ids:
+	var best_d := 90.0 / maxf(_zoom, 1.0)
+	for id: int in (order_ids if only_open else _rooms.keys()):
 		if not _rooms.has(id):
 			continue
-		var wp: Vector3 = (_rooms[id].pos as Vector3) + Vector3(0, 0.5, 0)
-		if _cam.is_position_behind(wp):
-			continue
-		var sp := _cam.unproject_position(wp) * (size / Vector2(_vp.size))
-		var d := sp.distance_to(pos)
+		var d := screen_of((_rooms[id].pos as Vector3) + Vector3(0, 0.5, 0)).distance_to(pos)
 		if d < best_d:
 			best_d = d
 			best = id
@@ -675,16 +928,86 @@ func _node_at(pos: Vector2) -> int:
 func _gui_input(event: InputEvent) -> void:
 	if _busy:
 		return
-	if event is InputEventMouseMotion:
-		_hover = _node_at((event as InputEventMouseMotion).position)
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 else Control.CURSOR_ARROW
-		if _hover >= 0:
-			_select(_hover)
-	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var id := _node_at((event as InputEventMouseButton).position)
-		if id >= 0:
-			accept_event()
-			travel_to(id)
+	if event is InputEventPanGesture:   # トラックパッドの 2 本指
+		scroll_by((event as InputEventPanGesture).delta * Vector2(0.6, 0.6) * _zoom)
+		accept_event()
+	elif event is InputEventMagnifyGesture:
+		zoom_by(1.0 / maxf((event as InputEventMagnifyGesture).factor, 0.1), (event as InputEventMagnifyGesture).position)
+		accept_event()
+	elif event is InputEventMouseMotion:
+		_on_motion(event)
+	elif event is InputEventMouseButton:
+		_on_button(event)
+
+
+func _on_button(e: InputEventMouseButton) -> void:
+	accept_event()
+	if not e.pressed:
+		if e.button_index == _drag_button:
+			var clicked := _drag == Drag.PRESS and tool == Tool.HAND and _drag_button == MOUSE_BUTTON_LEFT
+			_end_drag()
+			if clicked:
+				var id := _node_at(e.position)
+				if id >= 0:
+					travel_to(id)
+		return
+	var turn := e.factor if e.factor > 0.0 else 1.0
+	match e.button_index:
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			var s := -1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+			if e.is_command_or_control_pressed():
+				zoom_by(pow(1.15, s * turn), e.position)
+			else:
+				scroll_by(Vector2(0, s * WHEEL_STEP * turn * sqrt(_zoom)))
+		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
+			if _drag == Drag.NONE:
+				_drag = Drag.PRESS
+				_drag_button = e.button_index
+				_drag_from = e.position
+
+
+## 押したまま動かしたときにすること: 右は道具に関わらず線、左は道具しだい、中ボタンは移動。
+func _begin_drag() -> void:
+	if _drag_button == MOUSE_BUTTON_MIDDLE or (_drag_button == MOUSE_BUTTON_LEFT and tool == Tool.HAND):
+		_drag = Drag.PAN
+		_follow = false
+		_view_target = _view
+		_zoom_target = _zoom
+	elif tool == Tool.ERASER:
+		_drag = Drag.ERASE
+		_erase_at(_drag_from)
+	else:
+		_drag = Drag.DRAW
+		_stroke_id = sketch.next_id(seat)
+		_last_point = Vector2.INF
+		_send_wait = SEND_EVERY
+		_draw_to(_drag_from)
+
+
+func _on_motion(e: InputEventMouseMotion) -> void:
+	if _drag == Drag.PRESS and e.position.distance_to(_drag_from) >= DRAG_START:
+		_begin_drag()
+		if _drag == Drag.PAN:
+			_pan(_drag_from, e.position)
+			return
+	match _drag:
+		Drag.PAN: _pan(e.position - e.relative, e.position)
+		Drag.DRAW: _draw_to(e.position)
+		Drag.ERASE: _erase_at(e.position)
+		Drag.NONE:
+			_hover = _node_at(e.position, false)
+			var open := order_ids.has(_hover)
+			if tool == Tool.HAND:
+				mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if open else Control.CURSOR_ARROW
+				if open:
+					_select(_hover)
+
+
+## つかんだ床がマウスについてくるように動かす。
+func _pan(from: Vector2, to: Vector2) -> void:
+	_view = _clamped(_view + floor_at(from) - floor_at(to))
+	_view_target = _view
+	_place_camera()
 
 
 ## 左右で選択を動かす（キーボードの矢印・ゲームパッド）。

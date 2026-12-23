@@ -267,6 +267,10 @@ func _ready() -> void:
 		run_overlay.settings_requested.connect(open_menu)
 		run_overlay.practice_requested.connect(open_practice)
 		run_overlay.voted.connect(online.vote)
+		run_overlay.sketched.connect(func(op: Dictionary) -> void:
+			if _online():
+				online.session.send_sketch(op))
+		run_overlay.sketch_done.connect(_save_run)
 		run_overlay.online_left.connect(online.quit)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)

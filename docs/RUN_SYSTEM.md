@@ -177,3 +177,18 @@ class_name EnemyActionData extends Resource
 - 鍛冶屋のシリーズ変更: ショップで `change_series(index, set_id)`（`series_change_cost` ゴールド）。候補は `equipment_view().series`。手持ちの `set_id` / `series_changed` に反映。
 - ボスを倒すと設計図を 1 枚得る（`last_battle.blueprint` / `blueprint_label`。素材は `material_label`・`material_count`）。制作は設計図＋素材。
 - 抽選を変える基板: 結果の `pity_hit`（天井で確定した回転）、`player_events` の `{ type: free_spin, source: chain_board }`（連鎖の追加回転）。
+
+## マップの見渡しと書き込み（D-073）
+
+| 操作 | すること |
+| --- | --- |
+| ホイール・2 本指・ドラッグ・W / S・上下の矢印・右スティック | 見る場所を動かす |
+| Ctrl（Cmd）+ ホイール・つまむ操作 | 拡大・縮小 |
+| M（パッドは Y） | 1 幕ぶんの全体を見る ⇔ 戻る。引くと部屋の名前と道のつながりが出る |
+| C | いまの場所へ戻る |
+| 右ドラッグ、または P のあと左ドラッグ | 線を引く |
+| E のあとドラッグ／Z／「全部消す」 | なぞった線を消す／1 つ戻す／自分の線を全部消す |
+
+- 線のデータは `MapSketch`（`RunState.sketch`、`src/core/run/`）。床の位置（x, z）で持ち、操作は `apply(席, 命令)` の 1 つの入口を通る。オンラインでは同じ命令を仲間へ送る。
+- 画面は `RunMap3D`（カメラと入力）と `MapInk`（線・名前・票を 2D で重ねる）。
+- 確認: `tests/map_route_check.tscn`。
