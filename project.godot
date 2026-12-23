@@ -117,3 +117,7 @@ textures/canvas_textures/default_texture_filter=1
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
+
+[network]
+
+relay_url=""

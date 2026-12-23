@@ -4,6 +4,8 @@ extends Resource
 
 @export var id: StringName
 @export var display_name: String = ""
+## 人間が操作する仲間（オンライン）か。名前はその人が付けたもの。
+@export var human: bool = false
 @export var character: StringName = &"explorer"
 ## 見た目を見分けるための色（仮。専用のモデルができるまで）。
 @export var tint := Color.WHITE

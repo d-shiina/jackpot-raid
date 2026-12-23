@@ -61,6 +61,8 @@ var _on_celebrated: Callable       # 祝福演出が終わったらすること
 var run: RunState
 var run_overlay: RunOverlay
 var pause_menu: PauseMenu
+## オンライン協力（部屋・投票・ターンの同期）。ランとして遊ぶときだけ作る。
+var online: OnlineRun
 ## ランの中で戦闘の最中か（マップや報酬の画面ではレバーを引けない）。
 var _in_battle := false
 ## 真の間はセーブを書かない（タイトルで「つづきから」を選べる間、前のセーブを守る）。
@@ -216,6 +218,10 @@ func _ready() -> void:
 	var top := CanvasLayer.new()
 	top.layer = 20
 	add_child(top)
+	if run_enabled:
+		online = OnlineRun.new()
+		add_child(online)
+		online.setup(self, top)
 	relic_list = RelicList.new()
 	top.add_child(relic_list)
 	bestiary = BestiaryScreen.new()
@@ -241,6 +247,9 @@ func _ready() -> void:
 		run_overlay.collection_changed.connect(_save_collection)
 		run_overlay.relics_requested.connect(toggle_relic_list)
 		run_overlay.bestiary_requested.connect(open_bestiary)
+		run_overlay.online_requested.connect(online.open_lobby)
+		run_overlay.voted.connect(online.vote)
+		run_overlay.online_left.connect(online.quit)
 		run = RunState.new()
 		run.changed.connect(_on_run_changed)
 		var saved := _read_save()
@@ -307,7 +316,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var waiting := game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active
 		if waiting and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
-			presenter.party.panel.finish_now()   # 仲間を待たずに進む（結果は変わらない）
+			presenter.party.panel.finish_now()   # 仲間（コンピューター）を待たずに進む（結果は変わらない）
+		elif _online() and _in_battle and not _debug.visible and event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1 + OnlineRun.EMOTES.size():
+			online.session.emote(event.physical_keycode - KEY_1)
 		elif waiting and (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D):
 			presenter.party.panel.cycle_watch(1 if event.physical_keycode == KEY_D else -1)
 		elif (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
@@ -330,6 +341,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				stage.cabinet.input_enabled = false
 				if run_overlay:
 					run_overlay.input_blocked = true
+				pause_menu.online = _online()
 				pause_menu.open()
 		elif event.physical_keycode == KEY_T:
 			# 回転権を残してターンを終える（RUSH 中・演出中・メニュー中はできない）
@@ -573,7 +585,7 @@ func _read_save() -> Dictionary:
 
 ## ランの途中経過を保存する（戦闘の外だけ。戦闘中に閉じたら、その戦闘の前から）。ランが終わったら消す。
 func _save_run() -> void:
-	if save_path == "" or _save_hold or run == null or _in_battle:
+	if save_path == "" or _save_hold or run == null or _in_battle or run.shared:
 		return
 	if run.screen == RunState.Screen.RUN_WON or run.screen == RunState.Screen.RUN_LOST:
 		if FileAccess.file_exists(save_path):
@@ -615,9 +627,65 @@ func _on_run_changed() -> void:
 	if not _in_battle:
 		_save_collection()
 	# ランの画面が出ている間は、戦闘の HUD を隠す（重なって読みにくくなるため）
-	hud.visible = run.screen == RunState.Screen.BATTLE
+	hud.visible = run.screen == RunState.Screen.BATTLE and (_in_battle or not _online())
+	if _online():
+		online.on_screen(run.screen)
 	if run.screen == RunState.Screen.BATTLE and not _in_battle:
-		_begin_run_battle()
+		if _online():
+			online.before_battle()   # 全員の戦い方がそろったら begin_online_battle が呼ばれる
+		else:
+			_begin_run_battle()
+
+
+## ---- オンライン協力（進行は OnlineRun。ここはゲーム本体の側の切り替えだけ）----
+
+func _online() -> bool:
+	return online != null and online.active()
+
+
+func is_in_battle() -> bool:
+	return _in_battle
+
+
+## 全員同じ種で、オンラインのランを始める。1 人用のセーブには触れない。
+func start_online_run(seed_run: int, seat: int) -> void:
+	_save_hold = true
+	_in_battle = false
+	marking.clear()
+	game.party = null
+	_restart()
+	run.shared = true
+	run.seat = seat
+	run.party_size = 1   # コンピューターの仲間は入れない
+	run_overlay.begin_online()
+	run.start(seed_run, game)
+	run.offer_starting_equipment()
+
+
+func begin_online_battle() -> void:
+	hud.visible = true
+	_begin_run_battle()
+
+
+## 部屋から出た: 途中のランは捨てて、タイトルへ戻る。
+func leave_online_run() -> void:
+	_in_battle = false
+	if _run_seq:
+		_run_seq.kill()
+		_run_seq = null
+	if pause_menu.visible:
+		pause_menu.close()
+	run.shared = false
+	run.seat = 0
+	marking.clear()
+	_restart()
+	run.start(seed_value, game)
+	run.offer_starting_equipment()
+	var saved := _read_save()
+	run_overlay.end_online(not saved.is_empty())
+	_save_hold = not saved.is_empty()
+
+
 
 
 ## マップで戦闘のマスを選んだ。敵を差し替えて戦闘を始める（HP・レリックは RunState が渡す）。
@@ -684,7 +752,7 @@ func open_bestiary() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if bestiary != null and bestiary.is_open():
+	if bestiary != null and bestiary.is_open() or online != null and online.lobby.visible:
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
@@ -723,6 +791,9 @@ func _finish_run_battle(won: bool) -> void:
 ## 新しいランを最初から。
 func _new_run(bring: StringName = &"") -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
+		return
+	if _online():
+		online.quit()
 		return
 	_in_battle = false
 	_save_hold = false
@@ -1112,7 +1183,7 @@ func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 		presenter.play_finish(game.finish_player_presentation, game.rush.state.total_damage if result.get("rush_spin", false) else 0, game.rush.state.max_rank if result.get("rush_spin", false) else 0)
 		return
 	for e: Dictionary in result.get("rush_events", []):
-		if e.type == &"rush_end" and int(e.chain) > 0:
+		if e.type == &"rush_end" and int(e.chain) > 0 and not game.defers_rush:
 			# RUSH の終わり: 「RUSH 終了」の文字のあと、全画面の締めの一撃を見せて筐体へ戻る
 			_seq = create_tween().set_ignore_time_scale(true)
 			_seq.tween_interval(maxf(lead, 0.01))

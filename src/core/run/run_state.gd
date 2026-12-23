@@ -23,6 +23,9 @@ var max_hp: int = 0
 var gold: int = 0
 ## いっしょに戦う人数（自分を含む 1〜4。2 人以上の仲間はコンピューター）。start の前に決める。
 var party_size: int = 1
+## オンライン協力のランか。マップ・敵・出来事は全員同じ（ランの種から作る）、報酬・店・ゴールドは席ごとに別。
+var shared: bool = false
+var seat: int = 0
 var map: RunMap
 var current_id: int = -1
 var visited: Array[int] = []
@@ -104,7 +107,7 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	if p_game != null:
 		game = p_game
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system() * 1000.0) % 2147483647
-	rng.seed = hash([seed_value, "run"])
+	rng.seed = hash([seed_value, "run"]) if not shared else hash([seed_value, "run", seat])
 	if game != null:
 		game.party = null
 		game.start_run()
@@ -163,7 +166,7 @@ func offer_starting_equipment() -> void:
 
 
 func _start_act() -> void:
-	map = RunMap.generate(rules, rng)
+	map = RunMap.generate(rules, _world_rng("map"))
 	current_id = -1
 	visited.clear()
 	battles_this_act = 0
@@ -292,7 +295,7 @@ func _pick_enemy(type: StringName) -> EnemyData:
 	var total := 0
 	for e in pool:
 		total += e.weight
-	var roll := rng.randi_range(0, total - 1)
+	var roll := _world_rng("encounter").randi_range(0, total - 1)
 	var picked := pool[0]
 	for e in pool:
 		roll -= e.weight
@@ -313,6 +316,11 @@ func _side_rng(tag: String) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([seed_value, act, current_id, battles_this_act, tag])
 	return r
+
+
+## 全員で同じになる抽選（マップ・敵・出来事）の乱数。1 人のランでは、これまでどおりランの乱数を使う。
+func _world_rng(tag: String) -> RandomNumberGenerator:
+	return _side_rng(tag) if shared else rng
 
 
 func _roll_rare() -> StringName:
@@ -369,7 +377,7 @@ func other_enemies(first: EnemyData) -> Array[EnemyData]:
 func enemy_start_index(e: EnemyData) -> int:
 	if e == null or not e.start_random or e.actions.is_empty():
 		return 0
-	return rng.randi_range(0, e.actions.size() - 1)
+	return _world_rng("start").randi_range(0, e.actions.size() - 1)
 
 
 func begin_battle(p_game: SlotGame = null) -> void:
@@ -379,6 +387,8 @@ func begin_battle(p_game: SlotGame = null) -> void:
 		return
 	if game.party != null:
 		game.party.act = act
+	if shared:
+		game.rng.enemy.seed = _side_rng("ai").seed   # 敵の行動の選択も全員で同じにする
 	game.start_battle(enemy, self)
 
 
@@ -820,7 +830,7 @@ func _pick_event() -> EventData:
 		for e in _events:
 			if e.acts.is_empty() or e.acts.has(act):
 				pool.append(e)
-	var ev: EventData = pool[rng.randi_range(0, pool.size() - 1)]
+	var ev: EventData = pool[_world_rng("event").randi_range(0, pool.size() - 1)]
 	_seen_events.append(ev.id)
 	return ev
 
