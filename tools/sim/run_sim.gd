@@ -32,6 +32,8 @@ var HUNT := false
 var OFF := false
 ## tactic を付けると、3 スピンの組み合わせの案内（TurnRules.guide）に従って次の役を狙う。
 var TACTIC := false
+## events を付けると、道を選ぶとき出来事を優先する（比較用）。
+var EVENTS := false
 ## noevolve を付けると、図柄の進化を選ばない（比較用）。
 var NO_EVOLVE := false
 ## build=剣の系譜の id などを付けると、その進化を最優先で選ぶ（系譜ごとの比較用。例 build=chase_blade）。
@@ -70,6 +72,7 @@ func _initialize() -> void:
 	HUNT = args.has("hunt")
 	OFF = args.has("off")
 	TACTIC = args.has("tactic")
+	EVENTS = args.has("events")
 	NO_EVOLVE = args.has("noevolve")
 	NO_STYLE = args.has("nostyle")
 	BUY = args.has("buy")
@@ -194,7 +197,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				var r := run.choose_event(pick)
 				if r.has("reel_edit"):
 					_apply_edit(run, g, r.reel_edit)
-				if run.screen == RunState.Screen.EVENT:
+				if run.screen == RunState.Screen.EVENT and not r.has("next"):
 					run.leave()
 	return {"tally": _tally, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
 		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
@@ -250,7 +253,7 @@ func _choose_path(run: RunState, profile: StringName) -> int:
 			&"shop":
 				s = 30 if run.gold >= 120 else 0
 			&"event":
-				s = 20
+				s = 45 if EVENTS else 20
 			&"treasure":
 				s = 50
 			&"battle":

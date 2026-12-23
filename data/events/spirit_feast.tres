@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spirit_feast"
+title = "精霊の宴"
+text = "灯の精霊たちが、車座になって杯を回している。ひとり分の席が空いていた。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "席に着く", "description": "最大 HP の 20% を回復、最大 HP +2。", "effects": {"max_hp": 2, "heal_percent": 20, "text": "何の味もしない酒なのに、身体が温まった。"}}, {"label": "賭け比べに加わる", "description": "20 ゴールドを賭け、半々で 60 ゴールド。", "chance": 50, "cost_gold": 20, "effects": {"gold": 40, "text": "精霊たちが悔しそうに瞬いた。"}, "fail": {"gold": -20, "text": "精霊たちが楽しそうに瞬いた。"}}])

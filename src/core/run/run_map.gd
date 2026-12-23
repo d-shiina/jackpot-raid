@@ -64,9 +64,14 @@ func _assign_types(rules: RunRules, rng: RandomNumberGenerator, rows: int) -> vo
 			if not parents.has(l):
 				parents[l] = []
 			parents[l].append(n.id)
+	var streaks: Array[Dictionary] = []   # ノードごとの { 種類: その種類がここまで続いた数（いちばん長い道） }
 	for n in nodes:
 		if n.type == &"boss":
 			continue
+		var before := {}
+		for pid: int in parents.get(n.id, []):
+			for k: StringName in streaks[pid]:
+				before[k] = maxi(int(before.get(k, 0)), int(streaks[pid][k]))
 		if n.row == 0:
 			n.type = &"battle"
 		elif n.row == rows - 1:
@@ -86,7 +91,16 @@ func _assign_types(rules: RunRules, rng: RandomNumberGenerator, rows: int) -> vo
 			# 最後の休憩の直前に休憩を置かない
 			if n.row == rows - 2:
 				banned.append(&"rest")
+			for k: StringName in rules.max_streak:
+				if int(before.get(k, 0)) >= int(rules.max_streak[k]):
+					banned.append(k)
+					if k == &"battle":
+						banned.append(&"elite")
+			if rules.node_weights.keys().all(func(k: StringName) -> bool: return banned.has(k)):
+				banned.erase(&"event")   # 置けるものが無いときは、戦闘ではなく出来事にする
 			n.type = _weighted(rules.node_weights, banned, rng)
+		var kind: StringName = &"battle" if n.type == &"elite" else n.type
+		streaks.append({kind: int(before.get(kind, 0)) + 1})
 
 
 static func _weighted(weights: Dictionary, banned: Array, rng: RandomNumberGenerator) -> StringName:

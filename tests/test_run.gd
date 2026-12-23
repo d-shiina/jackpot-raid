@@ -220,6 +220,8 @@ func _test_map() -> void:
 	var ok_reach := true
 	var ok_types := true
 	var ok_rows := true
+	var kinds := {}
+	var longest := 0
 	for s in 30:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 1000 + s
@@ -235,12 +237,29 @@ func _test_map() -> void:
 			ok_types = ok_types and not (n.row == 0 and n.type != &"battle")
 			ok_types = ok_types and not (n.row == rules.map_rows - 1 and n.type != &"rest")
 			ok_types = ok_types and not n.links.is_empty()
+			kinds[n.type] = int(kinds.get(n.type, 0)) + 1
 			for l: int in n.links:
 				ok_rows = ok_rows and m.node(l).row == n.row + 1
 		ok_rows = ok_rows and m.start_ids().size() >= 2
+		for start in m.start_ids():
+			longest = maxi(longest, _fight_streak(m, start, 0))
 	_check(ok_reach, "どの開始ノードからもボスへ行ける（30 通り）")
 	_check(ok_types, "最初は戦闘・最後は休憩・序盤に強敵なし・行き止まりなし")
 	_check(ok_rows, "道は 1 段ずつ上へ、開始は 2 か所以上")
+	_check(longest <= int(rules.max_streak[&"battle"]), "どの道でも、戦闘と強敵が続くのは %d 回まで（最長 %d）" % [rules.max_streak[&"battle"], longest])
+	_check(int(kinds[&"event"]) * 100 >= int(kinds[&"battle"]) * 80, "出来事は戦闘と同じくらいある（戦闘 %d・出来事 %d）" % [kinds[&"battle"], kinds[&"event"]])
+
+
+## この先の道で、戦闘と強敵がいちばん長く続く数。
+func _fight_streak(m: RunMap, id: int, run: int) -> int:
+	var n := m.node(id)
+	if n.type == &"boss":
+		return run
+	run = run + 1 if n.type in [&"battle", &"elite"] else 0
+	var best := run
+	for l: int in n.links:
+		best = maxi(best, _fight_streak(m, l, run))
+	return best
 
 
 func _reaches(m: RunMap, from: int, to: int) -> bool:
@@ -376,13 +395,53 @@ func _test_shop_rest_event() -> void:
 			rr._event = e
 			rr._event_result = ""
 			var res := rr.choose_event(oi)
-			ok = ok and res.ok and String(res.result_text) != ""
+			ok = ok and res.ok and (String(res.result_text) != "" or (res.has("next") and rr.event_view().id == res.next and rr.event_view().options.size() > 0))
 			if res.has("reel_edit"):
-				var ap := rr.apply_reel_edit(gg, {"reel": 1, "index": _plain_index(gg, 1), "at": 2})
+				var at := _plain_index(gg, 1)
+				if res.reel_edit.op == &"evolve":
+					at = range(gg.build.length(1)).filter(func(i: int) -> bool: return gg.build.cell_at(1, i).symbol_id == gg.catalog.get_symbol(res.reel_edit.arg).evolves_from)[0]
+				var ap := rr.apply_reel_edit(gg, {"reel": 1, "index": at, "at": 2})
 				ok = ok and ap.ok
 				if not ap.ok:
 					printerr("  ", e.id, " ", oi, " ", ap)
 	_check(ok, "イベントの全選択肢（リール改造を含む）")
+	_test_event_pages()
+
+
+## 続きの場面: マスの抽選には出ず、選び終わるまで結果が出ない。手に入れた品の名前が結果に出る。
+func _test_event_pages() -> void:
+	var run := RunState.new()
+	run.start(5, _game(77))
+	var seen := {}
+	for i in 60:
+		var e := run._pick_event()
+		seen[e.id] = true
+		if e.page:
+			seen.erase(e.id)
+			_check(false, "続きの場面がマスに出た: %s" % e.id)
+	_check(seen.size() >= 17, "1 幕の出来事は 17 種以上（%d）" % seen.size())
+	var fresh := RunState.new()
+	fresh.start(6, _game(78))
+	var ids := range(12).map(func(_i: int) -> StringName: return fresh._pick_event().id)
+	_check(range(12).all(func(i: int) -> bool: return ids.count(ids[i]) == 1), "12 回続けて別の出来事")
+	run.screen = RunState.Screen.EVENT
+	run._event = run._event_by_id(&"double_up_2")
+	run._event_result = ""
+	run.gold = 0
+	var again := RunState.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())), _game(79))
+	_check(again.event_view().id == &"double_up_2", "続きの場面の途中でも保存できる")
+	run.choose_event(0)
+	_check(run.gold == 60 and run.event_view().result_text != "", "倍がけの台: 降りると 60 ゴールド")
+	run._event = run._event_by_id(&"iron_coffin")
+	run._event_result = ""
+	var n := run.loadout.items.size()
+	var res := run.choose_event(0)
+	_check(run.loadout.items.size() == n + 1 and String(res.result_text).contains("装備「"), "出来事で装備が手に入り、名前が出る")
+	run._event = run._event_by_id(&"broken_cabinet")
+	run._event_result = ""
+	var before: int = run.loadout.upgrades.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+	run.choose_event(0)
+	_check(run.loadout.upgrades.values().reduce(func(a: int, b: int) -> int: return a + b, 0) == before + 1, "出来事で部位が 1 段鍛えられる")
 
 
 func _test_save_load() -> void:

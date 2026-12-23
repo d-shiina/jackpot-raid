@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stopped_clock"
+title = "止まった大時計"
+text = "針の止まった大時計。文字盤の裏に、手を入れられる隙間がある。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "針を戻す", "description": "35 ゴールドで、最大 HP の 40% を回復。", "cost_gold": 35, "effects": {"gold": -35, "heal_percent": 40, "text": "傷が、まだ無かったころへ戻っていく。"}}, {"label": "針を進める", "description": "装備の部位強化 +1。最大 HP −3。", "effects": {"forge": 1, "max_hp": -3, "text": "少しだけ歳を取った。装備は、使い込まれて馴染んでいる。"}}, {"label": "止めたままにする", "description": "何もしない。", "effects": {"text": "針は、同じ時刻を指し続けている。"}}])

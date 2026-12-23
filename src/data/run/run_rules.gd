@@ -15,7 +15,7 @@ extends Resource
 ## 下から上へ引く道の本数（重なったところは合流する）。
 @export var map_paths: int = 5
 ## 段ごとの種類の重み { 種類: 重み }。固定の段（最初・宝・最後）以外で使う。
-@export var node_weights: Dictionary = {&"battle": 46, &"event": 20, &"elite": 13, &"shop": 9, &"rest": 12}
+@export var node_weights: Dictionary = {&"battle": 28, &"event": 38, &"elite": 12, &"shop": 11, &"rest": 11}
 ## この段より前（0 始まり）にはエリートと休憩を置かない。
 @export var elite_min_row: int = 4
 @export var rest_min_row: int = 4
@@ -23,6 +23,8 @@ extends Resource
 @export var treasure_row: int = 6
 ## 同じ道で続けて置かない種類。
 @export var no_repeat: Array[StringName] = [&"elite", &"shop", &"rest"]
+## どの道を通っても、続けて置く数の上限。battle は強敵も合わせて数える（宝箱・休憩などで途切れる）。
+@export var max_streak: Dictionary = {&"battle": 2, &"event": 2}
 
 @export_group("敵")
 ## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
