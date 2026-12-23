@@ -288,6 +288,10 @@ func _draw_cell(k: int, tile: Rect2) -> void:
 		return
 	var c := cells[i]
 	draw_line(Vector2(tile.position.x, y + h * 0.5), Vector2(tile.end.x, y + h * 0.5), Color(0.45, 0.40, 0.30, 0.35), 1.0)
+	if c.get("golden", false):
+		draw_rect(Rect2(tile.position.x, y - h * 0.5, tile.size.x, h), Color(1.0, 0.76, 0.20, 0.38))
+	if c.get("seal", false):
+		draw_rect(Rect2(tile.end.x - 9.0, y - h * 0.5, 9.0, h), Color("7A3FD0"))
 	var s := icon_size()
 	var at := Vector2(_icon_x(), y)
 	var tint := Color.WHITE

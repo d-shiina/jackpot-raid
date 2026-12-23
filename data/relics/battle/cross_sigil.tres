@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cross_sigil"
+display_name = "十字の聖印"
+description = "CROSS が成立すると、魔力 +2。"
+cross_mana = 2
+needs_vertical = &"any"

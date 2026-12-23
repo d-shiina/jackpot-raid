@@ -40,6 +40,7 @@ static func open(p_game: SlotGame, p_offer: Dictionary, p_run: RunState = null) 
 	if s.editor == null:
 		return null
 	if not s.is_free():
+		s.editor.rare = bool(p_offer.get("rare", false))
 		s.editor.ops_left = 1   # 改造の品 1 つにつき 1 か所
 	s.before = p_game.build.copy()
 	return s
@@ -120,6 +121,7 @@ func preview(target: Dictionary, p_op: StringName = &"", p_arg: StringName = &""
 	var ed := ReelBuildEditor.new(editor.rules, editor.game_rules, editor.template)
 	ed.begin(editor.draft, &"debug", false)
 	ed.ops_left = -1
+	ed.rare = editor.rare
 	var r := apply_op(ed, p_op if p_op != &"" else op(), p_arg if p_arg != &"" else arg(), target)
 	return {"ok": r.ok, "error": r.error, "build": ed.draft}
 
@@ -142,6 +144,16 @@ static func apply_op(ed: ReelBuildEditor, o: StringName, arg: StringName, target
 			return ed.duplicate_cell(reel, index, reel, index + 1)
 		&"swap":
 			return ed.swap(reel, index, int(target.get("reel_b", reel)), int(target.get("index_b", index)))
+		&"align":
+			return ed.align(reel, index)
+		&"transplant":
+			return ed.transplant(int(target.get("from_reel", -1)), int(target.get("from_index", -1)), reel, int(target.get("at", 0)))
+		&"take":
+			return ed.take(reel, index)
+		&"engrave":
+			return ed.engrave(reel, index)
+		&"gild":
+			return ed.gild(reel, index)
 	return {"ok": false, "error": "知らない操作"}
 
 

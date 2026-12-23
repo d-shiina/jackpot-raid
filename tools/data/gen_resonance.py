@@ -32,7 +32,7 @@ FORMATIONS = [
 RULES = {
     "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 1,
     "mana_turn_cap": 3, "heal_turn_cap_percent": 30, "gold_battle_cap": 40, "rush_stock_battle_cap": 2,
-    "full_repeat_percent": "PackedInt32Array(100, 70, 50)",
+    "full_repeat_percent": "PackedInt32Array(100, 50, 25)",
 }
 
 lines = ['[gd_resource type="Resource" script_class="ResonanceRules" format=3]', "",

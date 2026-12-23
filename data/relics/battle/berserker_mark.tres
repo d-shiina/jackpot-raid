@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"berserker_mark"
+display_name = "狂戦士の刻印"
+description = "ドクロの共鳴で HP を払うたび、この戦闘の攻撃力 +10%（50% まで）。"
+skull_rage_percent = 10
+needs_vertical = &"skull"

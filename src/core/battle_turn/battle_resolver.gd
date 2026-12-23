@@ -38,6 +38,8 @@ static func salvage(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 			events.append({"type": &"max_hp_gain", "amount": int(e[&"max_hp_gain"]), "cell": t.cell, "spin": action.number, "step": &"support"})
 		if e.has(&"gold_percent"):
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": t.cell, "spin": action.number, "step": &"support"})
+		if e.has(&"golden"):
+			battle._gain_gold(int(e[&"golden"]), events)
 	return events
 
 

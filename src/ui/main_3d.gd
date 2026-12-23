@@ -855,6 +855,10 @@ func _on_reel_build_changed(build: ReelBuild) -> void:
 			var lv: int = int(v.upgrade_level) + (1 if v.enchantment_id != &"" else 0)
 			if lv > 0:
 				view.set_symbol_upgrade(i, lv, elements.get(v.element, Color(0.55, 0.9, 1.0)))
+			if v.golden:
+				view.set_symbol_upgrade(i, maxi(lv, 2), Color(1.0, 0.80, 0.28))
+			elif v.seal > 0:
+				view.set_symbol_upgrade(i, maxi(lv, 2), Color(0.70, 0.45, 1.0))
 	_sync_marking()
 
 

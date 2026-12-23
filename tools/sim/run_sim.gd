@@ -22,6 +22,10 @@ var PARTY := 1
 var HERO: StringName = &""
 ## 狙う絵柄（ターンの回転ごとに順に使う）。
 var FAVORS: Array[StringName] = [&"sword"]
+## 引数に hunt を付けると、縦役（共鳴）を育てる打ち手: 改造はすべて得意な絵柄を並べるために使い、並んだ場所のまん中を狙って押す。
+var HUNT := false
+## off を付けると、縦役・複合役・レア改造が入る前と同じ決まりで回す（比較用）。
+var OFF := false
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
@@ -40,6 +44,8 @@ func _initialize() -> void:
 	if String(profile).begins_with("aim"):
 		AIM = int(String(profile).trim_prefix("aim"))
 		ERR = 150
+	HUNT = args.has("hunt")
+	OFF = args.has("off")
 	var results := []
 	var started := Time.get_ticks_msec()
 	for i in runs:
@@ -60,7 +66,16 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	# 改造の確定時の蹴飛ばし検査（1 回 数秒）は省く。結果に効くのは不正な配列を拒むときだけで、シミュレーションでは影響が小さい
 	g.build_rules = g.build_rules.duplicate()
 	g.build_rules.check_kick_on_commit = false
-	var run := RunState.new()
+	var run_rules: RunRules = load("res://data/run_rules.tres")
+	if OFF:
+		g.resonance_rules = g.resonance_rules.duplicate()
+		g.resonance_rules.enabled = false
+		run_rules = run_rules.duplicate()
+		run_rules.rare_reel_weights = {}
+		var out: Array[StringName] = run_rules.relic_excluded.duplicate()
+		out.append_array([&"resonance_stone", &"twin_gears", &"cross_sigil", &"chain_lightning", &"phoenix_plume", &"berserker_mark", &"fate_gear", &"sage_eye"])
+		run_rules.relic_excluded = out
+	var run := RunState.new(run_rules)
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.party_size = PARTY
 	run.character_id = HERO
@@ -107,7 +122,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					_apply_edit(run, g, r.reel_edit)
 				if run.screen == RunState.Screen.EVENT:
 					run.leave()
-	return {"won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(),
+	return {"won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
 		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
 
 
@@ -162,7 +177,12 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 
 
 func _reel_choice(choices: Array) -> int:
-	var order := [&"remove", &"upgrade", &"enchant", &"add_special", &"add_symbol"]
+	if HUNT:
+		for want: Array in [[&"align", &""], [&"duplicate", &""], [&"add", FAVORS[-1]], [&"convert", FAVORS[-1]], [&"transplant", &""], [&"engrave", &""], [&"gild", &""], [&"add", &"wild"]]:
+			for i in choices.size():
+				if choices[i].op == want[0] and (want[1] == &"" or choices[i].arg == want[1]):
+					return i
+	var order := [&"align", &"engrave", &"duplicate", &"gild", &"transplant", &"convert", &"remove", &"upgrade", &"enchant", &"add_special", &"add_symbol"]
 	for k in order:
 		for i in choices.size():
 			if choices[i].kind == k and not (k == &"add_symbol" and choices[i].arg in [&"skull", &"wild"]):
@@ -189,9 +209,41 @@ func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
 				best = i
 				break
 	target.index = maxi(best, 0)
+	if edit.get("rare", false) or (HUNT and op == &"add"):
+		target = _rare_target(run, g, op, edit.arg)
 	var r := run.apply_reel_edit(g, target)
 	if not r.ok:
 		run.cancel_reel_edit()
+
+
+## レア改造の場所: 剣・雷などの得意な絵柄で、縦役の停止位置がいちばん増えるところ（同じなら最初に見つかったところ）。
+func _rare_target(run: RunState, g: SlotGame, op: StringName, arg: StringName) -> Dictionary:
+	var best := {}
+	var best_score := -1000000
+	for r in 3:
+		for i in g.build.length(r):
+			var froms := [{}] if op != &"transplant" else [0, 1, 2].filter(func(x: int) -> bool: return x != r).map(func(x: int) -> Dictionary: return {"from_reel": x, "from_index": _rng.randi_range(0, g.build.length(x) - 1)})
+			for f: Dictionary in froms:
+				var t := {"reel": r, "index": i, "at": i}
+				t.merge(f)
+				var ed := ReelBuildEditor.new(g.build_rules, g.rules, g.base_config)
+				ed.begin(g.build, &"debug", false)
+				ed.ops_left = -1
+				ed.rare = true
+				if not ReelEditSession.apply_op(ed, op, arg, t).ok:
+					continue
+				var score := FAVORS.find(g.catalog.role_of(g.build.cell_at(r, i).symbol_id))
+				for s: Dictionary in ResonanceReport.spots(ed.draft.role_strips(), g.rules, g.resonance_rules):
+					for k: StringName in s:
+						score += (s[k] as PackedInt32Array).size() * (200 if k == FAVORS[-1] else 20)
+				# まだ並んでいないリールで、得意な絵柄が隣り合うところ
+				for strip: ReelStrip in ed.draft.role_strips():
+					for j in strip.length():
+						score += 30 if strip.symbol_at(j) == FAVORS[-1] and strip.symbol_at(j + 1) == FAVORS[-1] else 0
+				if score > best_score:
+					best_score = score
+					best = t
+	return best
 
 
 func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
@@ -206,7 +258,7 @@ func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 			run.buy(i)
 		elif it.kind == &"relic":
 			run.buy(i)
-		elif it.kind == &"reel" and it.get("kind_offer", &"") == &"remove" and run.gold >= int(it.price) + 60:
+		elif it.kind == &"reel" and (it.get("kind_offer", &"") == &"remove" or it.get("rare", false)) and run.gold >= int(it.price) + 60:
 			var r := run.buy(i)
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
@@ -360,8 +412,10 @@ func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, 
 	for idx in strip.length():
 		if strip.symbols[idx] == symbol:
 			var d := posmod((idx + row) * ReelModel.MK + err - pos, span)
+			if HUNT and row == 0 and ResonanceJudge.vertical_at(strip, idx, g.rules, g.resonance_rules) != symbol:
+				d += span   # 並んでいる場所があれば、1 周待ってでもそこを狙う
 			if best < 0 or d < best:
 				best = d
 	if best < 0:
 		return t0
-	return t0 + best * 1000000 / v
+	return t0 + best % span * 1000000 / v

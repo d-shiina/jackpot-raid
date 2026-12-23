@@ -28,8 +28,12 @@ const VERTICAL := 32   # << リール番号
 @export_group("上限")
 ## 共鳴で得る魔力（1 ターン）、共鳴による回復（1 ターン、最大 HP の %）、ゴールド（1 戦闘、+%）、RUSH のストック（1 戦闘）。
 @export var mana_turn_cap: int = 3
+## 偽なら縦役と複合役を判定しない（入れる前との比較・調査用）。
+@export var enabled: bool = true
 @export var heal_turn_cap_percent: int = 30
 @export var gold_battle_cap: int = 40
+## ドクロの共鳴のレリックで増える攻撃力の上限（1 戦闘、%）。
+@export var rage_battle_cap: int = 50
 @export var rush_stock_battle_cap: int = 2
 ## 同じ戦闘で n 回目の FULL BOARD の報酬の強さ（%）。最後の値がそれ以降も続く。
 @export var full_repeat_percent: PackedInt32Array = PackedInt32Array([100, 70, 50])

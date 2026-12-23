@@ -33,6 +33,17 @@ func length(reel: int) -> int:
 	return (reels[reel] as Array).size()
 
 
+## 停止位置 index で縦に見えている 3 コマの、共鳴の強さへの上乗せ（%）。共鳴刻印は 3 コマとも同じ番号のときだけ、黄金は 1 コマでもあれば。
+func resonance_add(reel: int, index: int, rules: ReelBuildRules) -> int:
+	var cells := [cell_at(reel, index - 1), cell_at(reel, index), cell_at(reel, index + 1)]
+	var add := 0
+	if cells[0].seal > 0 and cells[0].seal == cells[1].seal and cells[1].seal == cells[2].seal:
+		add += rules.seal_strength
+	if cells.any(func(c: ReelCell) -> bool: return c.golden):
+		add += rules.golden_power
+	return add
+
+
 ## 停止位置と同じ数え方（配列長で剰余）でコマを引く。
 func cell_at(reel: int, index: int) -> ReelCell:
 	var cells: Array = reels[reel]
@@ -77,7 +88,7 @@ func cell_visual(reel: int, index: int) -> Dictionary:
 		elem = def.element
 	return {"instance_id": c.instance_id, "symbol_id": c.symbol_id, "role": catalog.role_of(c.symbol_id) if catalog != null else c.symbol_id,
 		"upgrade_level": c.upgrade_level, "element": elem, "enchantment_id": c.enchantment_id,
-		"rarity": def.rarity if def != null else &"common", "is_locked": c.is_locked}
+		"rarity": def.rarity if def != null else &"common", "is_locked": c.is_locked, "seal": c.seal, "golden": c.golden}
 
 
 ## 表示用: コマの絵柄 ID の配列（特殊絵柄はそのまま。判定用は role_strips）。

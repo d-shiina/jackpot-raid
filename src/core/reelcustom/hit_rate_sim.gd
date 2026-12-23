@@ -98,7 +98,13 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	var vert: Array[PackedInt32Array] = []
 	var mono: Array[PackedInt32Array] = []
 	var wilds: Array[PackedInt32Array] = []
-	for s in strips:
+	var adds: Array[PackedInt32Array] = []   # 停止位置ごとの共鳴の強さへの上乗せ（刻印・黄金）
+	for r in strips.size():
+		var s := strips[r]
+		var ad := PackedInt32Array()
+		for i in s.length():
+			ad.append(build.resonance_add(r, i, SymbolEffects.RULES))
+		adds.append(ad)
 		var v := PackedInt32Array()
 		var mo := PackedInt32Array()
 		var wi := PackedInt32Array()
@@ -131,9 +137,14 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 		var e := res.effect_of(id)
 		effects.append({} if e == null else {"attack": e.attack_percent, "block": e.block_percent, "strike": e.strike_power, "heal": e.heal_percent, "gold": e.gold_percent,
 			"mana": e.mana, "full_attack": e.full_attack, "full_block": e.full_block, "full_heal": e.full_heal_percent, "full_gem": e.full_gem})
+	# 共鳴に続く追撃（% 。絵柄ごと）
+	var chase := PackedInt32Array()
+	var ability: CharacterAbility = ctx.get("ability")
+	for id in ids:
+		chase.append((bm.bolt_resonance_chase if id == &"bolt" else 0) + (ability.chase_percent if ability != null and ability.chase_role == id else 0))
 	var resonance := {"vert": vert, "mono": mono, "wilds": wilds, "bits": bits, "form_percent": form_percent, "form_index": form_index,
 		"form_ids": res.formations.map(func(f: FormationData) -> StringName: return f.id), "effects": effects, "max_wild": res.full_max_wild,
-		"strength": 100, "perfect_add": res.perfect_add_percent, "perfect_mana": res.perfect_mana, "max_hp": int(ctx.get("max_hp", rules.player_max_hp))}
+		"strength": 100 + bm.resonance_power_add, "adds": adds, "twin": bm.twin_strike_power, "chase": chase, "perfect_add": res.perfect_add_percent, "perfect_mana": res.perfect_mana, "max_hp": int(ctx.get("max_hp", rules.player_max_hp))}
 	return {"resonance": resonance, "ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
 		"center_wild": judge.has("center_wild"), "copy_left": judge.has("copy_left_to_right"), "role_power": role_power, "role_add": role_add, "line_diag": line_diag, "uniq": uniq, "grades": grades, "grade_of": grade_of, "bonus": bonus, "kind": kind,
 		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "windows": rules.aim_window_mk, "free_windows": rules.aim_window_free_mk, "max_slip": cfg.max_slip,
@@ -144,7 +155,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 ## 入力が同じなら結果も同じ。キャッシュの鍵。
 static func key_of(input: Dictionary, profiles: Array) -> int:
 	var r: Dictionary = input.resonance
-	return hash([r.vert, r.strength, r.max_hp, input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
+	return hash([r.vert, r.strength, r.adds, r.twin, r.chase, r.max_hp, input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
 		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, profiles])
 
 
@@ -364,10 +375,11 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 						mana += p * (int(ef.mana) + q * int(rz.perfect_mana))
 						var pw: int = role_power[m] * (bolt_n if m == bolt else 1)
 						for x in 2:
-							var st := strength0 + (perfect_gain if x == 1 else 0)
+							var st: int = strength0 + rz.adds[r][at[r]] + (perfect_gain if x == 1 else 0)
 							var pr := p * (q if x == 1 else 1.0 - q)
 							var d := ResonanceJudge.amount(pw, ef.attack, st, fo) + ResonanceJudge.amount(ef.strike, 100, st, fo)
 							d = d * role_add[m] / 100 * attack / 100
+							d += d * int(rz.chase[m]) / 100
 							damage += pr * d
 							res_damage += pr * d
 							block += pr * (ResonanceJudge.amount(pw, ef.block, st, fo) * role_add[m] / 100)
@@ -375,6 +387,10 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 							heal += pr * hl
 							block += pr * hl * input.heal_to_block
 							gold += pr * (int(ef.gold) * st / 100)
+					if rz.twin > 0 and int(v[0] >= 0) + int(v[1] >= 0) + int(v[2] >= 0) >= 2:
+						var td: float = p * (int(rz.twin) * attack / 100)
+						damage += td
+						res_damage += td
 					seen.fill(0)
 				for i in count:
 					var l := win_l[i]

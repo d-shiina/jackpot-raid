@@ -14,6 +14,17 @@ extends Resource
 @export var ops_per_battle_reward: int = 1
 ## 改造の出どころごとの回数（-1 = 無制限）。
 @export var ops_by_source: Dictionary = {&"battle_reward": 1, &"shop": -1, &"smith": -1, &"event": -1, &"debug": -1}
+
+@export_group("レア改造")
+## ボーナス絵柄（BAR・赤 7・虹 7）は、複製・整列・移植のときだけ動かせる。1 本のリールにこの枚数まで。
+@export var rare_bonus_cap: int = 3
+## 共鳴刻印の付いた 3 コマの共鳴の強さに足す（%）。
+@export var seal_strength: int = 60
+## 黄金化したコマ: 役・共鳴の効果に足す（%）と、1 回転に 1 コマにつき増える戦闘後のゴールド（+%。1 戦闘の合計は共鳴のゴールドの上限まで）。
+@export var golden_power: int = 20
+@export var golden_gold: int = 3
+
+@export_group("強化")
 @export var max_upgrade: int = 3
 ## 強化 1 段階あたりの効果の増加（%）。
 @export var upgrade_power_percent: int = 25

@@ -41,6 +41,8 @@ static func spots(strip: ReelStrip, rules: GameRules, res: ResonanceRules) -> Ar
 ## 戻り値: { verticals: [{ reel, symbol }], formations: [{ id, label, symbol, percent, lines, mask }], full: 9 マスそろった絵柄（&"" なら無し） }
 static func evaluate(config: SlotConfig, rules: GameRules, res: ResonanceRules, indices: PackedInt32Array, wins: Array[Dictionary]) -> Dictionary:
 	var verticals: Array[Dictionary] = []
+	if not res.enabled:
+		return {"verticals": verticals, "formations": [] as Array[Dictionary], "full": &""}
 	var masks := {}
 	var counts := {}
 	for w in wins:

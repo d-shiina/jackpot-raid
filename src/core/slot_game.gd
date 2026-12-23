@@ -231,6 +231,8 @@ var _next_role_percent: int = 0
 var _entry_stock: int = 0
 var _resonance_stock: int = 0
 var _resonance_mana: int = 0
+## 運命の歯車（1 戦闘に 1 回の追加の回転）を使ったか。
+var _formation_spin_used: bool = false
 var _full_boards: int = 0
 ## この回転の aim_target（最初の停止で固定する。回っているあいだは狙いを変えられる）。
 var _spin_target: StringName = &""
@@ -334,6 +336,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	_next_role_percent = 0
 	_entry_stock = 0
 	_resonance_stock = 0
+	_formation_spin_used = false
 	_full_boards = 0
 	_prepare_next_spin()
 	battle_started.emit()
@@ -417,6 +420,7 @@ func _tell_ultimate() -> void:
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
 	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage)
+	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	return a
 
@@ -427,6 +431,7 @@ func _commit_ultimate() -> void:
 		return
 	stock.add(_ultimate_action())
 	stock.pending = null
+	hero.ultimate_boost = 0
 	hero.used += 1
 	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
 
@@ -1032,8 +1037,12 @@ func _judge_resonance(action: SpinAction, line_mods: Array) -> Dictionary:
 		_next_role_percent = 0
 	for v: Dictionary in out.verticals:
 		v["perfect"] = _is_perfect(v.reel)
-		v["strength"] = 100 + (resonance_rules.perfect_add_percent if v.perfect else 0)
+		v["strength"] = 100 + (resonance_rules.perfect_add_percent if v.perfect else 0) + battle_mods.resonance_power_add \
+			+ build.resonance_add(v.reel, action.stop_indices[v.reel], build_rules)
 		v["formation"] = int(percent.get(v.symbol, 100))
+		_resonance_extras(v, action.stop_indices[v.reel])
+	if battle_mods.twin_strike_power > 0 and out.verticals.size() >= 2:
+		out.verticals[0]["twin"] = battle_mods.twin_strike_power
 	action.formations = out.formations
 	action.line_mods = line_mods
 	if out.full != &"":
@@ -1044,9 +1053,33 @@ func _judge_resonance(action: SpinAction, line_mods: Array) -> Dictionary:
 	return out
 
 
+## 共鳴 1 つに付く、レリック・キャラクター・黄金のコマの効果。戦闘はここで確定した値だけを使う（ほかの端末でも同じ結果になる）。
+func _resonance_extras(v: Dictionary, index: int) -> void:
+	var chase := battle_mods.bolt_resonance_chase if v.symbol == &"bolt" else 0
+	if hero.kit != null and hero.kit.ability != null:
+		var a := hero.kit.ability
+		chase += a.chase_percent if v.symbol == a.chase_role else 0
+		if v.symbol == &"gem" and a.gem_resonance_stacks > 0:
+			v["gem"] = a.gem_resonance_stacks
+	if chase > 0:
+		v["chase"] = chase
+	if v.symbol == &"heart" and battle_mods.heart_overflow_block > 0:
+		v["overflow"] = battle_mods.heart_overflow_block
+	if v.symbol == &"skull" and battle_mods.skull_rage_percent > 0:
+		v["rage"] = battle_mods.skull_rage_percent
+	var golden := 0
+	for d in [-1, 0, 1]:
+		golden += build_rules.golden_gold if build.cell_at(v.reel, index + d).golden else 0
+	if golden > 0:
+		v["gold"] = golden
+
+
 ## 縦役のうち、戦闘の外に効くもの（この回転の攻撃力・次の役の強化・魔力）。戻り値は得た魔力。
 func _resonance_gains(action: SpinAction) -> int:
 	var mana := 0
+	var perfect_add := hero.kit.ability.perfect_resonance_mana if hero.kit != null and hero.kit.ability != null else 0
+	if battle_mods.cross_mana > 0 and action.formations.any(func(f: Dictionary) -> bool: return f.id == &"cross"):
+		mana += battle_mods.cross_mana
 	for r: Dictionary in action.resonances:
 		var e := resonance_rules.effect_of(r.symbol)
 		if e == null:
@@ -1054,7 +1087,7 @@ func _resonance_gains(action: SpinAction) -> int:
 		var strength := int(r.strength)
 		action.attack_percent = action.attack_percent * (100 + e.spin_attack_percent * strength / 100) / 100
 		_next_role_percent = maxi(_next_role_percent, e.next_role_percent * strength / 100)
-		mana += e.mana + (resonance_rules.perfect_mana if r.perfect else 0)
+		mana += e.mana + (resonance_rules.perfect_mana + perfect_add if r.perfect else 0)
 	mana = mini(mana, resonance_rules.mana_turn_cap - _resonance_mana)
 	if not action.full_board.is_empty():
 		var e := resonance_rules.effect_of(action.full_board.symbol)
@@ -1063,7 +1096,7 @@ func _resonance_gains(action: SpinAction) -> int:
 	if _rush_spin or _released_spin:
 		return 0
 	_resonance_mana += mini(mana, resonance_rules.mana_turn_cap - _resonance_mana)
-	return gauge.gain(mana)
+	return gauge.gain(mana + hero.resonance_mana(action.resonances))
 
 
 ## 赤 7 の共鳴: RUSH 中ならストック、通常時なら次の突入に付ける。突入そのものは起こさない。1 戦闘の合計に上限がある。
@@ -1287,6 +1320,13 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.attack_percent = attack
 	action.chain_stage = int(ability.get("chain", 0))
 	result["resonance"] = _judge_resonance(action, cell_info.line_mods)
+	if not action.formations.is_empty() and not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
+		action.attack_percent = action.attack_percent * (100 + hero.advance_formation(action.formations)) / 100
+		action.chain_stage = hero.chain_stage
+		if battle_mods.formation_free_spin and not _formation_spin_used:
+			_formation_spin_used = true
+			free_spins += 1
+			result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"fate_gear"})
 	result.resonance["mana"] = _resonance_gains(action) if battle.outcome == Battle.Outcome.ONGOING else 0
 	result.attack_percent = action.attack_percent
 	if _released_spin:

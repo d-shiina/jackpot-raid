@@ -5,6 +5,10 @@ extends RefCounted
 ##
 ## 使い方: scan() で全候補（すぐ終わる）→ simulate() を結果がそろうまで毎フレーム呼ぶ → suggest(mode)。
 
+## コマの並びを変えず、コマに力を足す操作。
+const MARK_OPS: Array[StringName] = [&"upgrade", &"enchant", &"engrave", &"gild"]
+## 場所が「絵柄の間」になる操作（ほかはコマそのものを選ぶ）。
+const SLOT_OPS: Array[StringName] = [&"add", &"transplant"]
 const REEL_NAMES := ReelBuildEditor.REEL_NAMES
 
 ## 敵にダメージを与える絵柄（与ダメージの回復が乗る）。
@@ -19,6 +23,8 @@ var ctx: Dictionary
 ## 操作と品（自由編集では外から変える）。
 var op: StringName
 var arg: StringName
+## 移植の 2 段目: 抜いたコマ { from_reel, from_index }。空なら 1 段目（op は &"take"）。
+var origin: Dictionary = {}
 ## 全候補 [{ target, reel, slot, ok, error, status, status2, role, build, diff, metrics, progress, sim, score, reasons }]
 var candidates: Array[Dictionary] = []
 var base_sim: Array = []
@@ -27,6 +33,7 @@ var _base_state: Dictionary
 var _base_spots: Array[Dictionary] = []
 var _base_reach: Dictionary = {}
 var _base_input: Dictionary
+var _base_seals: int = 0
 var _todo: Array[Dictionary] = []
 
 
@@ -43,7 +50,7 @@ func _init(p_session: ReelEditSession, p_service: HitRateService, p_rules: Place
 static func make_context(game: SlotGame) -> Dictionary:
 	return {"rules": game.rules, "template": game.base_config, "battle_mods": game.battle_mods, "gear_power": game.battle_mods.role_power_bonus,
 		"attack_percent": (100 + game.battle_mods.attack_bonus_percent) * game.lot_mods.normal_power_percent / 100,
-		"max_hp": game.player_max_hp(), "resonance": game.resonance_rules,
+		"max_hp": game.player_max_hp(), "ability": game.hero.kit.ability if game.hero.kit != null else null, "resonance": game.resonance_rules,
 		"synergies": game.synergies, "upgrade_percent": game.build_rules.upgrade_power_percent}
 
 
@@ -68,9 +75,41 @@ func begin_scan() -> void:
 	_base_reach = {}
 	_base_input = HitRateSim.make_input(draft, ctx)
 	_todo.clear()
+	_base_seals = _seals(draft)
 	for r in draft.reel_count():
 		for i in draft.length(r):
-			_todo.append({"reel": r, "at": i} if op == &"add" else {"reel": r, "index": i})
+			_todo.append(target_of(r, i))
+
+
+## 場所の番号から、操作の対象を作る。
+func target_of(reel: int, slot: int) -> Dictionary:
+	var t := {"reel": reel, ("at" if op in SLOT_OPS else "index"): slot}
+	t.merge(origin)
+	return t
+
+
+## role を 1 つ入れると共鳴になる場所（reel 以外で最初に見つかったもの）。{ reel, slot }
+func _pair_slot(role: StringName, reel: int) -> Dictionary:
+	if role == ctx.rules.wild_symbol or role == ctx.rules.blank_symbol:
+		return {}
+	for r in _base_spots.size():
+		if r == reel or _base_spots[r].has(role):
+			continue
+		var syms: Array[StringName] = session.draft().role_strips()[r].symbols
+		for i in syms.size():
+			if syms[i] == role and syms[(i + 1) % syms.size()] == role:
+				return {"reel": r, "slot": (i + 1) % syms.size()}
+	return {}
+
+
+## 共鳴刻印が生きている停止位置の数。
+func _seals(build: ReelBuild) -> int:
+	var n := 0
+	for r in build.reel_count():
+		for i in build.length(r):
+			var s := build.cell_at(r, i).seal
+			n += int(s > 0 and build.cell_at(r, i - 1).seal == s and build.cell_at(r, i + 1).seal == s)
+	return n
 
 
 func step_scan(count: int) -> bool:
@@ -120,7 +159,7 @@ func changes_of(c: Dictionary) -> Array[Dictionary]:
 
 ## 強化・刻印が効く絵柄か（揃っても何も起きないブランクや、攻撃しない絵柄への「与ダメージの回復」は無駄になる）。
 func _worth(role: StringName) -> bool:
-	if role == ctx.rules.wild_symbol:
+	if role == ctx.rules.wild_symbol or op == &"engrave" or (op == &"gild" and ctx.rules.is_bonus(role)):
 		return true
 	if int(ctx.rules.role_power.get(role, 0)) <= 0:
 		return false
@@ -133,7 +172,7 @@ func evaluate(target: Dictionary) -> Dictionary:
 	var draft := session.draft()
 	var reel: int = target.reel
 	var slot: int = target.get("at", target.get("index", 0))
-	var role := draft.catalog.role_of(arg if op in [&"add", &"convert"] else draft.cell_at(reel, slot).symbol_id)
+	var role := draft.catalog.role_of(arg if op in [&"add", &"convert", &"transplant"] else draft.cell_at(reel, slot).symbol_id)
 	var p := session.preview(target, op, arg)
 	var c := {"target": target, "reel": reel, "slot": slot, "ok": p.ok, "error": p.error, "role": role, "status": &"blocked", "status2": &"",
 		"build": p.build, "diff": {}, "progress": [], "score": -INF, "reasons": [], "sim": []}
@@ -150,10 +189,18 @@ func evaluate(target: Dictionary) -> Dictionary:
 	# 色分け: 新規成立 → 金、強化 → 青、消失 → 赤、それ以外 → 白。成立と消失が同時なら両方（status2）
 	var res := _resonance_of(strips, reel, role)
 	c["resonance"] = res
-	var bad: bool = not diff.lost.is_empty() or not diff.lowered.is_empty() or not res.diff.lost.is_empty()
+	if not origin.is_empty() and int(origin.from_reel) != reel:
+		c["resonance_from"] = _resonance_of(strips, origin.from_reel, role)
+	if op == &"take":
+		var dest := _pair_slot(role, reel)
+		if not dest.is_empty():
+			c["dest"] = dest
+	c["seals_lost"] = maxi(_base_seals - _seals(p.build), 0)
+	var bad: bool = not diff.lost.is_empty() or not diff.lowered.is_empty() or not res.diff.lost.is_empty() or c.seals_lost > 0 \
+		or (c.has("resonance_from") and not c.resonance_from.diff.lost.is_empty())
 	if not diff.gained.is_empty() or not res.diff.gained.is_empty():
 		c.status = &"new"
-	elif not diff.raised.is_empty() or not res.diff.raised.is_empty() or (op in [&"upgrade", &"enchant"] and _worth(role)):
+	elif not diff.raised.is_empty() or not res.diff.raised.is_empty() or (op in MARK_OPS and _worth(role)):
 		c.status = &"boost"
 	elif bad:
 		c.status = &"lost"
@@ -162,7 +209,7 @@ func evaluate(target: Dictionary) -> Dictionary:
 	if bad and c.status != &"lost":
 		c.status2 = &"lost"
 	# 「あと 1 枚」に近づいたか（この操作の前は 2 枚以上足りなかった）
-	if op in [&"add", &"convert", &"remove"]:
+	if op in [&"add", &"convert", &"remove", &"align", &"transplant", &"duplicate"]:
 		for s: SynergyData in (ctx.synergies as SynergyCatalog).list:
 			if int(_base_state.stacks.get(s.id, 0)) > 0 or int(state.stacks.get(s.id, 0)) > 0:
 				continue
@@ -227,7 +274,7 @@ func suggest(mode: StringName = &"best") -> Array[Dictionary]:
 	for c in candidates:
 		if c.ok:
 			pool.append(c)
-	if op in [&"upgrade", &"enchant"]:
+	if op in MARK_OPS:
 		var worth := pool.filter(func(c: Dictionary) -> bool: return _worth(c.role))
 		if not worth.is_empty():
 			pool.assign(worth)
@@ -282,7 +329,7 @@ func _signature(c: Dictionary) -> String:
 		why.append("共鳴" + String(s))
 	if why.is_empty():
 		why = c.progress
-	if why.is_empty() and op in [&"upgrade", &"enchant"]:
+	if why.is_empty() and op in MARK_OPS:
 		return String(c.role)   # 強化と刻印は、リールより「どの絵柄か」が選ぶ理由になる
 	return str(why) if not why.is_empty() else "reel%d" % c.reel
 
@@ -295,12 +342,17 @@ func _score(c: Dictionary) -> void:
 	var d: Dictionary = c.diff
 	var b: Array = c.base_sim
 	var a: Array = c.sim
-	var p0 := maxf(power_of(b[1]), 0.001)
-	var power := (power_of(a[1]) - p0) / p0 * 100.0
+	# ボーナス絵柄は狙っても通常回転では揃わないので、適当に押したときの値で比べる。
+	# 狙う絵柄の効果がもともと小さいと割合だけが大きく出るため、分母は「適当に押したとき」を下限にする
+	var pi := 0 if ctx.rules.is_bonus(c.role) else 1
+	var p0 := power_of(b[pi])
+	var floor_power := maxf(power_of(b[0]), 0.001)
+	var power := (power_of(a[pi]) - p0) / maxf(p0, floor_power) * 100.0
 	var hit := (float(a[1].roles.get(c.role, 0.0)) - float(b[1].roles.get(c.role, 0.0))) * 100.0
 	var any := (float(a[0].any) - float(b[0].any)) * 100.0
 	var gap: int = (int(c.before.max_gap) - int(c.after.max_gap)) if c.before.max_gap > 0 else 0
 	c["power_delta"] = power
+	c["power_shown"] = pi == 1 and p0 >= floor_power   # 割合をそのまま文にしてよいか
 	c["hit_delta"] = hit
 	c.score = power * rules.weight_power + d.gained.size() * rules.weight_new + d.raised.size() * rules.weight_stack \
 		+ (d.lost.size() + d.lowered.size()) * rules.weight_lost + c.progress.size() * rules.weight_progress \
@@ -308,9 +360,15 @@ func _score(c: Dictionary) -> void:
 	var rd: Dictionary = c.resonance.diff
 	c.score += rd.gained.size() * rules.weight_resonance_new + rd.raised.size() * rules.weight_resonance_more \
 		+ rd.lowered.size() * rules.weight_resonance_less + rd.lost.size() * rules.weight_resonance_lost
+	if c.has("resonance_from"):
+		var fd: Dictionary = c.resonance_from.diff
+		c.score += fd.gained.size() * rules.weight_resonance_new + fd.lost.size() * rules.weight_resonance_lost
+	if c.has("dest"):
+		c.score += rules.weight_resonance_new
+	c.score += int(c.seals_lost) * rules.weight_resonance_lost
 	for s in c.resonance.reach:
 		c.score += ((c.resonance.reach[s].after as Array).size() - (c.resonance.reach[s].before as Array).size()) * rules.weight_formation
-	if op in [&"upgrade", &"enchant"] and _worth(c.role):
+	if op in MARK_OPS and _worth(c.role):
 		c.score += float(b[1].roles.get(c.role, 0.0)) * 100.0 * rules.weight_hit
 	c.reasons = _reasons(c, power, hit, any)
 
@@ -347,9 +405,9 @@ func _reasons(c: Dictionary, power: float, hit: float, any: float) -> Array[Dict
 		out.append({"kind": &"good", "text": "このリールには強化・刻印済みの%sが %d 枚ある" % [name, strong]})
 	if any <= -0.5:
 		out.append({"kind": &"bad", "text": "適当に押したときに何か揃う割合が %.1f ポイント下がる" % -any})
-	if absf(power) >= 0.5:
+	if absf(power) >= 0.5 and c.power_shown:
 		out.append({"kind": &"good" if power > 0 else &"bad", "text": "%sを狙ったときの 1 回転の効果 %+.1f%%" % [name, power]})
-	if op in [&"upgrade", &"enchant"]:
+	if op in MARK_OPS:
 		if not _worth(c.role):
 			out.append({"kind": &"bad", "text": "%sに付けても効果が出ない" % name})
 		elif c.role != ctx.rules.wild_symbol:
@@ -363,7 +421,8 @@ func _reasons(c: Dictionary, power: float, hit: float, any: float) -> Array[Dict
 func _resonance_reasons(c: Dictionary, out: Array[Dictionary]) -> void:
 	var r: Dictionary = c.resonance
 	var act: String = {&"add": "ここに%sを追加すると" % role_name(c.role), &"remove": "ここを取り除くと", &"convert": "ここを%sに変えると" % role_name(c.role),
-		&"duplicate": "ここを複製すると"}.get(op, "この操作で")
+		&"duplicate": "ここを複製すると", &"align": "ここに%sを集めると" % role_name(c.role),
+		&"transplant": "ここに%sを移すと" % role_name(c.role), &"take": "ここを抜くと"}.get(op, "この操作で")
 	for s: StringName in r.diff.gained:
 		out.append({"kind": &"new", "text": "%s、%sの共鳴が解放されます" % [act, role_name(s)]})
 		if c.role == s and int(c.after.max_run) >= 3 and BUILD_NAMES.has(s) and int(ctx.gear_power.get(s, 0)) + int(session.game.role_power_total().get(s, 0)) > 0:
@@ -374,8 +433,28 @@ func _resonance_reasons(c: Dictionary, out: Array[Dictionary]) -> void:
 		var b := (r.spots0[s] as PackedInt32Array).size()
 		var a := (r.spots1[s] as PackedInt32Array).size()
 		out.append({"kind": &"boost" if a > b else &"bad", "text": "%sの共鳴になる停止位置が %d → %d か所" % [role_name(s), b, a]})
-	if op == &"add" and r.diff.gained.is_empty() and int(c.before.max_run) < 2 and int(c.after.max_run) == 2:
+	if c.has("resonance_from"):
+		var from: String = REEL_NAMES[origin.from_reel]
+		for s: StringName in c.resonance_from.diff.gained:
+			out.append({"kind": &"new", "text": "抜いた%sでは、%sの共鳴が解放されます" % [from, role_name(s)]})
+		for s: StringName in c.resonance_from.diff.lost:
+			out.append({"kind": &"lost", "text": "抜いた%sでは、%sの共鳴が失われます" % [from, role_name(s)]})
+	if c.has("dest"):
+		out.append({"kind": &"new", "text": "%sへ移すと、%sの共鳴が解放されます" % [describe(session.draft(), &"add", c.dest.reel, c.dest.slot), role_name(c.role)]})
+	if c.seals_lost > 0:
+		out.append({"kind": &"lost", "text": "並びが崩れて、共鳴刻印が効かなくなります"})
+	if op == &"engrave":
+		out.append({"kind": &"boost", "text": "この 3 マスの%sの共鳴の効果が +%d%%" % [role_name(_center_role(c)), session.game.build_rules.seal_strength]})
+	if op == &"gild":
+		out.append({"kind": &"boost", "text": "このコマが揃うと効果 +%d%%、戦闘後のゴールド +%d%%" % [session.game.build_rules.golden_power, session.game.build_rules.golden_gold]})
+	if op in [&"add", &"transplant"] and r.diff.gained.is_empty() and int(c.before.max_run) < 2 and int(c.after.max_run) == 2:
 		out.append({"kind": &"good", "text": "%sの共鳴まで、あと 1 枚" % role_name(c.role)})
+
+
+## 刻む 3 マスの共鳴の絵柄（ワイルド混じりなら、代用している絵柄）。
+func _center_role(c: Dictionary) -> StringName:
+	var v := ResonanceJudge.vertical_at(session.draft().role_strips()[c.reel], c.slot, ctx.rules, ctx.resonance)
+	return v if v != &"" else c.role
 
 
 func _formation_reasons(c: Dictionary, out: Array[Dictionary]) -> void:
@@ -409,7 +488,7 @@ func place_text(c: Dictionary) -> String:
 
 
 static func describe(build: ReelBuild, p_op: StringName, reel: int, slot: int) -> String:
-	if p_op != &"add":
+	if not p_op in SLOT_OPS:
 		return "%s %d番" % [REEL_NAMES[reel], slot + 1]
 	var n := build.length(reel)
 	return "%s %d番と%d番の間" % [REEL_NAMES[reel], n if slot % n == 0 else slot, slot % n + 1]

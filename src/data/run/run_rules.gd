@@ -40,6 +40,15 @@ extends Resource
 ## 報酬で追加できる通常の絵柄。
 @export var add_symbols: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"wild"]
 
+@export_group("レア改造")
+## 強敵・宝箱で出る確率（%）。ボスは必ず出る。ふつうの戦闘では出ない。
+@export var rare_reel_elite_percent: int = 30
+@export var rare_reel_treasure_percent: int = 25
+@export var rare_reel_choices: int = 2
+@export var rare_reel_weights: Dictionary = {&"duplicate": 22, &"align": 12, &"transplant": 20, &"engrave": 16, &"gild": 16, &"convert": 14}
+## ショップに 1 つ並ぶ高額品の値段。
+@export var rare_reel_price: Dictionary = {&"duplicate": 190, &"align": 240, &"transplant": 170, &"engrave": 180, &"gild": 160, &"convert": 150}
+
 @export_group("レリックの希少度")
 ## { レリック ID: common / uncommon / rare }。載っていなければ common。
 @export var relic_rarity: Dictionary = {}

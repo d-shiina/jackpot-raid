@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"resonance_stone"
+display_name = "共鳴石"
+description = "縦役（共鳴）の効果 +50%。"
+resonance_power_add = 50
+needs_vertical = &"any"

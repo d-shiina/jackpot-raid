@@ -43,6 +43,27 @@ extends Resource
 ## ドクロの自傷ダメージに足す（負で軽減）。
 @export var skull_self_damage_add: int = 0
 
+@export_group("共鳴（縦役）・複合役")
+## 共鳴（縦役）の強さに足す（%）。PERFECT 共鳴の +50% などと足し算。
+@export var resonance_power_add: int = 0
+## 同じ回転で共鳴が 2 つ以上そろうと、威力がこの値の追撃。
+@export var twin_strike_power: int = 0
+## CROSS が成立したときに得る魔力（共鳴の魔力と同じ上限に数える）。
+@export var cross_mana: int = 0
+## 雷の共鳴に続く追加の雷撃（共鳴の威力の %）。
+@export var bolt_resonance_chase: int = 0
+## ハートの共鳴であふれた回復を、ブロックに変える割合（%）。
+@export var heart_overflow_block: int = 0
+## ドクロの共鳴で HP を払うたび、この戦闘の攻撃力に足す（%。上限は ResonanceRules）。
+@export var skull_rage_percent: int = 0
+## 1 戦闘に 1 回、複合役が成立すると追加の回転を 1 つ得る。
+@export var formation_free_spin: bool = false
+## リール編集で、共鳴にできる場所を強調する。
+@export var resonance_sight: bool = false
+## このレリックが品ぞろえに混ざる条件: リールに、この絵柄の共鳴になる場所があること（&"any" はどの絵柄でも。空なら条件なし）。
+## 縦役を育てていないランで、効果の出ないレリックが選択肢をふさぐのを防ぐ。
+@export var needs_vertical: StringName = &""
+
 @export_group("ラン")
 ## 戦闘で得るゴールドに足す（%）。
 @export var gold_percent: int = 0

@@ -72,6 +72,8 @@ var resonance_rules: ResonanceRules = preload("res://data/resonance.tres")
 ## このターンに共鳴で回復した量と、この戦闘で共鳴・複合役から得たゴールド（+%）。どちらも上限がある。
 var resonance_healed: int = 0
 var resonance_gold: int = 0
+## 狂戦士の刻印: ドクロの共鳴で払った HP の見返り（この戦闘の攻撃力 +%）。
+var resonance_rage: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
@@ -313,6 +315,7 @@ func damage_percent() -> int:
 	var add := gem_stacks * (rules.gem_bonus_percent + gem_bonus_add)
 	if rules.gem_bonus_cap_percent > 0:
 		add = mini(add, rules.gem_bonus_cap_percent)
+	add += resonance_rage
 	return (100 + add) * (100 - mini(player_status.power(&"attack_down"), 75)) / 100
 
 
@@ -487,16 +490,35 @@ func resonate(r: Dictionary, bolt_count: int, attack_percent: int, support: bool
 		if e.block_percent > 0:
 			events.append(add_block(_role_scaled(ResonanceJudge.amount(power, e.block_percent, strength, formation), sym), &"resonance"))
 		if e.heal_percent > 0:
-			events.append(_resonance_heal((player_max_hp * e.heal_percent * strength + 9999) / 10000))
-		_gain_gold(e.gold_percent * strength / 100, events)
+			var want := (player_max_hp * e.heal_percent * strength + 9999) / 10000
+			var healed := _resonance_heal(want)
+			events.append(healed)
+			var spill := (want - int(healed.amount)) * int(r.get("overflow", 0)) / 100
+			if spill > 0:
+				events.append(add_block(spill, &"resonance"))
+		_gain_gold(e.gold_percent * strength / 100 + int(r.get("gold", 0)), events)
+		if int(r.get("gem", 0)) > 0:
+			gem_stacks += int(r.gem)
+			events.append({"type": &"gem", "amount": int(r.gem), "symbol": &"gem", "line": -1, "source": &"resonance"})
 	if attack:
 		if e.self_damage > 0:
 			events.append(_hit_player(maxi(e.self_damage + skull_self_add, 0), true))
+			var rage := mini(int(r.get("rage", 0)), resonance_rules.rage_battle_cap - resonance_rage)
+			if rage > 0:
+				resonance_rage += rage
+				events.append({"type": &"rage", "percent": rage, "total": resonance_rage, "source": &"resonance"})
 		var amount := ResonanceJudge.amount(power * (maxi(bolt_count, 3) if sym == &"bolt" else 1), e.attack_percent, strength, formation)
 		if e.strike_power > 0:
 			amount += ResonanceJudge.amount(e.strike_power, 100, strength, formation)
 		if amount > 0:
-			_attack_enemies(_role_scaled(amount, sym) * damage_percent() / 100 * attack_percent / 100, sym, -1, events)
+			var strike := _role_scaled(amount, sym) * damage_percent() / 100 * attack_percent / 100
+			_attack_enemies(strike, sym, -1, events)
+			# 追撃（連鎖する雷・剣士の剣の共鳴）。元になるのは共鳴の威力だけで、追撃がさらに追撃を呼ぶことはない
+			var chase := strike * int(r.get("chase", 0)) / 100
+			if chase > 0 and not alive_units().is_empty():
+				_attack_enemies(chase, sym, -1, events)
+		if int(r.get("twin", 0)) > 0 and not alive_units().is_empty():
+			_attack_enemies(int(r.twin) * damage_percent() / 100 * attack_percent / 100, sym, -1, events)
 	for x in events:
 		if not x.has("source") and (x.type == &"damage_enemy" or x.type == &"damage_player"):
 			x["source"] = &"resonance"
@@ -611,6 +633,8 @@ func apply_triggers(triggers: Array) -> Array[Dictionary]:
 			events.append({"type": &"max_hp_gain", "amount": g, "cell": cell})
 		if e.has(&"gold_percent"):
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": cell})
+		if e.has(&"golden"):
+			_gain_gold(int(e[&"golden"]), events)
 		if _check_outcome(events):
 			break
 	return events

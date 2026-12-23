@@ -15,6 +15,22 @@ extends Resource
 ## そのターンの n 回目の攻撃役で得る魔力。先頭が 1 回目。
 @export var chain_mana: PackedInt32Array = []
 
+@export_group("縦役（共鳴）・複合役との相性")
+## 得意な絵柄の共鳴に続く追撃（共鳴の威力の %）。
+@export var chase_role: StringName = &""
+@export var chase_percent: int = 0
+## 攻撃役の複合役で、余分に進む連撃の段階。
+@export var formation_chain_steps: int = 0
+## PERFECT 共鳴 1 つで得る魔力（必殺技の準備）。共鳴の魔力の上限に数える。
+@export var perfect_resonance_mana: int = 0
+## 決まった絵柄の共鳴で、固有能力の魔力を追加で得る（固有能力と同じ 1 ターンの上限に数える）。
+@export var resonance_mana: Dictionary[StringName, int] = {}
+## 宝石の共鳴で、宝石の段階を足す。
+@export var gem_resonance_stacks: int = 0
+## 複合役が成立するたび、次の必殺技の威力に足す（%）と、その上限。
+@export var formation_ultimate_percent: int = 0
+@export var formation_ultimate_cap: int = 0
+
 @export_group("魔力共鳴: 決まった役の成立で魔力を得る")
 @export var mana_roles: Array[StringName] = []
 ## 成立したスピン 1 回で得る魔力と、ALL PERFECT だったときに足す魔力。

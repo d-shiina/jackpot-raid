@@ -12,7 +12,11 @@ display_name = "連撃"
 chain_percent = PackedInt32Array(0, 10, 20, 25)
 chain_perfect_steps = 1
 chain_mana = PackedInt32Array(1, 1, 1)
-description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+10%→+20%→+25%）。続けて決めると魔力も得る。"
+chase_role = &"sword"
+chase_percent = 50
+formation_chain_steps = 1
+perfect_resonance_mana = 1
+description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+10%→+20%→+25%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
 
 [sub_resource type="Resource" id="ultimate"]
 script = ExtResource("3")
