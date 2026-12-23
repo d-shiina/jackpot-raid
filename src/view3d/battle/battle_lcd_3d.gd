@@ -38,6 +38,10 @@ var _pulse := 0.0
 var hush := 0.0
 var _blend := 0.0
 var _tween: Tween
+## 筐体の画面の構図。敵が替わると、少しかけて移る。
+var _slot := {}
+## リールの枠の右上の角（ワールド座標。祭壇がせり上がった位置）。
+var _reel_corner := Vector3(0.95, 1.98, 0.56)
 
 
 func setup(field: BattleField3D, config: BattleStageConfig) -> void:
@@ -113,6 +117,8 @@ func add_window(cabinet: Cabinet3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.z = Cabinet3D.LCD_Z
 	cabinet.add_child(mi)
+	_reel_corner = cabinet.to_global(Vector3(Cabinet3D.LCD_PITCH + half.x + _config.reel_frame, Cabinet3D.LCD_Y + half.y + _config.reel_frame, Cabinet3D.LCD_Z))
+	_slot.clear()
 	_set_blend(_blend)
 
 
@@ -165,7 +171,10 @@ func _fit() -> void:
 
 ## 光が飛んでいく先（画面の中の敵のあたり、ワールド座標）。
 func screen_center() -> Vector3:
-	return global_position + Vector3(0.62, 2.95, 0.4)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return global_position + Vector3(1.2, 2.4, 0.4)
+	return cam.project_position(project(_field.enemy_center()), 4.0)
 
 
 ## 突入の直前のカメラの位置。操作の構図のまま動かさない（動くのは祭壇と、映像の中のカメラ）。
@@ -213,13 +222,43 @@ func set_clear(on: bool, duration: float) -> void:
 
 func _set_blend(v: float) -> void:
 	_blend = v
-	var a := _field.shot(&"SLOT")
+	if _slot.is_empty():
+		_slot = _slot_goal()
+	var a := _slot
 	var b := _field.shot(&"WIDE")
-	_cam.fov = lerpf(a.fov, b.fov, v)
-	_cam.look_at_from_position((a.pos as Vector3).lerp(b.pos, v), (a.target as Vector3).lerp(b.target, v), Vector3.UP)
+	_aim((a.pos as Vector3).lerp(b.pos, v), (a.target as Vector3).lerp(b.target, v), lerpf(a.fov, b.fov, v), (a.shift as Vector2).lerp(Vector2.ZERO, v))
 	_put("shade", _config.slot_shade * (1.0 - v))
 	_put("video", 1.0 - smoothstep(0.15, 0.85, v))   # 液晶の中へ入りきると、映像ではなく本物の戦場になる
 	blend_changed.emit(v)
+
+
+## リールの枠が画面のどこにあるかを測り、それを避けて敵が収まる構図を求める。
+func _slot_goal() -> Dictionary:
+	var p := dive_pose()
+	var from: Vector3 = p.pos
+	var q := Basis.looking_at((p.target as Vector3) - from, Vector3.UP).inverse() * (_reel_corner - from)
+	var aspect := float(_view.size.x) / _view.size.y
+	var t := 2.0 * tan(deg_to_rad(p.fov) * 0.5)
+	return _field.slot_shot(Vector2(0.5 + q.x / -q.z / (t * aspect), 0.5 - q.y / -q.z / t), aspect)
+
+
+## 敵の顔ぶれや大きさが変わったら、構図を寄せる。突入と復帰の間は動かさない。
+func _follow_slot(delta: float) -> void:
+	if _blend > 0.0:
+		return
+	var goal := _slot_goal()
+	var k := 1.0 - exp(-delta * _config.slot_follow)
+	_slot.pos = (_slot.pos as Vector3).lerp(goal.pos, k)
+	_slot.target = (_slot.target as Vector3).lerp(goal.target, k)
+	_slot.fov = lerpf(_slot.fov, goal.fov, k)
+	_slot.shift = (_slot.shift as Vector2).lerp(goal.shift, k)
+	_aim(_slot.pos, _slot.target, _slot.fov, _slot.shift)
+
+
+## 映像のカメラを向ける。shift は映す範囲のずらし（正面からの傾き。x は右、y は上が正）。
+func _aim(pos: Vector3, target: Vector3, fov: float, shift: Vector2) -> void:
+	_cam.look_at_from_position(pos, target, Vector3.UP)
+	_cam.set_frustum(2.0 * _cam.near * tan(deg_to_rad(fov) * 0.5), shift * _cam.near, _cam.near, _cam.far)
 
 
 ## 画面の縁を光らせる（エネルギーが届いた、敵の行動が変わった）。
@@ -230,6 +269,7 @@ func pulse(amount: float) -> void:
 func _process(delta: float) -> void:
 	_pulse = move_toward(_pulse, 0.0, delta * 2.2)
 	_update_inside()
+	_follow_slot(delta)
 	_clock = fmod(_clock + delta, 600.0)
 	_put("clock", _clock)
 	_put("pulse", FxSettings.flash_amount(_pulse))

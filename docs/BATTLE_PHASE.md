@@ -70,6 +70,8 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 | PARTY / PARTY_HIT / PARTY_WIN | 協力: 一斉攻撃・全員の被弾・全員の勝利 |
 | ENEMY_LOW | 敵の大技（合計 14 以上）の予備動作 |
 
+筐体の画面の構図（SLOT・SLOT_CROWD）は、敵の全身がリールにも上の表示にも隠れないように、敵の大きさ・数・画面の縦横比から `BattleField3D.slot_shot` が決める（D-058）。確認は `tests/slot_view_look.tscn`。
+
 突入は、祭壇が沈みながら映像の中のカメラが WIDE の構図へ動き、同じ構図の戦場カメラへ入れ替える。
 
 ### 攻撃の見せ方（`AttackPresentation`、`data/attack_presentations.tres`）

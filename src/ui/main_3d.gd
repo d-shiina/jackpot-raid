@@ -116,6 +116,7 @@ func _ready() -> void:
 	game.fate_reversal.connect(_on_fate_reversal)
 	game.rush_event.connect(func(e: Dictionary) -> void: rush_fx.on_event(e))
 	game.rush_changed.connect(func(snap: Dictionary) -> void:
+		rush_fx.set_panel_side(game.party == null)
 		rush_fx.on_changed(snap)
 		_update_turn_ui())
 	win_fx = WinFx.new()
@@ -901,8 +902,8 @@ func _setup_release(layer: CanvasLayer) -> void:
 	gauge_hud.release_pressed.connect(release_fate)
 	ultimate_hud = UltimateHud.new()
 	hud.add_child(ultimate_hud)
-	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
-	ultimate_hud.position += Vector2(-26, -366)
+	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+	ultimate_hud.position += Vector2(24, -240)   # 主人公の顔と HP の上。右側は敵が立つ場所
 	ultimate_hud.pressed.connect(toggle_ultimate)
 	game.character_changed.connect(_on_character_changed)
 	game.ability_triggered.connect(_on_ability)

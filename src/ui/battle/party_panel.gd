@@ -1,6 +1,6 @@
 class_name PartyPanel
 extends Control
-## 協力の仲間の様子。筐体の画面では右の列に、名前・HP・回しているリール・成立役・RUSH・準備完了を出す。
+## 協力の仲間の様子。筐体の画面では左の列（「このターンの役」の下）に、名前・HP・回しているリール・成立役・RUSH・準備完了を出す。
 ## 戦場では下に小さく並べる。仲間を待つ間は、見ている 1 人の筐体を中央に大きく映す。
 ## 仲間のスピンはターンの始めに決まっているので、ここは時刻表（PartyAlly.timeline）を時間に合わせて見せるだけ。
 
@@ -126,7 +126,7 @@ func _draw() -> void:
 			_compact(i, Rect2(376.0 + i * 270.0, size.y - 92.0, 256.0, 66.0))
 		return
 	for i in party.allies.size():
-		_row(i, Rect2(size.x - 28.0 - WIDTH, 286.0 + i * (ROW + GAP), WIDTH, ROW))
+		_row(i, Rect2(28.0, 308.0 + i * (ROW + GAP), WIDTH, ROW))
 	if waiting:
 		_spectate(_watched())
 
