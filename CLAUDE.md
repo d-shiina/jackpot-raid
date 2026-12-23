@@ -51,9 +51,10 @@
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
-- **縦役（共鳴）と複合役（D-061・D-062、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
+- **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
   演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
+- **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
   画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
@@ -117,6 +118,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マー
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
 $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
 $GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn -- <出力先>   # 役が揃ったラインの演出の静止画（約 2 分半）
+$GODOT --path . --fixed-fps 30 --resolution 960x540 res://tests/monitor_role_look.tscn -- <出力先> sword/shield,bolt!   # 役が揃ったときのモニターの演出の静止画（役を / で区切る。同時は , 、大きい当たりは !）
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
 $GODOT --headless --path . -s tests/test_resonance.gd  # 縦役・複合役のテスト（必須・約 30 秒）
@@ -204,7 +206,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/resonance.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/resonance_fx.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/resonance_fx.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。

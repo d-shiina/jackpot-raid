@@ -18,6 +18,7 @@ const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 var _rng := RandomNumberGenerator.new()
 var _off := false
+var _slips := {}
 const RES: ResonanceRules = preload("res://data/resonance.tres")
 
 
@@ -129,6 +130,7 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
 	var main := _build(g, build)
+	_slips.clear()
 	if _off:
 		g.resonance_rules = RES.duplicate()
 		g.resonance_rules.enabled = false
@@ -245,6 +247,14 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 	return r
 
 
+## 滑り。同じ条件（配列・止まっているリール・持ち越し）なら同じ結果なので、覚えておく。
+func _slip(g: SlotGame, reel: int, index: int, flag: StringName) -> int:
+	var key := [reel, index, flag, g._stopped.get(0, -1), g._stopped.get(1, -1)]
+	if not _slips.has(key):
+		_slips[key] = ReelControl.choose_slip(g.machine.config, g.rules, g._stopped, reel, index, flag)
+	return _slips[key]
+
+
 ## 押す時刻。狙う絵柄が縦に 3 つ並ぶ場所があれば、そのまん中を狙う。
 func _press(g: SlotGame, player: StringName, reel: int, t0: int, target: StringName) -> int:
 	var model := g.machine.reels[reel]
@@ -257,7 +267,7 @@ func _press(g: SlotGame, player: StringName, reel: int, t0: int, target: StringN
 		var best := 0
 		var best_score := -1
 		for b in strip.length():
-			var slip := ReelControl.choose_slip(g.machine.config, g.rules, g._stopped, reel, b, g.bonus_flag)
+			var slip := _slip(g, reel, b, g.bonus_flag)
 			var sym := strip.symbol_at(b + slip)
 			var score := (4 - slip) * 10 + (5 if sym == target else 0)
 			if sym == target and ResonanceJudge.vertical_at(strip, b + slip, g.rules, RES) == target:
@@ -275,7 +285,7 @@ func _press(g: SlotGame, player: StringName, reel: int, t0: int, target: StringN
 			# 並んでいる場所を優先。中級者からは、滑って外れる場所（その回転でボーナスが揃ってしまう所など）を避ける
 			var at := i
 			if player != &"beginner":
-				at += ReelControl.choose_slip(g.machine.config, g.rules, g._stopped, reel, i, &"")
+				at += _slip(g, reel, i, &"")
 			if ResonanceJudge.vertical_at(strip, at, g.rules, RES) != target:
 				d += span * (1 if strip.symbol_at(at) == target else 2)
 			wait = mini(wait, d)

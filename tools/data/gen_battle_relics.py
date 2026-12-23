@@ -29,7 +29,7 @@ RELICS = [
     ("tower_shield", "大盾", "防御回転の基礎ブロック +6。", {"guard_block_add": 6}),
     ("war_drum", "戦太鼓", "敵へのダメージ +15%。", {"attack_bonus_percent": 15}),
     ("lucky_purse", "招き財布", "戦闘で得るゴールド +30%。", {"gold_percent": 30}),
-    # 共鳴（縦役）と複合役（D-062）
+    # 共鳴（縦役）と複合役（D-063）
     ("resonance_stone", "共鳴石", "縦役（共鳴）の効果 +50%。", {"resonance_power_add": 50, "needs_vertical": "any"}),
     ("twin_gears", "双子の歯車", "同じ回転で縦役が 2 つ以上そろうと、威力 18 の追撃。", {"twin_strike_power": 18, "needs_vertical": "any"}),
     ("cross_sigil", "十字の聖印", "CROSS が成立すると、魔力 +2。", {"cross_mana": 2, "needs_vertical": "any"}),

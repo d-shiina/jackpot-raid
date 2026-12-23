@@ -32,6 +32,8 @@ var _inside := {}
 var _inside_view: SubViewport
 var _inside_cam: Camera3D
 var _live := false
+## 毎コマ描き直す残り時間（秒）。
+var _awake := 0.0
 var _frames := 0
 var _pulse := 0.0
 ## 映像だけを暗く沈める量（0〜1）。大当たりの突入で、手前の祭壇と図柄を浮かび上がらせる。
@@ -261,6 +263,16 @@ func _aim(pos: Vector3, target: Vector3, fov: float, shift: Vector2) -> void:
 	_cam.set_frustum(2.0 * _cam.near * tan(deg_to_rad(fov) * 0.5), shift * _cam.near, _cam.near, _cam.far)
 
 
+## しばらくの間、映像を毎コマ描き直す（演出の間だけ）。
+func keep_live(seconds: float) -> void:
+	_awake = maxf(_awake, seconds)
+
+
+## 映像の演出（MonitorRoleFx）の値を渡す。
+func put_role(key: String, value: Variant) -> void:
+	_put("role_" + key, value)
+
+
 ## 画面の縁を光らせる（エネルギーが届いた、敵の行動が変わった）。
 func pulse(amount: float) -> void:
 	_pulse = maxf(_pulse, amount)
@@ -277,7 +289,8 @@ func _process(delta: float) -> void:
 	if backdrop != null:
 		var k := backdrop.shade_level()
 		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k * (1.0 - hush))
+	_awake = maxf(_awake - delta, 0.0)
 	if not _live and not get_viewport().disable_3d:   # マップなどが画面をふさいでいる間は、映像も休む
 		_frames += 1
-		if _frames % maxi(_config.lcd_update_every, 1) == 0:
+		if _awake > 0.0 or _frames % maxi(_config.lcd_update_every, 1) == 0:
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -229,6 +229,22 @@ func _test_amounts() -> void:
 		_check(e.full_attack == 0 or _dealt(ev) >= e.full_attack, "%s の FULL BOARD のダメージ %d" % [sym, _dealt(ev)])
 		_check(sym != &"heart" or b.player_hp == b.player_max_hp, "ハートの FULL BOARD は全回復")
 		_check(sym != &"shield" or b.player_block == e.full_block, "盾の FULL BOARD")
+	# FULL BOARD は、くり返して弱まったあとでも、8 マスの X FORMATION（4 ライン + PERFECT 共鳴 2 つ）に負けない
+	for sym in [&"sword", &"bolt", &"skull", &"shield", &"gem"]:
+		var got := []
+		for full in [true, false]:
+			var b := _battle()
+			var a := _action(sym, 5 if full else 4)
+			a.bolt_count = 9 if full else 8
+			if full:
+				a.full_board = {"symbol": sym, "percent": res.full_repeat(9)}
+			else:
+				for m: Dictionary in a.line_mods:
+					m["formation_add"] = 100
+				for reel in [0, 2]:
+					a.resonances.append({"reel": reel, "symbol": sym, "perfect": true, "strength": 150, "formation": 200})
+			got.append(_dealt(BattleResolver.resolve_now(b, a)) + b.player_block + b.gem_stacks)
+		_check(got[0] >= got[1], "%s の FULL BOARD %d は X FORMATION %d 以上" % [sym, got[0], got[1]])
 	# 支援 → 攻撃の 2 段に分けても、合計は同じ
 	for sym in [&"sword", &"shield", &"heart", &"gem", &"skull"]:
 		var a := _action(sym, 5)
@@ -285,7 +301,7 @@ func _test_game() -> void:
 		r = _spin(g, [1, 1, 1])
 		got.append((r.action as SpinAction).full_board.percent)
 		_check((r.action as SpinAction).resonances.is_empty(), "FULL BOARD では縦役を別に数えない")
-	_check(got == [100, 75, 75, 75], "同じ戦闘での繰り返し %s" % [got])
+	_check(got == [100, 80, 80, 80], "同じ戦闘での繰り返し %s" % [got])
 	g.start_battle()
 	r = _spin(g, [1, 1, 1])
 	_check((r.action as SpinAction).full_board.percent == 100, "次の戦闘では元の強さ")

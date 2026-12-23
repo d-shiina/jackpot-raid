@@ -42,6 +42,7 @@ var reel_editor: ReelEditScreen
 var time_director: TimeDirector
 var fate: FateFx
 var rush_fx: RushFx
+var monitor_fx: MonitorRoleFx
 ## 全画面の 3D 戦闘（液晶への突入・攻撃・敵の行動・復帰）の進行役。
 var presenter: BattlePresenter
 var rush_world: RushWorldFx
@@ -122,6 +123,9 @@ func _ready() -> void:
 		rush_fx.set_panel_side(game.party == null)
 		rush_fx.on_changed(snap)
 		_update_turn_ui())
+	monitor_fx = MonitorRoleFx.new()
+	add_child(monitor_fx)
+	monitor_fx.setup(stage)
 	win_fx = WinFx.new()
 	add_child(win_fx)
 	win_fx.setup(stage)
@@ -1021,6 +1025,7 @@ func _on_reel_aimed(info: Dictionary) -> void:
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
+	monitor_fx.finish()
 	# 目押しが始まる。順番に見せていた演出は打ち切り、カメラはすぐ操作の構図へ。
 	if _seq:
 		_seq.kill()
@@ -1261,6 +1266,10 @@ func _cancel_celebration() -> void:
 
 ## 結果の見せ方: 数字・敵の被弾・攻撃・HUD。
 func _show_outcome(result: Dictionary) -> void:
+	# 大当たりの祝福演出と FULL BOARD は、画面全体を使うので重ねない
+	var full: StringName = result.get("resonance", {}).get("full", &"")
+	if full == &"" and win_fx.tier_of(result) in [WinFx.Tier.HIT, WinFx.Tier.BIG]:
+		monitor_fx.play(result.wins, win_fx.tier_of(result) == WinFx.Tier.BIG)
 	# ALL PERFECT の文字が出ている間は、当たりの見出しを重ねない（ダメージの数字は出す）
 	win_fx.on_result(result, not sigil.is_active() and not ResonanceFx.has_title(result))
 	var dealt := _dealt(result)

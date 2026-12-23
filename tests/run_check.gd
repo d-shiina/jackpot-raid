@@ -230,6 +230,8 @@ func _run(main: Node) -> void:
 	await _shot("run_lost")
 	_check(ov.press_enter(), "新しいランを始められる")
 	ov.character_screen.confirm()
+	if ov._prep:   # 途中の戦闘で素材が落ちた回は、出発の準備の画面が挟まる
+		_check(ov.press_enter(), "持ち込まずに出発できる")
 	await get_tree().create_timer(0.3).timeout
 	run = main.run
 	_check(run.screen == RunState.Screen.REWARD and run.act == 1 and run.hp == run.max_hp, "新しいランは最初の装備選びから、HP 満タンで始まる")

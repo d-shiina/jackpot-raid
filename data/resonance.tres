@@ -17,7 +17,7 @@ symbol = &"bolt"
 description = "雷の役の 40% の追加雷撃、魔力 +1"
 attack_percent = 40
 mana = 1
-full_attack = 480
+full_attack = 1400
 full_others_percent = 100
 full_mana = 3
 
@@ -27,7 +27,7 @@ symbol = &"skull"
 description = "HP を 3 払い、ドクロの役と同じ威力の攻撃"
 attack_percent = 100
 self_damage = 3
-full_attack = 640
+full_attack = 900
 full_self_damage = 12
 
 [sub_resource type="Resource" id="e_shield"]
@@ -35,7 +35,7 @@ script = ExtResource("2")
 symbol = &"shield"
 description = "盾の役の 40% の追加ブロック"
 block_percent = 40
-full_block = 300
+full_block = 360
 
 [sub_resource type="Resource" id="e_heart"]
 script = ExtResource("2")
@@ -50,9 +50,9 @@ script = ExtResource("2")
 symbol = &"gem"
 description = "この戦闘で得るゴールド +4%"
 gold_percent = 4
-full_gem = 12
+full_gem = 50
 full_gold_percent = 40
-full_attack = 120
+full_attack = 60
 
 [sub_resource type="Resource" id="e_wild"]
 script = ExtResource("2")
@@ -144,4 +144,4 @@ mana_turn_cap = 3
 heal_turn_cap_percent = 30
 gold_battle_cap = 40
 rush_stock_battle_cap = 2
-full_repeat_percent = PackedInt32Array(100, 75)
+full_repeat_percent = PackedInt32Array(100, 80)

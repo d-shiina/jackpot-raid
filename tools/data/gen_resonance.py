@@ -8,11 +8,11 @@ ROOT = Path(__file__).resolve().parents[2]
 # 絵柄, 共鳴の説明, 共鳴の効果, FULL BOARD の報酬
 EFFECTS = [
     ("sword", "剣の役の 40% の追加攻撃", {"attack_percent": 40}, {"attack": 360}),
-    ("bolt", "雷の役の 40% の追加雷撃、魔力 +1", {"attack_percent": 40, "mana": 1}, {"attack": 480, "others_percent": 100, "mana": 3}),
-    ("skull", "HP を 3 払い、ドクロの役と同じ威力の攻撃", {"attack_percent": 100, "self_damage": 3}, {"attack": 640, "self_damage": 12}),
-    ("shield", "盾の役の 40% の追加ブロック", {"block_percent": 40}, {"block": 300}),
+    ("bolt", "雷の役の 40% の追加雷撃、魔力 +1", {"attack_percent": 40, "mana": 1}, {"attack": 1400, "others_percent": 100, "mana": 3}),
+    ("skull", "HP を 3 払い、ドクロの役と同じ威力の攻撃", {"attack_percent": 100, "self_damage": 3}, {"attack": 900, "self_damage": 12}),
+    ("shield", "盾の役の 40% の追加ブロック", {"block_percent": 40}, {"block": 360}),
     ("heart", "最大 HP の 8% を回復", {"heal_percent": 8}, {"heal_percent": 100, "block": 60}),
-    ("gem", "この戦闘で得るゴールド +4%", {"gold_percent": 4}, {"gem": 12, "gold_percent": 40, "attack": 120}),
+    ("gem", "この戦闘で得るゴールド +4%", {"gold_percent": 4}, {"gem": 50, "gold_percent": 40, "attack": 60}),
     ("wild", "次に成立する通常役の威力 +30%", {"next_role_percent": 30}, {}),
     ("bar", "この回転の攻撃力 +50%", {"spin_attack_percent": 50}, {"attack": 800}),
     ("seven", "RUSH 中はストック +1、通常時は次の RUSH をストック 1 つで始める", {"rush_stock": 1}, {"attack": 1200}),
@@ -32,7 +32,7 @@ FORMATIONS = [
 RULES = {
     "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 6,
     "mana_turn_cap": 3, "heal_turn_cap_percent": 30, "gold_battle_cap": 40, "rush_stock_battle_cap": 2,
-    "full_repeat_percent": "PackedInt32Array(100, 75)",
+    "full_repeat_percent": "PackedInt32Array(100, 80)",
 }
 
 lines = ['[gd_resource type="Resource" script_class="ResonanceRules" format=3]', "",
