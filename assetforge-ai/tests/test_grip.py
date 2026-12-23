@@ -1,5 +1,6 @@
 """握る手の形（grip）が、元のモデルを壊さずに足されているか。"""
 import json
+import os
 import struct
 import subprocess
 from pathlib import Path
@@ -8,8 +9,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 BLENDER = Path("/Applications/Blender.app/Contents/MacOS/Blender")
-MODELS = ROOT.parent / "assets/models"
-pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists() or not MODELS.exists(), reason="Blender かモデルがない")]
+MODELS = Path(os.environ.get("AF_MODELS", ROOT.parent / "assets/models"))     # モデルが別の場所にあるときは AF_MODELS で渡す
+pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists() or not (MODELS / "player_mage.glb").exists(), reason="Blender かモデルがない")]
 
 
 def _load(path):
