@@ -268,7 +268,7 @@ U-415 の候補から人間が選んだ。上手なプレイヤー（±250mk・�
   操作は ← → ↑ ↓ と十字キー。指定した絵柄だけモーションブラーを抑える（同日夜に 35% から 20% へ。マークはコマの金の枠が中心、docs/SYMBOL_MARKING.md 3 章）。成立して光っている絵柄は、対象外でも暗くしない。
 - 能力の名前の重なり（未来視・神眼・時詠み）は未決。`docs/SYMBOL_MARKING.md` 8 章。
 
-### D-053 タイトルは「Slot the Spire」、友達への配布は GitHub Release（2026-12-23、人間の指示）
+### D-056 タイトルは「Slot the Spire」、友達への配布は GitHub Release（2026-12-23、人間の指示）
 
 - 人間の指示: タイトルを JACKPOT RAID から「Slot the Spire」に変える。テストプレイ用の Windows 版を Actions でビルドして Release に置く。リポジトリは非公開のままにし、zip は本人が落として友達に渡す。
 - Claude が決めたこと: 版は `project.godot` の `config/version` だけで決め、上げて push すると Release が出る（`.github/workflows/windows-release.yml`）。exe に中身を埋め込んで 1 ファイルにする。リポジトリ名は変えない。
