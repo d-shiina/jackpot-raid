@@ -27,7 +27,7 @@ gain_text = "連撃が 1 段、次のターンへ残る"
 cost_text = "連撃 1 段ごとの増加が小さい"
 unlock = {"tier_boss": 1}
 unlock_text = "剣士でボスを倒す"
-ability = {"chain_percent": [0, 5, 12, 16], "chain_carry": 1}
+ability = {"chain_percent": [0, 5, 12, 16], "chain_carry": 1, "description": "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+5%→+12%→+16%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}
 ultimate = {}
 creed = {}
 
@@ -69,7 +69,7 @@ gain_text = "雷を揃えるたび、メテオがほかの敵へ届く割合 +10
 cost_text = "宝石では魔力を得られない"
 unlock = {"tier_boss": 1}
 unlock_text = "魔法使いでボスを倒す"
-ability = {"mana_roles": ["bolt"], "bolt_spread_percent": 10}
+ability = {"mana_roles": ["bolt"], "bolt_spread_percent": 10, "description": "雷が成立した回転で魔力を 2 得る（1 ターン 4 まで）。その戦闘の間、メテオがほかの敵へ届く割合も +10%。"}
 ultimate = {"power": 48}
 creed = {}
 
@@ -79,12 +79,12 @@ id = &"prayer_staff"
 hero = &"mage"
 slot = &"weapon"
 display_name = "祈りの杖"
-gain_text = "メテオと一緒に、味方全員を 8 回復しブロック 8"
+gain_text = "メテオと一緒に、味方全員を 5 回復しブロック 5"
 cost_text = "メテオの威力が下がる"
 unlock = {"blocked": 40}
 unlock_text = "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ"
 ability = {}
-ultimate = {"power": 28, "party_heal": 8, "party_block": 8, "description": "魔力 6。隕石を落とし、星の光で味方全員を 8 回復してブロック 8 を与える。"}
+ultimate = {"power": 26, "party_heal": 5, "party_block": 5, "description": "魔力 6。隕石を落とし、星の光で味方全員を 5 回復してブロック 5 を与える。"}
 creed = {}
 
 [sub_resource type="Resource" id="g6"]
@@ -121,13 +121,13 @@ id = &"backs"
 hero = &""
 slot = &"creed"
 display_name = "背水"
-gain_text = "HP が 40% 以下のとき攻撃 +25%"
+gain_text = "HP が 40% 以下のとき攻撃 +20%"
 cost_text = "HP が多いと働かない"
 unlock = {"low_hp": 1}
 unlock_text = "HP 25% 以下で勝つ"
 ability = {}
 ultimate = {}
-creed = {"kind": "backs", "percent": 25}
+creed = {"kind": "backs", "percent": 20}
 
 [sub_resource type="Resource" id="g9"]
 script = ExtResource("2")
@@ -135,13 +135,13 @@ id = &"breath"
 hero = &""
 slot = &"creed"
 display_name = "守りの呼吸"
-gain_text = "防御回転の次の回転の攻撃 +40%"
+gain_text = "防御回転の次の回転の攻撃 +25%"
 cost_text = "防御回転をしないと働かない"
 unlock = {"unhurt": 1, "tier_elite": 1}
 unlock_text = "強敵に無傷で勝つ"
 ability = {}
 ultimate = {}
-creed = {"kind": "breath", "percent": 40}
+creed = {"kind": "breath", "percent": 25}
 
 [sub_resource type="Resource" id="g10"]
 script = ExtResource("2")

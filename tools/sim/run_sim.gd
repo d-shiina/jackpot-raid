@@ -33,6 +33,8 @@ var NO_EVOLVE := false
 ## build=剣の系譜の id などを付けると、その進化を最優先で選ぶ（系譜ごとの比較用。例 build=chase_blade）。
 var BUILD: StringName = &""
 var GEAR_IDS: PackedStringArray = []
+var SET: StringName = &""
+var NO_STYLE := false
 var _catalog := ReelCatalog.load_default()
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
@@ -56,9 +58,12 @@ func _initialize() -> void:
 	OFF = args.has("off")
 	TACTIC = args.has("tactic")
 	NO_EVOLVE = args.has("noevolve")
+	NO_STYLE = args.has("nostyle")
 	for a in args:
 		if a.begins_with("gear="):   # 武器か心得を選んで回る（比較用。例 gear=twin_fang,closing）
 			GEAR_IDS = a.trim_prefix("gear=").split(",")
+		if a.begins_with("set="):   # 5 部位をそろえて始める（真覚醒の比較用。例 set=blood_pact、nostyle で以前の倍率だけの覚醒）
+			SET = StringName(a.trim_prefix("set="))
 		if a.begins_with("build="):
 			BUILD = StringName(a.trim_prefix("build="))
 			var role := _catalog.role_of(BUILD)
@@ -87,6 +92,19 @@ func _evolved(g: SlotGame) -> Dictionary:
 	return out
 
 
+## シリーズ SET の部位を、付けられるところへすべて付ける。
+func _equip_set(run: RunState) -> void:
+	for e: EquipmentData in run.loadout.catalog.items.values():
+		if e.set_id != SET:
+			continue
+		for slot in run.loadout.rules.slots:
+			if run.loadout.rules.slot_kind_of(slot) == e.slot_kind:
+				run.loadout.equip(run.loadout.add_item(e.id), slot)
+	for slot in run.loadout.rules.upgradable_slots:
+		run.loadout.upgrades[slot] = run.loadout.rules.max_upgrade
+	run._apply_equipment()
+
+
 func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	_rng.seed = seed_value * 7919
 	var m := SlotMachine.new(load("res://data/slot_config.tres"))
@@ -113,6 +131,8 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 		run.collection.gear.append(StringName(id))
 		run.collection.choose_gear(HERO, CharacterGearTable.table().get_item(StringName(id)).slot, StringName(id))
 	run.start(seed_value, g)
+	if SET != &"":
+		_equip_set(run)
 	var battles := []
 	var guard := 0
 	var t := [0]
@@ -126,6 +146,8 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 			RunState.Screen.BATTLE:
 				var e := run.current_enemy()
 				var hp_before := run.hp
+				if NO_STYLE:
+					g.awaken_styles = {}
 				run.begin_battle(g)
 				_fight(g, profile, t)
 				run.finish_battle(g)

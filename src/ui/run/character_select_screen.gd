@@ -161,8 +161,9 @@ func cancel() -> void:
 	canceled.emit()
 
 
+## 選んだ武器を付けたあとの性能（説明も武器に合わせて替わる）。
 func _kit() -> CharacterKit:
-	return CharacterKit.load_id(stage.heroes[index].data.id)
+	return CharacterKit.load_id(stage.heroes[index].data.id).with_gear(_gear(CharacterGear.WEAPON), _gear(CharacterGear.CREED))
 
 
 func _gear(slot: StringName) -> CharacterGear:
@@ -214,7 +215,7 @@ func _gear_row(slot: StringName, caption: String, ink: Color) -> void:
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_color_override("font_color", GameTheme.GOLD)
-		b.custom_minimum_size = Vector2(38, 34)
+		b.custom_minimum_size = Vector2(38, 28)
 		b.pressed.connect(cycle_gear.bind(slot, step))
 		top.add_child(b)
 		if step < 0:
@@ -226,7 +227,7 @@ func _gear_row(slot: StringName, caption: String, ink: Color) -> void:
 	var text := "＋ %s　／　− %s" % [g.gain_text, g.cost_text] if open else "解放の条件：%s\n%s" % [g.unlock_text, "＋ " + g.gain_text]
 	var l := GameTheme.label(text, &"note", GameTheme.TEXT if open else GameTheme.SUB)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.y = 50
+	l.custom_minimum_size.y = 46
 	v.add_child(l)
 
 

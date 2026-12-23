@@ -342,7 +342,7 @@ func _test_gear() -> void:
 		b.player_hp = 10
 	var u := CharacterKit.load_id(&"mage").with_gear(t.get_item(&"prayer_staff"), null).ultimate.pack(0)
 	var ev := g.battle.cast_ultimate(u, 100)
-	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 18 and b.player_block == 8), "祈りの杖: 味方全員が回復してブロックを得る")
+	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 15 and b.player_block == 5), "祈りの杖: 味方全員が回復してブロックを得る")
 	_check(ev.filter(func(e: Dictionary) -> bool: return e.type == &"heal" and e.from == 0).size() == 3, "回復は使った人の貢献になる")
 
 
@@ -362,11 +362,11 @@ func _test_creeds() -> void:
 		_check(got == c[2], "心得 %s: %s → %s（実際 %s）" % [c[0], c[1], c[2], got])
 	var b := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"backs")))
 	b.begin_battle()
-	_check(b.creed_percent([&"bolt"], false, 18, 45) == 25 and b.creed_percent([&"bolt"], false, 19, 45) == 0, "背水は HP 40%% 以下だけ")
+	_check(b.creed_percent([&"bolt"], false, 18, 45) == 20 and b.creed_percent([&"bolt"], false, 19, 45) == 0, "背水は HP 40%% 以下だけ")
 	var h := CharacterState.new(CharacterKit.load_id(&"mage").with_gear(null, CharacterGearTable.table().get_item(&"breath")))
 	h.begin_battle()
 	h.creed_percent([&"shield"], true, 45, 45)
-	_check(h.creed_percent([&"bolt"], false, 45, 45) == 40, "守りの呼吸は防御回転の次だけ")
+	_check(h.creed_percent([&"bolt"], false, 45, 45) == 25, "守りの呼吸は防御回転の次だけ")
 
 
 ## 所持品への保存、ランへの反映、解放前のものは付けられないこと、解放の条件。
