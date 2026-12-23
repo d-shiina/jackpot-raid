@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yru48hei0nfm"
-path="res://.godot/imported/player_explorer_skin_under_hair.jpg-93470d222c99dc516d1ee0a0f21bf9a8.ctex"
+uid="uid://dgxexnsry8x85"
+path="res://.godot/imported/player_explorer_face.png-4a394debcae196b29100862b2f174b01.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d6c848e9f0c1f98c7b7ceea17f8db320"
+"md5": "d81c8918afa019f9a84810b6c52cec8e"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_skin_under_hair.jpg"
-dest_files=["res://.godot/imported/player_explorer_skin_under_hair.jpg-93470d222c99dc516d1ee0a0f21bf9a8.ctex"]
+source_file="res://assets/models/player_explorer_face.png"
+dest_files=["res://.godot/imported/player_explorer_face.png-4a394debcae196b29100862b2f174b01.ctex"]
 
 [params]
 

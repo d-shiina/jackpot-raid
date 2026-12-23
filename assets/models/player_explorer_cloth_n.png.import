@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df4hh2yxxhnov"
-path="res://.godot/imported/player_explorer_glow.jpg-f85fe698aee3ddaf6722ee7a91b86d87.ctex"
+uid="uid://ovr6gln76rai"
+path="res://.godot/imported/player_explorer_cloth_n.png-67ce33b03cc603c9557709683e5b3f9b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5ebb6192c1ef9437839289a5927dbdf1"
+"md5": "f18b9d9f4899f0476057d580af8cd129"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_glow.jpg"
-dest_files=["res://.godot/imported/player_explorer_glow.jpg-f85fe698aee3ddaf6722ee7a91b86d87.ctex"]
+source_file="res://assets/models/player_explorer_cloth_n.png"
+dest_files=["res://.godot/imported/player_explorer_cloth_n.png-67ce33b03cc603c9557709683e5b3f9b.ctex"]
 
 [params]
 
