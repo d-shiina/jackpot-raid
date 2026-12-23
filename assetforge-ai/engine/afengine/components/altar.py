@@ -13,8 +13,10 @@ from ..geo import R, T
 
 LAY = R("X", -90)                                   # 輪郭 (x, 奥) を面の上に寝かせる
 DECK = T(0, -.605, .6675) @ R("X", 38.5)            # 操作台の面
-CORE_X, BTN_X, BOARD_X = -.90, (-.484, 0.0, .484), 1.60
-RACK = (-.90, .842, .400)
+CORE_X, BTN_X, BOARD_X = -.955, (-.484, 0.0, .484), 1.60
+CORE_K = .84                                        # 起動核はゲーム側でこの倍率にして置く（J との間を空ける）
+RACK = (-1.040, .842, .400)                         # 欠片。3 本目がリールの枠に重ならない位置
+SOCKET_DX = .112
 LCD_Z, WIN_X, WIN_HW, WIN_Y0, WIN_Y1, HOUSE = .432, .5134, .232, .832, 1.672, .030
 
 
@@ -189,14 +191,14 @@ def tuft(ctx, name, M, h, n=10, spread=.030, flower=False):
 
 def wind_body(ctx, st, D):
     """案 A。核も停止結晶も、草の生えた浮き岩に 1 つずつ載る。岩のあいだから戦場が見える。"""
-    spots = [("core", squircle(.560, .420, 2.8, 48, CORE_X, .0), .0), ("tray", squircle(.800, .310, 5, 56, 1.022, .0), .0), ("dial", squircle(.420, .400, 2.2, 44, BOARD_X + .030, .005), -.010)]
-    spots += [(f"btn{i}", squircle(.360, .350, 2.6, 44, x, .0), .0) for i, x in enumerate(BTN_X)]
+    spots = [("core", squircle(.480, .400, 2.8, 48, CORE_X, .0), .0), ("tray", squircle(.800, .310, 5, 56, 1.022, .0), .0), ("dial", squircle(.420, .400, 2.2, 44, BOARD_X + .030, .005), -.010)]
+    spots += [(f"btn{i}", squircle(.326, .340, 2.6, 44, x, .0), .0) for i, x in enumerate(BTN_X)]
     for name, o, top in spots:
         island(ctx, name, rough(o, ctx.rng, .010), D, top)
     # 欠片を載せる小さな岩と、左右に浮く石
     x, y, z = RACK
     m = T(x, -z, y - .002)
-    island(ctx, "rack", squircle(.500, .150, 3, 40), m, 0, .040, .10)
+    island(ctx, "rack", squircle(.420, .150, 3, 40), m, 0, .040, .10)
     for i, (x, y, z, w, tilt) in enumerate(((-1.42, .800, .42, .190, 8), (-1.67, .905, .36, .120, -10), (-1.30, .955, .34, .085, 14), (1.37, .840, .40, .110, -8), (1.76, .905, .36, .150, 10), (1.60, 1.010, .34, .075, -14))):
         m = T(x, -z, y) @ R("Y", tilt)
         island(ctx, f"float{i}", squircle(w, w * .62, 2.6, 36), m, 0, w * .20, w * .62)
@@ -205,7 +207,7 @@ def wind_body(ctx, st, D):
             t = m @ T(w * .16, .0, .052)
             G.box(ctx, f"stele{i}", (.074, .036, .120), (0, 0, 0), "edge", .012, 4, t)
             line(ctx, f"stele_s{i}", swirl(.022, 1.2, 90, .18, 24, 0, .014), .0075, "glow", t @ T(0, -.018, 0) @ R("X", 90), .7)
-    for name, x, v, h, fl in (("g0", CORE_X - .245, .130, .085, True), ("g1", CORE_X + .235, .150, .060, False), ("g2", BTN_X[0] - .145, .135, .055, False), ("g3", BTN_X[1] + .145, .138, .060, True),
+    for name, x, v, h, fl in (("g0", CORE_X - .215, .130, .085, True), ("g1", CORE_X + .195, .165, .060, False), ("g2", BTN_X[0] - .145, .135, .055, False), ("g3", BTN_X[1] + .145, .138, .060, True),
                               ("g4", BTN_X[2] + .140, .140, .055, False), ("g5", .700, .148, .060, True), ("g6", 1.33, .150, .060, False), ("g7", BOARD_X + .17, .150, .085, True)):
         w = D @ Vector((x, v, -.004))
         tuft(ctx, name, T(*w), h, 11, .032, fl)
@@ -234,13 +236,13 @@ def star_body(ctx, st, D):
         flat(ctx, f"star{i}", star(r * 1.25, .30, 4, 90, x, v, 4), .012, "trim", D, -.002, .0012)
     for i, (p, q) in enumerate(((0, 1), (1, 2), (2, 3))):
         line(ctx, f"asterism{i}", [stars[p][:2], stars[q][:2]], .0050, "edge", D, .7, -.001)
-    for x, r in ((CORE_X, .272), (BOARD_X, .205)):            # 核と計器を抱く大理石の輪
+    for x, r in ((CORE_X, .232), (BOARD_X, .205)):            # 核と計器を抱く大理石の輪
         turned(ctx, f"seat{x}", [(r, -.05), (r, .002), (r - .008, .010), (r - .030, .012), (r - .036, .004)], "edge", D @ T(x, 0, 0), 96)
         ring(ctx, f"seat_r{x}", r - .004, .010, "trim", D @ T(x, 0, 0), .004, seg=96)
     x, y, z = RACK                                            # 欠片の段: 三日月
     m = T(x, -z, y - .004)
-    flat(ctx, "rack_moon", P.rrect(.540, .150, .070, 10), .030, "edge", m, -.030, .010, segs=4)
-    ring_o = P.rrect(.540, .150, .070, 10)
+    flat(ctx, "rack_moon", P.rrect(.440, .150, .070, 10), .030, "edge", m, -.030, .010, segs=4)
+    ring_o = P.rrect(.440, .150, .070, 10)
     line(ctx, "rack_rim", ring_o, .012, "trim", m, .9, -.012, True)
     for sx, x in ((-1, -1.50), (1, 1.62)):                    # 両端の翼。根元は弧の縁
         w = D @ Vector((x, up(x), 0))
@@ -254,7 +256,7 @@ def star_body(ctx, st, D):
 
 def ember_body(ctx, st, D):
     """案 C。二本の太い石の根が絡みながら画面を横切り、その輪の中に核と結晶を抱える。"""
-    knots = [-2.30, -1.235, -.690, -.242, .242, .640, 1.410, 1.86, 2.4]
+    knots = [-2.30, -1.235, -.700, -.242, .242, .640, 1.410, 1.86, 2.4]
     amp = [.12, .238, .150, .150, .150, .222, .205, .12]
     N = 14
     for sgn in (1, -1):
@@ -276,11 +278,11 @@ def ember_body(ctx, st, D):
     for i, x in enumerate(knots[1:-1]):                       # 絡み目を締める銅の帯
         turned(ctx, f"band{i}", [(.062, -.026), (.070, -.018), (.070, .018), (.062, .026)], "trim", D @ T(x, 0, -.004) @ R("Y", 90), 40)
         turned(ctx, f"band_g{i}", [(.017, 0), (.014, .006), (.0004, .009)], "glow", D @ T(x, 0, .064), 24)
-    for x, r in [(CORE_X, .235), (BOARD_X, .180)] + [(q, .140) for q in BTN_X]:
+    for x, r in [(CORE_X, .205), (BOARD_X, .180)] + [(q, .140) for q in BTN_X]:
         turned(ctx, f"plug{x}", [(r, -.060), (r, -.012), (r - .02, -.004), (.0004, -.004)], "face", D @ T(x, 0, 0), 64)
     flat(ctx, "tray_bed", P.offset(TRAY, .040), .030, "face", D, -.030, .014, segs=4)
     x, y, z = RACK
-    G.tube(ctx, "rack_root", P.spline([(x - .36, -.44, .74), (x - .25, -.405, y - .035), (x, -z, y - .030), (x + .25, -.405, y - .035), (x + .36, -.44, .74)], 8), lambda t: .030 + .020 * sin(pi * t), "edge", 18)
+    G.tube(ctx, "rack_root", P.spline([(x - .30, -.44, .74), (x - .21, -.405, y - .035), (x, -z, y - .030), (x + .21, -.405, y - .035), (x + .30, -.44, .74)], 8), lambda t: .030 + .020 * sin(pi * t), "edge", 18)
     for sx, x0 in ((-1, 1.44), (1, 1.50)):                    # 奥から立つ牙
         for k in range(3):
             x = sx * (x0 + .155 * k)
@@ -646,9 +648,9 @@ def circuits(ctx, st):
     r = lambda pts: P.spline(pts, 6) if st["id"] != "star" else pts
     ctx.node("circuit_shard")
     for d in (-1, 0, 1):
-        ribbon(ctx, f"s{d}", r([(C + d * .128, .172), (C + d * .128, .160), (C + d * .100, .148)] if d else [(C, .172), (C, .165)]), .011, D)
+        ribbon(ctx, f"s{d}", r([(C + d * SOCKET_DX, .172), (C + d * SOCKET_DX, .160), (C + d * .100, .148)] if d else [(C, .172), (C, .165)]), .011, D)
     ctx.node("circuit_main")
-    ribbon(ctx, "a", [(C + .256, 0), (BTN_X[0] - .150, 0)], .012, D)
+    ribbon(ctx, "a", [(C + .222, 0), (BTN_X[0] - .150, 0)], .012, D)
     for i in range(2):
         a, b = BTN_X[i] + .150, BTN_X[i + 1] - .150
         ribbon(ctx, f"m{i}", [(a, 0), (b, 0)], .012, D)
@@ -657,7 +659,7 @@ def circuits(ctx, st):
         ctx.node(f"circuit_reel_{i}")
         ribbon(ctx, "r", [(x, .150), (x, .176)], .012, D)
     ctx.node("circuit_wings")
-    ribbon(ctx, "l", [(C - .256, 0), (-1.262, 0)], .012, D)
+    ribbon(ctx, "l", [(C - .222, 0), (-1.262, 0)], .012, D)
 
 
 # ---- セットの成長。2・3・5 個で足されていく飾り ----
