@@ -6,6 +6,8 @@ uniform sampler2D screen : source_color, filter_linear, repeat_disable;
 uniform sampler2D inside : source_color, filter_linear, repeat_disable;   // 映像の中にだけ映る物（空・羽・光輪）。黒い背景に描いた絵
 uniform float inside_amount = 0.0;
 uniform float inside_cover = 0.0;   // 空が後ろの戦場を隠す割合。羽や光輪は足し合わせるだけなので 0
+uniform sampler2D composed : source_color, filter_linear, repeat_disable; // 祝福演出の間だけ: 効果まで重ね終わった 1 枚（battle_lcd_base）
+uniform float composed_amount = 0.0;
 uniform vec3 tint = vec3(1.0);
 uniform float shade = 0.0;          // 操作の画面で、下側（リールと祭壇の後ろ）を落ち着かせる量
 uniform float pulse = 0.0;          // 戦闘へ入る合図の光
@@ -41,9 +43,12 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	if (inside_amount > 0.0) {
 		c = c * (1.0 - inside_cover) + texture(inside, at).rgb;
 	}
+	if (composed_amount > 0.5) {
+		c = vec3(texture(composed, at + off).r, texture(composed, at).g, texture(composed, at - off).b);
+	}
 	float low = smoothstep(0.35, 1.0, uv.y) * 0.55;
 	float side = smoothstep(0.55, 1.15, length(p * vec2(0.9, 0.75))) * 0.45;
-	c *= 1.0 - shade * clamp(low + side, 0.0, 0.8);
+	c *= 1.0 - shade * clamp(low + side, 0.0, 0.8) * (1.0 - composed_amount);   // 演出の光は、下でも暗くしない
 	c = role_apply(c, uv, aspect);
 	// 走査線と画素。幅は画面の高さに合わせた整数の画素なので、縞（モアレ）が出ない
 	float n = max(3.0, floor(view.y / 360.0 + 0.5));

@@ -48,7 +48,7 @@ func setup(p_stage: SlotStage3D) -> void:
 	layer.add_child(_count_label)
 	rainbow = RainbowSevenFx.new()
 	add_child(rainbow)
-	rainbow.setup(stage, layer)
+	rainbow.setup(stage)
 	# よく使う音を先に作っておく（最初の当たりで引っかからないように）
 	for id: StringName in [&"win", &"win_big", &"perfect", &"reach", &"count", &"hit", &"impact"]:
 		AudioManager.get_stream(id)
@@ -166,8 +166,8 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 		return tier
 	var cab := stage.cabinet
 	var color: Color = SYMBOL_COLOR.get(wins[0].symbol, Color(1.0, 0.9, 0.6))
-	# 成立した絵柄の位置で火花
-	for w: Dictionary in wins:
+	# 成立した絵柄の位置で火花。大当たりは液晶の中の祝福演出に任せ、リールの上には何も重ねない
+	for w: Dictionary in wins if tier != Tier.JACKPOT else []:
 		var payline: Payline = cab.config.paylines[w.line]
 		var c: Color = SYMBOL_COLOR.get(w.symbol, color)
 		for r in cab.reel_views.size():

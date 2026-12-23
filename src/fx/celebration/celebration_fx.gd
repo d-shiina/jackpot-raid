@@ -16,8 +16,6 @@ const WORD_LAYERS := 8
 const MAX_RINGS := 5
 ## 題字が着地の何秒前に現れるか（出方ごと）。
 const WORD_LEAD := {&"slam": 0.10, &"drop": 0.14, &"sides": 0.16, &"far": 0.42, &"descend": 0.30}
-## 画面全体の効果の層。HUD（10）より上、設定メニュー（20）より下。
-const SCREEN_LAYER := 15
 
 var stage: SlotStage3D
 var world: RushWorldFx
@@ -45,7 +43,6 @@ const HELD_SKY := [0.0, 0.20, 0.40]
 const HELD_POWER := [0.72, 0.34, 0.62]
 var _held_sky := 0                              # 演出の外で出し続けている空（上位 RUSH の間）
 var _sky_time := 0.0
-var _layer: CanvasLayer
 var _seven := false                     # 虹 7 が揃ったときの演出を足すか
 var _omen := 0
 var _rect: ColorRect
@@ -75,6 +72,11 @@ func setup(p_stage: SlotStage3D, p_world: RushWorldFx) -> void:
 	_light.shadow_enabled = false
 	_light.light_energy = 0.0
 	add_child(_light)
+	# 粒・輪・古代文字・題字も、リールの後ろの映像の中に映す
+	for n: Node3D in _nodes + _rings + _glyphs:
+		stage.lcd.show_inside(n)
+	for w in _words:
+		stage.lcd.show_front(w)
 	FxSettings.changed.connect(_apply_quality)
 	_apply_quality()
 	clear()
@@ -123,8 +125,8 @@ func prepare(score: CelebrationScore) -> void:
 	_sky_mat.set_shader_parameter("rainbow", _look.sky_rainbow)
 	_sky_mat.set_shader_parameter("color", _vec(c))
 	_sky_mat.set_shader_parameter("color2", _vec(c2))
-	_screen.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
-	_shatter_mat.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
+	_screen.set_shader_parameter("linear_canvas", false)      # 液晶の合成の画面は、いつも sRGB
+	_shatter_mat.set_shader_parameter("linear_canvas", false)
 	_light.light_color = c
 	world.set_circuit_color(c)
 	for i in _words.size():
@@ -138,7 +140,7 @@ func prepare(score: CelebrationScore) -> void:
 func capture_world() -> void:
 	if not needs_capture() or DisplayServer.get_name() == "headless":
 		return
-	var img := get_viewport().get_texture().get_image()
+	var img := stage.lcd.picture()
 	if img == null or img.is_empty():
 		return
 	_shatter_mat.set_shader_parameter("shot", ImageTexture.create_from_image(img))
@@ -435,7 +437,8 @@ func _set_sky(mode: int, amount: float, opened: float, power: float, time: float
 
 func _screen_at(t: float, r: float, p1: float, p2: float, still: bool, beat: float, quiet: float) -> void:
 	_rect.visible = true
-	var view := get_viewport().get_visible_rect().size
+	stage.lcd.keep_live(0.2)
+	var view := stage.lcd.overlay_size()
 	var sm := _screen
 	sm.set_shader_parameter("aspect", view.x / maxf(view.y, 1.0))
 	var dark := 0.0
@@ -527,7 +530,7 @@ func _seven_at(t: float, r: float, beat: float, quiet: float) -> void:
 	_screen.set_shader_parameter("seven_wave_power", FxSettings.flash_amount(SEVEN.wave_power * (1.0 - smoothstep(0.7, 1.0, x))) if wave else 0.0)
 	var up := _seven and r >= 0.0
 	_screen.set_shader_parameter("circle", FxSettings.flash_amount(1.2 * exp(-r * 4.0)) if up and r < 1.2 else 0.0)
-	_screen.set_shader_parameter("circle_scale", 1.0 + 3.2 * (1.0 - exp(-maxf(r, 0.0) * 3.0)))
+	_screen.set_shader_parameter("circle_scale", SEVEN.circle_scale + 3.2 * (1.0 - exp(-maxf(r, 0.0) * 3.0)))
 	# 上位 RUSH などへ続くときは、次の世界（天の門）に場所をゆずって消える
 	var stay := SEVEN.pillar_stay * (0.75 + 0.5 * beat) if _score.tier == &"rainbow" else 0.0
 	var level := maxf(exp(-maxf(r - 0.60, 0.0) * 2.4), stay) * smoothstep(0.0, 0.06, r) * quiet if up else 0.0
@@ -706,9 +709,6 @@ func _build_sky() -> void:
 
 
 func _build_screen() -> void:
-	_layer = CanvasLayer.new()
-	_layer.layer = SCREEN_LAYER
-	add_child(_layer)
 	_rect = ColorRect.new()
 	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -720,8 +720,8 @@ func _build_screen() -> void:
 	_shatter_mat = ShaderMaterial.new()
 	_shatter_mat.shader = SHATTER
 	_shatter.material = _shatter_mat
-	_layer.add_child(_shatter)
-	_layer.add_child(_rect)                         # 閃光と衝撃波のゆがみは、割れた破片の上にも掛ける
+	stage.lcd.add_overlay(_shatter)                 # 液晶の映像の中だけ。リールと祭壇には重ねない（人間の指示、2026-12-23）
+	stage.lcd.add_overlay(_rect)                         # 閃光と衝撃波のゆがみは、割れた破片の上にも掛ける
 
 
 ## 割れたガラスの形（中心から放射状と輪状に入ったひび）。かけら 1 枚 = 中心から扇状の三角形。

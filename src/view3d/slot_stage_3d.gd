@@ -114,7 +114,7 @@ func _ready() -> void:
 	add_child(fx_layer)
 
 	camera = CameraRig3D.new()
-	camera.cull_mask &= ~BattleLcd3D.INSIDE_LAYER
+	camera.cull_mask &= ~(BattleLcd3D.INSIDE_LAYER | BattleLcd3D.FRONT_LAYER)
 	add_child(camera)
 	camera.setup(camera_position, camera_target, camera_fov)
 	camera.make_current()

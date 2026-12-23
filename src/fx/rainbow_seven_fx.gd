@@ -13,13 +13,14 @@ static var _quad: QuadMesh
 var stage: SlotStage3D
 var _edge: ColorRect
 var _edge_mat: ShaderMaterial
+var _grains: Node3D                     # 粒の置き場。粒がある間だけ見える（液晶の中に映る）
 var _on := false
 var _level := 0.0
 var _time := 0.0
 var _seen := 0                          # この回転で止まった虹 7 の数（音の高さを 1 つずつ上げる）
 
 
-func setup(p_stage: SlotStage3D, layer: CanvasLayer) -> void:
+func setup(p_stage: SlotStage3D) -> void:
 	stage = p_stage
 	_edge_mat = ShaderMaterial.new()
 	_edge_mat.shader = EDGE_SHADER
@@ -28,8 +29,11 @@ func setup(p_stage: SlotStage3D, layer: CanvasLayer) -> void:
 	_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edge.material = _edge_mat
 	_edge.visible = false
-	layer.add_child(_edge)
-	layer.move_child(_edge, 0)
+	stage.lcd.add_overlay(_edge)
+	_grains = Node3D.new()
+	_grains.visible = false
+	add_child(_grains)
+	stage.lcd.show_inside(_grains)
 	stage.cabinet.machine.reel_stopped.connect(_on_reel_stopped)
 	stage.cabinet.machine.lever_pulled.connect(func(_t: int, _lock: int) -> void: _seen = 0)
 	for id: StringName in [&"rainbow_stop", &"rainbow_reach", &"rainbow_reach_loop"]:
@@ -43,6 +47,7 @@ func set_reach(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_grains.visible = _grains.get_child_count() > 0
 	var goal := 1.0 if _on else 0.0
 	if _level == 0.0 and not _on:
 		return
@@ -50,10 +55,10 @@ func _process(delta: float) -> void:
 	_edge.visible = _level > 0.0
 	_time += delta
 	var beat := exp(-fmod(_time, CONFIG.reach_beat) * 4.0)
-	var view := get_viewport().get_visible_rect().size
+	var view := stage.lcd.overlay_size()
 	_edge_mat.set_shader_parameter("aspect", view.x / maxf(view.y, 1.0))
 	_edge_mat.set_shader_parameter("time", _time)
-	_edge_mat.set_shader_parameter("linear_canvas", RenderInfo.linear_canvas(get_viewport()))
+	_edge_mat.set_shader_parameter("linear_canvas", false)
 	_edge_mat.set_shader_parameter("amount", _level * CONFIG.reach_edge * (0.70 + FxSettings.flash_amount(0.30) * beat))
 
 
@@ -62,13 +67,15 @@ func _on_reel_stopped(reel: int, _index: int) -> void:
 	var cab := stage.cabinet
 	for row: int in [-1, 0, 1]:
 		if cab.reel_views[reel].strip.symbols[cab.strip_index_at(reel, row)] == CONFIG.symbol:
-			spawn(stage.fx_layer, cab.cell_position(reel, row) + Vector3(0, 0, 0.06))
+			# リールの後ろの上の縁から湧いて、液晶の中を舞い上がる。絵柄にも、まだ回っているリールにも重ならない
+			spawn(_grains, cab.window_top(reel), BattleLcd3D.INSIDE_LAYER)
+			_grains.visible = true
 			AudioManager.play(&"rainbow_stop", CONFIG.stop_volume_db + 2.0 * _seen, pow(2.0, [0, 4, 7][mini(_seen, 2)] / 12.0))
 			_seen += 1
 
 
 ## 虹色の光の粒が、ふわりと広がって舞い上がる。
-static func spawn(parent: Node, at: Vector3) -> void:
+static func spawn(parent: Node, at: Vector3, layers: int = 1) -> void:
 	_prepare()
 	var fx := GPUParticles3D.new()
 	fx.amount = maxi(int(CONFIG.stop_grains * [0.4, 0.7, 1.0][clampi(FxSettings.vfx_quality, 0, 2)]), 8)
@@ -79,6 +86,7 @@ static func spawn(parent: Node, at: Vector3) -> void:
 	fx.process_material = _grain
 	fx.draw_pass_1 = _quad
 	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.layers = layers
 	parent.add_child(fx)
 	fx.global_position = at
 	fx.emitting = true
@@ -89,11 +97,8 @@ static func _prepare() -> void:
 	if _grain != null:
 		return
 	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-	pm.emission_ring_axis = Vector3(0, 0, 1)
-	pm.emission_ring_radius = 0.16
-	pm.emission_ring_inner_radius = 0.09
-	pm.emission_ring_height = 0.01
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.19, 0.03, 0.01)
 	pm.direction = Vector3(0, 1, 0.1)
 	pm.spread = 40.0     # 上へ舞わせ、まだ回っている隣のリールへ流さない
 	pm.initial_velocity_min = 0.18
@@ -137,7 +142,7 @@ static func _prepare() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX     # 加算だと、明るい紙の上で色が見えない
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color(1.25, 1.25, 1.25)
