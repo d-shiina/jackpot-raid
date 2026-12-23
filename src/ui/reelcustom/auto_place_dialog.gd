@@ -346,7 +346,7 @@ func _process(_delta: float) -> void:
 	if _error != "":
 		_say(_error, GameTheme.BAD)
 	elif not _give_up:
-		_say("1〜3　置き方　　　Enter　決定　　　Backspace　置かずにやめる", GameTheme.SUB)
+		_say("1〜3　置き方　　　Enter　決定　　　Esc　置かずにやめる", GameTheme.SUB)
 
 
 ## ボーナス絵柄の揃い方を崩すなど、使えない配列になる場所だった。次に良い場所へ進む。
@@ -427,7 +427,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_UP: _step(-1)
 		KEY_DOWN, KEY_TAB: _step(1)
 		KEY_ENTER, KEY_KP_ENTER: accept()
-		KEY_BACKSPACE: cancel()
+		KEY_BACKSPACE, KEY_ESCAPE: cancel()
 		_: return
 	get_viewport().set_input_as_handled()
 

@@ -421,6 +421,10 @@ func toggle_info() -> void:
 	_refresh_info()
 
 
+func info_pinned() -> bool:
+	return _info_pin
+
+
 func hide_info() -> void:
 	_info_pin = false
 	_info_hover = -1

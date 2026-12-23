@@ -3,7 +3,7 @@ extends Control
 ## ランの画面（マップ・報酬・ショップ・休憩・イベント・リール改造の対象選び・ランの終わり）。
 ## RunState（ロジック側、docs/RUN_SYSTEM.md）の screen を見て中身を切り替え、changed シグナルで読み直すだけ。
 ## 選択はすべて RunState の関数へ渡す。ここでは結果を決めない。
-## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」。
+## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」、Esc は「取り消し・戻る」（何も開いていなければ設定メニュー）。
 
 ## ランが終わったあと、新しいランを始めたい。
 signal new_run_requested(bring: StringName)
@@ -131,6 +131,7 @@ func _ready() -> void:
 	add_child(_diorama)
 	_camp = CampScreen.new()
 	_camp.visible = false
+	_camp.blocked = func() -> bool: return input_blocked
 	_camp.action_chosen.connect(_rest)
 	_camp.leave_requested.connect(func() -> void:
 		_message.text = ""
@@ -319,6 +320,39 @@ func press_enter() -> bool:
 	return true
 
 
+## Esc: いま開いているものを 1 つ閉じる。閉じるものがなければ false（呼んだ側が設定メニューを開く）。
+## 編集・図鑑などの画面は、それぞれが先に受け取る。店・野営地・報酬は、閉じると戻れないので Esc では出ない。
+func press_cancel() -> bool:
+	if _title_shown:
+		return false
+	if _prep:
+		_prep = false
+		AudioManager.play(&"ui_cancel")
+		_start_new()
+	elif _viewing_equipment:
+		_viewing_equipment = false
+		AudioManager.play(&"ui_cancel")
+		refresh()
+	elif _map.visible:
+		if _map.tool != RunMap3D.Tool.HAND:
+			_map.set_tool(_map.tool)
+		elif _map.is_overview():
+			_map.toggle_overview()
+		else:
+			return false
+	elif _strip != null and _open_reward >= 0:
+		AudioManager.play(&"ui_cancel")
+		_show_choices(-1)
+	else:
+		return false
+	return true
+
+
+## 「メニュー」のボタンを出してよい画面か（タイトル・主人公の選択・石板・手前の窓の間は隠す）。
+func shows_menu_button() -> bool:
+	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible)
+
+
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
 func _unhandled_input(event: InputEvent) -> void:
 	if input_blocked or not visible or character_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
@@ -361,6 +395,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var code: Key = (event as InputEventKey).physical_keycode
 	var handled := false
 	if _title_shown and title_screen.press_key(code):
+		handled = true
+	elif code == KEY_ESCAPE:
+		if not press_cancel():
+			settings_requested.emit()
 		handled = true
 	elif code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)

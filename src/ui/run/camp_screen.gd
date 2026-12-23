@@ -28,6 +28,12 @@ var _transition: ScreenTransition
 var _by_kind: Dictionary = {}
 var _selected: StringName = &""
 var _shown := false
+const HINT := "← →　選ぶ　　　Enter / クリック　決める　　　Backspace　立ち去る"
+var _hint: Label
+## 立ち去る確認を出しているか。
+var _leaving := false
+## 真を返す間はキーを受けない（設定メニューが上に出ているとき）。
+var blocked := func() -> bool: return false
 
 
 func _ready() -> void:
@@ -106,10 +112,10 @@ func _ready() -> void:
 	bar.offset_bottom = -22
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
-	var hint := GameTheme.label("← →　選ぶ　　　Enter / クリック　決める　　　Backspace　立ち去る", &"note", GameTheme.SUB)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.size_flags_vertical = Control.SIZE_SHRINK_END
-	bar.add_child(hint)
+	_hint = GameTheme.label(HINT, &"note", GameTheme.SUB)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.size_flags_vertical = Control.SIZE_SHRINK_END
+	bar.add_child(_hint)
 	_leave = FantasyButton.make("立ち去る", func() -> void: leave_requested.emit(), false, "leave")
 	bar.add_child(_leave)
 	_transition = ScreenTransition.new()
@@ -119,6 +125,7 @@ func _ready() -> void:
 ## RunState を読んで描き直す。
 func show_camp(p_run: RunState) -> void:
 	run = p_run
+	_ask_leave(false)
 	_diorama.show_theme(&"camp", true)
 	_hud.set_title("焚き火の野営地", "第 %d 幕　　火のそばでできることは、ひとつだけ" % run.act)
 	_hud.set_stats(run.hp, run.max_hp, run.gold)
@@ -172,6 +179,7 @@ func _caption(kind: StringName, on: bool) -> String:
 
 
 func _select(kind: StringName) -> void:
+	_ask_leave(false)
 	if kind == _selected:
 		return
 	_selected = kind
@@ -223,6 +231,19 @@ func _forge_text(good: String, hi: String, sub: String) -> String:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if (event as InputEventKey).physical_keycode == KEY_BACKSPACE:
-		get_viewport().set_input_as_handled()
+	var code := (event as InputEventKey).physical_keycode
+	if blocked.call() or code != KEY_BACKSPACE:
+		return
+	get_viewport().set_input_as_handled()
+	# 立ち去ると休憩は選び直せないので、押し間違いで失わないよう 2 回押して確定
+	if _leaving:
 		leave_requested.emit()
+	else:
+		AudioManager.play(&"ui_cancel")
+		_ask_leave(true)
+
+
+func _ask_leave(on: bool) -> void:
+	_leaving = on
+	_hint.text = "もう一度 Backspace で、何もせずに立ち去る" if on else HINT
+	_hint.add_theme_color_override("font_color", GameTheme.HILITE if on else GameTheme.SUB)

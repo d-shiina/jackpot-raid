@@ -20,7 +20,7 @@
   マップは立体の遺跡迷宮（`RunMap3D`）、ショップは行商人（`ShopView3D`）、ほかの画面は左に情景（`Diorama3D`）。以前の画面の枠やボタンは `UiSkin` 経由だが、見た目は新しい部品（`GameTheme`）に統一済み。
   **UI は全面リファクタリング中（2026-12-22 午後の指示、`docs/UI_DESIGN.md`）。** 新しい部品は `src/ui/kit/`、最初の 1 画面は野営地（`CampScreen`）。人間のデザイン確認後にほかの画面へ広げる。
   目標画像は `docs/reference/map_target_2026-12-22.png`・`shop_target_2026-12-22.png`。大きな半透明パネル・文字だけの表示・標準 UI の見た目は使わない（2026-12-22 の指示）。
-  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、固有能力つきの 13 体は専用の 3D モデルで、以前からの敵は石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニューは Esc（`PauseMenu`）。
+  敵は固有能力つきの 13 体と以前からの敵、1〜3 体の編成（`docs/ENEMIES.md`、固有能力つきの 13 体は専用の 3D モデルで、以前からの敵は石の番人の色違い）。セーブは戦闘の外で自動（`user://run_save.dat`）。設定メニュー（`PauseMenu`）は画面の「メニュー」ボタンか Esc。**Esc は、まず開いているものを 1 つ閉じ、閉じるものがないときだけメニューを開く（D-083）。**新しい画面や窓は Esc で閉じられるようにする。
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - **オンライン協力（D-054、`docs/MULTIPLAYER.md` 0.5 章）。** 部屋は `NetSession`、ゲーム本体とのつなぎは `OnlineRun`（`src/net/`）、戦闘は `NetParty`（`src/core/party/`）、画面は `src/ui/online/`。
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
@@ -126,6 +126,7 @@ $GODOT --headless --path . res://tests/restart_check.tscn   # ランの終わり
 $GODOT --path . --resolution 1920x1080 res://tests/run_ui_look.tscn -- <出力先> # ランの各画面の静止画
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/title_look.tscn -- <出力先> <接尾辞> [stage|save|shot]   # タイトルの静止画と操作の確認（--headless なら操作だけ、数秒）
 python3 tools/blender/build_spire.py && python3 tools/art/build_title_logo.py   # タイトルの塔とロゴを作り直す（要 bpy numpy pillow scipy）。その後 --import
+$GODOT --headless --path . res://tests/cancel_check.tscn   # Esc の取り消しと「メニュー」ボタンの操作（画面つきで出力先を渡すと静止画）
 $GODOT --headless --path . res://tests/map_route_check.tscn   # マップのスクロール・全体表示・線の書き込みの操作（約 15 秒。画面つきで出力先を渡すと静止画、続けて duel でじゃんけんの画面）
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）

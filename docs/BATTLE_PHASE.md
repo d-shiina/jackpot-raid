@@ -117,7 +117,7 @@ RUSH の決まりは `RUSH_SYSTEM.md`、敵とランは `RUN_SYSTEM.md`。以前
 - 音は `tools/audio/battle_sfx.py`（`battle_*` 14 種）。
 - 音つきの動画: `--write-movie <出力.avi> --fixed-fps 30 --resolution 1280x720 res://tests/attack_look.tscn -- <出力先> sword,bar,seven`。
 
-### 演出の速さ（Esc の設定。結果・リール・目押しには影響しない）
+### 演出の速さ（「メニュー」の設定。結果・リール・目押しには影響しない）
 
 実測（画面なし・実時間、溜めの時間を足した値。左は剣 1 回、右は盾・剣・ドクロ。敵の攻撃と復帰を含む）:
 

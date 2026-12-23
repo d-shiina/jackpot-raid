@@ -20,9 +20,9 @@ const OP_TEXT := {
 const MODES: Array[StringName] = [&"best", &"cluster", &"even", &"manual"]
 const MODE_NAMES := {&"best": "おすすめ", &"cluster": "集中", &"even": "均等", &"manual": "手動"}
 const MODE_NOTES := {&"best": "シナジー・成立率・相性から 3 か所", &"cluster": "同じ絵柄が続く場所", &"even": "出現の間隔がそろう場所", &"manual": "リールの好きな場所を選ぶ"}
-const HINT_EDIT := "← →　リール　　↑ ↓　場所　　1〜3　候補　　Enter　配置・確定　　Z / Y　戻す・やり直す　　C　図鑑　　T　試し打ち　　ホイール　送る　　Ctrl＋ホイール　拡大縮小　　Backspace　やめる"
-const HINT_VIEW := "↑ ↓ / ホイール　送る　　Ctrl＋ホイール　拡大縮小　　C　図鑑　　T　試し打ち　　Backspace　戻る"
-const HINT_ARRANGE := "ドラッグ　入れ替え　　E　均等にならす　　R　続けて並べる　　Z / Y　戻す・やり直す　　Enter　確定　　T　試し打ち　　ホイール　送る　　Backspace　やめる"
+const HINT_EDIT := "← →　リール　　↑ ↓　場所　　1〜3　候補　　Enter　配置・確定　　Z / Y　戻す・やり直す　　C　図鑑　　T　試し打ち　　ホイール　送る　　Ctrl＋ホイール　拡大縮小　　Esc　やめる"
+const HINT_VIEW := "↑ ↓ / ホイール　送る　　Ctrl＋ホイール　拡大縮小　　C　図鑑　　T　試し打ち　　Esc　戻る"
+const HINT_ARRANGE := "ドラッグ　入れ替え　　E　均等にならす　　R　続けて並べる　　Z / Y　戻す・やり直す　　Enter　確定　　T　試し打ち　　ホイール　送る　　Esc　やめる"
 const PALETTE: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart", &"gem", &"skull", &"wild"]
 
 var game: SlotGame
@@ -1055,7 +1055,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_TAB: set_mode(MODES[(MODES.find(mode) + 1) % MODES.size()])
 			KEY_MINUS, KEY_KP_SUBTRACT: _change_zoom(-1)
 			KEY_EQUAL, KEY_SEMICOLON, KEY_KP_ADD: _change_zoom(1)
-			KEY_BACKSPACE: cancel()
+			KEY_BACKSPACE, KEY_ESCAPE:
+				if _origin.is_empty():
+					cancel()
+				else:
+					undo()   # 抜くコマを選び直す
 			_: return
 	get_viewport().set_input_as_handled()
 
