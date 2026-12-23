@@ -53,6 +53,10 @@
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
 - **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
   演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
+- **図柄の分岐進化・3 スピンの締めの一撃・真覚醒の戦い方・武器と心得・協力の支援（D-064〜D-069）。** 新しい図柄の系統は作らず、特殊絵柄を段階でつないだ（`tools/data/gen_symbols.py`、`docs/REEL_BUILD.md` 9 章）。
+  ターンの最後の一撃と覚醒ゲージの計算は `BattleFinishers`（`src/core/`）、見せ方は `FinisherStage`・`AwakenHud`、残りスピンで届く組み合わせの表示は `TurnRules.guide` → `StockPanel`（最大 3 つ、推奨は付けない）。
+  覚醒の戦い方は `AwakenStyleData`、武器と心得は `CharacterGearTable`（`CharacterKit.with_gear` で差分を重ねる。強さは横並び＝初期装備との差 5 ポイント以内、数値の成長は付けない）。
+  支援の宛先は F キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
@@ -122,6 +126,10 @@ $GODOT --path . --fixed-fps 30 --resolution 960x540 res://tests/monitor_role_loo
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
 $GODOT --headless --path . -s tests/test_resonance.gd  # 縦役・複合役のテスト（必須・約 30 秒）
+$GODOT --headless --path . -s tests/test_evolution.gd  # 図柄の進化・締めの一撃・覚醒の戦い方のテスト（必須・数秒）
+$GODOT --headless --path . --fixed-fps 12 res://tests/evolution_look.tscn -- <出力先> [guide,edit,finisher,awaken]   # 同じ、案内と表示 HP の確認（画面つきなら静止画も。1 種 2〜4 分）
+python3 tools/data/gen_symbols.py && python3 tools/data/gen_turn_rules.py   # 特殊絵柄と進化・ターンの組み合わせを表から生成
+$GODOT --headless --path . -s tools/sim/run_sim.gd -- 200 /tmp/a.json casual 1 party1 mage gear=prayer_staff   # 比較用の追加の引数: gear=武器か心得 / build=進化先 / set=シリーズ [nostyle] / noevolve / tactic（案内に従う）
 $GODOT --headless --path . -s tests/test_rare_reel.gd  # レア改造・共鳴のレリック・キャラとの相性のテスト（必須・約 25 秒）
 $GODOT --headless --path . res://tests/resonance_check.tscn   # 縦役・複合役の演出の進行
 $GODOT --path . --fixed-fps 10 --resolution 1280x720 res://tests/resonance_look.tscn -- <出力先> [vertical,perfect,cross,x,t,full]   # 同じ、静止画
@@ -257,6 +265,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
 | `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |
+| `docs/reports/DEPTH_REPORT.md` | 進化・締めの一撃・覚醒・武器と心得の試算 |
 | `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |

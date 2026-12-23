@@ -48,7 +48,7 @@ func _draw() -> void:
 		return
 	var w := NAME_W + COL * Contribution.KEYS.size() + 40.0
 	var h := HEAD + ROW * _names.size() + 16.0
-	var r := Rect2(Vector2((size.x - w) * 0.5, size.y - h - 40.0), Vector2(w, h))
+	var r := Rect2(Vector2((size.x - w) * 0.5, size.y - h - 112.0), Vector2(w, h))   # 下の仲間の札に重ねない
 	draw_rect(r, Color(0.02, 0.06, 0.07, 0.90))
 	OrnateDraw.frame(self, r)
 	OrnateDraw.heading(self, r, "この戦いの貢献")
