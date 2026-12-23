@@ -24,7 +24,7 @@
   `main_3d.gd` の `run_enabled = false` で 1 戦だけのモード（自動テスト用）。
 - **オンライン協力（D-054、`docs/MULTIPLAYER.md` 0.5 章）。** 部屋は `NetSession`、ゲーム本体とのつなぎは `OnlineRun`（`src/net/`）、戦闘は `NetParty`（`src/core/party/`）、画面は `src/ui/online/`。
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
-  離れた 2 台では未確認、中継サーバー（`server/relay/`）は未公開。
+  中継サーバー（`server/relay/`、Cloudflare）は公開済み。離れた 2 台では未確認。
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
