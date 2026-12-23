@@ -24,7 +24,7 @@ const SLOTS: Array[StringName] = [&"cabinet", &"lever", &"button_left", &"button
 ## 起動核のシリーズごとに、起動の音へ薄く重ねる音。
 const CORE_SOUND := {&"thunder": &"core_thunder", &"blood": &"core_blood", &"bastion": &"core_bastion", &"maw": &"core_blood", &"orrery": &"core_thunder"}
 const ALTAR_LAYER := 2
-const CROWN_AT := Vector3(0.0, 1.606, 0.428)
+const CROWN_AT := Vector3(0.0, 1.656, 0.428)
 
 var core: ActivationCore3D
 var rack: FateShardRack3D
@@ -126,7 +126,7 @@ func build() -> void:
 	_runes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_runes_mat = AltarLib.own(_runes, "rune")
 	_runes_mat.set_shader_parameter("sweep_half", 1.9)
-	_halo_mat = AltarLib.disc(aw, "Halo", AltarLib.CIRCLE, 3.1, Vector3(0, 1.16, -0.55))
+	_halo_mat = AltarLib.disc(aw, "Halo", AltarLib.CIRCLE, 3.1, Vector3(0, 1.22, -0.55))
 	_halo = aw.get_node("Halo")
 	_halo.rotation.x = PI * 0.5
 	_halo_mat.set_shader_parameter("fine", 0.006)

@@ -6,8 +6,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/battle_lcd.gdshaderinc"
 
 uniform vec4 window;         // 中央の窓の中心と半分の大きさ（板の座標）
-uniform float pitch = 0.4955;
-uniform float corner = 0.026;
+uniform float pitch = 0.5134;
+uniform float corner = 0.012;
 uniform float margin = 0.055;
 varying vec2 local;
 

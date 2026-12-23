@@ -3,7 +3,7 @@ extends Resource
 ## 絵柄マーキングの見た目の調整値（data/symbol_marking.tres、docs/SYMBOL_MARKING.md）。ゲーム結果には一切影響しない。
 ## 長さの単位はコマの高さに対する比。
 
-@export_group("指定した絵柄")
+@export_group("A 金の枠")
 ## 枠と輪郭の色と明るさ。1.0 を大きく超えると画面のグロー（しきい値 1.25）に掛かるので上げすぎない。
 @export var outline_color: Color = Color(1.0, 0.76, 0.22)
 @export_range(0.0, 1.5, 0.01) var glow_strength: float = 1.0
@@ -25,7 +25,19 @@ extends Resource
 ## 左右のくさび（色に頼らない目印。コマの中心の高さを指す）の濃さ。0 で無し。
 @export_range(0.0, 1.0, 0.01) var corner_strength: float = 1.0
 
-@export_group("指定していない絵柄（回転中だけ）")
+@export_group("B 輪郭・C 背景の反転")
+## C の背景。
+@export var plate_color: Color = Color(0.063, 0.125, 0.239)
+## 輪郭の色（白金）。
+@export var platinum_color: Color = Color(1.0, 0.97, 0.87)
+@export_range(0.0, 0.12, 0.001) var line_width: float = 0.028
+## 輪郭から外へ薄れる光の強さと、薄れる速さ（コマの端の手前で必ず消える）。
+@export_range(0.0, 1.0, 0.01) var halo_strength: float = 0.50
+@export_range(4.0, 40.0, 0.5) var halo_falloff: float = 14.0
+## B で、明るい帯の上の輪郭を締める濃紺の線の太さ。
+@export_range(0.0, 0.08, 0.001) var rim_width: float = 0.022
+
+@export_group("A 金の枠の、指定していない絵柄（回転中だけ）")
 @export_range(0.3, 1.0, 0.01) var other_brightness: float = 0.72
 @export_range(0.0, 1.0, 0.01) var other_saturation: float = 0.60
 

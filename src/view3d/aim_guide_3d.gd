@@ -34,20 +34,17 @@ func build(reels: Array[Reel3D], early_mk: int, late_mk: int) -> void:
 
 func _build_reel(st: SurfaceTool, reel: Reel3D, early_mk: int, late_mk: int) -> void:
 	var c := config
-	var o := reel.position
+	var o := reel.transform
 	var half := reel.width * 0.5
 	var koma := reel.koma_angle()
 	# 絵柄は上から来る。手前（まだ来ていない）側が上
 	var top := koma * early_mk / 1000.0
 	var bottom := -koma * late_mk / 1000.0
 	var inner := half - c.arrow_size * 1.15
-	if top - bottom > 0.0:
-		_patch(st, o, reel.radius, -inner, inner, bottom, top, c.zone_color)
-	# 判定ライン。絵柄の中心が分かるよう、真ん中を少しだけ空ける
+	# 判定ライン。絵柄に重ねず、左右の端の短い線だけにする
 	var la := c.line_half / reel.radius
-	var gap := half * 0.10
-	_patch(st, o, reel.radius, -inner, -gap, -la, la, c.line_color)
-	_patch(st, o, reel.radius, gap, inner, -la, la, c.line_color)
+	for side: float in [-1.0, 1.0]:
+		_patch(st, o, reel.radius, side * inner, side * (inner - c.line_length), -la, la, c.line_color)
 	# 範囲の端の目盛り（左右だけ。絵柄に重ねない）
 	var ta := c.tick_half / reel.radius
 	for a: float in [top, bottom]:
@@ -61,13 +58,13 @@ func _build_reel(st: SurfaceTool, reel: Reel3D, early_mk: int, late_mk: int) -> 
 		_arrow(st, o, reel.radius, side, half, c.arrow_size, c.arrow_color, 0.001)
 
 
-func _point(o: Vector3, r: float, x: float, a: float, extra: float = 0.0) -> Vector3:
+func _point(o: Transform3D, r: float, x: float, a: float, extra: float = 0.0) -> Vector3:
 	var rr := r + config.lift + extra
-	return o + Vector3(x, sin(a) * rr, cos(a) * rr)
+	return o * Vector3(x, sin(a) * rr, cos(a) * rr)
 
 
 ## 円筒の面に沿った四角。
-func _patch(st: SurfaceTool, o: Vector3, r: float, x0: float, x1: float, a0: float, a1: float, color: Color) -> void:
+func _patch(st: SurfaceTool, o: Transform3D, r: float, x0: float, x1: float, a0: float, a1: float, color: Color) -> void:
 	var steps := maxi(int(ceilf(absf(a1 - a0) / 0.05)), 1)
 	st.set_color(color)
 	for i in steps:
@@ -78,7 +75,7 @@ func _patch(st: SurfaceTool, o: Vector3, r: float, x0: float, x1: float, a0: flo
 			st.add_vertex(q[idx])
 
 
-func _arrow(st: SurfaceTool, o: Vector3, r: float, side: float, half: float, size: float, color: Color, extra: float) -> void:
+func _arrow(st: SurfaceTool, o: Transform3D, r: float, side: float, half: float, size: float, color: Color, extra: float) -> void:
 	var a := size * 0.62 / r
 	st.set_color(color)
 	st.add_vertex(_point(o, r, side * half, a, extra))

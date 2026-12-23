@@ -2,6 +2,8 @@ class_name LineGlow3D
 extends Node3D
 ## 有効ラインの発光表示（3D）。ラインは SlotConfig.paylines のデータから作る。
 ## 通常時は消えていて、役が揃ったときだけ、光が左から右へ走ってラインを描く（shaders/win_line.gdshader）。
+## 光はリールの上には重ねず、液晶の映像の中（リールの後ろ）を走る（BattleLcd3D.show_inside に ribbons を渡す）。
+## リールの上で見せるのは、通った絵柄の点火だけ。
 ## 光が絵柄の位置を通るたびに on_node を呼ぶので、コマの点火（Reel3D）と時刻がそろう。
 
 const LINE_SHADER := preload("res://shaders/win_line.gdshader")
@@ -10,6 +12,8 @@ const MAX_NODES := 8
 var config: WinLineConfig = preload("res://data/win_line.tres")
 var color: Color = Color(0.25, 1.0, 0.85)
 
+## 光の帯を入れる節。光っている間だけ visible（液晶の映像は、見えている物があるときだけ撮るため）。
+var ribbons := Node3D.new()
 var _lines: Array[MeshInstance3D] = []
 var _mats: Array[ShaderMaterial] = []
 var _strength: PackedFloat32Array
@@ -22,7 +26,11 @@ var _time := 0.0
 ## points_per_line: ラインごとの通過点（ローカル座標、左から右へ）。
 ## node_x: 各リールの絵柄の中心の x。node_half: 絵柄の半分の幅（m）。
 func build(points_per_line: Array, node_x: PackedFloat32Array, node_half: float) -> void:
-	for c in get_children():
+	if ribbons.get_parent() == null:
+		ribbons.name = "Ribbons"
+		ribbons.visible = false
+		add_child(ribbons)
+	for c in ribbons.get_children():
 		c.queue_free()
 	_lines.clear()
 	_mats.clear()
@@ -51,7 +59,7 @@ func build(points_per_line: Array, node_x: PackedFloat32Array, node_half: float)
 		m.set_shader_parameter("over_symbol", config.over_symbol)
 		mi.material_override = m
 		mi.visible = false
-		add_child(mi)
+		ribbons.add_child(mi)
 		_lines.append(mi)
 		_mats.append(m)
 		_set_color(_mats.size() - 1, color)
@@ -127,6 +135,7 @@ func peak() -> float:
 
 func _process(delta: float) -> void:
 	_time += delta
+	ribbons.visible = peak() > 0.01
 	for i in _lines.size():
 		var s := _strength[i]
 		_lines[i].visible = s > 0.01

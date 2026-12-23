@@ -78,7 +78,7 @@ func apply_fx_config() -> void:
 	_mat.set_shader_parameter("curvature", fx.curvature)
 	_mat.set_shader_parameter("visible_rows", fx.visible_rows)
 	_mat.set_shader_parameter("symbol_scale", fx.symbol_scale)
-	_mat.set_shader_parameter("edge_shadow", fx.edge_shadow)
+	_mat.set_shader_parameter("edge_shadow", fx.drum_edge)
 	_mat.set_shader_parameter("paper_color", Vector3(fx.paper_color.r, fx.paper_color.g, fx.paper_color.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
 	_mat.set_shader_parameter("backlight_strength", fx.backlight_strength)

@@ -8,11 +8,11 @@ extends Resource
 ## 窓に見えるコマ数（3 より少し大きくすると上下のコマが覗く）。
 @export_range(3.0, 4.0, 0.01) var visible_rows: float = 3.24
 ## 絵柄の表示倍率（コマの高さに対する比）。
-@export_range(0.5, 1.5, 0.01) var symbol_scale: float = 1.24
+@export_range(0.5, 1.5, 0.01) var symbol_scale: float = 0.98
 
 @export_group("石板")
-## 石板が連結した魔導装置の見た目にする。偽なら以前の紙の帯（なめらかな円筒）。
-@export var stone_slabs: bool = true
+## 石板が連結した魔導装置の見た目（D-060 まで）にする。偽なら、なめらかな帯の円筒。
+@export var stone_slabs: bool = false
 ## 石板どうしの隙間（コマの高さに対する比）。seam_color の薄い影が見える。
 @export_range(0.0, 0.2, 0.005) var slab_gap: float = 0.05
 ## 石板の角の面取りの幅（コマの高さに対する比）と深さ（メートル）。
@@ -33,13 +33,19 @@ extends Resource
 @export_range(0.0, 0.05, 0.001) var stop_sink: float = 0.012
 
 @export_group("陰影・バックライト")
-## 窓の下の端の暗さ。
-@export_range(0.0, 1.0, 0.01) var edge_shadow: float = 0.60
-## 上段よりさらに上（これから来る絵柄の予告。有効ラインに入らない）の明るさ。刻印した絵柄は暗くしない。
-@export_range(0.0, 1.0, 0.01) var preview_level: float = 0.62
+## 円筒の丸みの暗さ（中段は変わらず、上下へゆるく）。
+@export_range(0.0, 0.6, 0.01) var drum_round: float = 0.07
+## 窓の上下の端（見切れる半コマ）の落ち込み。
+@export_range(0.0, 1.0, 0.01) var drum_edge: float = 0.08
+## 左右の端の接触影。
+@export_range(0.0, 0.33, 0.01) var side_shadow: float = 0.12
+## コマの境目の細い線の濃さ（光らせない）。
+@export_range(0.0, 0.4, 0.01) var cell_line: float = 0.07
+## 帯の紙の質感（むら・繊維）の量。0 で均一。
+@export_range(0.0, 1.0, 0.01) var paper_texture: float = 0.0
 @export_range(0.0, 2.0, 0.01) var backlight_strength: float = 1.0
-@export var paper_color: Color = Color(0.93, 0.88, 0.76)
-@export var backlight_color: Color = Color(1.0, 0.93, 0.78)
+@export var paper_color: Color = Color(0.955, 0.925, 0.845)
+@export var backlight_color: Color = Color(1.0, 0.985, 0.94)
 
 @export_group("モーションブラー")
 ## ブラーの強さ。0 で無効。1 で 1/60 秒ぶんの移動量を露光する。
@@ -60,3 +66,5 @@ extends Resource
 ## 停止時のリール枠の微細な振動（ピクセル）。
 @export_range(0.0, 12.0, 0.1) var stop_shake_px: float = 2.4
 @export_range(0.02, 0.6, 0.01) var stop_shake_time: float = 0.16
+## PERFECT で止まったコマの光の長さ（秒）。
+@export_range(0.1, 1.5, 0.01) var snap_time: float = 0.55

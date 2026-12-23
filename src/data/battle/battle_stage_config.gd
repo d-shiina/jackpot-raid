@@ -127,12 +127,12 @@ extends Resource
 ## 背景の映像を描き直す間隔（コマ）。
 @export var lcd_update_every: int = 2
 ## 映像らしさ。走査線・画素の並び・端の色ずれ・下りる光の帯・ざらつき・ガラスの映り込み・合図の瞬間の乱れ。0 で消える。
-@export_range(0.0, 0.5) var lcd_scanline: float = 0.22
-@export_range(0.0, 0.5) var lcd_grid: float = 0.10
-@export_range(0.0, 0.01) var lcd_fringe: float = 0.0030
-@export_range(0.0, 0.3) var lcd_sweep: float = 0.11
-@export_range(0.0, 0.2) var lcd_grain: float = 0.035
-@export_range(0.0, 0.3) var lcd_glass: float = 0.055
+@export_range(0.0, 0.5) var lcd_scanline: float = 0.04
+@export_range(0.0, 0.5) var lcd_grid: float = 0.0
+@export_range(0.0, 0.01) var lcd_fringe: float = 0.0004
+@export_range(0.0, 0.3) var lcd_sweep: float = 0.03
+@export_range(0.0, 0.2) var lcd_grain: float = 0.006
+@export_range(0.0, 0.3) var lcd_glass: float = 0.040
 @export_range(0.0, 2.0) var lcd_glitch: float = 0.8
 ## レア敵の乱入の前ぶれで足す乱れ。
 @export_range(0.0, 6.0) var lcd_disturb: float = 2.6

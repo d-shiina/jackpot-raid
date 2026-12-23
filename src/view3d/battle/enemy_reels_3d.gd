@@ -4,7 +4,7 @@ extends Node3D
 ## モデルに描かれたリールの絵の前に、絵柄が流れる曲面を重ねる。1 本ずつ別に回って止まる。見た目だけで、抽選とは関係しない。
 
 const SHADER := preload("res://shaders/battle/enemy_reel.gdshader")
-const ART := "res://assets/art/symbols/%s.png"
+const ART := "res://assets/symbols/%s.png"
 const DATA := "res://data/symbols/%s.tres"
 ## 回っている間に流れる絵柄。
 const STRIP: Array[StringName] = [&"seven", &"sword", &"gem", &"heart"]

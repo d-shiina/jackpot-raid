@@ -31,7 +31,7 @@ void fragment() {
 	float wave = 0.42 * sin(x * 30.0 - time_sec * 10.0);
 	float a = 0.050 / (abs(v - wave - jitter) + 0.050);
 	float b = 0.050 / (abs(v + wave - jitter * 0.7) + 0.050);
-	float edge = smoothstep(1.0, 0.55, abs(v));
+	float edge = smoothstep(1.0, 0.55, abs(v)) * smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
 	float core = smoothstep(0.15, 0.05, abs(v));
 	float soft = exp(-v * v * 7.0);
 	float flow = pow(0.5 + 0.5 * sin(x * 13.0 - time_sec * 12.0), 6.0);

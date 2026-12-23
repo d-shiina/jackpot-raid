@@ -21,6 +21,7 @@ var game: SlotGame
 var marking := SymbolMarking.new()
 var marking_bar: MarkingBar
 var view: AimPracticeView
+var lab: ReelLabPanel
 ## 1 本だけ練習するときのリール。-1 なら 3 本。
 var single := -1
 ## 次の回転を自動で始めるか。
@@ -71,6 +72,9 @@ func _ready() -> void:
 	view = AimPracticeView.new()
 	view.practice = self
 	layer.add_child(view)
+	lab = ReelLabPanel.new()
+	layer.add_child(lab)
+	lab.setup(cab, RULES)
 	_load_best()
 	marking.follow_machine(cab.machine)
 	marking.changed.connect(_on_marking_changed)
@@ -190,7 +194,7 @@ func _on_reel_aimed(aim: Dictionary) -> void:
 	BattleHud.show_grade_on(_grade_layer, at, aim.grade_name, AimFeedback.describe(aim), FxSettings.aim_detail)
 	_win_fx.on_grade(reel, aim.grade_name)
 	if int(aim.grade) == 0:
-		stage.cabinet.engine.perfect(reel)
+		stage.cabinet.perfect(reel)
 	view.refresh()
 
 
@@ -212,6 +216,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		leave()
 	elif code >= KEY_1 and code < KEY_1 + SlotConfig.SPEED_MODES.size():
 		set_speed_mode(code - KEY_1)
+	elif code == KEY_F8:
+		lab.toggle()
 	elif code == KEY_R:
 		clear_stats()
 	else:
