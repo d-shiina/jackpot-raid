@@ -351,7 +351,7 @@ func _build_title() -> void:
 	_stats.text = ""
 	_clear(_relics)
 	_relics.visible = false
-	var name := _label("JACKPOT RAID", 96, GOLD_LIGHT)
+	var name := _label("Slot the Spire", 96, GOLD_LIGHT)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	name.size_flags_vertical = Control.SIZE_EXPAND_FILL

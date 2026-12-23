@@ -1,4 +1,4 @@
-# JACKPOT RAID — 開発ガイド（Claude / 開発者向け）
+# Slot the Spire — 開発ガイド（Claude / 開発者向け）
 
 パチスロ×ローグライクデッキ構築のインディーゲーム（仮題）。Godot 4.8 / GDScript / 3D＋2D ハイブリッド（筐体・リールは 3D、UI は 2D）。
 このファイルはセッションをまたいで開発を続けるための入口。作業前に必ず
@@ -52,6 +52,11 @@
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。**
 - **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
   効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
+
+## Windows 版の配布（D-056）
+
+`project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
+書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド
 
