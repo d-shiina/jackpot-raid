@@ -86,6 +86,8 @@ func _input(event: InputEvent) -> void:
 	var hand := -1
 	if event is InputEventKey:
 		var code: Key = event.physical_keycode
+		if code == KEY_ESCAPE:
+			return
 		if event.pressed and not event.echo and code >= KEY_1 and code <= KEY_3:
 			hand = code - KEY_1
 	elif event is InputEventJoypadButton:

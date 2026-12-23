@@ -69,7 +69,7 @@ var _on_celebrated: Callable       # 祝福演出が終わったらすること
 var run: RunState
 var run_overlay: RunOverlay
 var pause_menu: PauseMenu
-## 設定とメニューを開くボタン（左上の見出しの右）。Esc は取り消しだけに使う。
+## 設定とメニューを開くボタン（左上の見出しの右）。Esc でも、ほかに閉じるものがなければ開く。
 var menu_button: Button
 ## オンライン協力（部屋・投票・ターンの同期）。ランとして遊ぶときだけ作る。
 var online: OnlineRun
@@ -258,7 +258,7 @@ func _ready() -> void:
 	hud.sync(game.battle)
 	_build_menu_button(layer)
 	if run_enabled:
-		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：取り消し"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：取り消し・メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -852,7 +852,7 @@ func _on_menu_button() -> void:
 	open_menu()
 
 
-## 戦闘中の Esc: 出したままの敵の説明をしまう。なければ、必殺技の予約を取り消す。
+## 戦闘中の Esc: 出したままの敵の説明をしまう。なければ、必殺技の予約を取り消す。それもなければ設定メニュー（回転中は開かない）。
 func _cancel_in_battle() -> void:
 	if run_overlay != null and run_overlay.visible:
 		return
@@ -860,9 +860,11 @@ func _cancel_in_battle() -> void:
 		hud.hide_info()
 	elif game.stock.pending != null and game.can_play():
 		toggle_ultimate()
+	elif stage.cabinet.machine.state == SlotMachine.State.IDLE and not reel_editor.visible:
+		open_menu()
 
 
-## 設定とメニュー（「メニュー」のボタン、タイトルの「設定」）。
+## 設定とメニュー（「メニュー」のボタン、Esc、タイトルの「設定」）。
 func open_menu() -> void:
 	stage.cabinet.input_enabled = false
 	if run_overlay:

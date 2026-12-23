@@ -3,7 +3,7 @@ extends Control
 ## ランの画面（マップ・報酬・ショップ・休憩・イベント・リール改造の対象選び・ランの終わり）。
 ## RunState（ロジック側、docs/RUN_SYSTEM.md）の screen を見て中身を切り替え、changed シグナルで読み直すだけ。
 ## 選択はすべて RunState の関数へ渡す。ここでは結果を決めない。
-## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」、Esc は「取り消し・戻る」。
+## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」、Esc は「取り消し・戻る」（何も開いていなければ設定メニュー）。
 
 ## ランが終わったあと、新しいランを始めたい。
 signal new_run_requested(bring: StringName)
@@ -92,9 +92,6 @@ var input_blocked := false
 ## オンラインのランか（マップで選ぶと、進まずに票を入れる）。
 var online := false
 var _going := false
-const LEAVE_CONFIRM_MS := 3000
-## 店を出る確認を出した時刻（この間にもう一度 Esc で出る）。
-var _leave_asked := -LEAVE_CONFIRM_MS
 ## タイトルを出しているか（起動直後だけ）。
 var _title_shown := false
 var _can_continue := false
@@ -323,11 +320,11 @@ func press_enter() -> bool:
 	return true
 
 
-## Esc: いま開いているものを 1 つ閉じる。閉じるものがなければ何もしない。
-## 編集・図鑑・野営地などの画面は、それぞれが先に受け取る。報酬は捨てない。
-func press_cancel() -> void:
+## Esc: いま開いているものを 1 つ閉じる。閉じるものがなければ false（呼んだ側が設定メニューを開く）。
+## 編集・図鑑などの画面は、それぞれが先に受け取る。店・野営地・報酬は、閉じると戻れないので Esc では出ない。
+func press_cancel() -> bool:
 	if _title_shown:
-		return
+		return false
 	if _prep:
 		_prep = false
 		AudioManager.play(&"ui_cancel")
@@ -341,17 +338,14 @@ func press_cancel() -> void:
 			_map.set_tool(_map.tool)
 		elif _map.is_overview():
 			_map.toggle_overview()
-	elif _shop.visible:
-		# 店は出ると戻れないので、押しすぎで失わないよう 2 回押して確定
-		if Time.get_ticks_msec() - _leave_asked < LEAVE_CONFIRM_MS:
-			_leave_asked = -LEAVE_CONFIRM_MS
-			_leave_shop()
 		else:
-			_leave_asked = Time.get_ticks_msec()
-			_shop.say("もう一度 Esc で、店を出るよ。")
+			return false
 	elif _strip != null and _open_reward >= 0:
 		AudioManager.play(&"ui_cancel")
 		_show_choices(-1)
+	else:
+		return false
+	return true
 
 
 ## 「メニュー」のボタンを出してよい画面か（タイトル・主人公の選択・石板・手前の窓の間は隠す）。
@@ -403,7 +397,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _title_shown and title_screen.press_key(code):
 		handled = true
 	elif code == KEY_ESCAPE:
-		press_cancel()
+		if not press_cancel():
+			settings_requested.emit()
 		handled = true
 	elif code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)

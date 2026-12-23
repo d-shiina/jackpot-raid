@@ -28,7 +28,7 @@ var _transition: ScreenTransition
 var _by_kind: Dictionary = {}
 var _selected: StringName = &""
 var _shown := false
-const HINT := "← →　選ぶ　　　Enter / クリック　決める　　　Esc　立ち去る"
+const HINT := "← →　選ぶ　　　Enter / クリック　決める　　　Backspace　立ち去る"
 var _hint: Label
 ## 立ち去る確認を出しているか。
 var _leaving := false
@@ -232,7 +232,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code := (event as InputEventKey).physical_keycode
-	if blocked.call() or not (code == KEY_ESCAPE or code == KEY_BACKSPACE):
+	if blocked.call() or code != KEY_BACKSPACE:
 		return
 	get_viewport().set_input_as_handled()
 	# 立ち去ると休憩は選び直せないので、押し間違いで失わないよう 2 回押して確定
@@ -245,5 +245,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _ask_leave(on: bool) -> void:
 	_leaving = on
-	_hint.text = "もう一度 Esc で、何もせずに立ち去る" if on else HINT
+	_hint.text = "もう一度 Backspace で、何もせずに立ち去る" if on else HINT
 	_hint.add_theme_color_override("font_color", GameTheme.HILITE if on else GameTheme.SUB)

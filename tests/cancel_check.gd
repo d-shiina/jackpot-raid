@@ -1,5 +1,5 @@
 extends Node
-## Esc が「取り消し・戻る」だけに働き、設定メニューは「メニュー」のボタンで開くことを、実際のキーとクリックで確かめる（D-083）。
+## Esc が、まず開いているものを閉じ、何もないときだけ設定メニューを開くことを、実際のキーとクリックで確かめる（D-083）。
 ## 使い方: godot --headless --path . res://tests/cancel_check.tscn [-- <静止画の出力先>（要ディスプレイ）]
 
 var _out := ""
@@ -83,6 +83,10 @@ func _menu_opens(where: String) -> void:
 	_check(main.pause_menu.visible, "%s: ボタンのクリックで設定メニューが開く" % where)
 	await _key(KEY_ESCAPE)
 	_check(not main.pause_menu.visible, "%s: Esc で設定メニューを閉じる" % where)
+	await _key(KEY_ESCAPE)
+	_check(main.pause_menu.visible, "%s: 何も開いていなければ Esc で設定メニューが開く" % where)
+	await _key(KEY_ESCAPE)
+	_check(not main.pause_menu.visible, "%s: もう一度 Esc で閉じる" % where)
 
 
 func _run() -> void:
@@ -94,20 +98,18 @@ func _run() -> void:
 	await _frames()
 	# 最初の装備選び: Esc で捨てない
 	_check(run.screen == RunState.Screen.REWARD, "最初は装備の 3 択")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.REWARD and not main.pause_menu.visible, "報酬は Esc で捨てず、メニューも開かない")
 	await _shot("reward")
 	await _menu_opens("報酬")
+	_check(run.screen == RunState.Screen.REWARD, "報酬は Esc で捨てない")
 	ov._skip_rewards()
 	await _frames()
 	# マップ
 	await _shot("map")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.MAP and not main.pause_menu.visible, "マップで Esc を押してもメニューは開かない")
 	await _menu_opens("マップ")
 	await _key(KEY_P)
 	await _key(KEY_ESCAPE)
 	_check(ov._map.tool == RunMap3D.Tool.HAND, "Esc でペンを置く")
+	_check(not main.pause_menu.visible, "ペンを置く Esc でメニューは開かない")
 	await _key(KEY_M)
 	_check(ov._map.is_overview(), "M で全体表示")
 	await _key(KEY_ESCAPE)
@@ -121,35 +123,30 @@ func _run() -> void:
 	ov._viewing_reels = true
 	ov.refresh()
 	await _shot("reels")
-	await _menu_opens("リール")
+	await _click(main.menu_button)
+	await _key(KEY_ESCAPE)
+	_check(ov.reel_screen.visible and not main.pause_menu.visible, "メニューを閉じる Esc でリールの画面は閉じない")
 	await _key(KEY_C)
 	_check(ov.reel_screen.codex.visible and not main.menu_button.visible, "図鑑の間はボタンを隠す")
 	await _key(KEY_ESCAPE)
 	_check(not ov.reel_screen.codex.visible and ov.reel_screen.visible, "Esc で図鑑だけ閉じる")
 	await _key(KEY_ESCAPE)
-	_check(not ov.reel_screen.visible and ov._map.visible, "Esc でリールからマップへ戻る")
+	_check(not ov.reel_screen.visible and ov._map.visible and not main.pause_menu.visible, "Esc でリールからマップへ戻る")
 	# 店
 	await _go(RunState.Screen.SHOP)
 	await _shot("shop")
 	await _menu_opens("店")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.SHOP, "店は 1 回の Esc では出ない")
-	if _out != "":
-		await _shot("shop_ask")
-		await _key(KEY_ESCAPE)   # 撮影で 3 秒を過ぎるので、確認を出し直す
-	await _key(KEY_ESCAPE)
-	await get_tree().create_timer(0.8).timeout
-	_check(run.screen == RunState.Screen.MAP, "2 回目の Esc で店を出る")
+	_check(run.screen == RunState.Screen.SHOP, "店は Esc では出ない")
 	# 野営地
 	run._rest_done = false
 	await _go(RunState.Screen.REST)
 	await _menu_opens("野営地")
-	_check(run.screen == RunState.Screen.REST, "メニューを閉じる Esc で野営地を立ち去らない")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.REST, "野営地は 1 回の Esc では立ち去らない")
+	_check(run.screen == RunState.Screen.REST, "野営地は Esc では立ち去らない")
+	await _key(KEY_BACKSPACE)
+	_check(run.screen == RunState.Screen.REST, "1 回目の Backspace では立ち去らない")
 	await _shot("camp_ask")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.MAP, "2 回目の Esc で立ち去る")
+	await _key(KEY_BACKSPACE)
+	_check(run.screen == RunState.Screen.MAP, "2 回目の Backspace で立ち去る")
 	# 戦闘
 	ov.map_instant = true
 	ov.press_hotkey(0)
@@ -160,18 +157,16 @@ func _run() -> void:
 	await _frames()
 	_check(main._in_battle and main.game.can_play(), "戦闘に入る")
 	await _shot("battle")
-	await _key(KEY_ESCAPE)
-	_check(not main.pause_menu.visible, "戦闘で Esc を押してもメニューは開かない")
 	await _menu_opens("戦闘")
 	await _key(KEY_E)
 	_check(main.hud.info_pinned(), "E で敵の説明")
 	await _key(KEY_ESCAPE)
-	_check(not main.hud.info_pinned(), "Esc で敵の説明をしまう")
+	_check(not main.hud.info_pinned() and not main.pause_menu.visible, "Esc で敵の説明をしまう")
 	main.game.gauge.mana = main.game.gauge.rules.gauge_max
 	await _key(KEY_V)
 	_check(main.game.stock.pending != null, "V で必殺技を予約")
 	await _key(KEY_ESCAPE)
-	_check(main.game.stock.pending == null and main.game.gauge.mana == main.game.gauge.rules.gauge_max, "Esc で予約を取り消し、魔力が戻る")
+	_check(not main.pause_menu.visible and main.game.stock.pending == null and main.game.gauge.mana == main.game.gauge.rules.gauge_max, "Esc で予約を取り消し、魔力が戻る")
 	await _key(KEY_SPACE)
 	_check(main.stage.cabinet.machine.state != SlotMachine.State.IDLE and main.menu_button.disabled, "回転中はボタンを押せない")
 	await _click(main.menu_button)
