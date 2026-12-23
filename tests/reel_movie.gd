@@ -11,7 +11,7 @@ var cab: Cabinet3D
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var what: String = a[0] if a.size() > 0 else "spin"
-	var style := "ABC".find(a[1]) if a.size() > 1 else 2
+	var style := "ABC".find(a[1]) if a.size() > 1 else 0
 	var speed := float(a[2]) if a.size() > 2 else 18.0
 	var symbol := StringName(a[3] if a.size() > 3 else "seven")
 	var seconds := float(a[4]) if a.size() > 4 else 1.5
@@ -43,6 +43,7 @@ func _ready() -> void:
 	var base := [0, 1, 2].map(func(r: int) -> int: return cab.machine.reels[r].stopped_index())
 	if what == "spin":
 		cab.set_process(false)
+		main.stage.lcd.set_running(false)   # 奥の戦場は最後の 1 枚で止める（書き出しを速くするため。リールの絵は変わらない）
 		for f in int(seconds * 60.0):
 			for r in 3:
 				cab.reel_views[r].display(base[r] + f * speed / 60.0, speed)

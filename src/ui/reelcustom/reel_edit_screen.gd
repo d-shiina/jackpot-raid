@@ -839,7 +839,7 @@ func arrange(m: StringName) -> void:
 		return
 	var n := session.auto_arrange(m)
 	AudioManager.play(&"reel_set" if n > 0 else &"ui_cancel")
-	_say("%d 回の入れ替えで並べ直した。「元に戻す」で 1 回ずつ戻せる。" % n if n > 0 else "これ以上よくなる入れ替えは見つからない。", GameTheme.TEXT)
+	_say("%d 回の入れ替えで並べ直した。「元に戻す」で 1 回ずつ戻せる。" % n if n > 0 else ("手持ちのゴールドでは、これ以上つなげられない（1 つ %d ゴールド）。" % game.build_rules.workshop_bond_price if m == AutoPlacer.CLUSTER and session.run != null and session.run.gold - session.arrange_cost() < game.build_rules.workshop_bond_price else "これ以上よくなる入れ替えは見つからない。"), GameTheme.TEXT)
 
 
 func _palette() -> Control:

@@ -59,6 +59,8 @@
   ターンの最後の一撃と覚醒ゲージの計算は `BattleFinishers`（`src/core/`）、見せ方は `FinisherStage`・`AwakenHud`、残りスピンで届く組み合わせの表示は `TurnRules.guide` → `StockPanel`（最大 3 つ、推奨は付けない）。
   覚醒の戦い方は `AwakenStyleData`、武器と心得は `CharacterGearTable`（`CharacterKit.with_gear` で差分を重ねる。強さは横並び＝初期装備との差 5 ポイント以内、数値の成長は付けない）。
   支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
+- **報酬と自動配置（D-081、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 通常戦は `BattleBoost`（`src/core/run/`）の強化を 1 つ選ぶだけで、配置画面は開かない。絵柄を足すときは `AutoPlacer`（均等・連続、`src/core/reelcustom/`）と `AutoPlaceDialog`。整備所の並べ替えは、つながりを増やすぶんだけ有料。試算は `docs/reports/REWARD_BALANCE_REPORT.md`。
+- **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
@@ -129,6 +131,11 @@ $GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn 
 $GODOT --path . --fixed-fps 30 --resolution 960x540 res://tests/monitor_role_look.tscn -- <出力先> sword/shield,bolt!   # 役が揃ったときのモニターの演出の静止画（役を / で区切る。同時は , 、大きい当たりは !）
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
+$GODOT --headless --path . -s tests/test_rewards.gd    # 報酬（1 回選ぶだけの強化）・自動配置・整備所のテスト（必須・約 30 秒）
+$GODOT --headless --path . res://tests/rewards_check.tscn   # 報酬と自動配置の画面の操作（画面つきで -- <出力先> - boost,elite,place,arrange,shop を渡すと静止画）
+$GODOT --headless --path . res://tests/reel_window_check.tscn   # リールの窓が上下 0.5 コマ＋中央 3 コマかの検査
+$GODOT --path . --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先>   # リールの停止・回転・刻印 A/B/C・PERFECT・役の静止画（種類はスクリプトの冒頭）
+$GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/reel_movie.tscn -- <spin|perfect|win> A 18 seven 1.2   # 速さごとの回転・PERFECT・役の動画
 $GODOT --headless --path . -s tests/test_resonance.gd  # 縦役・複合役のテスト（必須・約 30 秒）
 $GODOT --headless --path . -s tests/test_evolution.gd  # 図柄の進化・締めの一撃・覚醒の戦い方のテスト（必須・数秒）
 $GODOT --headless --path . --fixed-fps 12 res://tests/evolution_look.tscn -- <出力先> [guide,edit,finisher,awaken]   # 同じ、案内と表示 HP の確認（画面つきなら静止画も。1 種 2〜4 分）

@@ -151,7 +151,7 @@ func _test_arrange() -> void:
 		g.build_rules = g.build_rules.duplicate()
 		run.screen = RunState.Screen.REST
 		run._rest_done = false
-		run.gold = 250
+		run.gold = 650
 		var before := _symbols(g.build)
 		var spots0 := _spots(g, g.build)
 		var bonds0 := AutoPlacer.bonds_of(g, g.build)
@@ -178,7 +178,7 @@ func _test_arrange() -> void:
 		while s.check_state() == &"checking":
 			OS.delay_msec(10)
 		var cost := s.arrange_cost()
-		_check(s.commit().ok and run.gold == 250 - cost and _symbols(g.build) != before and run.screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty(), "確定できる")
+		_check(s.commit().ok and run.gold == 650 - cost and _symbols(g.build) != before and run.screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty(), "確定できる")
 	# 足りなければ確定できず、何も変わらない
 	var poor := _run(42)
 	poor.screen = RunState.Screen.REST

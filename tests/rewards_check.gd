@@ -149,7 +149,7 @@ func _run() -> void:
 		_check(not ov.place_dialog.visible and _lengths() == now and run.pending_reel_edit().is_empty(), "2 回目でやめる")
 		AutoPlaceDialog.remember(AutoPlacer.EVEN)
 	if _parts.has("arrange"):
-		run.gold = 260
+		run.gold = 650
 		for m: StringName in [AutoPlacer.EVEN, AutoPlacer.CLUSTER]:
 			run.screen = RunState.Screen.REST
 			run._rest_done = false
@@ -180,7 +180,7 @@ func _run() -> void:
 			_check(run.gold == gold - cost, "代金を払う")
 			_check(not s.visible and run.screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty(), "確定してマップへ")
 	if _parts.has("shop"):
-		run.gold = 260
+		run.gold = 650
 		run.screen = RunState.Screen.SHOP
 		run._make_shop()
 		run.changed.emit()
