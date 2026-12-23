@@ -202,13 +202,15 @@ func _check_lose() -> void:
 	for a in game.party.allies:
 		a.game.battle.player_hp = 1
 	for i in 12:
+		for u in game.battle.units:
+			u.hp = u.max_hp   # 仲間の出目しだいで先に倒してしまうと、負けを確かめられない
 		for b in game.battle.everyone():
 			b.player_hp = mini(b.player_hp, 1)
 			b.player_block = 0
 		ok(await turn([]), "%d ターン目が終わる" % (i + 1))
 		if game.battle.outcome != Battle.Outcome.ONGOING:
 			break
-	ok(game.battle.outcome == Battle.Outcome.LOSE and game.phase == SlotGame.Phase.DEFEAT, "全員が倒れたら敗北")
+	ok(game.battle.outcome == Battle.Outcome.LOSE and game.phase == SlotGame.Phase.DEFEAT, "全員が倒れたら敗北（結果 %d、進行 %d、敵 %s）" % [game.battle.outcome, game.phase, str(game.battle.units.map(func(u: EnemyUnit) -> int: return u.hp))])
 
 
 func ok(cond: bool, what: String) -> void:
