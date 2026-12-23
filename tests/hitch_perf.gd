@@ -18,6 +18,8 @@ var _on := false
 var _last := 0
 var _pipes := {}
 var _views: Array[Viewport] = []
+## cost で 1 つの設定を測るコマ数（クラウドのソフトウェア描画では少なくする）。
+var _still_frames := 90
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	var args := OS.get_cmdline_user_args()
 	var clips := args[0].split(",") if args.size() > 0 else PackedStringArray(["sword", "bolt", "skull", "seven", "map"])
+	if RenderingServer.get_video_adapter_name().contains("llvmpipe"):
+		_still_frames = 8
 	var began := Time.get_ticks_msec()
 	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.run_enabled = clips.has("map")
@@ -113,7 +117,7 @@ func _still(name: String) -> void:
 	for i in 12:
 		await get_tree().process_frame
 	_begin()
-	for i in 90:
+	for i in _still_frames:
 		await get_tree().process_frame
 	_report(name)
 
