@@ -11,8 +11,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-face = &""
-mark = "!!"
+face = &"fight"
+then = &""
 
 [sub_resource type="Resource" id="omen_weak"]
 script = ExtResource("2")
@@ -22,8 +22,8 @@ hot = false
 priority = 1
 hold = 0.9
 cooldown = 0.0
-face = &""
-mark = "?"
+face = &"glance"
+then = &""
 
 [sub_resource type="Resource" id="omen_strong"]
 script = ExtResource("2")
@@ -33,8 +33,8 @@ hot = false
 priority = 2
 hold = 1.0
 cooldown = 0.0
-face = &""
-mark = "!!"
+face = &"gasp"
+then = &""
 
 [sub_resource type="Resource" id="confirm"]
 script = ExtResource("2")
@@ -45,7 +45,7 @@ priority = 4
 hold = 1.3
 cooldown = 0.0
 face = &"star"
-mark = "!!"
+then = &""
 
 [sub_resource type="Resource" id="reach"]
 script = ExtResource("2")
@@ -55,8 +55,8 @@ hot = false
 priority = 3
 hold = 1.4
 cooldown = 0.0
-face = &""
-mark = "!!"
+face = &"gasp"
+then = &""
 
 [sub_resource type="Resource" id="blunder"]
 script = ExtResource("2")
@@ -64,10 +64,10 @@ id = &"blunder"
 shape = 2
 hot = false
 priority = 3
-hold = 1.4
+hold = 2.0
 cooldown = 5.0
 face = &"flat"
-mark = "...?"
+then = &"aside"
 
 [sub_resource type="Resource" id="near_miss"]
 script = ExtResource("2")
@@ -78,7 +78,7 @@ priority = 2
 hold = 1.2
 cooldown = 0.0
 face = &"sad"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="perfect"]
 script = ExtResource("2")
@@ -89,7 +89,7 @@ priority = 2
 hold = 1.1
 cooldown = 6.0
 face = &"smile"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="big"]
 script = ExtResource("2")
@@ -100,7 +100,7 @@ priority = 1
 hold = 1.0
 cooldown = 8.0
 face = &"joy"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="jackpot"]
 script = ExtResource("2")
@@ -111,7 +111,7 @@ priority = 5
 hold = 1.8
 cooldown = 0.0
 face = &"star"
-mark = "!!"
+then = &""
 
 [sub_resource type="Resource" id="miss"]
 script = ExtResource("2")
@@ -121,8 +121,8 @@ hot = false
 priority = 1
 hold = 1.1
 cooldown = 0.0
-face = &"flat"
-mark = ""
+face = &"aside"
+then = &""
 
 [sub_resource type="Resource" id="danger"]
 script = ExtResource("2")
@@ -133,7 +133,7 @@ priority = 2
 hold = 1.3
 cooldown = 0.0
 face = &"worry"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="power"]
 script = ExtResource("2")
@@ -144,7 +144,7 @@ priority = 2
 hold = 0.9
 cooldown = 0.0
 face = &"fight"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="guard"]
 script = ExtResource("2")
@@ -155,7 +155,7 @@ priority = 1
 hold = 0.9
 cooldown = 4.0
 face = &"smile"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="hurt"]
 script = ExtResource("2")
@@ -166,7 +166,7 @@ priority = 3
 hold = 0.8
 cooldown = 1.5
 face = &"pain"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="ally_down"]
 script = ExtResource("2")
@@ -176,8 +176,8 @@ hot = false
 priority = 3
 hold = 1.0
 cooldown = 0.0
-face = &""
-mark = "!!"
+face = &"shock"
+then = &""
 
 [sub_resource type="Resource" id="rescued"]
 script = ExtResource("2")
@@ -188,7 +188,7 @@ priority = 3
 hold = 1.1
 cooldown = 0.0
 face = &"joy"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="victory"]
 script = ExtResource("2")
@@ -199,7 +199,7 @@ priority = 4
 hold = 1.6
 cooldown = 0.0
 face = &"joy"
-mark = ""
+then = &""
 
 [sub_resource type="Resource" id="boss"]
 script = ExtResource("2")
@@ -209,8 +209,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-face = &""
-mark = "!!"
+face = &"worry"
+then = &""
 
 [sub_resource type="Resource" id="rare"]
 script = ExtResource("2")
@@ -220,8 +220,8 @@ hot = false
 priority = 3
 hold = 1.1
 cooldown = 0.0
-face = &""
-mark = "!?"
+face = &"shock"
+then = &""
 
 [sub_resource type="Resource" id="foe_shock"]
 script = ExtResource("2")
@@ -231,8 +231,8 @@ hot = false
 priority = 3
 hold = 1.4
 cooldown = 0.0
-face = &""
-mark = "!?"
+face = &"shock"
+then = &""
 
 [resource]
 script = ExtResource("1")

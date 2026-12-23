@@ -60,7 +60,7 @@ func _cue(b: ReactionBubble) -> StringName:
 func _rules() -> void:
 	await _enemies("mosslim")
 	for c in ReactionBubbles.TABLE.cues:
-		_check(c.mark.lstrip("!?.") == "" and (ReactionFace.COLORS.has(c.face) if c.face != &"" else c.mark != ""), "%s は顔と記号だけ（%s %s）" % [c.id, c.face, c.mark])
+		_check(ReactionFace.FACES.has(c.face) and (c.then == &"" or ReactionFace.FACES.has(c.then)), "%s の仮面がある（%s %s）" % [c.id, c.face, c.then])
 	r.say(&"jackpot")
 	r.say(&"big")
 	_check(_cue(r.of(0)) == &"jackpot" and r.bubbles.size() == 1, "弱い反応は、出ている強い反応を消さない")
@@ -95,7 +95,7 @@ func _rules() -> void:
 	for i in ReactionBubbles.TABLE.miss_streak:
 		_check(r.of(0) == null, "ハズレ %d 回では反応しない" % i)
 		r.on_outcome(miss, WinFx.Tier.NONE)
-	_check(_cue(r.of(0)) == &"miss", "ハズレが続くと「...」")
+	_check(_cue(r.of(0)) == &"miss", "ハズレが続くと目をそらす")
 	r.clear()
 	r.on_reach()
 	r.on_outcome(miss, WinFx.Tier.NONE)
@@ -107,16 +107,16 @@ func _rules() -> void:
 	_check(r.of(0) == null, "ふつうの回転で 1 本外しただけでは、やらかし扱いしない")
 	r.on_reach()
 	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
-	_check(_cue(r.of(0)) == &"blunder", "リーチで目押しを外すと「...?」")
+	_check(_cue(r.of(0)) == &"blunder", "リーチで目押しを外すと、じっと見る")
 	r.clear()
 	r.on_aim()
 	r.on_lever()
 	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
-	_check(_cue(r.of(0)) == &"blunder", "「狙え！」で外しても「...?」")
+	_check(_cue(r.of(0)) == &"blunder", "「狙え！」で外しても、じっと見る")
 	r.clear()
 	bad.grades = [3, 1, 3]
 	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.NONE)
-	_check(_cue(r.of(0)) == &"blunder", "2 本外して何も揃わなくても「...?」")
+	_check(_cue(r.of(0)) == &"blunder", "2 本外して何も揃わなくても、じっと見る")
 	r.clear()
 	r.on_reach()
 	r.on_outcome({"wins": [], "action": bad}, WinFx.Tier.JACKPOT)
@@ -152,12 +152,16 @@ func _slot_cues(tag: String, cues: Array) -> void:
 		await _frames(4)
 		_fits(tag)
 		await _shot("%s_%s" % [tag, c])
+		if r.of(0).cue.then != &"":   # 途中で顔が変わる
+			await _frames(12)
+			_check(r.of(0) != null and r.of(0).age >= ReactionBubble.THEN_AT, "%s は顔が変わるまで残る" % c)
+			await _shot("%s_%s_then" % [tag, c])
 	r.clear()
 
 
 func _slot() -> void:
 	await _enemies("mosslim")
-	await _slot_cues("slot", [&"reach", &"jackpot", &"blunder", &"near_miss", &"perfect", &"miss", &"danger", &"big"])
+	await _slot_cues("slot", [&"reach", &"jackpot", &"blunder", &"near_miss", &"perfect", &"miss", &"danger", &"big", &"aim", &"omen_weak"])
 
 
 func _crowd() -> void:
@@ -183,7 +187,7 @@ func _field_cue(shot: StringName, cue: StringName, act: Callable = Callable()) -
 		act.call()
 	r.say(cue)
 	await _frames(4)
-	_check(r.of(0) != null and r.of(0).visible, "%s で「%s」が見える" % [shot, r.of(0).cue.mark if r.of(0) else ""])
+	_check(r.of(0) != null and r.of(0).visible, "%s で「%s」が見える" % [shot, r.of(0).cue.id if r.of(0) else ""])
 	_fits("戦場 ")
 	await _shot("field_%s" % cue)
 

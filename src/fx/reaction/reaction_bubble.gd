@@ -1,20 +1,27 @@
 class_name ReactionBubble
 extends Control
-## 漫画の吹き出し 1 つ。形と記号を描くだけで、だれのどこに出すかは ReactionBubbles が決める。
+## 漫画の吹き出し 1 つ。形と仮面を描くだけで、だれのどこに出すかは ReactionBubbles が決める。
 ## 原点が吹き出しの中心。目押しの邪魔をしないよう、出たあとは動かさない。
 
-const PAPER := Color(0.97, 0.95, 0.89)
-const LINE := Color(0.10, 0.09, 0.11)
-const HOT := Color(0.74, 0.11, 0.09)
+const PAPER := Color(0.93, 0.88, 0.77)
+const LINE := Color(0.17, 0.12, 0.09)
+const BRASS := Color(0.66, 0.48, 0.22)
+## リールの帯と同じ紙。
+const PAPER_TEX: Texture2D = preload("res://assets/art/textures/reel_paper.png")
 const POINTS := 72
-## 顔マークの半径と、記号との間（文字の大きさに対する割合）。
-const FACE := 0.56
-const GAP := 0.14
+## 仮面の半径（font_size に対する割合）。
+const FACE := 0.88
+## 途中で顔が変わるまでの秒。
+const THEN_AT := 0.8
 
 var cue: ReactionCue
 ## しゃべっている人（0 = 主人公、1〜 = 仲間、−1〜 = 敵）。
 var member := 0
-var age := 0.0
+var age := 0.0:
+	set(v):
+		if cue != null and cue.then != &"" and age < THEN_AT and v >= THEN_AT:
+			queue_redraw()
+		age = v
 ## 消え始める時刻（age）。
 var until := 1.0
 ## 吹き出しを頭のどちら側へ出すか（頭からの向き）。出した瞬間に決めて、途中で変えない。
@@ -35,23 +42,19 @@ var tip := Vector2.ZERO:
 ## 本体の半分の大きさ。
 var half := Vector2(60, 40)
 
-var _text_size := Vector2.ZERO
 
 
 func setup(p_cue: ReactionCue, p_member: int) -> void:
 	cue = p_cue
 	member = p_member
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_measure()
 
 
 func _measure() -> void:
-	_text_size = GameTheme.sans(true).get_string_size(cue.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var pad: Vector2 = Vector2(0.45, 0.24) if cue.shape == ReactionCue.Shape.TALK else Vector2(0.50, 0.40)
-	var wide := _text_size.x
-	if cue.face != &"":
-		wide += FACE * 2.0 * font_size + (GAP * font_size if cue.mark != "" else 0.0)
-	half = Vector2(maxf(wide * 0.5, font_size * 0.35), font_size * (FACE if cue.face != &"" else 0.40)) + pad * font_size
+	var pad: Vector2 = Vector2(0.32, 0.17) if cue.shape == ReactionCue.Shape.TALK else Vector2(0.36, 0.29)
+	half = (Vector2(FACE, FACE * 0.95) + pad) * font_size
 	queue_redraw()
 
 
@@ -70,7 +73,7 @@ func _outline() -> PackedVector2Array:
 	var toward := (tip / half).angle()   # 楕円の上での、しっぽの向き
 	var tail_at := posmod(roundi(toward / TAU * POINTS), POINTS)
 	var reach := (tip / half).length()
-	var spikes := 12 if cue.mark.length() <= 3 else 16
+	var spikes := 12
 	for i in POINTS:
 		var a := TAU * i / POINTS
 		var r := 1.0
@@ -103,27 +106,23 @@ func _draw() -> void:
 			var from := tip.normalized() * half * 1.05
 			var at := from.lerp(tip, k)
 			var r := font_size * lerpf(0.26, 0.10, k)
-			draw_circle(at, r + edge, LINE, true, -1.0, true)
+			draw_circle(at, r + edge * 1.5, LINE, true, -1.0, true)
+			draw_circle(at, r + edge, BRASS, true, -1.0, true)
 			draw_circle(at, r, PAPER, true, -1.0, true)
 	var pts := _outline()
 	var shadow := PackedVector2Array()
 	for v in pts:
 		shadow.append(v + Vector2(edge, edge * 1.6))
 	draw_colored_polygon(shadow, Color(0.0, 0.02, 0.03, 0.35))
-	draw_colored_polygon(pts, PAPER)
+	var uvs := PackedVector2Array()
+	for v in pts:
+		uvs.append(Vector2(0.5, 0.5) + v / (font_size * 6.0))
+	draw_colored_polygon(pts, Color.WHITE, uvs, PAPER_TEX)
 	pts.append(pts[0])
 	pts.append(pts[1])
-	draw_polyline(pts, LINE, edge, true)
-	var font := GameTheme.sans(true)
-	var left := -_text_size.x * 0.5
-	if cue.face != &"":
-		var r := FACE * font_size
-		left += r + GAP * font_size * 0.5
-		ReactionFace.draw(self, cue.face, Vector2(left - r - GAP * font_size if cue.mark != "" else 0.0, 0.0), r)
-	var base := Vector2(left, (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
-	if cue.mark == "...":   # 点だけだと下に寄って見えるので、真ん中へ上げる
-		base.y -= font_size * 0.28
-	draw_string(font, base, cue.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, HOT if cue.hot else LINE)
+	draw_polyline(pts, LINE, edge * 1.9, true)   # こげ茶の縁に、真鍮の細い線を重ねる
+	draw_polyline(pts, BRASS, edge * 0.8, true)
+	ReactionFace.draw(self, cue.then if cue.then != &"" and age >= THEN_AT else cue.face, Vector2.ZERO, FACE * font_size)
 
 
 func _draw_face(edge: float) -> void:
