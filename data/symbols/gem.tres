@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SymbolData" format=3]
 
 [ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_fnb3y"]
-[ext_resource type="Texture2D" path="res://assets/symbols/gem.svg" id="2_dt5ob"]
+[ext_resource type="Texture2D" path="res://assets/symbols/gem.png" id="2_dt5ob"]
 
 [resource]
 script = ExtResource("1_fnb3y")
