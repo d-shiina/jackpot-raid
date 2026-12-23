@@ -59,6 +59,7 @@ var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
 ## 液晶の映像の中（リールの後ろ）に出す演出を足す節。SlotStage3D が渡す。無ければ出さない。
 var inside_fx: Node3D
+var _folded := 0.0
 ## 目押しガイド（判定ラインの照準）。見た目だけ。
 var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
@@ -149,8 +150,14 @@ func _build_recess() -> void:
 		add_child(mi)
 
 
+## リールを液晶の中へたたんでいる途中か、たたみ終わっているか。
+func folding() -> bool:
+	return _folded > 0.0
+
+
 ## リールと窓を液晶の中へたたむ（0 ふだん 〜 1 たたみきって見えない）。戦闘へ入るとき、映像がリールの場所まで埋める。
 func set_fold(v: float) -> void:
+	_folded = v
 	var k := maxf(1.0 - v, 0.001)
 	if _fold.is_empty():
 		if v <= 0.0:
