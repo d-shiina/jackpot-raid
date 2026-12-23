@@ -15,7 +15,7 @@ var plate_point: Callable
 ## ランの中の戦闘か。真なら、決着の表示（勝利・敗北とやり直し）は出さない（ランの画面が引き継ぐ）。
 var run_mode := false
 
-const ICONS := "res://assets/art/symbols/%s.png"
+const ICONS := "res://assets/symbols/%s.png"
 ## 文字の色（明るい象牙色）と、その縁取り。パネルは暗い石板に金の縁。
 const INK := Color(0.97, 0.94, 0.84)
 const OUTLINE := Color(0.08, 0.07, 0.06)

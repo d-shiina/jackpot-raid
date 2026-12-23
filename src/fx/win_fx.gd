@@ -12,7 +12,7 @@ enum Tier { NONE, HIT, BIG, JACKPOT }
 @export var hit_stop_hit: float = 0.05     # ヒットストップの長さ（秒）
 @export var hit_stop_big: float = 0.11
 @export var count_up_time: float = 0.45    # ダメージ数字が数え上がる時間
-@export var snipe_y: float = 0.72         # 「狙い撃ち」の高さ（リールの下寄り）
+@export var snipe_at: Vector2 = Vector2(0.145, 0.37)   # 「狙い撃ち」の文字の中心（画面に対する比。リールの左、主人公の上）
 @export var banner_y: float = 0.27        # バナーの高さ（画面高に対する比。リールより上）
 
 const SYMBOL_COLOR := {
@@ -25,6 +25,9 @@ var stage: SlotStage3D
 var layer: CanvasLayer
 
 var _reach_on := false
+var _reach_rainbow := false
+## 虹 7 が止まったときの粒と、テンパイ中の縁の光。
+var rainbow: RainbowSevenFx
 var _beat := 0.0
 var _beat_len := 0.8
 var _banner: Label
@@ -49,6 +52,9 @@ func setup(p_stage: SlotStage3D) -> void:
 	_snipe_label = _make_label(54)
 	_snipe_label.visible = false
 	layer.add_child(_snipe_label)
+	rainbow = RainbowSevenFx.new()
+	add_child(rainbow)
+	rainbow.setup(stage, layer)
 	# よく使う音を先に作っておく（最初の当たりで引っかからないように）
 	for id: StringName in [&"win", &"win_big", &"perfect", &"reach", &"count", &"hit", &"impact"]:
 		AudioManager.get_stream(id)
@@ -57,13 +63,16 @@ func setup(p_stage: SlotStage3D) -> void:
 func _process(delta: float) -> void:
 	if _reach_on:
 		_beat += delta
+		if _reach_rainbow:
+			_banner.add_theme_color_override("font_color", Color.from_hsv(fmod(Time.get_ticks_msec() / 2400.0, 1.0), 0.45, 1.0) * 1.2)
 		if _beat >= _beat_len:
 			_beat -= _beat_len
 			stage.cabinet.flash_gems(0.9)
-			stage.backdrop.set_lanterns(0.55)
+			var low := RainbowSevenFx.CONFIG.reach_lanterns if _reach_rainbow else 0.40
+			stage.backdrop.set_lanterns(low + 0.15)
 			create_tween().set_ignore_time_scale(true).tween_callback(func() -> void:
 				if _reach_on:
-					stage.backdrop.set_lanterns(0.40)).set_delay(0.12)
+					stage.backdrop.set_lanterns(low)).set_delay(0.12)
 
 
 ## レバーを引いた: 前のゲームの余韻を片付ける。
@@ -94,12 +103,24 @@ func on_grade(reel: int, grade: String) -> void:
 	SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(reel, 0) + Vector3(0, 0, 0.12), 0.7, 0.5, Color(1.0, 0.9, 0.45))
 
 
-## テンパイ（大当たり絵柄が 2 本そろって、残り 1 本が回っている）。リールは隠さない。
-func set_reach(on: bool) -> void:
+## テンパイ（大当たり絵柄が 2 本そろって、残り 1 本が回っている）。リールは隠さない。seven_rainbow は虹 7 のテンパイ（専用の音と縁の虹）。
+func set_reach(on: bool, seven_rainbow: bool = false) -> void:
 	if on == _reach_on:
 		return
 	_reach_on = on
-	if on:
+	if on and seven_rainbow:
+		var look := RainbowSevenFx.CONFIG
+		_reach_rainbow = true
+		AudioManager.play(&"rainbow_reach", look.reach_volume_db)
+		AudioManager.duck_bgm(-16.0, 0.12)
+		AudioManager.start_loop(&"rainbow_reach_loop", look.reach_loop_db, 0.05)
+		stage.backdrop.set_lanterns(look.reach_lanterns)
+		stage.cabinet.flash_gems(2.0)
+		_beat_len = look.reach_beat
+		_beat = 0.0
+		_show_banner(look.reach_text, Color(1.0, 0.75, 0.95), 84, 30.0)
+		rainbow.set_reach(true)
+	elif on:
 		AudioManager.play(&"reach", -3.0)
 		AudioManager.duck_bgm(-10.0, 0.2)
 		stage.backdrop.set_lanterns(0.45)
@@ -113,9 +134,12 @@ func set_reach(on: bool) -> void:
 	else:
 		stage.backdrop.set_lanterns(1.0)
 		AudioManager.stop_loop(&"heartbeat", 0.05)
+		AudioManager.stop_loop(&"rainbow_reach_loop", 0.05)
 		AudioManager.restore_bgm(0.4)
-		if _banner.text == "リーチ！":
+		if _reach_rainbow or _banner.text == "リーチ！":
 			_hide_banner(0.15)
+		_reach_rainbow = false
+		rainbow.set_reach(false)
 
 
 ## 結果の強さの段階。
@@ -193,28 +217,24 @@ func on_result(result: Dictionary, headline: bool = true) -> Tier:
 
 
 ## 狙い撃ち: 役が揃わなくても、PERFECT で止めたぶんの効果が出たことを知らせる。
-## ALL PERFECT の文字や当たりの見出しと重ならないよう、リールの下寄りに出す。次のレバーで消える。
+## リールの上には何も重ねない（D-077）。文字はリールの左の空いた所に出し、次のレバーで消える。
 func show_snipe(result: Dictionary) -> void:
 	var s: Dictionary = result.get("snipe", {})
 	if s.is_empty():
 		return
-	var cab := stage.cabinet
 	var color: Color = SYMBOL_COLOR.get(s.symbol, Color(1.0, 0.9, 0.6))
-	for r in cab.reel_views.size():
-		if int(result.reel_grades[r]) == 0:
-			SparkBurst3D.spawn(stage.fx_layer, cab.cell_position(r, 0) + Vector3(0, 0, 0.15), 1.1 if s.full else 0.8, 0.7, color)
 	AudioManager.play(&"hit", -3.0 if s.full else -8.0)
-	stage.flash.flash(color, 0.14 if s.full else 0.07, 0.25)
+	stage.lcd.pulse(0.6 if s.full else 0.3)
 	var l := _snipe_label
 	l.text = "%sの狙い撃ち！" % SpinAction.NAMES.get(s.symbol, "")
-	l.add_theme_font_size_override("font_size", 60 if s.full else 44)
+	l.add_theme_font_size_override("font_size", 54 if s.full else 42)
 	l.add_theme_color_override("font_color", color.lerp(Color(1.0, 0.95, 0.7), 0.45))
 	l.visible = true
 	l.modulate.a = 1.0
 	var view := get_viewport().get_visible_rect().size
 	l.reset_size()
 	l.pivot_offset = l.get_minimum_size() * 0.5
-	l.position = Vector2(view.x * 0.5, view.y * snipe_y) - l.get_minimum_size() * 0.5
+	l.position = view * snipe_at - l.get_minimum_size() * 0.5
 	l.scale = Vector2.ONE * 1.35
 	if _snipe_tween:
 		_snipe_tween.kill()

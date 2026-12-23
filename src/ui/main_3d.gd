@@ -30,6 +30,7 @@ const ANNOUNCE := preload("res://data/announce_config.tres")
 ## ランの途中経過の保存先（戦闘の外で自動保存。空なら保存しない）。
 @export var save_path: String = "user://run_save.dat"
 
+var reel_lab: ReelLabPanel
 var game: SlotGame
 var rng: RngService
 var hud: BattleHud
@@ -384,6 +385,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file(SIGIL_PREVIEW_SCENE)
 		elif event.physical_keycode == KEY_F3 and game.debug_enabled:
 			game.force_jackpot = true
+		elif event.physical_keycode == KEY_F8 and game.debug_enabled and not get_parent() is DebugRoom:
+			_toggle_reel_lab()
 		elif event.physical_keycode == KEY_F7 and game.debug_enabled and not get_parent() is DebugRoom:
 			AudioManager.stop_reel_spin()
 			get_tree().change_scene_to_file(DEBUG_ROOM_SCENE)
@@ -441,6 +444,18 @@ func _pick_target(i: int) -> bool:
 
 
 ## デバッグ表示中だけ効く、演出の確認用のキー。結果には関与しない。
+## 刻印の見せ方と速さの比較（開発用）。
+func _toggle_reel_lab() -> void:
+	if reel_lab == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 30
+		add_child(layer)
+		reel_lab = ReelLabPanel.new()
+		layer.add_child(reel_lab)
+		reel_lab.setup(stage.cabinet, RULES)
+	reel_lab.toggle()
+
+
 func _debug_key(code: Key) -> void:
 	var states := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 	var index := states.find(code)
@@ -1127,7 +1142,7 @@ func _on_reel_graded(reel: int, _slip: int, grade: String) -> void:
 	win_fx.on_grade(reel, grade)
 	sigil.on_stop(grade == "PERFECT")
 	if grade == "PERFECT":
-		stage.cabinet.engine.perfect(reel)
+		stage.cabinet.perfect(reel)
 
 
 ## 2 本止まった時点で、大当たり絵柄が有効ライン上に 2 つ並んでいればテンパイ演出（見せ方だけ）。
@@ -1139,16 +1154,18 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			stopped.append(r)
 	if stopped.size() != 2:
 		return
-	for line: Payline in cab.config.paylines:
-		var hit := true
-		for r in stopped:
-			var target: int = cab.last_stop_info[r].get("target_index", -1)
-			if target < 0 or cab.config.strips[r].symbol_at(target - line.rows[r]) != RULES.jackpot_symbol:
-				hit = false
-		if hit:
-			# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
-			win_fx.set_reach(true)
-			return
+	# 虹 7 と赤 7 の両方がテンパイなら、虹 7 の演出を出す
+	for symbol: StringName in [RainbowSevenFx.CONFIG.symbol, RULES.jackpot_symbol]:
+		for line: Payline in cab.config.paylines:
+			var hit := true
+			for r in stopped:
+				var target: int = cab.last_stop_info[r].get("target_index", -1)
+				if target < 0 or cab.config.strips[r].symbol_at(target - line.rows[r]) != symbol:
+					hit = false
+			if hit:
+				# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
+				win_fx.set_reach(true, symbol == RainbowSevenFx.CONFIG.symbol)
+				return
 
 
 ## 告知・予告の合図（ロジック側の演出抽選の結果）。見せるだけで、結果には関与しない。

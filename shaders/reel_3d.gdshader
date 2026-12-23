@@ -17,8 +17,6 @@ uniform float velocity = 0.0;       // コマ/秒
 uniform float blur_strength = 0.45; // 0 で無効
 uniform float symbol_scale = 0.95;
 uniform float aspect = 2.0;         // リール幅 / コマの高さ
-uniform float edge_shadow = 0.85;
-uniform float shade_curve = 1.75;   // 円筒の陰影の強調（大きいほど上下が早く暗くなる）
 uniform vec3 paper_color = vec3(0.93, 0.88, 0.76);
 uniform sampler2D paper_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 paper_tex_mean = vec3(0.97, 0.885, 0.76);
@@ -40,10 +38,15 @@ uniform float engrave = 0.45;
 uniform sampler2D upgrade_tex : filter_nearest, repeat_disable;
 
 // ---- マーキング（docs/SYMBOL_MARKING.md。見た目だけ）----
-// 対象のコマ: 太い金の枠・左右のくさび・金色の背景・絵柄の輪郭。回転中もにじませない。
-// 対象外: 回転中だけ明るさと鮮やかさを下げる（mark_spin）。止まると元の色に戻る。
-// 枠と光はコマの内側だけに描き、画面のグロー（しきい値 1.25）にも掛からない明るさに抑える。隣のコマへはにじまない。
+// 見せ方は 3 通り（mark_style。設定ですぐ切り替わる）。どれもコマの内側だけに描き、隣のコマへも窓の枠へもにじまない。回転中もぼかさない。
+//   0 = A 金の枠: 太い金の枠・左右のくさび・金色の背景。対象外は回転中だけ暗くする（比較用に残した以前の見せ方）
+//   1 = B 輪郭: 帯はふだんのまま、絵柄の輪郭だけを白金色に光らせる
+//   2 = C 背景の反転: 対象のコマの背景だけを濃紺にし、絵柄の輪郭を白金色に光らせる
 // 位置の情報（k = 判定ラインからの距離）は使わない。どの段を通っても同じ強さで光る。
+uniform int mark_style = 2;
+uniform vec3 mark_plate = vec3(0.063, 0.125, 0.239);         // C の背景（#10203D）
+uniform vec3 mark_platinum = vec3(1.0, 0.97, 0.87);          // B・C の輪郭
+uniform vec4 mark_line = vec4(0.030, 0.55, 15.0, 0.030);     // B・C の輪郭の太さ・外へ薄れる光の強さと速さ・B の締め線の太さ
 uniform sampler2D mark_sdf : filter_linear, repeat_disable;   // 絵柄の形からの距離（SymbolAtlas.distance_texture）
 uniform float mark_sdf_range = 0.25;
 uniform float mark_mix = 0.0;        // 0 = マーキングなし
@@ -58,9 +61,15 @@ uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
 uniform float mark_blur = 0.0;
 
-// ---- 予告の領域（上段よりさらに上。有効ラインにも縦役にも入らない）----
-uniform float preview_level = 0.62;                          // 対象外のコマの明るさ
-uniform vec3 preview_line = vec3(0.10, 0.34, 0.33);          // 上段との境目の線
+// ---- 円筒の明るさ（中段がいちばん明るく、3 段の外の半コマは自然に暗い。半コマは有効ラインにも縦役にも入らない）----
+uniform vec3 drum_shade = vec3(0.07, 0.10, 0.10);            // 全体の丸み・窓の上下の端の落ち込み・左右の端の接触影
+uniform float cell_line = 0.07;                              // コマの境目の細い線（光らせない）
+
+// ---- PERFECT で止まったコマ。光の輪が絵柄へ集まり、輪郭が鋭く光って消える ----
+uniform float snap_cell = -1.0;                              // 配列上の位置（-1 で無し）
+uniform float snap_t = 1.0;                                  // 0 停止の瞬間 〜 1 消えきる
+uniform float snap_level = 1.0;
+uniform vec3 snap_color = vec3(1.0, 0.95, 0.80);
 
 // ---- 役が揃ったコマ（data/win_line.tres）。発光量 G が 0 から 1 へ上がる途中で点火の閃光が出る ----
 uniform vec3 win_colors[32];
@@ -92,6 +101,14 @@ vec4 mark_layers(float s, float u) {
 	float dist = texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range * symbol_scale;
 	dist += length(local - inside) * symbol_scale;
 	const float AA = 0.007;
+	if (mark_style > 0) {
+		float edge = smoothstep(mark_line.x + AA, mark_line.x - AA, dist);
+		float rim = smoothstep(mark_line.x + mark_line.w + AA, mark_line.x + mark_line.w - AA, dist);
+		float halo = exp(-max(dist - mark_line.x, 0.0) * mark_line.z) * mark_line.y;
+		// 光はコマの端の手前で消す（隣のコマへ漏らさない）
+		vec2 room = vec2(aspect * 0.5, 0.5) - abs(q);
+		return vec4(edge, rim, 0.0, halo * smoothstep(0.0, 0.12, min(room.x, room.y)));
+	}
 	float w = mark_width.x;
 	float line = smoothstep(w + AA, w - AA, dist);
 	float ink = smoothstep(w + mark_width.y + AA, w + mark_width.y - AA, dist);
@@ -130,6 +147,8 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	local = clamp(local, vec2(0.012), vec2(0.988));
 	return textureLod(symbol_atlas, (cell + local) / grid, lod);
 }
+
+#include "rainbow_seven.gdshaderinc"
 
 // 窓（上下の端）の外と裏側は描かない。枠を細くして、リールのまわりに戦闘を見せるため（Reel3D が毎コマ渡す）。
 uniform vec3 clip_origin = vec3(0.0);
@@ -192,12 +211,14 @@ void fragment() {
 		sym.rgb = sym.a > 0.0001 ? sym.rgb / sym.a : vec3(0.0);
 	}
 
+	rb7_apply(sym, s, UV.x, smear, marked, glow, time_sec);   // 虹 7 だけの見た目（虹の流れ・白金の縁）
+
 	// バックライト（上・中・下で独立）
 	float w_top = smoothstep(-0.25, -0.75, k);
 	float w_bot = smoothstep(0.25, 0.75, k);
 	float w_mid = 1.0 - w_top - w_bot;
 	float lamp = backlight.x * w_top + backlight.y * w_mid + backlight.z * w_bot;
-	float lamp_shape = 1.0 - 0.20 * pow(abs(UV.x * 2.0 - 1.0), 2.4);
+	float lamp_shape = 1.0 - 0.09 * pow(abs(UV.x * 2.0 - 1.0), 2.4);
 	float lit = mix(0.26, 1.0, clamp(lamp, 0.0, 1.0)) + max(lamp - 1.0, 0.0) * 0.6;
 	vec3 paper = paper_color * mix(vec3(0.5, 0.56, 0.56), backlight_color, clamp(lamp, 0.0, 1.0));
 	if (paper_tex_mix > 0.0) {
@@ -208,7 +229,7 @@ void fragment() {
 	}
 	paper *= lit * lamp_shape * backlight_strength * paper_gain;
 	float grain = fract(sin(dot(floor(vec2(UV.x * 80.0, s * 36.0)), vec2(12.9898, 78.233))) * 43758.5453);
-	paper *= 0.97 + 0.03 * grain;
+	paper *= stone > 0.5 ? 0.97 + 0.03 * grain : 1.0;
 	if (stone > 0.5) {
 		// 石の粒: 配列上の位置に固定した細かい斑点と、ゆるいむら
 		float speck = fract(sin(dot(floor(vec2(UV.x * 150.0, s * 70.0)), vec2(39.3468, 11.135))) * 24634.6345);
@@ -224,6 +245,9 @@ void fragment() {
 	float still = step(abs(smear), 0.02);
 	float carve_dark = 0.0;
 	float carve_light = 0.0;
+	if (stone < 0.5) {
+		paper *= 1.0 - cell_line * smoothstep(0.488, 0.496, abs(dcell));
+	}
 	if (stone > 0.5) {
 		// 面取り: 境目は薄い影にとどめる。縁を明るくすると、マーキングの枠と紛れる
 		float half_h = 0.5 - slab_gap * 0.5;
@@ -251,7 +275,10 @@ void fragment() {
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
 	}
 	sym_lit *= mix(1.0, mark_symbol_gain, marked);
-	if (marked > 0.0) {
+	if (marked > 0.0 && mark_style == 2) {
+		paper = mix(paper, mark_plate * (0.80 + 0.20 * lit), marked);
+		paper += mark_platinum * vec3(0.42, 0.62, 1.0) * mark.w * 0.55 * mark_breath * marked;   // 絵柄の後ろの淡い光
+	} else if (marked > 0.0 && mark_style == 0) {
 		// 対象のコマの背景を金色に（絵柄は染めない）
 		float tint = clamp(mark_level.z + mark.w * mark_level.y * mark_breath, 0.0, 1.0) * marked;
 		paper = mix(paper, mark_back * (0.90 + 0.10 * lit), tint);
@@ -295,11 +322,16 @@ void fragment() {
 	col *= 1.0 - dim * 0.72;
 	if (mark_mix > 0.0) {
 		// 対象外のコマ。成立して光っている絵柄（glow）は暗くしない
-		float other = mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0)) * mark_spin;
+		float other = (mark_style == 0 ? 1.0 : 0.0) * mark_mix * (1.0 - mark_flag(s)) * (1.0 - clamp(glow, 0.0, 1.0)) * mark_spin;
 		col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, mix(1.0, mark_other.y, other)) * mix(1.0, mark_other.x, other);
 		// 対象のコマ: 締め線（金の線は円筒の陰影のあとに乗せる）
 		float open = marked * (1.0 - smoothstep(0.10, 0.60, sym.a));   // 絵柄の色の上には重ねない（半透明の判子絵なので、早めに切る）
-		col = mix(col, mark_ink, clamp(mark.y - max(mark.x, mark.z), 0.0, 1.0) * 0.80 * open);
+		if (mark_style == 0) {
+			col = mix(col, mark_ink, clamp(mark.y - max(mark.x, mark.z), 0.0, 1.0) * 0.80 * open);
+		} else if (mark_style == 1) {
+			// 明るい帯の上でも白金の輪郭が見えるように、外側を濃紺の細い線で締める
+			col = mix(col, mark_plate, clamp(mark.y - mark.x, 0.0, 1.0) * 0.85 * open);
+		}
 	}
 
 	if (glow > 0.003) {
@@ -339,28 +371,45 @@ void fragment() {
 		col = mix(col, mix(wc, vec3(1.0), 0.45), clamp(flash * (1.0 - 0.55 * sym.a) * exp(-r * r * 1.5), 0.0, 1.0));
 	}
 
-	// 円筒の陰影（正面から離れるほど暗く）と、帯の左右の縁
-	float angle = k * 6.2831853 / n;
-	// 実際の角度より強めに陰影を付けて、樽のような丸みを強調する
-	float shade = pow(max(cos(angle * shade_curve), 0.0), 1.2);
-	// セル調: 円筒の陰影を段に切る（なめらかな陰影と半々で混ぜ、絵柄の見やすさは保つ）
-	float banded = 0.50 + 0.28 * smoothstep(0.24, 0.28, shade) + 0.22 * smoothstep(0.52, 0.56, shade);
-	shade = mix(shade, banded, 0.6);
-	shade *= 1.0 - edge_shadow * smoothstep(1.05, 1.75, k);        // 下の端だけ。上は予告として見せる
-	float ahead = smoothstep(-1.46, -1.54, k);
-	shade = mix(shade, mix(preview_level, 0.92, marked), ahead);
+	// 円筒の陰影: 中段は均一に明るく、窓の上下の端（中心から 2 コマ）へ向かって奥へ回り込む
+	float reach = min(abs(k) * 0.5, 1.15);
+	float r2 = reach * reach;
+	float shade = max(1.0 - drum_shade.x * r2 - drum_shade.y * r2 * r2 * r2, 0.0);
+	if (mark_style == 0 && mark_mix > 0.0) {
+		shade = mix(shade, max(shade, 0.92), marked * smoothstep(1.46, 1.54, -k));
+	}
 	col *= shade;
 	if (marked > 0.0) {
-		// 金の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
-		vec3 gold = mark_color * mark_level.x * mark_breath * mix(shade, 1.0, 0.5);
+		// 輪郭の線は陰影を半分だけ受ける（窓の上から下まで、ほぼ同じ強さで見える）
+		vec3 gold = mark_style > 0 ? mark_platinum * mix(0.94, 1.0, mark_breath) * mix(shade, 1.0, 0.5) : mark_color * mark_level.x * mark_breath * mix(shade, 1.0, 0.5);
 		col = mix(col, gold, mark.x * marked * (1.0 - smoothstep(0.10, 0.60, sym.a)));
 		vec3 bright = mix(gold, vec3(1.0, 0.92, 0.58) * mark_level.x * mix(shade, 1.0, 0.5), smoothstep(0.55, 1.0, mark.z) * 0.45);
 		col = mix(col, bright, mark.z * marked);
 	}
-	// 3 段と予告の境目。回転しても動かない
-	col = mix(col, preview_line, smoothstep(0.030, 0.018, abs(k + 1.5)) * mix(0.85, 0.35, marked));
-	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x);
-	col *= mix(0.30, 1.0, side);
+	if (snap_t < 1.0 && abs(mod(s - snap_cell + float(strip_len) * 0.5, float(strip_len)) - float(strip_len) * 0.5) < 0.5) {
+		vec2 q = vec2((UV.x - 0.5) * aspect, -dcell);
+		vec2 local = q / symbol_scale + 0.5;
+		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
+		int si = int(texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).r * 255.0 + 0.5);
+		vec2 cell = vec2(float(si % atlas_grid.x), float(si / atlas_grid.x));
+		float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * symbol_scale;
+		float gather = clamp(snap_t / 0.30, 0.0, 1.0);                       // 外の輪が輪郭へ集まる
+		float at = mix(0.42, 0.012, 1.0 - (1.0 - gather) * (1.0 - gather));
+		float ring = smoothstep(0.022, 0.0, abs(dist - at)) * (1.0 - sym.a) * smoothstep(1.0, 0.6, gather);
+		float hit = smoothstep(0.24, 0.30, snap_t) * pow(1.0 - snap_t, 1.6);   // 届いた瞬間に輪郭が光る
+		float edge = smoothstep(0.038, 0.020, dist) * (1.0 - smoothstep(0.35, 0.75, sym.a));
+		float glow_out = exp(-dist * 20.0) * (1.0 - sym.a);
+		vec2 room = vec2(aspect * 0.5, 0.5) - abs(q);
+		float keep = smoothstep(0.0, 0.10, min(room.x, room.y)) * snap_level;
+		// 明るい帯の上でも光って見えるよう、絵柄のまわりを一瞬だけ深く落としてから光を乗せる
+		col *= 1.0 - 0.70 * keep * smoothstep(0.0, 0.05, snap_t) * smoothstep(1.0, 0.45, snap_t) * (1.0 - sym.a) * exp(-dist * 4.0);
+		col = mix(col, snap_color * 1.25, clamp((ring * 0.9 + edge * hit * 1.6) * keep, 0.0, 1.0));
+		col += snap_color * vec3(1.0, 0.86, 0.55) * glow_out * hit * 0.9 * keep;
+		glow = max(glow, hit * keep);
+	}
+	// 帯の左右の端: 枠と触れるところの控えめな影
+	float side = smoothstep(0.0, 0.055, UV.x) * smoothstep(1.0, 0.945, UV.x);
+	col *= mix(1.0 - drum_shade.z * 3.0, 1.0, side);
 	// 白飛び止め: 色合いを保ったまま明るさの上限で抑える。成立の発光だけ、グローにわずかに掛かるところまで許す
 	float peak = max(col.r, max(col.g, col.b));
 	col *= min(1.0, mix(1.0, 1.15, clamp(glow, 0.0, 1.0)) / max(peak, 0.001));

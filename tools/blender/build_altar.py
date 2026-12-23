@@ -23,9 +23,9 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .410, .50, 1.155     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .505, .517, 1.2182     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）
 HALF = 49.2                               # リール窓の上下の端（度）
-CORE_X, BTN_X = -.90, (-.468, 0, .468)
+CORE_X, BTN_X = -.90, (-.484, 0, .484)
 BOARD_X = 1.60
 RACK = (-.90, .842, .400)                 # 装填部の台の上面の中心
 SOCKET_DX = .128
@@ -366,7 +366,7 @@ def body(p, s, S):
     # リールの受け台（リールの下端から操作台へつながる石の台と持ち送り）
     for i in range(3):
         x = (i - 1) * PITCH
-        p.block((REEL_W + .055, .050, .20), (x, .796, .335), mat=m, color=vary(p, edge, .03), bevel=.012, seg=2, jitter=0)
+        p.block((PITCH - .006, .050, .20), (x, .796, .335), mat=m, color=vary(p, edge, .03), bevel=.012, seg=2, jitter=0)
         p.block((REEL_W * .55, .022, .012), (x, .796, .438), mat=S["trim"], color=S["tc"], bevel=.004, jitter=0)
         jewel_front(p, x, .797, .444, .013, S)
     # 装填部の台（起動核の奥の段）
@@ -463,14 +463,16 @@ def arc_path(x, r, a0, a1, n=26):
 # 液晶の面と、リールの窓（Cabinet3D の LCD_* と合わせること）。
 # 液晶はリールの手前の端より少しだけ前にあり、窓を通して奥の円筒が見える。
 LCD_Z = .432
-WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .4955, .198, .832, 1.655     # 上の 1 コマぶんは、これから来る絵柄の予告
+WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .5134, .232, .832, 1.672     # 3 コマと、上下に 0.5 コマずつ（Cabinet3D のリールの傾きと合わせて決めた高さ）
+MARK_Y = (WIN_Y0 + WIN_Y1) / 2            # 中段の中心
+HOUSE = .030                              # 3 つの窓をまとめて囲む筐体の枠の幅
 
 
-def window_path(x, r, seg):
+def window_path(x, r, seg, hw=WIN_HW, grow=0.0):
     """窓のふちを一周する道。(位置, 外向き, 手前向き) の並び。"""
     out = []
-    y0, y1 = WIN_Y0, WIN_Y1
-    for cx, cy, a0 in ((x + WIN_HW - r, y1 - r, 0), (x - WIN_HW + r, y1 - r, 90), (x - WIN_HW + r, y0 + r, 180), (x + WIN_HW - r, y0 + r, 270)):
+    hw, y0, y1 = hw + grow, WIN_Y0 - grow, WIN_Y1 + grow
+    for cx, cy, a0 in ((x + hw - r, y1 - r, 0), (x - hw + r, y1 - r, 90), (x - hw + r, y0 + r, 180), (x + hw - r, y0 + r, 270)):
         for i in range(seg + 1):
             a = math.radians(a0 + 90 * i / seg)
             n = (math.cos(a), math.sin(a), 0)
@@ -480,43 +482,56 @@ def window_path(x, r, seg):
 
 @part("reel", 21, ao=.02)
 def reel_frames(p, s, S):
-    """液晶に開いた 3 つの窓。細い金のふちと、奥のリールまで続く暗い側壁。"""
+    """液晶に埋め込んだリールの筐体。3 つの窓を 1 つの枠でまとめ、間は細い金属の仕切りでふさぐ。"""
     t, c, mt, mc = S["trim"], S["tc"], S["metal"], S["mc"]
-    seg = 1 if s in ("thunder", "bastion") else 8
+    seg = 1 if s in ("thunder", "bastion") else 6
+    steel = (.20, .21, .23)   # シリーズによらない暗い鋼。3 本を 1 つの筐体に見せる
     for i in range(3):
-        x = (i - 1) * WIN_X
-        path = window_path(x, .026, seg)
-        # 側壁: 手前の端に細い金属の段、奥は光の届かない暗い面
-        sweep(p, path, [(.0, -.006), (.0, -.330), (.006, -.330), (.006, -.006)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
-        sweep(p, path, [(-.0035, -.030), (-.0035, -.022), (.004, -.022), (.004, -.030)], mt, mul(mc, .75), closed=True)
-        # 液晶の切り口に沿う金のふち
-        sweep(p, path, [(-.001, -.014), (.013, -.014), (.013, .003), (.009, .009), (.003, .009), (-.001, .003)], t, c, closed=True)
-        for sx in (-1, 1):
-            for y in (WIN_Y0 + .004, WIN_Y1 - .004):
-                jewel_front(p, x + sx * (WIN_HW - .004), y, LCD_Z + .006, .0095, S)
-        if s == "blood":
+        # 側壁: 奥のリールまで続く、光の届かない暗い面
+        sweep(p, window_path((i - 1) * WIN_X, .012, seg), [(.0, .0), (.0, -.330), (.006, -.330), (.006, .0)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
+    # 仕切り: 隙間をすべてふさぐ金属の板と、中央の細い筋
+    gap = WIN_X - WIN_HW * 2
+    h = WIN_Y1 - WIN_Y0
+    for sx in (-1, 1):
+        x = sx * WIN_X / 2
+        p.block((gap + .002, h + .010, .030), (x, MARK_Y, LCD_Z - .011), mat="iron", color=steel, bevel=.007, seg=2, jitter=0)
+        p.block((gap * .30, h - .030, .012), (x, MARK_Y, LCD_Z + .002), mat=mt, color=mul(mc, .82), bevel=.004, seg=2, jitter=0)
+    # 3 本に共通の枠: 暗い金属の面と、外側の細い金の縁
+    half = WIN_X + WIN_HW
+    path = window_path(0, .012, seg, half)
+    sweep(p, path, [(-.001, -.030), (HOUSE, -.030), (HOUSE, .000), (HOUSE - .006, .006), (.006, .006), (-.001, -.002)], "iron", steel, closed=True)
+    sweep(p, window_path(0, .012 + HOUSE, seg, half, HOUSE), [(-.004, -.020), (.004, -.020), (.004, .006), (.001, .010), (-.004, .006)], t, c, closed=True)
+    # 目押しの基準位置（中段の中心）の固定マーカー。どのリールも左右から挟む
+    for x, sides in ((-half - HOUSE * .5, (1,)), (-WIN_X / 2, (-1, 1)), (WIN_X / 2, (-1, 1)), (half + HOUSE * .5, (-1,))):
+        for d in sides:
+            z = LCD_Z + (.008 if len(sides) == 2 else .006)
+            w = .0235 if len(sides) == 2 else .017
+            p.push((x, MARK_Y, z), (90, 0, 0))
+            tri = [(0, -.019), (d * w, 0), (0, .019)]
+            poly(p, tri if d > 0 else tri[::-1], .005, 0, "gem", (.86, .97, .94), .001)
+            p.pop()
+    if s == "blood":
+        for i in range(3):
             for k in range(-3, 4):
-                p.lathe([(.007, 0), (.005, .016), (0, .040 - .006 * abs(k))], 5, (x + k * .055, WIN_Y1 + .010, LCD_Z), (0, 0, -k * 5), mat=S["mat"], color=S["edge"], cap=False)
-        elif s == "maw":
+                p.lathe([(.007, 0), (.005, .016), (0, .040 - .006 * abs(k))], 5, ((i - 1) * WIN_X + k * .060, WIN_Y1 + HOUSE, LCD_Z), (0, 0, -k * 5), mat=S["mat"], color=S["edge"], cap=False)
+    elif s == "maw":
+        for i in range(3):
             for k in range(-4, 5):
                 L = .046 - .005 * abs(k)
-                fang(p, (x + k * .043, WIN_Y1 + .012, LCD_Z + .002), (0, 0, -k * 4), L, .20, 6)
-                fang(p, (x + k * .043, WIN_Y0 - .010, LCD_Z + .002), (180, 0, k * 4), L * .7, .22, 6)
-        elif s == "orrery":
-            for sx in (-1, 1):
-                pts = [(x + sx * (WIN_HW + .020 + .010 * math.sin(math.pi * q / 14)), WIN_Y0 + .05 + (WIN_Y1 - WIN_Y0 - .10) * q / 14, LCD_Z + .002) for q in range(15)]
-                p.tube(pts, .0026, 6, t, c)
-                p.ball(.0085, pts[3 + 4 * i], (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
-        elif s == "bastion":
-            for sx in (-1, 1):
-                for k in range(5):
-                    p.ball(.007, (x + sx * (WIN_HW + .007), WIN_Y0 + .10 + k * .156, LCD_Z + .008), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
+                fang(p, ((i - 1) * WIN_X + k * .050, WIN_Y1 + HOUSE + .002, LCD_Z + .002), (0, 0, -k * 4), L, .20, 6)
+    elif s == "orrery":
+        for i in range(3):
+            p.ball(.0085, ((i - 1) * WIN_X, WIN_Y1 + HOUSE * .5, LCD_Z + .006), (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
+    elif s == "bastion":
+        for sx in (-1, 1):
+            for k in range(6):
+                p.ball(.006, (sx * (half + HOUSE * .5), WIN_Y0 + .06 + k * (h - .12) / 5, LCD_Z + .006), (1, 1, .6), 5, 8, mat=S["metal"], color=S["mc"])
     crest(p, s, S)
 
 
 def crest(p, s, S):
     """中央のリールの上の紋。シリーズごとに形が違う。"""
-    o = (0, WIN_Y1 + .022, LCD_Z + .004)
+    o = (0, WIN_Y1 + HOUSE + .012, LCD_Z + .004)
     t, c = S["trim"], S["tc"]
     p.push(o, (90, 0, 0))
     if s == "shrine":           # 太陽

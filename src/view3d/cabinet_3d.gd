@@ -18,26 +18,31 @@ signal start_fx_requested(fx_name: StringName, duration: float)
 signal model_changed
 
 const LINE_STEPS := 12
+## 役のラインの光を、リールの外の液晶へ伸ばす長さ（m）。
+const LINE_REACH := 0.62
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
 ## リールの配置。祭壇のモデル（tools/blender/build_altar.py）の寸法と合わせること。
-## リールの円筒 1 周ぶんのコマ数。多いほど平らに近く、3 段より上の絵柄（予告）が寝ずに見える。コマの高さは変わらない。
-const DRUM_KOMA := 17
+## リールの円筒 1 周ぶんのコマ数（最初の配列と同じ 21）。コマの高さは変わらない。
+const DRUM_KOMA := 21
 const REEL_R := 0.23464 * DRUM_KOMA / TAU
 ## リールの手前の面の位置。円筒の大きさを変えても、ここは動かさない。
 const REEL_FRONT := 0.4108
 const REEL_Z := REEL_FRONT - REEL_R
-const REEL_W := 0.410
-const REEL_GAP := 0.09
-const REEL_Y := 1.155
-const WIN_W := REEL_W * 3.0 + REEL_GAP * 2.0
-## 円筒を描く範囲（リールの中心からの、下と上の端の高さ）。窓より少し広い。
-const REEL_CLIP := Vector2(-0.40, 0.56)
+const REEL_W := 0.505
+const REEL_PITCH := 0.517
+## リールの軸の高さと傾き（正面が上を向く角度）。操作の画面のカメラ（PLAYER_SPIN）から見て、中段の中心が窓の中央に、
+## 上下 0.5 コマの端（中心から 2 コマ）が窓の上下の端に、同じ量だけ見える値。求め方は tests/reel_window_check.gd と同じ計算。
+const REEL_Y := 1.2182
+const REEL_TILT := 0.041415
+const WIN_W := REEL_PITCH * 2.0 + REEL_W
+## 円筒を描く範囲（リールの軸からの、下と上の端の高さ。リールの傾きに沿う）。中心から 2 コマより少し広い。
+const REEL_CLIP := Vector2(-0.47, 0.47)
 ## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。祭壇のモデルの LCD_Z・WIN_* と合わせること。
 const LCD_Z := 0.432
-const LCD_Y := 1.2435
-const LCD_PITCH := 0.4955
-const LCD_WINDOW := Vector2(0.198, 0.4115)
+const LCD_Y := 1.252
+const LCD_PITCH := 0.5134
+const LCD_WINDOW := Vector2(0.232, 0.420)
 const RECESS := preload("res://shaders/reel_recess.gdshader")
 ## 押せる範囲の半径（m、祭壇の座標）。
 const CORE_HIT := 0.19
@@ -52,6 +57,8 @@ const BUTTON_HIT := 0.115
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## 液晶の映像の中（リールの後ろ）に出す演出を足す節。SlotStage3D が渡す。無ければ出さない。
+var inside_fx: Node3D
 ## 目押しガイド（判定ラインの照準）。見た目だけ。
 var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
@@ -66,6 +73,7 @@ var lever_gate: Callable
 ## 操作できない間（敵のターンなど）に、祭壇の光を弱める量（0〜1）。見た目だけ。
 var controls_dim: float = 0.0
 var last_stop_info: Array[Dictionary] = [{}, {}, {}]
+var _snap_wait: Array[bool] = [false, false, false]
 ## リール窓の内側を照らす灯り。起動で強まる。
 var interior_light: OmniLight3D
 ## 筐体の部品。名前 → Node3D（変形演出などで個別に動かす）
@@ -86,11 +94,18 @@ var _movie := OS.has_feature("movie")
 func _ready() -> void:
 	machine = SlotMachine.new(config)
 	FxSettings.changed.connect(_sync_speed)
+	FxSettings.changed.connect(func() -> void:
+		for v in reel_views:
+			v.set_mark_style(FxSettings.mark_style))
 	_sync_speed()
 	machine.slip_provider = _provide_slip
 	machine.reel_started.connect(func(reel: int) -> void: reel_views[reel].play_start_kick())
 	machine.reel_stop_accepted.connect(func(reel: int, info: Dictionary) -> void: last_stop_info[reel] = info)
-	machine.reel_stopped.connect(func(reel: int, _index: int) -> void: reel_views[reel].play_stop_bounce())
+	machine.reel_stopped.connect(func(reel: int, _index: int) -> void:
+		reel_views[reel].play_stop_bounce()
+		if _snap_wait[reel]:
+			_snap(reel))
+	machine.lever_pulled.connect(func(_t: int, _lock: int) -> void: _snap_wait = [false, false, false])
 	engine = FateEngine3D.new()
 	add_child(engine)
 	engine.build()
@@ -116,15 +131,15 @@ func _ready() -> void:
 	_built = true
 
 
-## 液晶の窓のふちがリールへ落とす影。
+## リールの窓のふちの、細い接触影。
 func _build_recess() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = RECESS
-	mat.set_shader_parameter("half_size", LCD_WINDOW)
-	mat.render_priority = -1   # 役のラインや照準より先に描く
 	var quad := QuadMesh.new()
 	quad.size = LCD_WINDOW * 2.0
 	for i in SlotMachine.REEL_COUNT:
+		var mat := ShaderMaterial.new()
+		mat.shader = RECESS
+		mat.set_shader_parameter("half_size", LCD_WINDOW)
+		mat.render_priority = -1   # 役のラインや照準より先に描く
 		var mi := MeshInstance3D.new()
 		mi.name = "Recess%d" % i
 		mi.mesh = quad
@@ -210,6 +225,29 @@ func window_top(reel: int) -> Vector3:
 
 func strip_index_at(reel: int, row: int) -> int:
 	return posmod(machine.reels[reel].stopped_index() - row, machine.reels[reel].strip_len)
+
+
+## PERFECT で止めたリールを、止まった絵柄・ボタン・小さなルーンで見せる。見た目だけで、停止は待たせない。
+## 光るのは、窓に止まった刻印の絵柄（中段を優先。刻印がなければ中段）。滑っている間は待ち、止まった瞬間に始める。
+func perfect(reel: int) -> void:
+	engine.perfect(reel)
+	if machine.reels[reel].state == ReelModel.State.STOPPED:
+		_snap(reel)
+	else:
+		_snap_wait[reel] = true
+
+
+func _snap(reel: int) -> void:
+	_snap_wait[reel] = false
+	var view := reel_views[reel]
+	var row := 0
+	for r: int in [0, -1, 1]:
+		if view.is_marked(strip_index_at(reel, r)):
+			row = r
+			break
+	view.play_snap(strip_index_at(reel, row))
+	if inside_fx != null:
+		RuneSpark3D.spawn(inside_fx, window_top(reel) + Vector3(0, 0.055, 0), reel_views[reel].width * 0.40)
 
 
 func apply_fx_config() -> void:
@@ -343,7 +381,8 @@ func _build_reels() -> void:
 	for i in SlotMachine.REEL_COUNT:
 		var reel := Reel3D.new()
 		reel.name = "Reel_%d" % i
-		reel.position = Vector3((i - 1) * (REEL_W + REEL_GAP), REEL_Y, REEL_Z)
+		reel.position = Vector3((i - 1) * REEL_PITCH, REEL_Y, REEL_Z)
+		reel.rotation.x = -REEL_TILT
 		add_child(reel)
 		reel.drum_koma = DRUM_KOMA
 		reel.clip_range = REEL_CLIP
@@ -375,13 +414,23 @@ func _build_lines() -> void:
 			for k in LINE_STEPS:
 				pts.append(_on_drum(corners[i].lerp(corners[i + 1], float(k) / LINE_STEPS)))
 		pts.append(_on_drum(corners[corners.size() - 1]))
+		# リールの外の液晶まで、まっすぐ伸ばす（光はリールの後ろを通るので、見えるのは外側）
+		for s: float in [-1.0, 1.0]:
+			var end := pts[0] if s < 0.0 else pts[pts.size() - 1]
+			for k in LINE_STEPS:
+				var at := end + Vector3(s * LINE_REACH * float(k + 1) / LINE_STEPS, 0.0, 0.0)
+				if s < 0.0:
+					pts.insert(0, at)
+				else:
+					pts.append(at)
 		all.append(pts)
 	line_overlay.build(all, node_x, REEL_R * reel_views[0].koma_angle() * fx_config.symbol_scale * 0.5)
 
 
-## リールの面の少し手前の点。p.y はリールの軸からの高さ。
+## リールの面の少し手前の点。p.y はリールの軸からの高さ（リールの傾きに沿う）。
 func _on_drum(p: Vector2) -> Vector3:
-	return Vector3(p.x, REEL_Y + p.y, REEL_Z + sqrt(maxf(REEL_R * REEL_R - p.y * p.y, 0.0)) + 0.012)
+	var on := Vector3(0.0, p.y, sqrt(maxf(REEL_R * REEL_R - p.y * p.y, 0.0)) + 0.012).rotated(Vector3.RIGHT, -REEL_TILT)
+	return Vector3(p.x, REEL_Y + on.y, REEL_Z + on.z)
 
 
 ## 役が揃ったライン（SlotGame の結果の wins）を見せる。光がラインを走り、通った絵柄から順に点火する。

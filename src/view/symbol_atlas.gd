@@ -1,10 +1,9 @@
 class_name SymbolAtlas
 extends RefCounted
-## SymbolSet の絵柄テクスチャを1枚のアトラス（ミップマップ付き）にまとめる。
+## SymbolSet の絵柄テクスチャ（SymbolData.texture = assets/symbols/）を1枚のアトラス（ミップマップ付き）にまとめる。
 ## リールシェーダーはこのアトラスと配列テクスチャから帯を描く。
 
 const CELL := 256
-const ART_DIR := "res://assets/art/symbols/"
 
 ## 輪郭までの距離の図（マーキングの縁取り用）の 1 絵柄の解像度と、記録する距離の上限（絵柄の一辺に対する比）。
 const SDF_CELL := 80
@@ -26,10 +25,6 @@ static func build(symbol_set: SymbolSet) -> SymbolAtlas:
 	img.fill(Color(0, 0, 0, 0))
 	for i in symbol_set.symbols.size():
 		var tex := symbol_set.symbols[i].texture
-		# 本番の絵（assets/art/symbols/<id>.png）が置かれていれば仮素材より優先する。
-		var art_path := "%s%s.png" % [ART_DIR, symbol_set.symbols[i].id]
-		if ResourceLoader.exists(art_path):
-			tex = load(art_path)
 		if tex == null:
 			continue
 		var src := tex.get_image()

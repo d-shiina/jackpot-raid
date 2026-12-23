@@ -101,6 +101,14 @@ var auto_mark: bool = true:
 		auto_mark = v
 		changed.emit()
 
+## 刻印した絵柄の見せ方。FRAME = A 金の枠（以前の見せ方。比較用）/ OUTLINE = B 輪郭だけ / PLATE = C 背景の反転。
+enum MarkStyle { FRAME, OUTLINE, PLATE }
+const MARK_STYLE_NAMES: Array[String] = ["A 金の枠", "B 輪郭の光", "C 背景の反転"]
+var mark_style: int = MarkStyle.PLATE:
+	set(v):
+		mark_style = clampi(v, 0, 2)
+		changed.emit()
+
 ## 刻印した絵柄の判定の幅を、緩和案（GameRules.aim_window_relaxed_mk）にするか。比較用。
 var aim_relaxed: bool = false:
 	set(v):

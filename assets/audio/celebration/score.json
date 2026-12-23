@@ -180,7 +180,7 @@
    "phases": [
     0.8,
     1.0,
-    0.8,
+    1.0,
     0.4,
     2.3,
     1.5
@@ -206,6 +206,7 @@
      "metal": "rainbow_build_metal",
      "beam": "rainbow_build_beam",
      "rise": "rainbow_build_rise",
+     "crystal": "rainbow_build_crystal",
      "synth": "rainbow_build_synth",
      "reverb": "rainbow_build_reverb"
     },
