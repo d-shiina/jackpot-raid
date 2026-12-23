@@ -118,7 +118,7 @@ func attacks(plan: Dictionary, token: int) -> bool:
 	var jobs: Array[Dictionary] = []
 	var loud: Array[Dictionary] = []
 	for i in panel.hp.size():
-		var job := {"member": i + 1, "hits": {}, "roles": {}, "pending": [] as Array[Dictionary], "self": 0, "n": 0}
+		var job := {"member": i + 1, "hits": {}, "roles": {}, "pending": [] as Array[Dictionary], "self": 0, "n": 0, "ult": false}
 		for e: Dictionary in plan.events:
 			if int(e.get("member", 0)) != i + 1 or e.get("step", &"attack") != &"attack" or e.has("link"):
 				continue
@@ -129,6 +129,7 @@ func attacks(plan: Dictionary, token: int) -> bool:
 					var role: StringName = e.symbol if e.symbol != &"" else &"basic"
 					job.roles[role] = int(job.roles.get(role, 0)) + int(e.amount)
 					job.n += 1
+					job.ult = job.ult or e.get("source", &"") == &"ultimate"
 					if int(e.get("shield", 0)) > 0:
 						job.pending.append({"type": &"shield", "unit": u, "amount": e.shield})
 				&"damage_player": job.self += int(e.amount)
@@ -186,6 +187,9 @@ func _strike_run(job: Dictionary, k: int, token: int) -> bool:
 			unit = u
 	var color: Color = BattlePresenter.FX_COLOR.get(role, Color.WHITE)
 	var big := SpinAction.category(role) == &"bonus"
+	var kit := CharacterKit.load_id(who.data.id) if job.ult else null
+	if kit != null and kit.ultimate != null:
+		return await _ultimate(job, who, kit.ultimate, unit, total, k, token)
 	var layer := field.fx_layer
 	if not await p._wait(STAGGER * k, token):
 		return false
@@ -225,6 +229,52 @@ func _strike_run(job: Dictionary, k: int, token: int) -> bool:
 	AudioManager.play(&"battle_slash_heavy" if big else &"battle_slash", -6.0)
 	_land(job, unit, at + Vector3((k - 1) * 0.7, 0, 0.8), color, total, big, k)
 	return await p._wait(0.35, token)
+
+
+## 仲間の必殺技（同時攻撃の中で見せる短い版）。
+func _ultimate(job: Dictionary, who: PlayerCharacter3D, u: UltimateData, unit: int, total: int, k: int, token: int) -> bool:
+	var field := p.stage.field
+	var layer := field.fx_layer
+	var color := who.data.color
+	if not await p._wait(STAGGER * k, token):
+		return false
+	p._number(field.member_center(job.member) + Vector3(0, 1.0, 0), u.display_name, 0.6, color.lerp(Color.WHITE, 0.5), 0.8)
+	var home := field.ally_markers[job.member].position
+	var at := field.enemy_center(unit)
+	var foot := Vector3(at.x, field.global_position.y, at.z)
+	var speed := maxf(p.director.rate * p.stage.BATTLE_CONFIG.speed, 0.01)
+	if u.style == &"meteor":
+		who.play_battle(&"spell_b")
+		UltimateFx.sigil(layer, field.to_global(home) + Vector3(0, 0.07, 0), 1.7, color, 1.0, Vector3.UP, 0.3)
+		AudioManager.play(&"meteor_fall", -8.0, 1.6)
+		UltimateFx.meteor(layer, at + Vector3(2.4 - k, 13.0, -3.0), at, 2.6, 0.46 / speed)
+		if not await p._wait(0.46, token):
+			return false
+		UltimateFx.impact(layer, foot, field.enemy_size(unit))
+		AudioManager.play(&"meteor_impact", -6.0)
+		_land(job, unit, at + Vector3(0, 0, 0.8), UltimateFx.FIRE, total, true, k)
+		return await p._wait(0.45, token)
+	var goal := field.enemy_markers[unit].position
+	var near := home.lerp(goal, 0.72)
+	near.y = 0.0
+	AudioManager.play(&"ult_leap", -6.0)
+	who.play_battle(&"rise", 0.0)
+	if not await p._slide(who, home, near + Vector3(0, 3.2, 0), 0.24, token):
+		return false
+	var facing := ((at - field.to_global(near)) * Vector3(1, 0, 1)).normalized()
+	for i in 3:
+		who.play_battle(&"air_a" if i % 2 == 0 else &"air_b", 0.0)
+		UltimateFx.air_cut(layer, at, facing, p.stage.camera.global_basis.x, color, i)
+		AudioManager.play(&"ult_slash", -9.0, 1.0 + 0.06 * i)
+		if not await p._wait(0.09, token):
+			return false
+	who.play_battle(&"land", 0.0)
+	if not await p._slide(who, near + Vector3(0, 3.2, 0), near, 0.08, token):
+		return false
+	UltimateFx.sky_split(layer, foot, at, facing, color)
+	AudioManager.play(&"ult_dive", -6.0)
+	_land(job, unit, at + Vector3(0, 0, 0.8), color, total, true, k)
+	return await p._wait(0.45, token)
 
 
 ## 着弾。数字は仲間ごとに 1 つ（敵が違えば敵ごと）。

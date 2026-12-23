@@ -15,7 +15,7 @@ extends Resource
 ## 敵の数ごとの大きさ（1 体・2 体・3 体）。
 @export var crowd_scale: PackedFloat32Array = PackedFloat32Array([1.0, 0.86, 0.76])
 ## 中心にしている敵に合わせて動かす構図。
-@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"BEHIND", &"BOSS", &"BOSS_FACE"]
+@export var enemy_shots: Array[StringName] = [&"IMPACT", &"ENEMY", &"ENEMY_LOW", &"SLASH_L", &"SLASH_LOW", &"SKY", &"HEAVY_LOW", &"FINISH", &"AIR", &"BEHIND", &"BOSS", &"BOSS_FACE"]
 @export var ally_height: float = 1.75
 @export var enemy_height: float = 4.6
 
@@ -40,6 +40,11 @@ extends Resource
 	&"SIDE": {"pos": Vector3(-4.5, 0.55, 2.3), "target": Vector3(-1.35, 0.95, 3.2), "fov": 40.0},
 	&"BEHIND": {"pos": Vector3(-2.9, 1.25, 6.3), "target": Vector3(0.4, 2.1, -4.2), "fov": 46.0},
 	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
+	# キャラクターの必殺技: 跳び上がりを見上げる / 空中の連続斬り / 詠唱を足元の陣ごと見せる / 空の陣を見上げる
+	&"LEAP": {"pos": Vector3(-4.6, 0.6, 5.6), "target": Vector3(-0.8, 3.1, 0.6), "fov": 60.0},
+	&"AIR": {"pos": Vector3(-3.9, 4.6, 2.2), "target": Vector3(0.6, 2.7, -3.6), "fov":  47.0},
+	&"CHANT": {"pos": Vector3(0.0, 2.3, 0.9), "target": Vector3(-1.6, 0.95, 3.6), "fov": 50.0},
+	&"METEOR": {"pos": Vector3(-3.4, 0.7, 6.2), "target": Vector3(1.6, 7.4, -5.4), "fov": 64.0},
 	# 敵の大技は見上げる
 	&"ENEMY_LOW": {"pos": Vector3(-1.4, 0.5, 1.6), "target": Vector3(0.9, 2.9, -4.2), "fov": 58.0},
 	# ボスの登場は足元から見上げ、段階が変わる・部位が壊れるときは正面へ寄る

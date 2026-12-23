@@ -231,9 +231,107 @@ def overkill():
     return fit(dsp.reverb(m.out(), 0.14, 1.0), 1.6)
 
 
+def ult_leap():
+    """天翔斬の跳躍: 踏み切りの一撃と、空へ伸びる風、澄んだ刃鳴り。"""
+    m = Mix(1.2)
+    m.add(0.0, S._hot_kick(0.35, 190, 48, 0.11, 3.4), 0.9)
+    m.add(0.0, _rubble(0.5, 9301, 18), 0.30)
+    m.add(0.02, _whoosh(0.70, 300, 6400, 0.55, 9302, 2.0), 0.85, -0.2)
+    m.add(0.30, _ring(note("A5"), 0.8, 0.26, 9303), 0.20, 0.3)
+    return fit(dsp.reverb(m.out(), 0.16, 1.0), 1.1)
+
+
+def ult_slash():
+    """天翔斬の 1 太刀: 短く鋭い。続けて鳴らすので低い音は控えめ。"""
+    m = Mix(0.5)
+    m.add(0.0, dsp.noise_burst(0.07, 2600, 12000, 0.014, 9311), 0.8)
+    m.add(0.0, _whoosh(0.18, 8800, 2100, 0.05, 9312), 0.6, 0.3)
+    m.add(0.0, S._hot_kick(0.10, 300, 110, 0.03, 2.2), 0.42)
+    m.add(0.003, _ring(3100, 0.4, 0.10, 9313), 0.20, -0.3)
+    return fit(m.out(), 0.45)
+
+
+def ult_dive():
+    """天翔斬の締め: 急降下から大地を割る。"""
+    m = Mix(2.4)
+    m.add(0.0, S._hot_kick(0.7, 230, 34, 0.24, 5.2), 1.0)
+    m.add(0.0, dsp.sub(1.2, 41.2, 0.45, 0.002), 0.6)
+    m.add(0.0, dsp.noise_burst(0.4, 300, 10000, 0.09, 9321), 0.85)
+    m.add(0.0, _whoosh(0.4, 7800, 500, 0.04, 9322), 0.7)
+    m.add(0.01, _ring(note("D5"), 1.6, 0.5, 9323), 0.26, -0.2)
+    m.add(0.01, _ring(note("A5"), 1.6, 0.42, 9324), 0.18, 0.2)
+    m.add(0.04, _rubble(1.3, 9325, 54), 0.42)
+    m.add(0.02, S._stab([note(n) for n in ("D3", "A3", "D4", "A4")], 0.9, seed=9326, drive=2.0), 0.28)
+    return fit(dsp.reverb(m.out(), 0.18, 1.4), 2.3)
+
+
+def meteor_chant():
+    """メテオの詠唱: 低い唸りの上で、硝子の音が 1 つずつ重なって魔法陣が開く。"""
+    m = Mix(2.2)
+    n = n_of(1.9)
+    t = np.arange(n) / 48000
+    swell = np.clip(t / 1.2, 0, 1) ** 1.6 * np.clip((1.9 - t) / 0.4, 0, 1)
+    drone = sum(np.sin(2 * np.pi * note(k) * t * d) for k in ("D2", "A2", "D3") for d in (1.0, 1.006)) / 6
+    m.add(0.0, drone * swell, 0.55)
+    m.add(0.0, dsp.bp(dsp.noise(1.9, 9331), 380, 1500)[:n] * swell, 0.24)
+    for i, k in enumerate(("D5", "F5", "A5", "C6", "E6", "A6")):
+        m.add(0.10 + 0.21 * i, glass(note(k), 1.2, 0.34, seed=9332 + i), 0.20, -0.6 + 0.24 * i)
+    m.add(0.5, sparkle(1.5, 60, 3200, 9600, seed=9340, tau=0.04), 0.12)
+    return fit(dsp.reverb(m.out(), 0.28, 1.9), 2.1)
+
+
+def meteor_fall():
+    """落下: 空を裂く轟きが低くなりながら近づく。着弾の直前で途切れる（0.9 秒）。"""
+    m = Mix(1.0)
+    n = n_of(0.9)
+    t = np.arange(n) / 48000
+    up = (t / 0.9) ** 2.2
+    m.add(0.0, dsp.lp(dsp.noise(0.9, 9341), 900)[:n] * up, 1.0, -0.2)
+    m.add(0.0, dsp.bp(dsp.noise(0.9, 9342), 900, 5200)[:n] * up, 0.45, 0.3)
+    f = 1500 * (0.16 ** (t / 0.9))
+    m.add(0.0, np.sin(2 * np.pi * np.cumsum(f) / 48000) * up * 0.8, 0.22)
+    return fit(m.out(), 0.92)
+
+
+def meteor_impact():
+    """着弾: 地の底まで届く爆発、砕ける岩、遅れて広がる衝撃波。"""
+    m = Mix(3.8)
+    m.add(0.0, S._hot_kick(1.1, 170, 26, 0.40, 6.4), 1.0)
+    m.add(0.0, dsp.sub(2.2, 32.7, 0.9, 0.002), 0.85)
+    m.add(0.0, dsp.noise_burst(0.8, 70, 7800, 0.20, 9351), 0.95)
+    m.add(0.13, S._hot_kick(0.7, 120, 34, 0.24, 4.4), 0.55, -0.4)
+    m.add(0.28, S._hot_kick(0.6, 100, 32, 0.22, 4.0), 0.42, 0.4)
+    m.add(0.05, _rubble(2.4, 9352, 110), 0.52)
+    m.add(0.16, _whoosh(1.1, 1900, 120, 0.12, 9353, 1.6), 0.70)
+    m.add(0.0, S._crash(1.6, 9354), 0.20)
+    m.add(0.05, S._stab([note(k) for k in ("D2", "A2", "F3", "D4")], 1.4, seed=9355, drive=2.2), 0.26)
+    return fit(dsp.reverb(m.out(), 0.26, 2.4), 3.7)
+
+
+def magic_shot():
+    """星の弾: 杖の先から放つ、短い硝子の音と息。"""
+    m = Mix(0.6)
+    m.add(0.0, _whoosh(0.24, 900, 5600, 0.35, 9361), 0.55)
+    m.add(0.0, glass(note("A5"), 0.4, 0.10, seed=9362), 0.34, -0.2)
+    m.add(0.05, glass(note("E6"), 0.4, 0.12, seed=9363), 0.26, 0.3)
+    return fit(dsp.reverb(m.out(), 0.12, 0.6), 0.5)
+
+
+def magic_hit():
+    """星の弾が弾ける。"""
+    m = Mix(0.9)
+    m.add(0.0, S._hot_kick(0.22, 240, 70, 0.07, 3.0), 0.7)
+    m.add(0.0, dsp.noise_burst(0.14, 1200, 9000, 0.03, 9371), 0.55)
+    for i, k in enumerate(("D6", "A5", "F6")):
+        m.add(0.01 + 0.03 * i, glass(note(k), 0.6, 0.14, seed=9372 + i), 0.24, -0.4 + 0.4 * i)
+    m.add(0.02, sparkle(0.7, 70, 3600, 9800, seed=9376, tau=0.04) * decay(0.7, 0.25)[:, None], 0.18)
+    return fit(dsp.reverb(m.out(), 0.12, 0.7), 0.85)
+
+
 if __name__ == "__main__":
     for fn in (battle_swing, battle_swing_heavy, battle_slash, battle_slash_heavy, battle_smash, battle_thunder, battle_charge, battle_dash,
-               battle_summon, battle_guard_up, battle_buff, battle_block, battle_hurt, battle_finale, rare_lever, rare_appear, overkill):
+               battle_summon, battle_guard_up, battle_buff, battle_block, battle_hurt, battle_finale, rare_lever, rare_appear, overkill,
+               ult_leap, ult_slash, ult_dive, meteor_chant, meteor_fall, meteor_impact, magic_shot, magic_hit):
         x, _ = finish(fn(), {"id": fn.__name__, "cat": "役成立", "loop": False, "hot": True})
         write_wav(OUT / f"{fn.__name__}.wav", x)
         print(f"{fn.__name__:22s} {len(x) / 48000:.2f}s  peak {abs(x).max():.2f}")

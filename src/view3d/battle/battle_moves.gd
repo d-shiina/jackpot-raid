@@ -80,7 +80,29 @@ static func moves() -> Dictionary:
 	var blown := _p({"Hips": [-14, 0, 8], "Spine": [-16, 0, 6], "Chest": [-20, 0, 16], "Head": [26, 0, -20],
 		"RightUpperArm": [-52, -46, 0], "RightLowerArm": [-40, 0, 0], "LeftUpperArm": [-62, 44, 0], "LeftLowerArm": [-46, 0, 0],
 		"LeftUpperLeg": [-40, 6, 0], "LeftLowerLeg": [28, 0, 0], "RightUpperLeg": [6, -10, 0], "RightLowerLeg": [58, 0, 0], "RightFoot": [-20, 0, 0]})
+	# 杖: 立てて構える → 突き出す / 払う。詠唱は天へ掲げたまま、落とす瞬間に振り下ろす
+	var staff := _p({"Hips": [0, 0, -16], "Spine": [3, 0, -6], "Chest": [2, 0, -10], "Head": [-3, 0, 28],
+		"RightUpperArm": [-2, -22, 0], "RightLowerArm": [-78, 0, 0], "RightHand": [4, 0, 0], "LeftUpperArm": [-14, 20, 0], "LeftLowerArm": [-48, 0, 0],
+		"LeftUpperLeg": [-12, 5, 0], "LeftLowerLeg": [14, 0, 0], "RightUpperLeg": [8, -7, 0], "RightLowerLeg": [10, 0, 0], "RightFoot": [-8, 0, 0]})
+	var staff_in := _with(staff, {"Spine": [6, 0, -6], "Chest": [-1, 0, -9], "RightUpperArm": [1, -21, 0], "LeftUpperArm": [-11, 19, 0]})
+	var shoot := _with(stab, {"Hips": [10, 0, 24], "RightHand": [76, 0, 0], "LeftUpperLeg": [-48, 4, 0], "LeftLowerLeg": [44, 0, 0], "RightUpperLeg": [30, -6, 0], "RightLowerLeg": [8, 0, 0], "RightFoot": [18, 0, 0]})
+	var chant := _with(raise, {"Head": [-22, 0, 8], "LeftUpperArm": [-128, 34, 0], "LeftLowerArm": [-30, 0, 0], "RightHand": [84, 0, 0]})
+	# 空中: 跳び上がって、脚をたたんだまま斬る
+	var tuck := {"LeftUpperLeg": [-62, 4, 0], "LeftLowerLeg": [98, 0, 0], "LeftFoot": [24, 0, 0], "RightUpperLeg": [6, -6, 0], "RightLowerLeg": [88, 0, 0], "RightFoot": [28, 0, 0]}
+	var soar := _with(sweep, {"Head": [16, 0, 60], "LeftUpperLeg": [-20, 4, 0], "LeftLowerLeg": [48, 0, 0], "RightUpperLeg": [16, -4, 0], "RightLowerLeg": [30, 0, 0], "RightFoot": [30, 0, 0]})
 	_moves = {
+		&"staff": {"hit": 0.0, "loop": true, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [1.1, staff_in, Vector3(0, -0.014, 0), "soft"], [2.2, staff, Vector3(0, -0.006, 0), "soft"]]},
+		&"spell_a": {"hit": 0.22, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.13, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.02, -0.05), "out"], [0.17, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.022, -0.055), "hold"],
+			[0.22, shoot, Vector3(0, -0.05, 0.10), "in"], [0.38, shoot, Vector3(0, -0.05, 0.10), "hold"], [0.66, staff, Vector3(0, -0.006, 0), "soft"]]},
+		&"spell_b": {"hit": 0.24, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.14, wind_b, Vector3(0, -0.04, 0.0), "out"], [0.18, wind_b, Vector3(0, -0.045, -0.01), "hold"],
+			[0.24, cut_b, Vector3(0, -0.03, 0.08), "in"], [0.40, through_b, Vector3(0, -0.03, 0.09), "out"], [0.70, staff, Vector3(0, -0.006, 0), "soft"]]},
+		&"chant": {"hit": 0.0, "stay": true, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.16, gather, Vector3(0, -0.05, 0), "out"], [0.42, chant, Vector3(0, 0.02, 0), "out"], [1.2, _with(chant, {"Chest": [-20, 0, -8]}), Vector3(0, 0.045, 0), "soft"], [2.4, chant, Vector3(0, 0.03, 0), "soft"]]},
+		&"call_star": {"hit": 0.14, "stay": true, "keys": [[0.0, chant, Vector3(0, 0.03, 0), ""], [0.07, _with(chant, {"Chest": [-26, 0, -10], "Spine": [-16, 0, -6]}), Vector3(0, 0.05, -0.02), "out"], [0.14, call_down, Vector3(0, -0.07, 0.10), "in"], [1.2, call_down, Vector3(0, -0.075, 0.10), "soft"]]},
+		&"rise": {"hit": 0.0, "stay": true, "keys": [[0.0, dip, Vector3(0, -0.18, 0), ""], [0.07, soar, Vector3(0, 0, 0), "in"], [0.6, soar, Vector3(0, 0, 0), "soft"]]},
+		&"air_a": {"hit": 0.06, "stay": true, "keys": [[0.0, _with(wind_a, tuck), Vector3.ZERO, ""], [0.06, _with(cut_a, tuck), Vector3.ZERO, "in"], [0.4, _with(through_a, tuck), Vector3.ZERO, "out"]]},
+		&"air_b": {"hit": 0.06, "stay": true, "keys": [[0.0, _with(wind_b, tuck), Vector3.ZERO, ""], [0.06, _with(cut_b, tuck), Vector3.ZERO, "in"], [0.4, _with(through_b, tuck), Vector3.ZERO, "out"]]},
+		&"dive": {"hit": 0.0, "stay": true, "keys": [[0.0, air, Vector3.ZERO, ""], [0.4, air, Vector3.ZERO, "hold"]]},
+		&"land": {"hit": 0.0, "stay": true, "keys": [[0.0, slam, Vector3(0, -0.19, 0.10), ""], [1.2, slam, Vector3(0, -0.21, 0.10), "soft"]]},
 		&"stance": {"hit": 0.0, "loop": true, "keys": [[0.0, stance, Vector3(0, -0.022, 0), ""], [0.9, stance_in, Vector3(0, -0.032, 0), "soft"], [1.8, stance, Vector3(0, -0.022, 0), "soft"]]},
 		&"slash_a": {"hit": 0.20, "keys": [[0.0, stance, Vector3(0, -0.02, 0), ""], [0.10, wind_a, Vector3(0, -0.005, -0.05), "out"], [0.165, _with(wind_a, {"Chest": [-14, 0, -40]}), Vector3(0, 0.0, -0.06), "hold"],
 			[0.205, cut_a, Vector3(0, -0.085, 0.12), "in"], [0.27, through_a, Vector3(0, -0.095, 0.14), "out"], [0.42, through_a, Vector3(0, -0.095, 0.14), "hold"], [0.68, stance, Vector3(0, -0.02, 0), "soft"]]},

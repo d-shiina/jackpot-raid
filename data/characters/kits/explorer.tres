@@ -9,10 +9,10 @@
 script = ExtResource("2")
 id = &"chain"
 display_name = "連撃"
-chain_percent = PackedInt32Array(0, 15, 25, 30, 35)
+chain_percent = PackedInt32Array(0, 10, 20, 25)
 chain_perfect_steps = 1
-chain_mana = PackedInt32Array(0, 1, 1)
-description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+15%→+25%→+30%→+35%）。続けて決めると魔力も得る。"
+chain_mana = PackedInt32Array(1, 1, 1)
+description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+10%→+20%→+25%）。続けて決めると魔力も得る。"
 
 [sub_resource type="Resource" id="ultimate"]
 script = ExtResource("3")
@@ -20,9 +20,9 @@ id = &"heaven_slash"
 display_name = "天翔斬"
 style = &"blade"
 cost = 5
-cost_step = 2
+cost_step = 3
 role = &"sword"
-power = 9
+power = 10
 hits = 3
 hits_per_chain = 1
 break_points = 4
@@ -46,7 +46,7 @@ id = &"explorer"
 job = "剣士"
 difficulty = 1
 max_hp = 60
-role_power = Dictionary[StringName, int]({})
+role_power = Dictionary[StringName, int]({&"shield": 20, &"bolt": -30})
 strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), SubResource("strip2")])
 ability = SubResource("ability")
 ultimate = SubResource("ultimate")

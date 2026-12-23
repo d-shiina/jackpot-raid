@@ -60,6 +60,7 @@ var _pending: Array[Dictionary] = []   # 次の着弾と一緒に見せる出来
 var _walls := {}               # 敵ごとの、見せているバリア
 ## 協力の仲間の見せ方（1 人のときは何もしない）。
 var party: PartyStage
+var ultimate: UltimateStage
 var _player_hp := 0
 var _block := 0
 
@@ -99,6 +100,7 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	_layer.add_child(_skip_hint)
 	hud.plate_point = _plate_point
 	party = PartyStage.new()
+	ultimate = UltimateStage.new(self)
 	add_child(party)
 	party.setup(self)
 	attack_fx.target = Vector3.ZERO
@@ -521,6 +523,17 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 	_swing = 0
 	for n in order.size():
 		var hits: Array = groups[order[n]]
+		var ult := _ultimate_of(plan, order[n])
+		if not ult.is_empty():
+			if closed:
+				field.reset_ally()
+			if not await ultimate.play(ult, hits, token):
+				return false
+			near = _near_point()
+			closed = not ally.is_magic()
+			if closed:
+				ally.position = near
+			continue
 		var total := 0
 		var amounts: Array[int] = []
 		var self_damage := 0
@@ -567,10 +580,10 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				closed = false
 			if not await _play_special(symbol, total, name_text, token):
 				return false
-			closed = true
+			closed = not ally.is_magic()
 		else:
 			var p := PRESENTATIONS.pick(symbol)
-			var cast := p.style == AttackPresentation.Style.CAST
+			var cast := p.style == AttackPresentation.Style.CAST or ally.is_magic()
 			if cast and closed:
 				# 唱える技は間合いを取り直す（構図が切り替わる瞬間に戻す）
 				field.reset_ally()
@@ -847,6 +860,8 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 	var shot: StringName = &"IMPACT" if brief or p.strike_shots.is_empty() else p.strike_shots[n % p.strike_shots.size()]
 	var hits := _merge(amounts, 1 if brief else 4)
 	_show_title(name_text, 0.6)
+	if ally.is_magic() and p.style != AttackPresentation.Style.CAST:
+		return await _play_magic(p, symbol, hits, color, shot, n, token)
 	match p.style:
 		AttackPresentation.Style.CAST:
 			var hit := BattleMoves.hit_time(&"cast")
@@ -892,7 +907,7 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 			if not await _wait(p.recover + 0.12, token):
 				return false
 			fx.trail.on = false
-			field.arm("fate_sword")
+			field.arm(ally.data.weapon)
 		_:
 			director.shot(shot, 0.0)
 			fx.trail.follow(field.weapon)
@@ -919,6 +934,53 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 					return false
 				fx.trail.on = false
 	return true
+
+
+## 魔法使いの通常攻撃: その場から星の弾を撃つ。叩きつける役（ドクロ）は、敵の足元から突き上げる。
+func _play_magic(p: AttackPresentation, symbol: StringName, hits: Array[int], color: Color, shot: StringName, n: int, token: int) -> bool:
+	var field := stage.field
+	var ally := field.ally
+	var heavy := p.style == AttackPresentation.Style.HEAVY
+	director.shot(&"ALLY" if n % 2 == 0 else &"BEHIND", 0.0)
+	for i in hits.size():
+		var end := i == hits.size() - 1
+		var power := _power(hits[i], n)
+		var move: StringName = [&"spell_a", &"spell_b"][_swing % 2]
+		_swing += 1
+		ally.play_battle(move)
+		if not await _wait(BattleMoves.hit_time(move), token):
+			return false
+		var tip := fx.weapon_tip()
+		UltimateFx.cast_flash(field.fx_layer, tip, color)
+		AudioManager.play(&"magic_shot", -5.0, 1.0 + 0.06 * i)
+		var fly := 0.17
+		var k := maxf(director.rate * stage.BATTLE_CONFIG.speed, 0.01)
+		var at := fx.contact_point(0.2)
+		for s in (3 if end else 2):
+			UltimateFx.shot(field.fx_layer, tip, at + Vector3(0, 0.35 * (s - 1), 0), color, fly / k, 1.0 + 0.6 * power)
+		if not await _wait(fly * 0.6, token):
+			return false
+		director.shot(shot, 0.0)
+		if not await _wait(fly * 0.4, token):
+			return false
+		if heavy:
+			fx.smash(color, maxf(power, 0.5), _symbol_texture(symbol))
+			AudioManager.play(&"battle_smash", -4.0)
+		else:
+			UltimateFx.shot_hit(field.fx_layer, at, fx.enemy_foot(), color, power)
+			AudioManager.play(&"magic_hit", -4.0 + 3.0 * power)
+		_land(symbol, hits[i], power, heavy, p.shake, 1.0 if i % 2 == 0 else -1.0)
+		if not await _wait(0.12 if not end else p.recover * 0.8, token):
+			return false
+	return true
+
+
+## この番号の行動が必殺技なら、その中身（違えば空）。
+func _ultimate_of(plan: Dictionary, number: int) -> Dictionary:
+	for a: SpinAction in plan.get("actions", []):
+		if a.number == number and not a.ultimate.is_empty():
+			return a.ultimate
+	return {}
 
 
 ## 多すぎるヒットは最後の 1 振りにまとめる。
@@ -1030,17 +1092,29 @@ func _play_special(symbol: StringName, total: int, name_text: String, token: int
 func _strike_finale(symbol: StringName, total: int, color: Color, cuts: int, token: int) -> bool:
 	var field := stage.field
 	var ally := field.ally
-	fx.dash(color)
-	AudioManager.play(&"battle_dash", 0.0)
-	fx.trail.follow(field.weapon)
-	_trail(color)
-	ally.play_battle(&"iai_ready")
-	if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.13, token):
-		return false
-	director.shot(&"FINISH", 0.0)
-	ally.play_battle(&"iai_cut", 0.0)
-	fx.slash(&"iai_cut", color, 1.0, false)
-	AudioManager.play(&"battle_slash_heavy", -2.0)
+	if ally.is_magic():
+		# 魔法使いは駆け寄らず、杖を振り下ろして光の槍を放つ
+		ally.play_battle(&"call_star", 0.0)
+		AudioManager.play(&"magic_shot", 0.0)
+		for i in 5:
+			UltimateFx.shot(field.fx_layer, fx.weapon_tip(), fx.contact_point(0.5 * (i - 2)), color, 0.13 / maxf(director.rate * stage.BATTLE_CONFIG.speed, 0.01), 1.8)
+		if not await _wait(0.13, token):
+			return false
+		director.shot(&"FINISH", 0.0)
+		UltimateFx.shot_hit(field.fx_layer, fx.contact_point(), fx.enemy_foot(), color, 1.0)
+		AudioManager.play(&"magic_hit")
+	else:
+		fx.dash(color)
+		AudioManager.play(&"battle_dash", 0.0)
+		fx.trail.follow(field.weapon)
+		_trail(color)
+		ally.play_battle(&"iai_ready")
+		if not await _slide(ally, field.ally_markers[0].position, _near_point(), 0.13, token):
+			return false
+		director.shot(&"FINISH", 0.0)
+		ally.play_battle(&"iai_cut", 0.0)
+		fx.slash(&"iai_cut", color, 1.0, false)
+		AudioManager.play(&"battle_slash_heavy", -2.0)
 	stage.boss.jolt(0.10, 0.9)
 	stage.boss.flash(color, 0.9, 0.3)
 	if not await _wait(0.10, token):   # 振り抜いた姿まで動かしてから

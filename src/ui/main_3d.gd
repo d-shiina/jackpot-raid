@@ -50,6 +50,7 @@ var marking := SymbolMarking.new()
 var marking_bar: MarkingBar
 ## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。
 var gauge_hud: FateGaugeHud
+var ultimate_hud: UltimateHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
 var sigil: PerfectSigil
@@ -169,6 +170,7 @@ func _ready() -> void:
 	presenter.element_source = func() -> StringName: return equip_vfx.element
 	hud.slot_only_changed.connect(func(on: bool) -> void:
 		gauge_hud.visible = on
+		ultimate_hud.shown = on
 		_hint.visible = on
 		if rush_fx:
 			rush_fx.set_panel_shown(on))
@@ -237,7 +239,7 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	hud.sync(game.battle)
 	if run_enabled:
-		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　T：ターンを終える　Enter：早送り　Esc：メニュー"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -275,6 +277,8 @@ func _process(_delta: float) -> void:
 	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
 	if game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active and not pause_menu.visible and presenter.party.panel.all_ready():
 		game.finish_party_wait()
+	ultimate_hud.usable = _can_operate() and not presenter.active and (game.can_use_ultimate() or game.stock.pending != null)
+	ultimate_hud.mana = game.gauge.mana
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
@@ -304,6 +308,9 @@ func _can_operate() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"fate_release") and not event.is_echo():
 		release_fate()
+		return
+	if event.is_action_pressed(&"ultimate") and not event.is_echo():
+		toggle_ultimate()
 		return
 	# デバッグの操作（F1〜F7）は開発用の起動だけ。正式版では何も起きない
 	if event.is_action_pressed(&"toggle_debug") and game.debug_enabled:
@@ -878,6 +885,13 @@ func _setup_release(layer: CanvasLayer) -> void:
 	gauge_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
 	gauge_hud.position += Vector2(-26, -170)
 	gauge_hud.release_pressed.connect(release_fate)
+	ultimate_hud = UltimateHud.new()
+	hud.add_child(ultimate_hud)
+	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	ultimate_hud.position += Vector2(-26, -366)
+	ultimate_hud.pressed.connect(toggle_ultimate)
+	game.character_changed.connect(_on_character_changed)
+	game.ability_triggered.connect(_on_ability)
 	release_fx = ReleaseFx.new()
 	add_child(release_fx)
 	var fx_root := Control.new()
@@ -900,6 +914,41 @@ func _setup_release(layer: CanvasLayer) -> void:
 ## 運命解放を発動する（F・ゲームパッド・ゲージのクリック）。自分のターンのレバーオン前だけ。
 func release_fate() -> bool:
 	return _can_operate() and game.release_fate()
+
+
+## 必殺技を予約する。予約してあれば取り消す（V・ゲームパッドの L ボタン・札のクリック）。放つのは戦闘の最後。
+func toggle_ultimate() -> bool:
+	if not _can_operate() or presenter.active:
+		return false
+	if game.cancel_ultimate():
+		AudioManager.play(&"mark_clear")
+		_show_notice("取り消した", GameTheme.SUB, 0.7)
+		return true
+	if not game.use_ultimate():
+		return false
+	AudioManager.play(&"battle_charge", -4.0)
+	stage.camera.shake(0.12, 0.2)
+	_show_notice("%s　戦闘の最後に放つ" % game.hero.kit.ultimate.display_name, GameTheme.HILITE, 1.2)
+	return true
+
+
+func _on_character_changed(s: Dictionary) -> void:
+	var kit := game.hero.kit if game.hero != null else null
+	if kit != null and kit.ultimate != null:
+		ultimate_hud.style = kit.ultimate.style
+		for path in PlayerCharacter3D.ROSTER:
+			var d: CharacterData = load(path)
+			if d.id == kit.id:
+				ultimate_hud.color = d.color
+	ultimate_hud.mana = game.gauge.mana
+	ultimate_hud.apply(s)
+	_update_turn_ui()
+
+
+## 固有能力が働いた。札の粒と、短い知らせで見せる。
+func _on_ability(info: Dictionary) -> void:
+	if int(info.get("mana", 0)) > 0:
+		gauge_hud.absorb()
 
 
 ## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。

@@ -183,9 +183,21 @@ func play_battle(move: StringName, blend: float = 0.03) -> void:
 	_anim.play(_action, blend)
 
 
-## 剣を構えた待機。戦闘の間はこれが基本の姿。
+## 武器を構えた待機（剣か杖か）。戦闘の間はこれが基本の姿。
 func play_stance() -> void:
-	_set_base(&"battle/stance", 1.0)
+	_set_base(&"battle/staff" if is_magic() else &"battle/stance", 1.0)
+
+
+## 通常攻撃が、その場から撃つ魔法か（CharacterData.attack_style）。
+func is_magic() -> bool:
+	return data != null and data.attack_style == &"magic"
+
+
+## ふだんの武器を持たせて、そのノードを返す。
+func hold_own() -> Node3D:
+	var w: Node3D = (load("res://assets/models/weapons/%s.glb" % data.weapon) as PackedScene).instantiate()
+	hold(w)
+	return w
 
 
 func _set_base(anim: StringName, rate: float) -> void:

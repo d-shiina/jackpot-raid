@@ -1,6 +1,6 @@
 extends Node
 ## 攻撃の種類ごとの構図と効果を、決まったコマ間隔の連続写真で撮る（ロジックは通らない）。
-## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy,dive7] [mage]
+## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy,dive7,ult] [mage] [brief]
 
 var main: Node
 var out := "/tmp/attack"
@@ -43,6 +43,17 @@ func _play(clip: String) -> void:
 	_clip = clip
 	_n = 0
 	match clip:
+		"ult":
+			# 選んだキャラクターの必殺技。数字は Battle.cast_ultimate と同じ形で作る
+			var kit := CharacterKit.load_id(&"mage" if PlayerCharacter3D.selected == 1 else &"explorer")
+			var act := SpinAction.new()
+			act.number = 1
+			act.ultimate = kit.ultimate.pack(2)
+			FxSettings.special_mode = FxSettings.SpecialMode.NEVER if OS.get_cmdline_user_args().has("brief") else FxSettings.SpecialMode.ALWAYS
+			var events: Array[Dictionary] = []
+			for h in int(act.ultimate.hits):
+				events.append({"step": &"attack", "type": &"damage_enemy", "source": &"ultimate", "hit": h, "unit": 0, "spin": 1, "amount": 14 if act.ultimate.hits > 1 else 62, "symbol": kit.ultimate.role})
+			await p._play_attacks({"events": events, "actions": [act], "basic": false}, p._token)
 		"rush0", "rush2":
 			var before: int = main.game.battle.enemy_hp
 			await _wait_call(func(done: Callable) -> void: p.play_rush_end(1234, 0 if clip == "rush0" else 2, done))
