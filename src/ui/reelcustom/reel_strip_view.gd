@@ -302,6 +302,10 @@ func _draw_cell(k: int, tile: Rect2) -> void:
 	if i == fresh and _fresh_t > 0.0:
 		draw_circle(at, s * 0.56, Color(1.0, 0.85, 0.4, 0.55 * minf(_fresh_t, 1.0)))
 	draw_texture_rect(c.texture, Rect2(at - Vector2.ONE * s * 0.5, Vector2.ONE * s), false, tint)
+	if int(c.get("stage", 0)) > 0 and h >= 34.0:   # 進化した絵柄: 系譜の名前と色
+		var col := (c.glow as Color).darkened(0.45)
+		draw_rect(Rect2(tile.position.x, y - h * 0.5 + 1.0, 5.0 * int(c.stage), h - 2.0), col)
+		_text(c.path, Vector2(tile.end.x - 14.0, y - h * 0.5 + 18.0), 15, col, 1.0)
 	var badge := ""
 	if int(c.upgrade) > 0:
 		badge += "+%d" % int(c.upgrade)

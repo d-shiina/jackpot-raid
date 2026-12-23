@@ -4,7 +4,7 @@ extends RefCounted
 ## 戦闘中は始められない。報酬・ショップ・鍛冶屋・イベントなど出どころごとに回数の上限がある（ReelBuildRules）。
 ## 操作の戻り値: { "ok": bool, "error": String }。失敗した操作は下書きを変えない。
 
-const OPS: Array[StringName] = [&"add", &"remove", &"convert", &"duplicate", &"upgrade", &"swap", &"enchant", &"align", &"transplant", &"engrave", &"gild"]
+const OPS: Array[StringName] = [&"add", &"remove", &"convert", &"duplicate", &"upgrade", &"swap", &"enchant", &"align", &"transplant", &"engrave", &"gild", &"evolve"]
 ## ボーナス絵柄も動かせる操作（枚数の上限は ReelBuildRules.rare_bonus_cap）。
 const RARE_MOVES: Array[StringName] = [&"duplicate", &"align", &"transplant"]
 const REEL_NAMES: Array[String] = ["左リール", "中央リール", "右リール"]
@@ -273,6 +273,38 @@ func gild(reel: int, index: int) -> Dictionary:
 	return _after(reel, {"op": &"gild", "reel": reel, "index": index})
 
 
+## 進化: 選んだコマと、同じリールの同じ絵柄のうち近いものを、進化先の絵柄に変える（ReelBuildRules.evolve_cells 個まで）。
+## 役としては元の絵柄のままなので、枚数・並び・抽選・滑りは変わらない。強化・刻印・黄金化は引き継ぐ。
+func evolve(reel: int, index: int, symbol: StringName) -> Dictionary:
+	var e := _pre(reel, index)
+	if not e.ok:
+		return e
+	var def := draft.catalog.get_symbol(symbol)
+	if def == null or def.evolves_from == &"":
+		return _err("進化先ではない絵柄 %s" % symbol)
+	var cells: Array = draft.reels[reel]
+	var picked: ReelCell = cells[index]
+	if picked.symbol_id != def.evolves_from:
+		return _err("「%s」のコマを選ぶ" % draft.catalog.get_symbol(def.evolves_from).display_name)
+	for c in evolve_targets(draft, reel, index, rules.evolve_cells):
+		c.symbol_id = symbol
+	return _after(reel, {"op": &"evolve", "reel": reel, "index": index, "symbol": symbol})
+
+
+## いっしょに進化するコマ（選んだコマを先頭に、近い順）。
+static func evolve_targets(build: ReelBuild, reel: int, index: int, count: int) -> Array[ReelCell]:
+	var cells: Array = build.reels[reel]
+	var n := cells.size()
+	var id: StringName = (cells[index] as ReelCell).symbol_id
+	var order := range(n).filter(func(i: int) -> bool: return (cells[i] as ReelCell).symbol_id == id and (i == index or not (cells[i] as ReelCell).is_locked))
+	var far := func(i: int) -> int: return mini(posmod(i - index, n), posmod(index - i, n))
+	order.sort_custom(func(a: int, b: int) -> bool: return [far.call(a), a] < [far.call(b), b])
+	var out: Array[ReelCell] = []
+	for i: int in order.slice(0, count):
+		out.append(cells[i])
+	return out
+
+
 ## 直前の操作を取り消す（回数も戻す）。
 func undo_last() -> void:
 	if history.is_empty():
@@ -429,6 +461,7 @@ func _replay(h: Dictionary) -> void:
 		&"transplant": transplant(h.from_reel, h.from_index, h.reel, h.at)
 		&"engrave": engrave(h.reel, h.index)
 		&"gild": gild(h.reel, h.index)
+		&"evolve": evolve(h.reel, h.index, h.symbol)
 
 
 func _is_bonus(symbol: StringName) -> bool:

@@ -56,6 +56,7 @@ var marking_bar: MarkingBar
 ## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。
 var gauge_hud: FateGaugeHud
 var ultimate_hud: UltimateHud
+var awaken_hud: AwakenHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
 var sigil: PerfectSigil
@@ -296,6 +297,7 @@ func _process(_delta: float) -> void:
 	ultimate_hud.usable = _can_operate() and not presenter.active and (game.can_use_ultimate() or game.stock.pending != null)
 	ultimate_hud.mana = game.gauge.mana
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
+	presenter.party.panel.can_aid = _can_aid()
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
 		var rush_text := "%s　継続率 %d%%　連 %d　ストック %d/%d　累計 %d　攻撃 ×%.1f　SW %s" % [snap.rush_name, snap.continue_bp / 100, snap.chain, snap.stock, snap.stock_max, snap.total_damage, snap.attack_percent / 100.0, "可" if snap.second_wind_available else "済"] if snap.active else "RUSH なし"
@@ -346,6 +348,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			presenter.party.panel.cycle_watch(1 if event.physical_keycode == KEY_D else -1)
 		elif (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D) and not presenter.active:
 			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
+		elif event.physical_keycode == KEY_C and not presenter.active:
+			_cycle_aid()
 		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
 			hud.toggle_info()
 		elif event.physical_keycode == KEY_R and run != null:
@@ -381,6 +385,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file(DEBUG_ROOM_SCENE)
 		elif _debug.visible:
 			_debug_key(event.physical_keycode)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _can_aid() and presenter.party.panel.row_at(event.position) >= 0:
+		var row := presenter.party.panel.row_at(event.position)
+		_set_aid(-1 if presenter.party.panel.aided(row) else game.party.allies[row].game.battle.order())
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and presenter.active:
 		if _intro_playing:
 			_skip_intro()
@@ -394,6 +401,29 @@ func _cycle_target(step: int) -> void:
 	for k in range(1, n):
 		if _pick_target(posmod(game.battle.target + step * k, n)):
 			return
+
+
+## 支援を渡す相手を替えられるか。回転中でもよい（リールには触れない）。行動を送ったあとは替えられない。
+func _can_aid() -> bool:
+	return game.party != null and not presenter.active and not pause_menu.visible and not game.battle.fallen and game.battle.outcome == Battle.Outcome.ONGOING and game.party.can_change_aid() \
+		and game.phase in [SlotGame.Phase.PLAYER_READY, SlotGame.Phase.SPINNING, SlotGame.Phase.REEL_STOPPING, SlotGame.Phase.SPIN_RESULT, SlotGame.Phase.PARTY_WAIT]
+
+
+## 自分 → 仲間 1 → 仲間 2 … の順に替える。倒れた人は飛ばす。
+func _cycle_aid() -> void:
+	if not _can_aid():
+		return
+	var ring: Array[int] = [-1]
+	for a in game.party.allies:
+		if a.standing():
+			ring.append(a.game.battle.order())
+	_set_aid(ring[(ring.find(game.battle.aid) + 1) % ring.size()])
+
+
+func _set_aid(to: int) -> void:
+	game.battle.aid = to
+	AudioManager.play(&"mark_select" if to >= 0 else &"mark_clear")
+	presenter.party.panel.queue_redraw()
 
 
 ## 敵 i を狙う。貯めた攻撃はターンの終わりにこの敵へ向かう。リールの回転中・演出中は替えられない。
@@ -533,10 +563,25 @@ func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
 		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
+	_sync_combo_guide()
+	awaken_hud.apply(game.battle, ultimate_hud.shown)
 	_sync_shards()
 	_on_character_changed(game.character_snapshot())
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
 	stage.cabinet.controls_dim = 1.0 if (enemy_turn or over or _intro_playing) else 0.0
+
+
+## 残りの回転で完成させられる組み合わせの案内。「このターンの役」の空いた札と、刻印の一覧の印で見せる（計算は TurnRules.guide）。
+func _sync_combo_guide() -> void:
+	var show_it := game.battle.outcome == Battle.Outcome.ONGOING and not game.rush_spin_available() \
+		and game.phase in [SlotGame.Phase.PLAYER_READY, SlotGame.Phase.SPINNING, SlotGame.Phase.REEL_STOPPING, SlotGame.Phase.SPIN_RESULT]
+	var left := game.spins_left + game.free_spins + (1 if game.phase in [SlotGame.Phase.SPINNING, SlotGame.Phase.REEL_STOPPING] else 0)
+	var list: Array[Dictionary] = []
+	if show_it:
+		list = game.stock.guide(left)
+	stage.stock_panel.set_guide(list)
+	if marking_bar != null:
+		marking_bar.set_hints(stage.stock_panel.hinted_roles())
 
 
 ## 運命の欠片を、残りの回転数に合わせる。数えるのは SlotGame だけで、ここは写すだけ。
@@ -879,10 +924,13 @@ func _on_reel_build_changed(build: ReelBuild) -> void:
 			var lv: int = int(v.upgrade_level) + (1 if v.enchantment_id != &"" else 0)
 			if lv > 0:
 				view.set_symbol_upgrade(i, lv, elements.get(v.element, Color(0.55, 0.9, 1.0)))
+			if v.stage > 0:   # 進化した絵柄: 系譜の色で光る（2 段目ほど強い）
+				lv = maxi(lv, 1 + int(v.stage))
+				view.set_symbol_upgrade(i, lv, v.glow, v.stage)
 			if v.golden:
-				view.set_symbol_upgrade(i, maxi(lv, 2), Color(1.0, 0.80, 0.28))
+				view.set_symbol_upgrade(i, maxi(lv, 2), Color(1.0, 0.80, 0.28), v.stage)
 			elif v.seal > 0:
-				view.set_symbol_upgrade(i, maxi(lv, 2), Color(0.70, 0.45, 1.0))
+				view.set_symbol_upgrade(i, maxi(lv, 2), Color(0.70, 0.45, 1.0), v.stage)
 	_sync_marking()
 
 
@@ -942,6 +990,10 @@ func _setup_release(layer: CanvasLayer) -> void:
 	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 	ultimate_hud.position += Vector2(24, -240)   # 主人公の顔と HP の上。右側は敵が立つ場所
 	ultimate_hud.pressed.connect(toggle_ultimate)
+	awaken_hud = AwakenHud.new()
+	hud.add_child(awaken_hud)
+	awaken_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+	awaken_hud.position += Vector2(24, -278)   # 必殺技の札のすぐ上
 	game.character_changed.connect(_on_character_changed)
 	game.ability_triggered.connect(_on_ability)
 	release_fx = ReleaseFx.new()
@@ -1296,6 +1348,7 @@ func _show_outcome(result: Dictionary) -> void:
 		attack_fx.plain_tint = Color(1.0, 0.92, 0.62)
 		attack_fx.gain = 2.2
 		attack_fx.play(result.wins[0].symbol, equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
+		presenter.finishers.flash_in_slot(result.player_events)
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
 	presenter.sync()

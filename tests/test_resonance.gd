@@ -245,6 +245,24 @@ func _test_amounts() -> void:
 					a.resonances.append({"reel": reel, "symbol": sym, "perfect": true, "strength": 150, "formation": 200})
 			got.append(_dealt(BattleResolver.resolve_now(b, a)) + b.player_block + b.gem_stacks)
 		_check(got[0] >= got[1], "%s の FULL BOARD %d は X FORMATION %d 以上" % [sym, got[0], got[1]])
+	# 進化したリール（2 回攻撃・威力 3 倍・傷で強くなる）でも、9 マスそろえるほうが X FORMATION より弱くならない
+	for mod: Dictionary in [{"hits": 2}, {"power_percent": 300}, {"power_percent": 120, "hits": 2}, {"wound": 200}]:
+		var got := []
+		for full in [true, false]:
+			var b := _battle()
+			b.player_hp = b.player_max_hp / 3
+			var a := _action(&"sword", 5 if full else 4)
+			for m: Dictionary in a.line_mods:
+				m.merge(mod, true)
+			if full:
+				a.full_board = {"symbol": &"sword", "percent": res.full_repeat(9)}
+			else:
+				for m: Dictionary in a.line_mods:
+					m["formation_add"] = 100
+				for reel in [0, 2]:
+					a.resonances.append({"reel": reel, "symbol": &"sword", "perfect": true, "strength": 150, "formation": 200})
+			got.append(_dealt(BattleResolver.resolve_now(b, a)))
+		_check(got[0] >= got[1], "進化 %s の FULL BOARD %d は X FORMATION %d 以上" % [mod, got[0], got[1]])
 	# 支援 → 攻撃の 2 段に分けても、合計は同じ
 	for sym in [&"sword", &"shield", &"heart", &"gem", &"skull"]:
 		var a := _action(sym, 5)

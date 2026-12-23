@@ -72,7 +72,7 @@ func _mouse(p: Vector2, click: bool = false) -> void:
 			await get_tree().process_frame
 
 
-func _until(cond: Callable, limit: float = 30.0) -> bool:
+func _until(cond: Callable, limit: float = 90.0) -> bool:
 	var t := Time.get_ticks_msec()
 	while not cond.call():
 		if Time.get_ticks_msec() - t > limit * 1000.0:

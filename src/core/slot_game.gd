@@ -173,6 +173,8 @@ var pity_count: int = 0
 var after_bonus_left: int = 0
 ## 装備の効果（Loadout.active_effects() の固定順）。レリックと同じ型で、同じ式に入る。
 var equipment_effects: Array[Resource] = []
+## 真覚醒・融合覚醒の戦い方（Loadout.awaken_styles()。{} なら無し）。set_equipment_effects の前に入れる。
+var awaken_styles: Dictionary = {}
 ## ランのマップ・ショップなど戦闘の外にいる（RunState が立てる）。真ならリール改造を始められる。
 var outside_battle: bool = false
 ## 次のレバーオンを防御回転にする（Shift+Space）。レバーオンで消費して偽に戻る。RUSH の回転では無視する。
@@ -297,6 +299,7 @@ func start_run() -> void:
 	pity_count = 0
 	after_bonus_left = 0
 	equipment_effects.clear()
+	awaken_styles = {}
 	guard_spin = false
 	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
 		machine.config = base_config
@@ -423,7 +426,7 @@ func _tell_ultimate() -> void:
 ## いまの連撃の段階で出る必殺技。
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
-	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage)
+	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage, hero.spread())
 	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	return a
@@ -666,6 +669,8 @@ func next_ally_turn() -> void:
 func _start_enemy_turn() -> void:
 	_set_phase(Phase.ENEMY_PREPARING)
 	var events := battle.resolve_enemy()
+	if party != null:
+		party.contribution.tally(events)
 	for e in events:
 		if e.type == &"damage_player" and int(e.get("member", 0)) == battle.member:
 			battle_log["taken"] = int(battle_log.get("taken", 0)) + int(e.amount)
@@ -726,6 +731,12 @@ func _push_battle_mods() -> void:
 	battle.skull_self_add = battle_mods.skull_self_damage_add
 	battle.role_power_bonus = role_power_total()
 	battle.counter_percent = synergy_mods.counter_percent
+	battle.awaken = awaken_pack()
+
+
+## 覚醒の戦い方を、いまのキャラクターに合わせた値にする（AwakenStyleData.pack）。
+func awaken_pack() -> Dictionary:
+	return AwakenStyleData.pack(awaken_styles.get("main"), awaken_styles.get("sub"), hero.kit.id if hero.kit != null else &"")
 
 
 ## 役ごとの効果 +%（レリック・装備 ＋ シナジー ＋ キャラクターの得意な役。同じ段で足す）。
@@ -1308,10 +1319,12 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 				roles.append(w.symbol)
 		var pct := hero.advance_chain(roles, skilled)
 		attack = attack * (100 + pct) / 100
+		var creed := hero.creed_percent(roles, _guard_this_spin, battle.player_hp, battle.player_max_hp)
+		attack = attack * (100 + creed) / 100
 		var was_full := gauge.is_full()
 		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled))
-		if pct > 0 or got > 0:
-			ability = {"chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
+		if pct > 0 or got > 0 or creed > 0:
+			ability = {"creed": creed, "chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
 	result["ability"] = ability
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false

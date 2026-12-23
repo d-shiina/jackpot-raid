@@ -17,6 +17,8 @@ const DEFAULT := &"explorer"
 @export var strips: Array[ReelStrip] = []
 @export var ability: CharacterAbility
 @export var ultimate: UltimateData
+## 選んだ心得 { kind, percent }（with_gear が入れる。{} なら無し）。
+var creed: Dictionary = {}
 @export_group("選択画面の説明")
 @export var favored: Array[StringName] = []
 @export var build_name: String = ""
@@ -31,6 +33,33 @@ static func load_id(p_id: StringName) -> CharacterKit:
 		return null
 	var path := DIR + String(p_id) + ".tres"
 	return load(path) as CharacterKit if ResourceLoader.exists(path) else null
+
+
+## 武器と心得を重ねた写し。もとの性能は変えない。
+func with_gear(weapon: CharacterGear, p_creed: CharacterGear) -> CharacterKit:
+	var k: CharacterKit = duplicate()
+	k.creed = p_creed.creed if p_creed != null and p_creed.fits(id) else {}
+	if weapon == null or not weapon.fits(id):
+		return k
+	if not weapon.ability.is_empty() and ability != null:
+		k.ability = ability.duplicate()
+		_put(k.ability, weapon.ability)
+	if not weapon.ultimate.is_empty() and ultimate != null:
+		k.ultimate = ultimate.duplicate()
+		_put(k.ultimate, weapon.ultimate)
+	return k
+
+
+static func _put(to: Resource, values: Dictionary) -> void:
+	for key: String in values:
+		var v: Variant = values[key]
+		if key == "chain_percent":
+			v = PackedInt32Array(v)
+		elif key == "mana_roles":
+			var list: Array[StringName] = []
+			list.assign(v)
+			v = list
+		to.set(key, v)
 
 
 ## base の配列だけをこのキャラクターのものに替えた設定。

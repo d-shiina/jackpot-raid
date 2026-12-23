@@ -7,6 +7,8 @@ extends Resource
 @export var description: String = ""
 ## 対象の役。空なら「全員が同じ役を 1 つ持っている」で判定する。
 @export var roles: Array[StringName] = []
+## キャラクターごとの担当 { キャラクターの id: 役 }。空でなければ roles の代わりに、それぞれ別の人がそろえたかで判定する。
+@export var pair: Dictionary = {}
 ## 何人で成立するか（0 なら立っている全員。2 人未満では成立しない）。
 @export var members: int = 2
 ## 同じ group の連携は、並びで先にあるものだけが起きる。
@@ -17,5 +19,7 @@ extends Resource
 @export var strike_percent: int = 0
 ## 全員が得るブロック。
 @export var block: int = 0
+## 全員の回復。
+@export var heal: int = 0
 ## 追撃が当たる前に加えるブレイク値。
 @export var break_points: int = 0

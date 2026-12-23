@@ -399,6 +399,7 @@ func _start_new() -> void:
 	_drop_strip()
 	_enter_button = null
 	character_screen.move_to_front()
+	character_screen.collection = run.collection if run != null else null
 	character_screen.open(character_id)
 
 
@@ -410,6 +411,7 @@ func _drop_strip() -> void:
 
 
 func _on_character_chosen(id: StringName) -> void:
+	collection_changed.emit()   # 選んだ武器と心得を残す
 	character_id = id
 	_footer.alignment = BoxContainer.ALIGNMENT_END
 	if _has_prep():
@@ -718,6 +720,9 @@ func _battle_haul() -> void:
 		got.append("%s ×%d" % [m.label, m.count])
 	if str(b.get("blueprint_label", "")) != "":
 		got.append("設計図「%s」" % b.blueprint_label)
+	var gear: Array = b.get("gear", [])
+	if not gear.is_empty():
+		_strip.line("解放　「%s」　次のランから、主人公を選ぶ画面で付けられる" % "」「".join(PackedStringArray(gear)), &"heading", GameTheme.HILITE)
 	if not got.is_empty():
 		_strip.line("手に入れた素材　" + "・".join(got), &"body", GameTheme.GOOD)
 	if int(b.get("fled", 0)) > 0:

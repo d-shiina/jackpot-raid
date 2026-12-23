@@ -55,7 +55,7 @@ func op() -> StringName:
 
 
 func symbol() -> StringName:
-	return arg() if op() in [&"add", &"convert"] else &""
+	return arg() if op() in [&"add", &"convert", &"evolve"] else &""
 
 
 func arg() -> StringName:
@@ -154,6 +154,8 @@ static func apply_op(ed: ReelBuildEditor, o: StringName, arg: StringName, target
 			return ed.engrave(reel, index)
 		&"gild":
 			return ed.gild(reel, index)
+		&"evolve":
+			return ed.evolve(reel, index, arg)
 	return {"ok": false, "error": "知らない操作"}
 
 
