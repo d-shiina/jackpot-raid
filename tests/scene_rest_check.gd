@@ -50,7 +50,7 @@ func _shot(name: String) -> void:
 func _run() -> void:
 	var over: RunOverlay = main.run_overlay
 	var run: RunState = main.run
-	_check(not _resting(), "タイトルでは、うしろの筐体を描く")
+	_check(_resting() and _drawing(over.title_screen.stage), "タイトルの間は、タイトルの 3D だけを描く")
 	await _shot("title")
 	over._title_shown = false
 	run.skip_rewards()
