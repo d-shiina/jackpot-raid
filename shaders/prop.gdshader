@@ -17,6 +17,7 @@ uniform float inner = 0.0;             // 結晶の内側の光
 uniform vec3 shade_tint = vec3(0.50, 0.62, 0.74);  // 陰の色
 uniform float sway = 0.0;              // 布の揺れ（頂点の A に比例）
 uniform float rim = 0.22;
+global uniform float toon_scene;       // 1 でアニメ調（陰の境目をくっきり、肌の模様を控えめに、色を鮮やかに）
 
 varying vec3 obj_pos;
 varying vec3 obj_n;
@@ -60,6 +61,9 @@ void fragment() {
 	if (detail_mix > 0.0) {
 		// 画像は 0.75 倍で保存してある。1 が「そのまま」（sRGB のまま掛けたいので戻してから掛ける）
 		vec3 d = pow(max(tri(obj_pos * detail_scale, obj_n / max(length(obj_n), 1e-3)), vec3(0.0)), vec3(1.0 / 2.2)) / 0.75;
+		// アニメ調では細かいざらつきを捨て、大きな塗りムラだけを段で残す
+		float tone = dot(d, vec3(0.333));
+		d = mix(d, vec3(0.90 + 0.14 * smoothstep(0.80, 0.86, tone) - 0.20 * (1.0 - smoothstep(0.50, 0.56, tone))), toon_scene * 0.8);
 		base *= mix(vec3(1.0), d, detail_mix);
 	}
 	if (moss > 0.0) {
@@ -82,6 +86,7 @@ void fragment() {
 	if (inner > 0.0) {
 		base = mix(base, min(base * 1.5 + 0.12, vec3(1.0)), smoothstep(0.35, 0.95, fres));
 	}
+	base = max(mix(vec3(dot(base, vec3(0.30, 0.59, 0.11))), base, 1.0 + 0.30 * toon_scene), vec3(0.0));
 	base = clamp(base, vec3(0.0), vec3(1.2));
 	vec3 lin = pow(base, vec3(2.2));
 	ALBEDO = lin;
@@ -91,11 +96,14 @@ void fragment() {
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float lit = smoothstep(-0.22, 0.42, ndl);
+	float lit = smoothstep(mix(-0.22, 0.06, toon_scene), mix(0.42, 0.14, toon_scene), ndl);
 	vec3 c = LIGHT_COLOR * ATTENUATION / PI;
 	// 平行光だけ、影の中にも空の青い光を少し残す
 	vec3 dark = LIGHT_IS_DIRECTIONAL ? shade_tint * 0.30 * LIGHT_COLOR / PI : vec3(0.0);
-	DIFFUSE_LIGHT += mix(dark, LIGHT_COLOR / PI, lit * ATTENUATION);
+	if (!LIGHT_IS_DIRECTIONAL) {
+		dark = c * 0.22 * toon_scene;   // 灯火の裏側も真っ黒にせず、薄い色を残す
+	}
+	DIFFUSE_LIGHT += LIGHT_IS_DIRECTIONAL ? mix(dark, LIGHT_COLOR / PI, lit * ATTENUATION) : mix(dark, c, lit);
 	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	DIFFUSE_LIGHT += c * smoothstep(0.62, 0.85, fres) * smoothstep(0.0, 0.4, ndl) * rim;
 	if (gloss > 0.0) {

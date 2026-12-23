@@ -13,6 +13,8 @@ uniform float groove_energy = 0.55;
 uniform float radius = 13.0;
 uniform vec3 shade_tint = vec3(0.60, 0.76, 1.0);
 
+global uniform float toon_scene;   // 1 でアニメ調（石の細かい模様をならし、色を鮮やかに）
+
 varying vec3 pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -29,7 +31,8 @@ void fragment() {
 	float r = length(pos.xz);
 	float a = atan(pos.z, pos.x);
 	vec2 q = abs(fract(pos.xz * tex_scale * 0.5) * 2.0 - 1.0);
-	vec3 c = texture(tex, q).rgb * stone_tint;
+	vec3 c = mix(texture(tex, q).rgb, texture(tex, q, 3.0).rgb, toon_scene) * stone_tint;
+	c = max(mix(vec3(dot(c, vec3(0.21, 0.72, 0.07))), c, 1.0 + 0.10 * toon_scene), vec3(0.0));
 	float n = vnoise(pos.xz * 0.45) * 0.6 + vnoise(pos.xz * 1.7 + 4.0) * 0.4;
 	c *= mix(0.86, 1.06, vnoise(pos.xz * 0.23 + 9.0));
 	// 石の輪: 溝の線と、間に並ぶ刻印
@@ -57,7 +60,7 @@ void fragment() {
 	c = mix(c, c * vec3(0.45, 0.50, 0.48), g * 0.75);
 	// 苔と草。外側ほど多い
 	float outer = smoothstep(radius - 4.5, radius + 0.5, r + (n - 0.5) * 5.0);
-	float mossy = smoothstep(0.60, 0.72, n + outer * 0.55);
+	float mossy = smoothstep(0.60, mix(0.72, 0.625, toon_scene), n + outer * 0.55);
 	c = mix(c, moss * mix(0.75, 1.1, vnoise(pos.xz * 5.0)), mossy * 0.62);
 	c = mix(c, grass * mix(0.75, 1.15, vnoise(pos.xz * 3.0)), smoothstep(0.35, 0.75, outer));
 	float worn = 1.0 - 0.75 * smoothstep(0.45, 0.65, vnoise(pos.xz * 0.6 + 20.0));

@@ -113,6 +113,13 @@ ultimate={
 ]
 }
 
+[shader_globals]
+
+toon_scene={
+"type": "float",
+"value": 1.0
+}
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

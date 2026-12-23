@@ -59,7 +59,8 @@ var time_scale := 1.0:
 var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
-var _materials: Array[StandardMaterial3D] = []
+var _materials: Array[Material] = []
+var _head := -1
 var _sockets: Dictionary[StringName, BoneAttachment3D] = {}
 var _base: StringName = &"idle"
 var _base_rate := 1.0
@@ -112,10 +113,13 @@ func _build() -> void:
 	_anim = _model.find_children("*", "AnimationPlayer", true, false).front()
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
-			mat.albedo_color *= tint
+			var src := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			src.albedo_color *= tint
+			var mat := ToonLook.make(src, {"normal_depth": 0.12})
 			mi.set_surface_override_material(i, mat)
 			_materials.append(mat)
+	_head = _skeleton.find_bone("Head") if ToonLook.enabled else -1
+	set_process(_head >= 0)
 	_anim.speed_scale = time_scale
 	_set_glow(data.glow)
 	for loop: StringName in [&"idle", &"walk", &"run"]:
@@ -124,6 +128,17 @@ func _build() -> void:
 	_anim.add_animation_library(&"battle", BattleMoves.library(_skeleton, _anim.get_node(_anim.root_node).get_path_to(_skeleton)))
 	_anim.animation_finished.connect(_on_animation_finished)
 	_play_base(0.0)
+
+
+## 顔の陰を頭の球から作るため、頭の位置を材質へ渡す。
+func _process(_delta: float) -> void:
+	if _head < 0 or not is_visible_in_tree():
+		return
+	var at := _skeleton.global_transform * (_skeleton.get_bone_global_pose(_head) * Vector3(0.0, 0.08, -0.01))
+	var front := (_skeleton.global_basis * _skeleton.get_bone_global_pose(_head).basis * _skeleton.get_bone_global_rest(_head).basis.inverse() * Vector3.BACK).normalized()
+	for mat: ShaderMaterial in _materials:
+		mat.set_shader_parameter("head_front", front)
+		mat.set_shader_parameter("head", Vector4(at.x, at.y, at.z, 0.22 * height))
 
 
 func _apply_scale() -> void:
@@ -262,17 +277,18 @@ func hold(weapon: Node3D) -> void:
 	var edge := Vector3(0.0, -0.95, -0.30).normalized()
 	var want := Transform3D(Basis(tip.cross(edge), tip, edge), hand.origin + hand.basis.y.normalized() * 0.042)
 	weapon.transform = hand.affine_inverse() * want
+	ToonLook.dress(weapon)
 	at.add_child(weapon)
 
 
 func _fade_glow(to: float, seconds: float) -> void:
 	if _glow_tween:
 		_glow_tween.kill()
-	var from := _materials[0].emission_energy_multiplier if not _materials.is_empty() else to
+	var from := ToonLook.glow_of(_materials[0]) if not _materials.is_empty() else to
 	_glow_tween = create_tween()
 	_glow_tween.tween_method(_set_glow, from, to, seconds)
 
 
 func _set_glow(energy: float) -> void:
 	for mat in _materials:
-		mat.emission_energy_multiplier = energy
+		ToonLook.set_glow(mat, energy)

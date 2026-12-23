@@ -13,6 +13,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out = args[0]
+	ToonLook.use(not args.has("plain"))   # plain を付けるとアニメ調にしない
 	DirAccess.make_dir_recursive_absolute(out)
 	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.run_enabled = false
