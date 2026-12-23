@@ -50,7 +50,7 @@ def clips():
 
 
 SPECS = {"mol_second": {
-    "tris": 60000, "shift": 0.0, "size": 1.12, "metal": .35, "rough": .58, "lift": .74, "glow": ("warm", (.25, .60, -.18)),
+    "tris": 100000, "shift": 0.0, "size": 1.12, "metal": .35, "rough": .58, "lift": .74, "glow": ("warm", (.25, .60, -.18)),
     "weights": weights, "clips": clips, "fix": fix, "rigid": [("Gear", lambda m: m.mark == 1)],
     "bones": {"Root": ((0, 0, 0), None), "Body": ((0, .04, .12), "Root"), "Chest": ((0, .04, .36), "Body"), "Head": ((0, -.10, .72), "Chest"), "Gear": (HUB, "Chest"), "Reels": ((0, -.185, .422), "Chest"),
               "Tail": ((0, .22, .24), "Body"), **pair("Arm", .28, 0, .57, "Chest"), **pair("Forearm", .38, -.04, .43, "Arm", True), **pair("Hand", .38, -.14, .34, "Forearm", True), **pair("Leg", .20, 0, .16, "Root")},

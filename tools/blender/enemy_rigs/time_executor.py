@@ -62,7 +62,7 @@ def clips():
 
 
 SPECS = {"time_executor": {
-    "tris": 30000, "shift": 0.0, "up": .10, "size": 1.0, "metal": .22, "rough": .45, "lift": .58, "glow": None, "weights": weights, "clips": clips,
+    "tris": 80000, "shift": 0.0, "up": .10, "size": 1.0, "metal": .22, "rough": .45, "lift": .58, "glow": None, "weights": weights, "clips": clips,
     "rigid": [("Dial", _dial), ("LeftUpNeedle", lambda m: m.near(.35, .01, .81)), ("LeftLowNeedle", lambda m: m.near(.35, .01, .40)), ("RightUpNeedle", lambda m: m.near(-.35, .01, .81)), ("RightLowNeedle", lambda m: m.near(-.35, .01, .40))],
     "bones": {"Root": ((0, 0, 0), None), "Body": ((0, 0, .55), "Root"), "Head": ((0, 0, .80), "Body"), "Dial": (HUB, "Body"), "Robe": ((0, .01, .50), "Body"), "Legs": ((0, .02, .30), "Robe"),
               **pair("Hem", .08, .03, .34, "Robe"), **pair("Arm", .075, 0, .69, "Body"), **pair("Hand", .17, -.05, .60, "Arm", True), "Needles": ((0, .01, .62), "Root"),

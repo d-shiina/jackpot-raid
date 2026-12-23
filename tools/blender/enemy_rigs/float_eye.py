@@ -59,7 +59,7 @@ def clips():
 
 
 SPECS = {"float_eye": {
-    "tris": 24000, "shift": 0.0, "up": .12, "size": .95, "metal": .4, "rough": .42, "lift": .74, "glow": ("screen", (.42, .68, -.10)),
+    "tris": 60000, "shift": 0.0, "up": .12, "size": .95, "metal": .4, "rough": .42, "lift": .74, "glow": ("screen", (.42, .68, -.10)),
     "weights": weights, "clips": clips, "fix": fix, "rigid": [("Ring1", lambda m: m.mark == 1), ("Ring2", lambda m: m.mark == 2)],
     "bones": {"Root": ((0, 0, 0), None), "Body": (EYE, "Root"), "Ring1": (AT1, "Body"), "Ring2": (AT2, "Body"), "Pupil": ((0, -.14, .53), "Body"), "LidUp": ((0, 0, .54), "Body"), "LidLow": ((0, 0, .52), "Body")},
 }}

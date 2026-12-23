@@ -49,7 +49,7 @@ def clips():
 
 
 SPECS = {"clock_bird": {
-    "tris": 28000, "shift": 0.0, "back": .10, "up": .10, "size": 1.0, "metal": .35, "rough": .42, "lift": .70, "glow": None,
+    "tris": 80000, "shift": 0.0, "back": .10, "up": .10, "size": 1.0, "metal": .35, "rough": .42, "lift": .70, "glow": None,
     "weights": weights, "clips": clips, "fix": fix, "rigid": [("Hands", _hands)],
     "bones": {"Root": ((0, -.10, 0), None), "Body": ((0, -.10, .55), "Root"), "Head": ((0, -.18, .73), "Body"), "Hands": (DIAL, "Body"), "Pendulum": ((0, .025, .41), "Body"),
               "Tail": ((0, .03, .50), "Body"), "TailTip": ((0, .18, .38), "Tail"), **pair("Wing", .13, -.12, .64, "Body"), **pair("Tip", .28, -.15, .78, "Wing", True),

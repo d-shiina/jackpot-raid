@@ -33,6 +33,6 @@ def clips():
 
 
 SPECS = {"mimic_box": {
-    "tris": 16000, "shift": .085, "size": 1.0, "metal": .22, "rough": .42, "lift": .84, "glow": None, "weights": weights, "clips": clips,
+    "tris": 50000, "shift": .085, "size": 1.0, "metal": .22, "rough": .42, "lift": .84, "glow": None, "weights": weights, "clips": clips,
     "bones": {"Root": ((CX, 0, 0), None), "Body": ((CX, 0, .05), "Root"), "Top": ((CX, .17, .71), "Body"), "Eye": ((-.29, -.22, .375), "Body"), "Lever": ((.36, .08, .42), "Body"), "LeverTip": ((.40, .11, .62), "Lever")},
 }}

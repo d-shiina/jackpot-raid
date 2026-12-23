@@ -41,7 +41,7 @@ def clips():
 
 
 SPECS = {"lamp_wisp": {
-    "tris": 20000, "shift": .03, "up": .16, "size": 1.0, "metal": .1, "rough": .55, "lift": .92, "glow": ("screen", (-1, 2, 1)),
+    "tris": 50000, "shift": .03, "up": .16, "size": 1.0, "metal": .1, "rough": .55, "lift": .92, "glow": ("screen", (-1, 2, 1)),
     "weights": weights, "clips": clips, "rigid": [("Orb1", lambda m: m.near(.24, .13, .50)), ("Orb2", lambda m: m.near(-.19, .125, .24)), ("Orb3", lambda m: m.near(-.24, .13, .74))],
     "bones": {"Root": ((CX, 0, 0), None), "Body": ((CX, .02, .34), "Root"), "Head": ((-.04, .02, .455), "Body"), "Hair": ((-.02, .05, .74), "Head"), "HairTip": ((.02, .07, .88), "Hair"),
               "Tail": ((-.01, .02, .28), "Body"), "TailTip": ((.04, .04, .14), "Tail"), "LeftWing": ((.05, .03, .37), "Body"), "RightWing": ((-.11, .03, .37), "Body"), "Lamp": ((-.05, -.06, .33), "Body"),

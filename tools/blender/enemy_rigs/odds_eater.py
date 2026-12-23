@@ -40,7 +40,7 @@ def clips():
 
 
 SPECS = {"odds_eater": {
-    "tris": 30000, "shift": 0.0, "size": 1.25, "metal": .05, "rough": .45, "lift": .78, "glow": ("warm", (.0, .72, .5)),
+    "tris": 80000, "shift": 0.0, "size": 1.25, "metal": .05, "rough": .45, "lift": .78, "glow": ("warm", (.0, .72, .5)),
     "weights": weights, "clips": clips,
     "bones": {"Root": ((0, 0, 0), None), "Body": ((0, 0, .32), "Root"), "Neck": ((0, -.24, .38), "Body"), "Head": ((0, -.33, .37), "Neck"), "Jaw": ((0, -.36, .26), "Head"),
               "Tail": ((0, .23, .34), "Body"), "TailTip": ((0, .37, .23), "Tail"), "Charge": ((0, -.05, .45), "Body"),

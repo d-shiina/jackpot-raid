@@ -50,7 +50,7 @@ def clips():
 
 
 SPECS = {"scrap_golem": {
-    "tris": 34000, "shift": -.02, "size": 1 / .9, "metal": .42, "rough": .48, "lift": .70, "glow": ("warm", (.38, .75, -.10)),
+    "tris": 80000, "shift": -.02, "size": 1 / .9, "metal": .42, "rough": .48, "lift": .70, "glow": ("warm", (.38, .75, -.10)),
     "weights": weights, "clips": clips, "rigid": [("Core", _core)],
     "bones": {"Root": ((.02, 0, 0), None), "Hips": ((CX, 0, .36), "Root"), "Torso": ((CX, 0, .40), "Hips"), "Head": ((CX, -.08, .62), "Torso"), "Core": (CORE, "Torso"),
               "LeftArm": ((.27, 0, .62), "Torso"), "LeftForearm": ((.35, 0, .44), "LeftArm"), "LeftHand": ((.38, -.02, .27), "LeftForearm"),

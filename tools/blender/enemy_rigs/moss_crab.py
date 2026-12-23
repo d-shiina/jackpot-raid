@@ -51,7 +51,7 @@ def clips():
 
 
 SPECS = {"moss_crab": {
-    "tris": 26000, "shift": .02, "size": 1.15, "metal": .15, "rough": .55, "lift": .86, "glow": None, "weights": weights, "clips": clips,
+    "tris": 70000, "shift": .02, "size": 1.15, "metal": .15, "rough": .55, "lift": .86, "glow": None, "weights": weights, "clips": clips,
     "bones": {"Root": ((-.02, 0, 0), None), "Body": ((-.05, 0, .28), "Root"), "Claw": ((.21, -.05, .33), "Body"), "ClawTip": ((.33, -.12, .27), "Claw"), "Arm": ((-.31, -.10, .32), "Body"),
               "LeftEye": ((.045, -.25, .37), "Body"), "RightEye": ((-.165, -.25, .37), "Body"), "Tree": ((-.22, 0, .52), "Body"), "TreeTip": ((-.25, 0, .66), "Tree"),
               **{side + n: ((-.05 + m * w, y, .23), "Root") for side, m in (("Left", 1), ("Right", -1)) for n, w, y in (("Front", .15, -.17), ("Mid", .20, .02), ("Rear", .15, .18))}},
