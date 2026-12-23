@@ -1,0 +1,20 @@
+# character_base
+
+キャラクターの顔と髪を、比率のつまみから作る土台です。Blender の Python（`bpy`）だけで動き、外部の生成サービスや有料素材は使いません。
+
+| ファイル | 役割 |
+|---|---|
+| `charbase/ratios.py` | 顔の比率のつまみ（`FaceRatios`）と、美しく見える条件の式 |
+| `charbase/surface.py` | 比率からなめらかな頭の面を作る。鼻筋から口の上までの折れ目もここで付ける |
+| `charbase/topology.py` | 目と口を輪で囲む面の流れ、まつ毛・二重・眉・瞳の部品 |
+| `charbase/hair.py` | 髪の房 |
+| `charbase/looks.py` | 試作の少女と少年（つまみ・髪・配色） |
+| `charbase/toon.py` | 確認用の2段塗りの描画 |
+
+```sh
+pip install bpy scipy pillow
+python preview.py out.png girl 0,-35,-80
+python sheet.py sheet.jpg
+```
+
+まだ無いもの: 体、骨、シェイプキーの書き出し。髪は試作です。
