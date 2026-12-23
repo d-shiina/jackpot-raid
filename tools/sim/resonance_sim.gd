@@ -13,7 +13,7 @@ extends SceneTree
 const PLAYERS := [&"beginner", &"middle", &"advanced", &"optimal"]
 const SIGMA := {&"beginner": 45.0, &"middle": 22.0, &"advanced": 11.0}
 const BUILDS := [&"initial", &"run3", &"run5", &"compress", &"wild", &"vertical", &"perfect", &"swordsman", &"mage"]
-const BATTLE_SPINS := 15
+const BATTLE_TURNS := 5   # 1 ターンは 3 回転。追加の回転があるターンは 4 回転になる
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 var _rng := RandomNumberGenerator.new()
@@ -165,7 +165,7 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 	var t := 0
 	var guess := 0
 	var held := 0   # ボーナスを持ち越している回転数。告知がなくても 3 回転続けば、止まり方で気づいて狙いはじめる
-	var in_battle := 0
+	var turn0 := 0
 	var in_rush := false
 	var rush_run := 0
 	var idle := 0
@@ -175,11 +175,11 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 		g.battle.units[0].max_hp = 1 << 40
 		g.battle.player_hp = hp_max / 2
 		g.battle.player_block = 0
-		if (in_battle >= BATTLE_SPINS and not g.rush.is_active()) or g.battle.outcome != Battle.Outcome.ONGOING:
+		if (r.turns - turn0 >= BATTLE_TURNS and not g.rush.is_active()) or g.battle.outcome != Battle.Outcome.ONGOING:
 			r.battles += 1
 			r.battle_max_spins = maxi(r.battle_max_spins, here[0])
 			here[0] = 0
-			in_battle = 0
+			turn0 = r.turns
 			g.start_battle()
 			continue
 		if g.release_fate():
@@ -214,7 +214,6 @@ func _run(build: StringName, player: StringName, spins: int, seed_value: int) ->
 		var res: Dictionary = got[0]
 		r.spins += 1
 		here[0] += 1
-		in_battle += 0 if res.rush_spin else 1
 		r.free += maxi(g.free_spins - free0, 0)
 		r.mana += maxi(g.gauge.mana - mana0, 0)
 		if cue.on:

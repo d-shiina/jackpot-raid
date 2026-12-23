@@ -42,7 +42,7 @@ def main():
           "自動生成: `tools/sim/resonance_sim.gd`・`tools/sim/run_sim.gd` → `tools/sim/resonance_report.py`。**人間の実測ではない。**", "",
           "ゲーム本体の `SlotGame` をそのまま回した（リール制御・内部抽選・RUSH・3 スピン制の戦闘を含む）。各条件 %s 回転。" % f"{n:,}",
           "打ち手のぶれは正規分布（初心者 σ45ms・中級者 σ22ms・上級者 σ11ms）、理論値は誤差 0 で滑りまで知っている。同じ絵柄が縦に 3 つ並ぶ場所があれば、そのまん中を狙う。",
-          "敵は倒れず、HP は毎回転 半分に戻す（回復の量を測るため）。1 戦は 15 回転（RUSH 中なら終わるまで）。", ""]
+          "敵は倒れず、HP は毎回転 半分に戻す（回復の量を測るため）。1 戦は 5 ターン（15 回転。追加の回転と RUSH があればその分だけ長い）。", ""]
     keys = [(b, p) for b in BUILDS for p in PLAYERS if (b, p) in on]
     f = lambda r, k: r["formations"].get(k, 0)
     md += ["## 1. 成立率（1 回転あたり）", "",
