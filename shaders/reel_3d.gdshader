@@ -249,6 +249,7 @@ void fragment() {
 	float carve_dark = 0.0;
 	float carve_light = 0.0;
 	paper = surface_paper(paper, UV.x, s, dcell, smear, lit * lamp_shape);
+	paper = glass_back(paper, UV.x, s, k, smear);
 	if (stone < 0.5) {
 		paper *= 1.0 - cell_line * smoothstep(0.488, 0.496, abs(dcell));
 	}
@@ -279,7 +280,7 @@ void fragment() {
 		sym_lit = mix(sym_lit, sym_lit * paper * 1.25, 0.22);
 	}
 	if (!rainbow) {
-		sym_lit = mix(surface_symbol(sym_lit, UV.x, s, smear, visible_id), sym_lit, mark_style == 0 ? marked : 0.0);   // 金の灯りの上では、いつもの色のまま
+		sym_lit = mix(glass_symbol(surface_symbol(sym_lit, UV.x, s, smear, visible_id), sym.a, UV.x, s, smear), sym_lit, mark_style == 0 ? marked : 0.0);   // 金の灯りの上では、いつもの色のまま
 	}
 	sym_lit *= mix(symbol_light, mark_symbol_gain, marked);
 	if (marked > 0.0 && mark_style == 2) {

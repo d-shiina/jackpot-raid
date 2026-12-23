@@ -54,6 +54,53 @@ vec3 surface_symbol(vec3 c, float u, float s, float smear, int id) {
 	return c * mix(vec3(1.0), d, surface_level.y) * mix(vec3(1.0), surface_color / 0.78, 0.35);
 }
 
+// ---- 硝子のツヤと厚み（surface == 3 だけ）----
+// 光はすべて絵柄の後ろか、絵柄の色の中に置く。絵柄の上に膜は掛けない。回っている間は薄くする。
+uniform vec4 glass_level = vec4(0.38, 0.60, 0.34, 0.50);  // 映り込み・奥の面へ落ちる色・絵柄のツヤ・左右の厚みの縁
+uniform vec3 glass_tint = vec3(0.62, 0.88, 0.92);         // 液晶のガラス（battle_lcd.gdshaderinc の glass_light）と同じ色
+
+float glass_pane(float d, float a, float b) {
+	return smoothstep(a - 0.012, a + 0.012, d) * smoothstep(b + 0.012, b - 0.012, d);
+}
+
+// 奥の面: 絵柄を通った光が右下へずれて色を落とし、手前の面には左上の窓が斜めに映る（画面に固定）。
+vec3 glass_back(vec3 c, float u, float s, float k, float smear) {
+	if (surface != 3) {
+		return c;
+	}
+	float calm = 1.0 - smoothstep(0.02, 0.20, abs(smear));
+	if (calm > 0.0) {
+		float g;
+		float dm;
+		vec4 cast = sample_strip(s + 0.085, u - 0.075 / aspect, 2.5, g, dm);
+		vec3 hue = cast.rgb / max(max(cast.r, max(cast.g, cast.b)), 0.05);
+		c = mix(c, c * 0.45 + hue * 0.30, cast.a * glass_level.y * calm);
+	}
+	float y = clamp((k + 2.0) * 0.25, 0.0, 1.0);      // 窓の上端 0 〜 下端 1
+	float d = u * aspect + y * 1.9;
+	float panes = glass_pane(d, 0.62, 1.12) + 0.75 * glass_pane(d, 1.18, 1.30) + 0.45 * glass_pane(d, 2.52, 2.80);
+	panes *= mix(1.0, 0.30, y);
+	c += glass_tint * panes * glass_level.x * mix(0.45, 1.0, calm);
+	// 左右の端: 硝子の厚みで光が集まる縦の筋
+	float side = min(u, 1.0 - u) * aspect;
+	float lip = smoothstep(0.012, 0.0, abs(side - 0.075)) + 0.35 * smoothstep(0.075, 0.0, abs(side - 0.075));
+	return c + glass_tint * lip * glass_level.w * mix(1.0, 0.45, y);
+}
+
+// 絵柄: 色硝子のツヤ。上の縁が光り、下の縁は濃くなる。色合いは変えない。
+vec3 glass_symbol(vec3 c, float a, float u, float s, float smear) {
+	if (surface != 3 || abs(smear) > 0.02) {
+		return c;
+	}
+	float g;
+	float dm;
+	float lit_edge = clamp(a - sample_strip(s + 0.022, u - 0.016 / aspect, 0.0, g, dm).a, 0.0, 1.0);
+	float dark_edge = clamp(a - sample_strip(s - 0.024, u + 0.016 / aspect, 0.0, g, dm).a, 0.0, 1.0);
+	c *= 1.0 + glass_level.z * 0.55 * smoothstep(-0.30, 0.35, fract(s + 0.5) - 0.5) - glass_level.z * 0.25;
+	c *= 1.0 - dark_edge * glass_level.z;
+	return mix(c, vec3(1.0), lit_edge * glass_level.z * 1.2);
+}
+
 // 円筒の丸み（画面に固定）。上から差す光で上がわずかに明るく、下は祭壇の青緑の光を受ける。
 vec3 surface_shade(vec3 c, float k, float u) {
 	if (surface == 0) {
