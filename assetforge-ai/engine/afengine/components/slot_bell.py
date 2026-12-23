@@ -33,7 +33,7 @@ def _band(ctx, name, pts, width, thick, slot):
     return G.weighted(G.from_pydata(ctx, name, v, f, slot))
 
 
-@component("shell.abyss_bell", "1.0.1", "shell", ["slot_cabinet"], "託宣の潜鐘：圧力殻と台座",
+@component("shell.abyss_bell", "1.0.2", "shell", ["slot_cabinet"], "託宣の潜鐘：圧力殻と台座",
            {"ribs": (8, 4, 12, "殻の帯の数")})
 def shell(ctx, ribs):
     ctx.node("Shell")
@@ -41,7 +41,7 @@ def shell(ctx, ribs):
     body = G.lathe(ctx, "bell", [(r * RX, z * RZ) for r, z in prof] + [(r * RX - .02 * RX / .7, z * RZ * .97) for r, z in reversed(prof)] + [(prof[0][0] * RX, prof[0][1] * RZ)],
                    "primary", 96, G.T(0, CY, CZ) @ G.S(1, RY / RX, 1))
     outer = P.rrect(1.13, .75, .16, 10, 0, C.REEL_Z)
-    cut = G.prism(ctx, "window_cutter", P.offset(P.ccw(outer), -.035), -.85, 0, "void", bev=0, segs=1)
+    cut = G.prism(ctx, "window_cutter", P.offset(P.ccw(outer), .006), -.85, 0, "void", bev=0, segs=1)
     ctx.objects.remove(cut)
     body.modifiers.clear()
     G.boolean(body, cut)
@@ -185,7 +185,7 @@ def crown(ctx, pipes, crystal):
             G.lathe(ctx, "pipe_clamp", [(.030, -.018), (.052, -.018), (.056, -.010), (.056, .010), (.052, .018), (.030, .018)], "secondary", 24, G.T(x, y, 1.42))
 
 
-@component("deck.bell", "1.0.0", "deck", ["slot_cabinet"], "託宣の潜鐘：三日月の操作台", {})
+@component("deck.bell", "1.0.1", "deck", ["slot_cabinet"], "託宣の潜鐘：三日月の操作台", {})
 def deck(ctx):
     ctx.node("Shell")
     # 正面から見て弧を描く台。XY の三日月を Z へ押し出す
@@ -218,7 +218,7 @@ def deck(ctx):
         else:
             G.lathe(c, "stop_barrel", [(.0, .0), (.036, .0), (.036, .024), (.034, .029), (.0305, .030), (.0305, .024), (0, .024)], "accent", 28, up)
     C.stop_buttons(ctx, places, tilt, stop)
-    u = seat(270 + 47)
+    u = seat(270 + 41, .470)
     ctx.node("Shell")
     um = G.T(*u) @ G.R("X", tilt)
     G.lathe(ctx, "ult_pedestal", [(0, -.02), (.078, -.02), (.078, .004), (.070, .012), (.062, .014), (0, .014)], "metal", 40, um @ G.R("X", 90))
@@ -234,7 +234,7 @@ def deck(ctx):
             G.lathe(c, "ult_barrel", [(0, .010), (.050, .010), (.050, .024), (.044, .032), (.037, .033), (.037, .024), (0, .022)], "metal", 32, up)
     C.ultimate_button(ctx, u, tilt, ult)
     ctx.node("Shell")
-    c = seat(270 - 47)
+    c = seat(270 - 41, .470)
     cm = G.T(*c) @ G.R("X", tilt)
     G.lathe(ctx, "coin_pedestal", [(0, -.02), (.066, -.02), (.066, .004), (.058, .012), (0, .013)], "metal", 36, cm @ G.R("X", 90))
     G.box(ctx, "coin_slot", (.064, .004, .009), (0, 0, 0), "void", .001, 1).data.transform(cm @ G.T(0, -.0135, 0))

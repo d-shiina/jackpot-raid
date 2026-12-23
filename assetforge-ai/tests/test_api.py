@@ -25,7 +25,9 @@ class FakeRun:
         if self.mode == "fail":
             self.on_line("AF|" + json.dumps(dict(kind="error", t=0, message="わざと失敗", trace="Traceback")))
             return 3
-        (self.folder / "report.json").write_text(json.dumps(report() | dict(parts=dict(core="a", lever=json.dumps(json.loads((self.folder / "job.json").read_text())["spec"]["parts"]["lever"])))))
+        parts = json.loads((self.folder / "job.json").read_text())["spec"]["parts"]
+        (self.folder / "report.json").write_text(json.dumps(report() | dict(
+            parts=dict(core="a", lever=json.dumps(parts["lever"])), components={k: [p["component"], "1.0.0"] for k, p in parts.items()})))
         (self.folder / "asset.glb").write_bytes(b"x")
         return 0
 
@@ -124,3 +126,16 @@ def test_interrupted_jobs_are_marked_after_restart(data, spec):
     r.update_job(j["id"], status="running")
     assert r.recover() == 1
     assert r.job(j["id"])["status"] == "interrupted" and r.version(j["version_id"])["status"] == "interrupted"
+
+def test_same_spec_is_rebuilt_only_when_a_component_is_newer(client, spec, monkeypatch):
+    r = start(client, spec)
+    finished(client, r["job"]["id"], "done")
+    url = f"/api/versions/{r['version']['id']}/revise"
+    lever = spec["parts"]["lever"]["component"]
+
+    def versions(newest):
+        return CATALOG | dict(components=[c | dict(version=newest if c["id"] == lever else "1.0.0") for c in CATALOG["components"]])
+    monkeypatch.setattr(jobs, "catalog", lambda info: versions("1.0.0"))
+    assert client.post(url, json=dict(patch={})).status_code == 422
+    monkeypatch.setattr(jobs, "catalog", lambda info: versions("1.0.1"))
+    assert client.post(url, json=dict(patch={})).status_code == 200

@@ -65,7 +65,9 @@ function Edit({ v, catalog, onSent, fail }: { v: Version; catalog: Catalog; onSe
     for (const k of Object.keys(spec) as (keyof Spec)[]) if (JSON.stringify(spec[k]) !== JSON.stringify(v.spec[k])) out[k] = spec[k];
     return out;
   }, [spec, v.spec]);
-  const dirty = Object.keys(patch).length > 0 || quality !== v.quality;
+  // 作ったあとに部品そのものが改良されていれば、同じ設計のまま作り直せる
+  const newer = Object.values(v.report?.components ?? {}).flatMap(([id, ver]) => { const c = catalog.components.find((x) => x.id === id); return c && c.version !== ver ? [`${c.title} ${ver} → ${c.version}`] : []; });
+  const dirty = Object.keys(patch).length > 0 || quality !== v.quality || newer.length > 0;
   const send = async () => {
     setBusy(true);
     try {
@@ -83,6 +85,7 @@ function Edit({ v, catalog, onSent, fail }: { v: Version; catalog: Catalog; onSe
   return (
     <div className="edit">
       <p className="note">変えた所だけが新しい版になります。元の版は残ります。</p>
+      {newer.length > 0 && <p className="note">部品が新しくなっています（{newer.join("、")}）。このまま作り直せます。</p>}
       <h3>部品</h3>
       {Object.entries(spec.parts).map(([k, part]) => {
         const comp = catalog.components.find((c) => c.id === part.component);

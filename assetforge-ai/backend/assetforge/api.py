@@ -152,11 +152,16 @@ def create_app(runner=blender.Run) -> FastAPI:
             v["changed_parts"] = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
         return v
 
+    def outdated(v) -> bool:
+        """作ったあとに部品の版が上がっていれば、仕様が同じでも作り直せる。"""
+        now = {c["id"]: c.get("version") for c in jobs.catalog(need_blender())["components"]}
+        return any(now.get(cid, ver) != ver for cid, ver in ((v.get("report") or {}).get("components") or {}).values())
+
     @app.post("/api/versions/{vid}/revise")
     def revise(vid: str, body: ReviseIn):
         v = need_version(vid)
         spec = specs.merge(v["spec"], body.patch)
-        if spec == v["spec"] and body.quality == v["quality"]:
+        if spec == v["spec"] and body.quality == v["quality"] and not outdated(v):
             raise HTTPException(422, "変更がありません")
         check(spec)
         new = reg.add_version(v["asset_id"], spec, body.quality, vid, body.note)

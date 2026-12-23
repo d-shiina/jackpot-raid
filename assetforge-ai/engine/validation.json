@@ -161,23 +161,23 @@
    ]
   },
   "shell.abyss_bell": {
-   "version": "1.0.1",
+   "version": "1.0.2",
    "ok": true,
    "cases": [
     {
      "case": "default",
      "ok": true,
-     "triangles": 57534
+     "triangles": 57272
     },
     {
      "case": "min",
      "ok": true,
-     "triangles": 48134
+     "triangles": 47872
     },
     {
      "case": "max",
      "ok": true,
-     "triangles": 64274
+     "triangles": 64012
     }
    ]
   },
@@ -203,7 +203,7 @@
    ]
   },
   "deck.bell": {
-   "version": "1.0.0",
+   "version": "1.0.1",
    "ok": true,
    "cases": [
     {
