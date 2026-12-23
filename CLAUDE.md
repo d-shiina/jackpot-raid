@@ -46,7 +46,7 @@
 - **大当たり・RUSH 突入・昇格の演出は `CelebrationDirector`（`src/fx/celebration/`、`docs/CELEBRATION.md`、D-038）。** 音と映像は同じ時刻表（`score.json`）から動く。プレビューは F4。
 - **絵柄マーキング（D-039、`docs/SYMBOL_MARKING.md`）。** 狙う絵柄を金の輪郭で強調する視認性の補助。指定は `SymbolMarking`（`src/core/marking/`）、一覧は `MarkingBar`（`src/ui/marking/`）、
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。
-- **目押しの遊びやすさ（D-059、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
+- **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
