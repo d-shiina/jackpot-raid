@@ -138,7 +138,7 @@ extends Resource
 @export_range(0.0, 0.01) var lcd_fringe: float = 0.0004
 @export_range(0.0, 0.3) var lcd_sweep: float = 0.03
 @export_range(0.0, 0.2) var lcd_grain: float = 0.006
-@export_range(0.0, 0.3) var lcd_glass: float = 0.040
+@export_range(0.0, 0.3) var lcd_glass: float = 0.11
 @export_range(0.0, 2.0) var lcd_glitch: float = 0.8
 ## レア敵の乱入の前ぶれで足す乱れ。
 @export_range(0.0, 6.0) var lcd_disturb: float = 2.6

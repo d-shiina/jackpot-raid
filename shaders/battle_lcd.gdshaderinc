@@ -30,6 +30,28 @@ float lcd_hash(vec2 p) {
 	return fract(p.x * p.y);
 }
 
+// 縁のくっきりした帯。a から b まで、soft の幅でぼかす
+float glass_band(float d, float a, float b, float soft) {
+	return smoothstep(a - soft, a + soft, d) * smoothstep(b + soft, b - soft, d);
+}
+
+// 磨いたガラスの映り込み。輪郭のくっきりした斜めの光が、つるつるした面に見せる。
+// 敵が立つ中央の上は薄くし、ごくゆっくり動かして、映像とは別の手前の面だと分かるようにする
+vec3 glass_light(vec2 uv, float aspect) {
+	float d = uv.x + uv.y / aspect * 0.95 + 0.006 * sin(clock * 0.35);
+	// 左の広い窓の光: 細い桟で 2 枚に分かれ、上ほど明るい
+	float panes = glass_band(d, 0.13, 0.30, 0.0018) + 0.80 * glass_band(d, 0.312, 0.365, 0.0018);
+	panes *= mix(1.0, 0.10, smoothstep(0.0, 0.80, uv.y));
+	// 右の細い 2 本
+	float slits = glass_band(d, 1.02, 1.10, 0.0018) + 0.7 * glass_band(d, 1.115, 1.135, 0.0015);
+	slits *= mix(0.75, 0.12, smoothstep(0.0, 0.85, uv.y));
+	// 上の縁からの照り返しと、ガラスの厚みで光る縁
+	float top = pow(1.0 - uv.y, 7.0) * 0.40;
+	vec2 e = min(uv, 1.0 - uv) * vec2(aspect, 1.0);
+	float lip = (smoothstep(0.0035, 0.0, abs(e.x - 0.007)) + smoothstep(0.0035, 0.0, abs(uv.y - 0.007))) * (1.0 - uv.y * 0.7);
+	return (panes + slits + top) * vec3(0.62, 0.88, 0.92) + lip * vec3(0.9, 1.25, 1.25);
+}
+
 vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	vec2 p = uv * 2.0 - 1.0;
 	// 乱れ: 横の帯ごとに左右へずれる
@@ -62,11 +84,8 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	float beam = fract(uv.y * 0.8 - clock * 0.11);
 	c *= 1.0 + sweep * video * smoothstep(0.80, 1.0, beam) * 2.0;
 	c *= 1.0 + grain * video * (lcd_hash(floor(px / 2.0) + floor(clock * 20.0) * 17.0) - 0.5) * 2.0;
-	// ガラスの映り込み: 斜めの淡い光が 2 本
-	float d = uv.x + uv.y * 0.42;
-	float sheen = smoothstep(0.20, 0.34, d) * smoothstep(0.50, 0.36, d) + 0.6 * smoothstep(0.55, 0.60, d) * smoothstep(0.67, 0.62, d);
-	c += glass * video * sheen * (1.0 - uv.y) * vec3(0.45, 0.72, 0.75);
 	c *= 1.0 - 0.30 * video * smoothstep(0.80, 1.35, length(p));
+	c += glass * video * glass_light(uv, aspect);
 	c += pulse * pulse_color * (0.03 + 0.25 * smoothstep(0.6, 1.3, length(p)));
 	return c;
 }

@@ -80,7 +80,7 @@ func advance(delta: float, glow: float) -> void:
 				_mats[i].set_shader_parameter("face", _picture(_face[i]))
 		_mats[i].set_shader_parameter("scroll", _pos[i])
 		_mats[i].set_shader_parameter("rolling", 1.0 if _left[i] > 0.0 else 0.0)
-		_mats[i].set_shader_parameter("glow", 0.10 + 0.22 * glow)
+		_mats[i].set_shader_parameter("glow", 0.28 + 0.22 * glow)
 
 
 static func _picture(symbol: StringName) -> Texture2D:

@@ -137,6 +137,10 @@ relay_url="wss://slot-the-spire-relay.gonti.workers.dev"
 
 [shader_globals]
 
+figure_studio={
+"type": "float",
+"value": 1.0
+}
 reel_cutout={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

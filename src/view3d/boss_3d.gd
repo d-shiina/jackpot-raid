@@ -59,6 +59,9 @@ func _ready() -> void:
 	add_child(model)
 	_model = model
 	_stone = model
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, FigureLook.make(mi.mesh.surface_get_material(i)))
 	body = model.find_child("Body", true, false)
 	arm_l = model.find_child("Arm_L", true, false)
 	arm_r = model.find_child("Arm_R", true, false)
