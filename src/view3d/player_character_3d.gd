@@ -59,7 +59,7 @@ var time_scale := 1.0:
 var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
-var _materials: Array[StandardMaterial3D] = []
+var _materials: Array[Material] = []
 var _sockets: Dictionary[StringName, BoneAttachment3D] = {}
 var _base: StringName = &"idle"
 var _base_rate := 1.0
@@ -115,15 +115,16 @@ func _build() -> void:
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 			if mat.resource_name == "face" and mat.albedo_texture != null and data.id in [&"mage", &"explorer"]:
 				var face := ShaderMaterial.new()
-				face.shader = preload("res://shaders/hero_face.gdshader")
+				face.shader = FigureLook.FACE if FigureLook.enabled else preload("res://shaders/hero_face.gdshader")
 				face.set_shader_parameter("paint", mat.albedo_texture)
 				face.set_shader_parameter("skin", Color("e8c7b3") if data.id == &"mage" else Color("e9b380"))
 				face.set_shader_parameter("tint", tint)
 				mi.set_surface_override_material(i, face)
 				continue
 			mat.albedo_color *= tint
-			mi.set_surface_override_material(i, mat)
-			_materials.append(mat)
+			var skin := FigureLook.make(mat)
+			mi.set_surface_override_material(i, skin)
+			_materials.append(skin)
 	_anim.speed_scale = time_scale
 	_set_glow(data.glow)
 	for loop: StringName in [&"idle", &"walk", &"run"]:
@@ -276,11 +277,11 @@ func hold(weapon: Node3D) -> void:
 func _fade_glow(to: float, seconds: float) -> void:
 	if _glow_tween:
 		_glow_tween.kill()
-	var from := _materials[0].emission_energy_multiplier if not _materials.is_empty() else to
+	var from := FigureLook.glow_of(_materials[0]) if not _materials.is_empty() else to
 	_glow_tween = create_tween()
 	_glow_tween.tween_method(_set_glow, from, to, seconds)
 
 
 func _set_glow(energy: float) -> void:
 	for mat in _materials:
-		mat.emission_energy_multiplier = energy
+		FigureLook.set_glow(mat, energy)
