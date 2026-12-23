@@ -39,6 +39,13 @@ var BUILD: StringName = &""
 var GEAR_IDS: PackedStringArray = []
 var SET: StringName = &""
 var NO_STYLE := false
+## place=even / cluster / hand で、足す絵柄の置き方と整備所の使い方を変える（省くと以前と同じ、適当なリールの先頭近く）。
+## hand は、縦役がいちばん増える場所を全部の場所から選ぶ（手で突き詰める人の代わり）。
+## noarrange を付けると、整備所の並べ替えを使わない。
+## buy を付けると、店で得意な絵柄・特殊絵柄・進化も買う（報酬の作り直しの前後を同じ打ち手で比べるため）。
+var PLACE: StringName = &""
+var BUY := false
+var _tally: Dictionary = {}
 var _catalog := ReelCatalog.load_default()
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
@@ -65,9 +72,12 @@ func _initialize() -> void:
 	TACTIC = args.has("tactic")
 	NO_EVOLVE = args.has("noevolve")
 	NO_STYLE = args.has("nostyle")
+	BUY = args.has("buy")
 	for a in args:
 		if a.begins_with("gear="):   # 武器か心得を選んで回る（比較用。例 gear=twin_fang,closing）
 			GEAR_IDS = a.trim_prefix("gear=").split(",")
+		if a.begins_with("place="):
+			PLACE = StringName(a.trim_prefix("place="))
 		if a.begins_with("set="):   # 5 部位をそろえて始める（真覚醒の比較用。例 set=blood_pact、nostyle で以前の倍率だけの覚醒）
 			SET = StringName(a.trim_prefix("set="))
 		if a.begins_with("build="):
@@ -113,6 +123,7 @@ func _equip_set(run: RunState) -> void:
 
 func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	_rng.seed = seed_value * 7919
+	_tally = {"adds": 0, "upgrades": 0, "evolves": 0, "enchants": 0, "removes": 0, "exchanges": 0, "arranges": 0, "clicks": 0, "rewards": 0, "screens": 0, "ready_at": -1}
 	var m := SlotMachine.new(load("res://data/slot_config.tres"))
 	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
@@ -155,13 +166,15 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				if NO_STYLE:
 					g.awaken_styles = {}
 				run.begin_battle(g)
+				if int(_tally.ready_at) < 0 and _build_ready(g):
+					_tally.ready_at = battles.size()
 				_fight(g, profile, t)
 				run.finish_battle(g)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt,
 					"combos": _stat.combos, "finisher": _stat.finisher, "turn_damage": _stat.turn_damage, "dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
-					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect,
+					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
 					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),
 					"fled": g.battle.units.filter(func(u: EnemyUnit) -> bool: return u.fled).size(),
@@ -172,7 +185,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				_shop(run, g, profile)
 				run.leave()
 			RunState.Screen.REST:
-				var r := run.rest(&"heal" if run.hp * 100 < run.max_hp * 65 or profile == &"random" else &"upgrade")
+				var r := run.rest(_rest_kind(run, g, profile))
 				if r.has("reel_edit"):
 					_apply_edit(run, g, r.reel_edit)
 			RunState.Screen.EVENT:
@@ -183,8 +196,39 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					_apply_edit(run, g, r.reel_edit)
 				if run.screen == RunState.Screen.EVENT:
 					run.leave()
-	return {"won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
+	return {"tally": _tally, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
 		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
+
+
+## ビルドの完成の目安: 得意な絵柄の 2 段目の進化があるか、得意な絵柄の縦役が 2 本以上のリールにある。
+func _build_ready(g: SlotGame) -> bool:
+	for reel: Array in g.build.reels:
+		for c: ReelCell in reel:
+			if g.catalog.get_symbol(c.symbol_id).evolved_only:
+				return true
+	return ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size() >= 2
+
+
+## 終わったときのリールの形: コマ数の差、絵柄ごとのリール間の差の平均、いちばん多い絵柄の割合。
+func _reel_shape(g: SlotGame) -> Dictionary:
+	var lens := range(3).map(func(r: int) -> int: return g.build.length(r))
+	var counts := range(3).map(func(r: int) -> Dictionary: return g.build.role_counts(r))
+	var gap := 0.0
+	var top := 0
+	var roles: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull"]
+	for role in roles:
+		var c := counts.map(func(d: Dictionary) -> int: return int(d.get(role, 0)))
+		gap += c.max() - c.min()
+		top = maxi(top, c[0] + c[1] + c[2])
+	return {"lengths": lens, "length_gap": lens.max() - lens.min(), "role_gap": gap / roles.size(), "top_share": top * 100.0 / (lens[0] + lens[1] + lens[2])}
+
+
+func _rest_kind(run: RunState, g: SlotGame, profile: StringName) -> StringName:
+	if run.hp * 100 < run.max_hp * 65 or profile == &"random":
+		return &"heal"
+	if PLACE != &"" and not OS.get_cmdline_user_args().has("noarrange") and run.rest_options().any(func(o: Dictionary) -> bool: return o.kind == &"arrange") and not AutoPlacer.next_swap(g, g.build, AutoPlacer.EVEN if PLACE == &"even" else AutoPlacer.CLUSTER, run.gold / g.build_rules.workshop_bond_price, &"" if PLACE == &"even" else FAVORS[-1]).is_empty() and int(_tally.arranges) < 2:
+		return &"arrange"
+	return &"upgrade"
 
 
 # ---------------------------------------------------------------- 道・報酬・ショップ
@@ -219,15 +263,24 @@ func _choose_path(run: RunState, profile: StringName) -> int:
 
 func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 	var rw := run.rewards()
+	_tally.rewards += 1
 	for i in rw.size():
 		if run.screen != RunState.Screen.REWARD:
 			return
 		var r: Dictionary = rw[i]
+		_tally.clicks += 1 if r.kind in [&"gold", &"relic"] or rw.size() == 1 else 2   # 一覧から開く + 選ぶ
 		match r.kind:
 			&"gold", &"relic":
 				run.take_reward(i)
 			&"relic_choice", &"equipment":
 				run.take_reward(i, 0)
+			&"boost":
+				var c := 0 if profile == &"random" else _boost_choice(r.choices)
+				var o: Dictionary = r.choices[c]
+				_tally.upgrades += int(run.rules.get(&"boost_upgrade_cells")) if o.kind == &"upgrade" else 0
+				_tally.enchants += int(o.kind == &"enchant")
+				_tally.evolves += int(o.kind == &"evolve")
+				run.take_reward(i, c)
 			&"reel":
 				var c := 0 if profile == &"random" else _reel_choice(r.choices)
 				var res := run.take_reward(i, c)
@@ -235,6 +288,18 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 					_apply_edit(run, g, res.reel_edit)
 	if run.screen == RunState.Screen.REWARD:
 		run.skip_rewards()
+
+
+## その場で効く強化: 進化 → 得意な絵柄の強化 → 刻印 → 装備 → ほか。
+func _boost_choice(choices: Array) -> int:
+	for i in choices.size():
+		if choices[i].kind == &"evolve" and not NO_EVOLVE and (choices[i].arg == BUILD or (BUILD == &"" and (choices[i].rarity == &"rare" or FAVORS.has(choices[i].role)))):
+			return i
+	for want: Array in [[&"upgrade", true], [&"enchant", true], [&"forge", false], [&"upgrade", false]]:
+		for i in choices.size():
+			if choices[i].kind == want[0] and (not want[1] or FAVORS.has(choices[i].role)):
+				return i
+	return 0
 
 
 func _reel_choice(choices: Array) -> int:
@@ -261,6 +326,30 @@ func _reel_choice(choices: Array) -> int:
 
 
 func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
+	var key: StringName = {&"add": &"adds", &"upgrade": &"upgrades", &"evolve": &"evolves", &"enchant": &"enchants", &"remove": &"removes", &"convert": &"exchanges", &"arrange": &"arranges"}.get(StringName(edit.op), &"")
+	if key != &"":
+		_tally[key] += 1
+	# 押す回数: 配置画面は場所を選ぶ + 確定。自動配置の窓は確定だけ（前回の置き方が選ばれている）
+	_tally.screens += 1
+	_tally.clicks += 1 if edit.op == &"add" and PLACE in [&"even", &"cluster"] else 2
+	if edit.op == &"arrange":
+		var ed := g.begin_reel_edit(&"workshop")
+		var mode := AutoPlacer.EVEN if PLACE == &"even" else AutoPlacer.CLUSTER
+		var room: int = run.gold / g.build_rules.workshop_bond_price
+		var spots := AutoPlacer.bonds_of(g, g.build)
+		for turn in 64:
+			var m := AutoPlacer.next_swap(g, ed.draft, mode, room - (AutoPlacer.bonds_of(g, ed.draft) - spots), FAVORS[-1] if mode == AutoPlacer.CLUSTER else &"")
+			if m.is_empty() or not ed.swap(m.reel, m.index, m.reel, m.index_b).ok:
+				break
+		if not run.commit_reel_editor(g, ed).ok:
+			run.cancel_reel_edit()
+		return
+	if edit.op == &"add" and PLACE in [&"even", &"cluster"]:
+		for c in AutoPlacer.places(g, g.build, edit.arg, PLACE):
+			if run.apply_reel_edit(g, {"reel": c.reel, "at": c.at}).ok:
+				return
+		run.cancel_reel_edit()
+		return
 	var reel := _rng.randi_range(0, 2)
 	var target := {"reel": reel, "index": 0, "at": 1}
 	var op: StringName = edit.op
@@ -287,7 +376,7 @@ func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
 			if at.size() > most:
 				most = at.size()
 				target = {"reel": r, "index": at[0]}
-	if edit.get("rare", false) or (HUNT and op == &"add"):
+	if edit.get("rare", false) or ((HUNT or PLACE == &"hand") and op == &"add"):
 		target = _rare_target(run, g, op, edit.arg)
 	var r := run.apply_reel_edit(g, target)
 	if not r.ok:
@@ -340,6 +429,10 @@ func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 			var r := run.buy(i)
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
+		elif BUY and it.kind == &"reel" and run.gold >= int(it.price) + 40 and it.op in [&"add", &"evolve"] and FAVORS.has(_catalog.role_of(it.arg)):
+			var r := run.buy(i)
+			if r.has("reel_edit"):
+				_apply_edit(run, g, r.reel_edit)
 		items = run.shop_items()
 
 
@@ -374,7 +467,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var error := 1000 if profile == &"casual" else 500
 	if ERR > 0:
 		error = ERR
-	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "hits": [0, 0, 0, 0], "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": []}
+	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "hits": [0, 0, 0, 0], "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": [], "lines": 0, "verticals": 0, "counted": 0}
 	var on_enemy := func(events: Array) -> void:
 		var sum := 0
 		for e: Dictionary in events:
@@ -470,6 +563,10 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		for grade: int in r.get("reel_grades", []):
 			_stat.stops += 1
 			_stat.perfect += 1 if grade == 0 else 0
+		if r.has("wins") and not g._rush_spin:
+			_stat.counted += 1
+			_stat.lines += int(not (r.wins as Array).is_empty())
+			_stat.verticals += int(r.has("resonance") and not (r.resonance.verticals as Array).is_empty())
 		if profile != &"random" and not (cues.confirm or cues.prompt) and not r.is_empty():
 			# 通常の狙いの回転: [ALL PERFECT, そのうち狙った役が揃った, それ以外, そのうち狙った役が揃った]
 			var at := 0 if r.all_perfect else 2

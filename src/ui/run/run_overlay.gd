@@ -64,6 +64,9 @@ const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
 ## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
 var reel_screen: ReelEditScreen
+## 手に入れた絵柄の置き方を 1 回で決める窓。
+var place_dialog: AutoPlaceDialog
+var _place_by_hand := false
 ## 絵柄マーキング（試し打ちへ写す。main_3d が渡す）。
 var marking: SymbolMarking
 var _panel: PanelContainer
@@ -150,6 +153,10 @@ func _ready() -> void:
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
 	add_child(reel_screen)
+	place_dialog = AutoPlaceDialog.new()
+	place_dialog.blocked = func() -> bool: return input_blocked
+	place_dialog.closed.connect(_on_place_dialog_closed)
+	add_child(place_dialog)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
@@ -215,6 +222,7 @@ func refresh() -> void:
 		_last_screen = screen
 		if reel_screen.visible:
 			reel_screen.close()
+		place_dialog.close()
 		return
 	if screen != _last_screen:
 		_open_reward = -1
@@ -261,6 +269,8 @@ func refresh() -> void:
 		_show_reel_screen({"op": &"view"})
 		return
 	_viewing_reels = false
+	_place_by_hand = false
+	place_dialog.close()
 	if reel_screen.visible:
 		reel_screen.close()
 	_title.text = SCREEN_TITLES[screen]
@@ -781,7 +791,7 @@ func _build_reward() -> void:
 			_battle_haul()
 		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
-			_hotkeys.append(_strip.choice(choices[c], str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
+			_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
 		_enter_button = _strip.finish("受け取らずに進む" if direct else "一覧へ戻る",
 				_skip_rewards if direct else _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 		return
@@ -803,6 +813,17 @@ func _build_reward() -> void:
 			"← →　選択　　　Enter　決定" if left else "")
 
 
+## 絵柄に関わる品へ、その絵柄の画像を添える。
+func _with_picture(c: Dictionary) -> Dictionary:
+	var d := c.duplicate()
+	var id := StringName(str(c.get("role", "")))
+	if StringName(str(c.get("kind", ""))) == &"evolve" or StringName(str(c.get("op", ""))) in [&"add", &"convert", &"evolve"]:
+		id = StringName(str(c.get("arg", "")))
+	if id != &"" and game != null and game.catalog.has_symbol(id):
+		d["symbol"] = game.catalog.get_symbol(id).texture
+	return d
+
+
 ## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け。
 func _battle_haul() -> void:
 	var b: Dictionary = run.last_battle
@@ -811,6 +832,8 @@ func _battle_haul() -> void:
 		kills.append("%s　%s　%d%%" % [k.label, k.name, k.percent])
 	if not kills.is_empty():
 		_strip.line("　／　".join(kills), &"heading", Color(1.0, 0.80, 0.36))
+	if int(b.get("gold", 0)) > 0:
+		_strip.line("＋ %d ゴールド" % int(b.gold), &"heading", GameTheme.HILITE)
 	var got := PackedStringArray()
 	for m: Dictionary in b.get("materials", []):
 		got.append("%s ×%d" % [m.label, m.count])
@@ -830,10 +853,12 @@ func _take(index: int, choice: int) -> void:
 	var kind: StringName = list[index].get("kind", &"") if index < list.size() else &""
 	var r: Dictionary = run.take_reward(index, choice)
 	_open_reward = -1
+	if r.has("awakening"):
+		awakened.emit(r.awakening)
 	if not r.get("ok", false):
 		_say(str(r.get("error", "受け取れません")), false)
 	else:
-		AudioManager.play({&"gold": &"gold_gain", &"relic": &"relic_gain", &"relic_choice": &"relic_gain"}.get(kind, &"ui_select"))
+		AudioManager.play({&"gold": &"gold_gain", &"relic": &"relic_gain", &"relic_choice": &"relic_gain", &"boost": &"equip_upgrade"}.get(kind, &"ui_select"))
 	refresh()
 
 
@@ -984,12 +1009,32 @@ func _build_end(won: bool) -> void:
 
 func _show_reel_screen(offer: Dictionary) -> void:
 	_panel.visible = false
-	if not reel_screen.open(game, offer, run, marking):
+	# 絵柄を足すときは、まず自動の置き方を選ぶ窓。手動を選んだときだけリールの画面を開く
+	if StringName(offer.get("op", &"")) == &"add" and not _place_by_hand:
+		_scene(&"forge")
+		_panel.visible = false
+		if place_dialog.open(game, offer, run):
+			return
+	if not reel_screen.open(game, offer, run, marking, &"manual" if _place_by_hand else &"best"):
 		_say("いまはリールを改造できない", false)
+
+
+func _on_place_dialog_closed(result: StringName) -> void:
+	match result:
+		&"manual":
+			_place_by_hand = true
+			refresh()
+		&"cancelled":
+			_say("絵柄を置かずに進みました。", false)
+			run.cancel_reel_edit()
+		_:
+			_say("リールに絵柄を入れました。", true)
+			refresh()
 
 
 func _on_reel_screen_closed(result: StringName) -> void:
 	_viewing_reels = false
+	_place_by_hand = false
 	match result:
 		&"committed":
 			_say("リールを改造しました。", true)

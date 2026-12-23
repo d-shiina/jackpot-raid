@@ -1,6 +1,6 @@
 extends Node
 ## リールの窓と刻印の見え方の確認（静止画）。同じ配列・同じ位置・同じ速さで、刻印の見せ方 A・B・C を比べる。
-## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先> [stop,spin,snap,win] [絵柄 ID]
+## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先> [stop,spin,lab,snap,win] [絵柄 ID]
 ## 回転中の絵は筐体の時計を止め、決まった位置を直接描く（描画の速さによらず同じ位置になる）。
 
 var out := "/tmp/reel_look"
@@ -38,6 +38,11 @@ func _ready() -> void:
 			await hold(0.3, cab.machine.koma_per_sec(), 5)
 			await shot("spin_%s" % "ABC"[s])
 	FxSettings.mark_style = style
+	if "lab" in want:   # 開発用の比較パネル（F8）
+		main._toggle_reel_lab()
+		await hold(0.3, cab.machine.koma_per_sec(), 5)
+		await shot("lab")
+		main._toggle_reel_lab()
 	if "snap" in want:
 		await hold(0.0, 0.0, 6)
 		cab.perfect(1)

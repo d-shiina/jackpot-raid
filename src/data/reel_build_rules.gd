@@ -12,8 +12,12 @@ extends Resource
 @export var bonus_editable: bool = false
 ## 通常の戦闘報酬で行える改造の回数。
 @export var ops_per_battle_reward: int = 1
-## 改造の出どころごとの回数（-1 = 無制限）。
-@export var ops_by_source: Dictionary = {&"battle_reward": 1, &"shop": -1, &"smith": -1, &"event": -1, &"debug": -1}
+## 改造の出どころごとの回数（-1 = 無制限）。workshop は、整備所の 1 回の調整で交換できる回数。
+@export var ops_by_source: Dictionary = {&"battle_reward": 1, &"shop": -1, &"smith": -1, &"event": -1, &"workshop": -1, &"debug": -1}
+
+## 整備所の並べ替えは無料。ただし、つながり（同じ絵柄が隣り合うところと、成立しているシナジー。AutoPlacer.bond_count）が前より増えるときは、増えた 1 つごとに払う（ゴールド）。
+## 無料だと、同じ絵柄を隣へ集めるだけの遊び方がいつも最強になる（docs/reports/REWARD_BALANCE_REPORT.md）。
+@export var workshop_bond_price: int = 200
 
 @export_group("レア改造")
 ## ボーナス絵柄（BAR・赤 7・虹 7）は、複製・整列・移植のときだけ動かせる。1 本のリールにこの枚数まで。

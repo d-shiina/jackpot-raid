@@ -41,13 +41,45 @@ static func open(p_game: SlotGame, p_offer: Dictionary, p_run: RunState = null) 
 		return null
 	if not s.is_free():
 		s.editor.rare = bool(p_offer.get("rare", false))
-		s.editor.ops_left = 1   # 改造の品 1 つにつき 1 か所
+		if s.op() != &"arrange":
+			s.editor.ops_left = 1   # 改造の品 1 つにつき 1 か所
 	s.before = p_game.build.copy()
 	return s
 
 
 func is_free() -> bool:
 	return op() == &"free"
+
+
+## 整備所の並べ替えか（コマの入れ替えだけを、決まった回数まで）。
+func is_arranging() -> bool:
+	return op() == &"arrange"
+
+
+## 並べ替えの代金（つながりが増えたぶんだけ）。
+func arrange_cost() -> int:
+	return RunState.arrange_cost(game, before, editor.draft)
+
+
+## 自動の並べ替え。払えるゴールドの中で、よくなる手だけを順に打つ。打った手の数を返す（1 手ずつ元に戻せる）。
+func auto_arrange(mode: StringName) -> int:
+	var n := 0
+	while editor.ops_left != 0 and n < 64:
+		var m := AutoPlacer.next_swap(game, editor.draft, mode, _bond_room())
+		if m.is_empty() or not editor.swap(m.reel, m.index, m.reel, m.index_b).ok:
+			break
+		n += 1
+	if n > 0:
+		_redo.clear()
+		changed.emit()
+	return n
+
+
+## 手持ちのゴールドで、つながりをあといくつ増やせるか。
+func _bond_room() -> int:
+	if run == null:
+		return 1 << 30
+	return run.gold / maxi(game.build_rules.workshop_bond_price, 1) - (AutoPlacer.bonds_of(game, editor.draft) - AutoPlacer.bonds_of(game, before))
 
 
 func op() -> StringName:

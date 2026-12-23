@@ -14,6 +14,7 @@ const OP_TEXT := {
 	&"align": ["整列", "同じ絵柄を集めるコマを選ぶ"], &"transplant": ["移植", "移すコマを選ぶ → 別のリールの入れる場所を選ぶ"],
 	&"engrave": ["共鳴刻印", "3 つ並んだ絵柄の、まん中を選ぶ"], &"gild": ["黄金化", "黄金にするコマを選ぶ"],
 	&"evolve": ["進化", "進化させるコマを選ぶ（近い同じ絵柄もいっしょに変わる）"],
+	&"arrange": ["リール調整", "コマをドラッグして入れ替える。自動の並べ替えもできる"],
 	&"free": ["自由編集（デバッグ）", "絵柄を選んで置く。コマのドラッグで交換"], &"view": ["いまのリール", "並びと、発動中のシナジー"],
 }
 const MODES: Array[StringName] = [&"best", &"cluster", &"even", &"manual"]
@@ -21,6 +22,7 @@ const MODE_NAMES := {&"best": "おすすめ", &"cluster": "集中", &"even": "�
 const MODE_NOTES := {&"best": "シナジー・成立率・相性から 3 か所", &"cluster": "同じ絵柄が続く場所", &"even": "出現の間隔がそろう場所", &"manual": "リールの好きな場所を選ぶ"}
 const HINT_EDIT := "← →　リール　　↑ ↓　場所　　1〜3　候補　　Enter　配置・確定　　Z / Y　戻す・やり直す　　C　図鑑　　T　試し打ち　　ホイール　送る　　Ctrl＋ホイール　拡大縮小　　Backspace　やめる"
 const HINT_VIEW := "↑ ↓ / ホイール　送る　　Ctrl＋ホイール　拡大縮小　　C　図鑑　　T　試し打ち　　Backspace　戻る"
+const HINT_ARRANGE := "ドラッグ　入れ替え　　E　均等にならす　　R　続けて並べる　　Z / Y　戻す・やり直す　　Enter　確定　　T　試し打ち　　ホイール　送る　　Backspace　やめる"
 const PALETTE: Array[StringName] = [&"sword", &"bolt", &"shield", &"heart", &"gem", &"skull", &"wild"]
 
 var game: SlotGame
@@ -101,7 +103,7 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 開く・閉じる
 
 ## offer: RunState.pending_reel_edit()。{ op: &"view" } なら見るだけ、{ op: &"free" } なら自由編集（デバッグ）。
-func open(p_game: SlotGame, offer: Dictionary, p_run: RunState = null, p_marking: SymbolMarking = null) -> bool:
+func open(p_game: SlotGame, offer: Dictionary, p_run: RunState = null, p_marking: SymbolMarking = null, start_mode: StringName = &"best") -> bool:
 	if visible and session != null and offer == _offer and p_game == game:
 		return true
 	close()
@@ -118,7 +120,7 @@ func open(p_game: SlotGame, offer: Dictionary, p_run: RunState = null, p_marking
 			game.outside_battle = _was_outside
 			return false
 		session.changed.connect(_on_draft_changed)
-	mode = &"best"
+	mode = start_mode
 	_goal = &""
 	_give_up = false
 	_placed_list.clear()
@@ -334,7 +336,7 @@ func _on_draft_changed() -> void:
 		views[r].marks = {}
 		views[r].target = -1
 		views[r].fresh = -1
-		views[r].can_swap = session != null and session.is_free()
+		views[r].can_swap = session != null and (session.is_free() or session.is_arranging())
 		_headers[r].text = "%s　%d コマ" % [ReelBuildEditor.REEL_NAMES[r], build().length(r)]
 	_start_scan()
 	_refresh_goal()
@@ -347,7 +349,7 @@ func _on_draft_changed() -> void:
 func _start_scan() -> void:
 	_advisor = null
 	_marked = false
-	if session == null or not session.can_place():
+	if session == null or not session.can_place() or session.is_arranging():
 		return
 	_advisor = PlacementAdvisor.new(session, _service)
 	if session.is_free():
@@ -566,6 +568,10 @@ func redo() -> void:
 	burst.stop()
 	if session == null or not session.can_redo():
 		return
+	if session.is_arranging():
+		session.redo()
+		AudioManager.play(&"reel_set")
+		return
 	var h: Dictionary = session._redo.back()
 	# 比較の表示を作り直すため、同じ場所の候補を評価してから進める
 	var a := PlacementAdvisor.new(session, _service)
@@ -588,9 +594,10 @@ func redo() -> void:
 
 
 func _on_swapped(from: int, to: int, reel: int) -> void:
-	if session == null or not session.is_free():
+	if session == null or not (session.is_free() or session.is_arranging()):
 		return
 	var r := session.place({"reel": reel, "index": from, "reel_b": reel, "index_b": to}, &"swap")
+	AudioManager.play(&"reel_set" if r.ok else &"ui_cancel")
 	_say("%d番と%d番を交換した。" % [from + 1, to + 1] if r.ok else r.error, GameTheme.TEXT if r.ok else GameTheme.BAD)
 
 
@@ -701,9 +708,9 @@ func _refresh_top() -> void:
 	_gold.visible = run != null
 	if run != null:
 		_gold.set_text(str(run.gold))
-	_legend.visible = session != null
-	_hint.text = HINT_EDIT if session != null else HINT_VIEW
-	if session != null and not session.can_place():
+	_legend.visible = session != null and not session.is_arranging()
+	_hint.text = HINT_VIEW if session == null else (HINT_ARRANGE if session.is_arranging() else HINT_EDIT)
+	if session != null and not session.can_place() and not session.is_arranging():
 		_sub.text = "配置済み。試し打ちで確かめて、よければ「変更を確定」"
 	_ops.visible = session != null
 	if session != null:
@@ -722,6 +729,14 @@ func _refresh_buttons() -> void:
 	var st: StringName = session.check_state() if session.is_changed() else &"none"
 	(_buttons[&"confirm"] as Button).disabled = st != &"ok"
 	(_buttons[&"confirm"] as Button).text = "検査中…" if st == &"checking" else "変更を確定"
+	if session.is_arranging() and session.is_changed():
+		var cost := session.arrange_cost()
+		var short: bool = run != null and cost > run.gold
+		if cost > 0 and st != &"checking":
+			(_buttons[&"confirm"] as Button).text = "確定　%d ゴールド" % cost
+		if short:
+			(_buttons[&"confirm"] as Button).disabled = true
+			_say("ゴールドが足りない。隣り合わせとシナジーを増やす代金は %d ゴールド。" % cost, GameTheme.BAD)
 	if st == &"bad":
 		_say("この配列は使えない：%s" % session.problems()[0], GameTheme.BAD)
 
@@ -786,6 +801,10 @@ func _refresh_left() -> void:
 		_related.add_child(_wrap("この絵柄のシナジーはない。目押しと役の成立率で選ぶ。", &"note", GameTheme.SUB))
 	_tabs.visible = session != null
 	_cards.visible = session != null
+	if session != null and session.is_arranging():
+		_tabs.visible = false
+		_arrange_buttons()
+		return
 	for m in MODES:
 		var b := FantasyButton.make(MODE_NAMES[m], set_mode.bind(m), m == mode)
 		_tabs.add_child(b)
@@ -798,6 +817,29 @@ func _refresh_left() -> void:
 			sb.content_margin_left = 4
 			sb.content_margin_right = 4
 	_refresh_cards()
+
+
+## 整備所: 自動の並べ替え。1 手ずつの入れ替えとして入るので、「元に戻す」で途中まで戻せる。
+func _arrange_buttons() -> void:
+	_clear(_cards)
+	_cards.add_child(GameTheme.label("自動の並べ替え", &"note", GameTheme.GOLD))
+	for m: StringName in [AutoPlacer.EVEN, AutoPlacer.CLUSTER]:
+		var b := FantasyButton.make({&"even": "均等にならす", &"cluster": "続けて並べる"}[m], arrange.bind(m))
+		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = not session.can_place()
+		b.custom_minimum_size = Vector2(0, 52)
+		_cards.add_child(b)
+		_cards.add_child(_wrap({&"even": "同じ絵柄の間隔をそろえる。どこで押しても揃いやすい", &"cluster": "同じ絵柄を隣へ集める。縦の 3 つ揃いを狙う"}[m], &"note", GameTheme.SUB))
+	_cards.add_child(_wrap("ボーナス絵柄と共鳴刻印のコマは動かさず、いまある縦役とシナジーは減らさない。", &"note", GameTheme.SUB))
+	_cards.add_child(_wrap("入れ替えは無料。同じ絵柄の隣り合わせか、シナジーが増えるときだけ、1 つにつき %d ゴールド。" % game.build_rules.workshop_bond_price, &"note", GameTheme.TEXT))
+
+
+func arrange(m: StringName) -> void:
+	if session == null or not session.is_arranging():
+		return
+	var n := session.auto_arrange(m)
+	AudioManager.play(&"reel_set" if n > 0 else &"ui_cancel")
+	_say("%d 回の入れ替えで並べ直した。「元に戻す」で 1 回ずつ戻せる。" % n if n > 0 else ("手持ちのゴールドでは、これ以上つなげられない（1 つ %d ゴールド）。" % game.build_rules.workshop_bond_price if m == AutoPlacer.CLUSTER and session.run != null and session.run.gold - session.arrange_cost() < game.build_rules.workshop_bond_price else "これ以上よくなる入れ替えは見つからない。"), GameTheme.TEXT)
 
 
 func _palette() -> Control:
@@ -935,6 +977,9 @@ func _assign_lanes(list: Array[Dictionary]) -> void:
 
 
 func _refresh_right() -> void:
+	if session != null and session.is_arranging():
+		_right.text = ReelCompareText.make_arranged(session.before, build(), game, build().catalog, load("res://data/placement_rules.tres"))
+		return
 	var c := focus_candidate()
 	if c.is_empty():
 		c = _placed
@@ -1003,6 +1048,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				else:
 					undo()
 			KEY_Y: redo()
+			KEY_E: arrange(AutoPlacer.EVEN)
+			KEY_R: arrange(AutoPlacer.CLUSTER)
 			KEY_C: open_codex()
 			KEY_T: open_trial()
 			KEY_TAB: set_mode(MODES[(MODES.find(mode) + 1) % MODES.size()])

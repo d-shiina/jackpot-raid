@@ -178,6 +178,21 @@ class_name EnemyActionData extends Resource
 - ボスを倒すと設計図を 1 枚得る（`last_battle.blueprint` / `blueprint_label`。素材は `material_label`・`material_count`）。制作は設計図＋素材。
 - 抽選を変える基板: 結果の `pity_hit`（天井で確定した回転）、`player_events` の `{ type: free_spin, source: chain_board }`（連鎖の追加回転）。
 
+## 報酬の流れ（D-081、2026-12-24）
+
+| 場面 | 内容 | 配置画面 |
+| --- | --- | --- |
+| 通常戦 | ゴールドは自動で受け取る。「強化」3 つから 1 つを選ぶと、その場で効く（絵柄の強化・刻印・装備を鍛える・素材・ゴールド・進化）。もう一度押す確認は無い | 開かない |
+| 強敵・宝箱 | レリック、装備、特殊絵柄・進化・レア改造から選ぶ | 絵柄を足すときだけ、自動配置の窓（下の表） |
+| ボス | レリックの 3 択、装備の 3 択、レア改造、素材と設計図 | 同上 |
+| ショップ | 足す・特殊絵柄・削る・替える・強化のリールの品が 1 つずつ並ぶ。加えてレア改造 1 つ、レリック、装備 | 選んで買ったときだけ |
+| 整備所（休憩） | 回復・強化・装備・「リールを整える」から 1 つ。整えるときは、コマの入れ替えを何回でも試せる | 全画面の編集 |
+
+- `rewards()` の `kind: &"boost"` が通常戦の強化。`take_reward(i, choice)` の戻り値は `boost`（選んだ品）と `cells`（効いたコマ、`Vector2i(リール, 番号)`）で、`reel_edit` は付かない。計算は `BattleBoost`、値は `RunRules` の `boost_*`。
+- 「絵柄の強化」は 3 コマに 1 段ずつ。強化の少ないリールから配るので、1 本に偏らない。
+- `rest(&"arrange")` で整備所の並べ替えが始まる（`op: &"arrange"`、`source: &"workshop"`）。受け付けるのは入れ替えだけ。つながり（`AutoPlacer.bond_count`）が前より増えたぶんだけ、1 つ `ReelBuildRules.workshop_bond_price` ゴールドかかる。減らす・ならすのは無料。
+- 確認: `tests/test_rewards.gd`、`tests/rewards_check.tscn`。
+
 ## マップの見渡しと書き込み（D-073）
 
 | 操作 | すること |
