@@ -75,8 +75,8 @@ def build_head(s: HeadSurface):
     seg = ((np.pi + c, 2 * np.pi - c, n), (2 * np.pi - c, 2 * np.pi + c, m),
            (2 * np.pi + c, 3 * np.pi - c, n), (3 * np.pi - c, 3 * np.pi + c, m))
     ang = np.concatenate([np.linspace(a, b, k + 1)[:-1] for a, b, k in seg])
-    cur = rings(lp, *s.mouth_curve(ang), MOUTH_RINGS, .06, 'mouth')
-    A.append(0.); T.append(float(np.mean([T[k] for k in cur]))); D.append(.09)
+    cur = rings(lp, *s.mouth_curve(ang), MOUTH_RINGS, .06 if s.p.mouth_open >= .6 else .001, 'mouth')
+    A.append(0.); T.append(float(np.mean([T[k] for k in cur]))); D.append(.09 if s.p.mouth_open >= .6 else .001)
     for q in range(len(cur)):
         F.append([cur[q], cur[(q + 1) % len(cur)], len(A) - 1]); tag.append('mouth')
     return np.array(A), np.array(T), np.array(D), F, tag
@@ -122,8 +122,8 @@ def lash_parts(s, side, shut):
         q[:, 2] += dz
         return q
     h = p.lash_thick * (1 - .5 * shut)
-    k = np.concatenate([np.linspace(.03, 1.02, 16)])
-    top = h * np.interp(k, [0, .12, .5, 1.02], [.030, .044, .054, .056])
+    k = np.concatenate([np.linspace(.03, 1.06, 16)])
+    top = h * np.interp(k, [0, .12, .5, 1.06], [.040, .048, .054, .056])
     m = len(k)
     P = np.concatenate([edge(k, top, .014), edge(k, top - .004, .044), edge(k, 0 * k + .012, .034), edge(k, 0 * k - .003, .012)])
     F = [[r * m + i, r * m + i + 1, (r + 1) * m + i + 1, (r + 1) * m + i] for r in range(3) for i in range(m - 1)]
@@ -134,9 +134,9 @@ def lash_parts(s, side, shut):
     hi, lo = top[0] + (.008 - top[0]) * a ** 1.3, -.003 + .011 * a
     out['inner'] = (np.concatenate([edge(kk, hi, .044 - .012 * a), edge(kk, lo, .034 - .004 * a)]),
                     [[i, i + 1, 8 + i, 7 + i] for i in range(6)])
-    # 目尻は、短いとげが上下に並んだ小さな房で終わる
+    # 目尻は、帯の上半分と下半分がそれぞれ外へとがり、間に切れ込みが1つ入る
     a = np.linspace(0, 1, 5)
-    for i, (z0, z1, out_k, zt) in enumerate(((.030, top[-1], .085, .052), (.012, .034, .060, .028), (-.003, .016, .095, .004))):
+    for i, (z0, z1, out_k, zt) in enumerate(((.014, top[-1], .085, .054), (-.003, .046, .074, .010))):
         kk = k[-1] - .02 + (out_k * p.lash_wing + .02) * a
         out['spike%d' % i] = (np.concatenate([edge(kk, z1 + (h * zt - z1) * a, .042), edge(kk, z0 + (h * zt - z0) * a, .036)]),
                               [[i, i + 1, 6 + i, 5 + i] for i in range(4)])
@@ -146,7 +146,7 @@ def lash_parts(s, side, shut):
         a = np.linspace(0, 1, 8)
         z = h * .020 - (h * .020 + ln) * a
         inner = np.full(8, .955) + .015 * a
-        outer = inner + .125 * (1 - a) ** .8 + .003
+        outer = inner + .190 * (1 - a) ** .8 + .003
         out['tail'] = (np.concatenate([edge(inner, z, .030 - .016 * a), edge(outer, z, .030 - .016 * a)]),
                        [[i, i + 1, 9 + i, 8 + i] for i in range(7)])
     return out

@@ -10,6 +10,7 @@
 | `charbase/hair.py` | 髪の房 |
 | `charbase/looks.py` | 試作の少女と少年（つまみ・髪・配色） |
 | `charbase/toon.py` | 確認用の2段塗りの描画 |
+| `charbase/shade.py` | 仕上げ用の塗り。色・影色・つや色・法線を画像に描き出し、丸くならした法線で影を2色に分け、輪郭強調と光のにじみを足す |
 
 ```sh
 pip install bpy scipy pillow

@@ -95,6 +95,65 @@ def lock_mesh(s: HeadSurface, L: Lock, nu=None, nv=26):
 
 
 @dataclass
+class Shell:
+    """横から後ろをひと続きに包む髪。房の境に溝を彫り、毛先だけを房に分ける。すき間が出ない。
+
+    tufts は (境目の方位°, …)。房 i は tufts[i]〜tufts[i+1]。
+    """
+    tufts: list
+    path: list                       # (仰角°, 浮き) の列。頭頂から下へ
+    tail: list = field(default_factory=list)  # 最後の点からの (外, 上) のずれの列
+    cut: float = .22
+    groove: float = .035
+    lengths: list | None = None      # 房ごとの長さの倍率
+    skews: list | None = None
+    thick: float = .03
+
+
+def shell_mesh(s: HeadSurface, L: Shell, per=9, nv=30):
+    P0, O0 = [], []
+    v = np.linspace(0, 1, nv)
+    m = len(L.tufts) - 1
+    for i in range(m):
+        a0, a1 = L.tufts[i], L.tufts[i + 1]
+        ln = L.lengths[i % len(L.lengths)] if L.lengths else 1.
+        sk = L.skews[i % len(L.skews)] if L.skews else 0.
+        for u in np.linspace(-1, 1, per):
+            a = np.radians((a0 + a1) / 2 + (a1 - a0) / 2 * u)
+            q = np.array(L.path, float)
+            b = s.at(np.full(len(q), a), np.radians(q[:, 0]))
+            o = b - CENTER
+            o /= np.linalg.norm(o, axis=1)[:, None]
+            p = b + o * q[:, 1:2]
+            h = np.array([np.sin(a), -np.cos(a), 0])
+            for out, up in L.tail:
+                p = np.vstack([p, p[len(b) - 1] + h * out + [0, 0, up]])
+            d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+            r = (sk - u) / (1 + sk) if u < sk else (u - sk) / (1 - sk)
+            # 溝は頭頂で消え、毛先ほど深い。毛先は房の境で短くなる
+            S = v * ln * (1 - L.cut * r ** 1.4)
+            c = PchipInterpolator(d / d[-1], p, extrapolate=True)(S)
+            w = np.linspace(0, 1, nv)[:, None]
+            o = c - CENTER
+            o[:, 2] *= np.clip(o[:, 2] / .5, 0, 1)
+            o /= np.linalg.norm(o, axis=1)[:, None] + 1e-9
+            P0.append(c - o * L.groove * np.abs(u) ** 3 * np.clip(w * 2.2 - .15, 0, 1))
+            O0.append(o)
+    P0, O0 = np.array(P0), np.array(O0)
+    nu = len(P0)
+    tip = np.clip((1 - v) / .2, .05, 1)[None, :, None]
+    P1 = P0 - O0 * L.thick * tip
+    P = np.concatenate([P0.reshape(-1, 3), P1.reshape(-1, 3)])
+    F, tag, n = [], [], nu * nv
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            k = i * nv + j
+            F += [[k, k + 1, k + nv + 1, k + nv], [n + k, n + k + nv, n + k + nv + 1, n + k + 1]]
+            tag += ['hair', 'hair_in']
+    return P, F, tag
+
+
+@dataclass
 class Panel:
     """左右のふちの線で形を決める房。ふちは 3次元の点の列で、上から毛先へ向かう。
 

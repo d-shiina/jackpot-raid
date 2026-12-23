@@ -107,7 +107,8 @@ class Stage:
             me.vertices.foreach_get('normal', nn)
             lw = np.broadcast_to(np.asarray(line_w, float), (n,))[:, None]
             h = bpy.data.meshes.new(name + '_line')
-            h.from_pydata((np.asarray(P) + nn.reshape(-1, 3) * lw).tolist(), [], [list(f)[::-1] for f in F])
+            # 線を引かない所の面は作らない(重なった面がちらつくため)
+            h.from_pydata((np.asarray(P) + nn.reshape(-1, 3) * lw).tolist(), [], [list(f)[::-1] for f in F if lw[list(f)].max() > .001])
             for k in ('lit', 'shade'):
                 a = h.attributes.new(k, 'FLOAT_COLOR', 'POINT')
                 a.data.foreach_set('color', np.tile([*line, 1.], n).astype('f'))

@@ -78,7 +78,7 @@ class HeadSurface:
         d = _dirs(a, t)
         P = CENTER + d * np.exp(self._r(d.reshape(-1, 3))).reshape(d.shape[:-1])[..., None]
         q = np.clip(1 - np.hypot(P[..., 0] / .030, (P[..., 2] - self.p.nose_z) / .026), 0, 1) * (P[..., 1] < CENTER[1])
-        P[..., 1] -= self.p.nose * q + self._ridge(P)
+        P[..., 1] -= self.p.nose * q * q * (3 - 2 * q) + self._ridge(P)
         return P
 
     def _ridge(self, P):

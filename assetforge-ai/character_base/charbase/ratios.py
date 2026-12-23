@@ -37,7 +37,7 @@ class FaceRatios:
     face_out: float = .488      # 目の高さの正中の、前への出
     forehead_out: float = .062  # 目の高さより額が前へ出る量
     muzzle_out: float = .028    # 目の高さより口元が前へ出る量
-    ridge: float = .05          # 鼻筋から口の上まで通る、正中の折れ目の高さ
+    ridge: float = .042         # 鼻筋から口の上まで通る、正中の折れ目の高さ
     ridge_wide: float = .20     # 折れ目のすその広さ / 半幅
     mouth_in: float = .0        # +で口の周りをへこませる
     eye_depth: float = .0       # +で目の面をへこませる
@@ -47,6 +47,7 @@ class FaceRatios:
     eye_gap: float = .335       # 目頭どうしの間
     eye_width: float = .290
     eye_height: float = .205
+    eye_open: float = .46       # 瞳の中心より上に開く割合。小さいと眠そうになる
     iris: float = .66           # 瞳の幅 / 目の幅
     nose_drop: float = .160     # 瞳から鼻先まで
     mouth_drop: float = .314    # 瞳から口まで
@@ -99,7 +100,7 @@ class FaceRatios:
     def params(self, **kw):
         """表情や線の太さなど、比率でないつまみは kw で渡す。"""
         e0, e1 = self.eye_gap / 2, self.eye_gap / 2 + self.eye_width
-        top = self.eye_z + self.eye_height * .40
+        top = self.eye_z + self.eye_height * self.eye_open
         d = dict(marks=self.marks(), smooth=1e-2, eye_in=e0, eye_out=e1, eye_top=top, eye_h=self.eye_height + .012,
                  iris_w=self.eye_width * self.iris / 2, iris_h=self.eye_height * .58, iris_x=.40, iris_z=self.eye_z,
                  nose_z=self.eye_z - self.nose_drop, ridge=self.ridge, ridge_w=self.ridge_wide * self.width,

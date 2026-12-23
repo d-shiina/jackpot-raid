@@ -45,12 +45,20 @@ def head_mesh(p: HeadParams, level=2):
     return V, F2, T2
 
 
-def toon_normals(V, face_mix=.78):
-    """顔の影がまだらにならないよう、丸い形の法線へ寄せる。"""
+def toon_normals(V, F):
+    """顔の影がまだらにならないよう、丸い形の法線へ寄せる。あごの裏は実際の面の向きを使い、影の境目を面に合わせる。"""
     n = V - np.array([0, .10, .48])
     n[:, 2] *= .55
     n /= np.linalg.norm(n, axis=1)[:, None]
-    return n
+    f = np.array(F)
+    fn = np.cross(V[f[:, 2]] - V[f[:, 0]], V[f[:, 3]] - V[f[:, 1]])
+    g = np.zeros_like(V)
+    for k in range(4):
+        np.add.at(g, f[:, k], fn)
+    g /= np.linalg.norm(g, axis=1)[:, None] + 1e-12
+    w = np.clip((-g[:, 2] - .15) / .3, 0, 1)[:, None] * (V[:, 2] < .34)[:, None]
+    n = n * (1 - w) + g * w
+    return n / np.linalg.norm(n, axis=1)[:, None]
 
 
 def iris_image(rim, top, band, low, pupil, ring, shape=(.29, .42), size=512):
@@ -86,12 +94,12 @@ def add_character(st, p: HeadParams, look, locks, cap=True):
                 lit[f] = sh[f] = rgb(look['mouth'])
         elif t == 'rim':
             lit[f] = sh[f] = skin * .5 + skin_s * .5
-    lw = np.full(len(V), .0040)
+    lw = np.full(len(V), look.get('line_w', .0040))
     lw[(np.abs(V[:, 0]) < .40) & (V[:, 1] < -.30) & (V[:, 2] > .12 + .5 * np.maximum(np.abs(V[:, 0]) - .12, 0)) & (V[:, 2] < .85)] = 0.0004
     line = rgb(look['line'])
-    st.add('head', V, F, lit, sh, line=line, line_w=lw, normals=toon_normals(V))
+    st.add('head', V, F, lit, sh, line=line, line_w=lw, normals=toon_normals(V, F))
     # 鼻の点
-    q = s.front(.75 * np.array([0, .0035, .0055, .004, 0, -.004, -.0055, -.0035]), p.nose_z + .75 * np.array([-.014, -.003, .004, .008, .009, .008, .004, -.003]), .006)
+    q = s.front(.6 * np.array([0, .0035, .0055, .004, 0, -.004, -.0055, -.0035]), p.nose_z + .6 * np.array([-.014, -.003, .004, .008, .009, .008, .004, -.003]), .006)
     st.add('nose', q, [list(range(8))], rgb(look['lash']), rgb(look['lash']), cast=False)
     img = iris_image(*[rgb(c) for c in look['iris']], p.pupil)
     for sd in (1, -1):
@@ -120,6 +128,13 @@ def add_character(st, p: HeadParams, look, locks, cap=True):
         q, f, t = H.cap_mesh(s)
         st.add('cap', q, f, hs, hs)
     for i, L in enumerate(locks):
+        if isinstance(L, H.Shell):
+            q, f, t = H.shell_mesh(s, L)
+            c, d = np.tile(hl, (len(q), 1)), np.tile(hs, (len(q), 1))
+            n = len(q) // 2
+            c[n:], d[n:] = hi, his
+            st.add('hair%d' % i, q, f, c, d, line=rgb(look['hair_line']), line_w=.0042)
+            continue
         if isinstance(L, H.Panel):
             q, f = H.panel_mesh(L)
             g = np.clip((q[:, 2] - look.get('grad_z', .35)) / .6, 0, 1)[:, None]
