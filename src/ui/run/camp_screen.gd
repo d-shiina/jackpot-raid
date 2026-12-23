@@ -143,12 +143,12 @@ func show_camp(p_run: RunState) -> void:
 			first = card
 	_selected = &""
 	if first != null:
-		first.grab_focus.call_deferred()
+		GameTheme.focus_later(first)
 	else:
 		_preview_title.text = "ここでできることは、もうない"
 		_preview_body.text = "先へ進もう。"
 		_hp_row.visible = false
-		_leave.grab_focus.call_deferred()
+		GameTheme.focus_later(_leave)
 	if not _shown:
 		_shown = true
 		_transition.reveal()

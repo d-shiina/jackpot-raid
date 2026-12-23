@@ -94,3 +94,13 @@ static func label(text: String, kind: StringName = &"body", color: Color = TEXT)
 	l.add_theme_constant_override("shadow_outline_size", 3 if size >= SIZE_HEADING else 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## 次のフレームで操作の焦点を当てる。その間に画面が描き直されて部品が外れていたら何もしない
+## （ツリーの外の部品に grab_focus するとエラーになるため）。
+static func focus_later(c: Control) -> void:
+	if c == null:
+		return
+	(func() -> void:
+		if is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree() and c.focus_mode != Control.FOCUS_NONE:
+			c.grab_focus()).call_deferred()

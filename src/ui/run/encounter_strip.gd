@@ -77,9 +77,9 @@ func finish(caption: String, cb: Callable, hint: String) -> Button:
 		footer.add_child(next)
 	stack.add_child(footer)
 	if _focus != null:
-		_focus.grab_focus.call_deferred()
+		GameTheme.focus_later(_focus)
 	elif next != null:
-		next.grab_focus.call_deferred()
+		GameTheme.focus_later(next)
 	stack.modulate.a = 0.0
 	stack.create_tween().tween_property(stack, "modulate:a", 1.0, GameTheme.PANEL_TIME)
 	return next
