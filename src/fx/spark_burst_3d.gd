@@ -3,6 +3,8 @@ extends GPUParticles3D
 ## 火花のパーティクル（3D）。spawn() で1回はじけて、終わると自分で消える。
 
 static var _dot: GradientTexture2D
+## 最初の材質を残す（粒が無くなるたびにシェーダーが捨てられ、次に出す瞬間に引っかかるのを防ぐ）。
+static var _keep: Array[Material] = []
 
 
 static func spawn(parent: Node, at: Vector3, intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.4, 1.0, 0.85), close: bool = false) -> SparkBurst3D:
@@ -54,6 +56,8 @@ func play(intensity: float = 1.0, duration: float = 0.8, color: Color = Color(0.
 	m.albedo_color = Color(1.4, 1.4, 1.4) if close else Color(2.5, 2.5, 2.5)
 	m.albedo_texture = _dot_texture()
 	quad.material = m
+	if _keep.is_empty():
+		_keep = [pm, m]
 	draw_pass_1 = quad
 	restart()
 	emitting = true

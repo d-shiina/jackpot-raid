@@ -133,7 +133,7 @@ func _update_inside() -> void:
 	var on := false
 	var through := 1.0
 	for n: Node3D in _inside:
-		if cam != null and n.is_visible_in_tree():
+		if cam != null and n.is_visible_in_tree() and not get_viewport().disable_3d:
 			on = true
 			var cover: Callable = _inside[n]
 			if cover.is_valid():
@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 	if backdrop != null:
 		var k := backdrop.shade_level()
 		_put("tint", Vector3(backdrop.tint.r, backdrop.tint.g, backdrop.tint.b) * k * (1.0 - hush))
-	if not _live:
+	if not _live and not get_viewport().disable_3d:   # マップなどが画面をふさいでいる間は、映像も休む
 		_frames += 1
 		if _frames % maxi(_config.lcd_update_every, 1) == 0:
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -144,7 +144,10 @@ static func _cached(key: String, make: Callable) -> Variant:
 	return _cache[key]
 
 
-static func _emit(parent: Node3D, at: Vector3, amount: int, life: float, pm: ParticleProcessMaterial, mesh: Mesh, explosive: float = 1.0) -> GPUParticles3D:
+## kind: 粒の種類。種類ごとに最初の材質を 1 つ残しておく。使う粒が無くなるとエンジンがシェーダーを捨て、
+## 次に出す瞬間に作り直して画面が引っかかるため。
+static func _emit(kind: String, parent: Node3D, at: Vector3, amount: int, life: float, pm: ParticleProcessMaterial, mesh: Mesh, explosive: float = 1.0) -> GPUParticles3D:
+	_cached("keep_" + kind, func() -> ParticleProcessMaterial: return pm)
 	var p := GPUParticles3D.new()
 	p.amount = maxi(amount, 1)
 	p.lifetime = life
@@ -195,7 +198,7 @@ static func sparks(parent: Node3D, at: Vector3, direction: Vector3, amount: int,
 	pm.particle_flag_align_y = true
 	pm.scale_curve = _cached("spark_curve", func() -> CurveTexture: return _curve([Vector2(0, 1), Vector2(0.6, 0.6), Vector2(1, 0)]))
 	pm.color_ramp = _ramp([color.lerp(Color.WHITE, 0.45), color, Color(color.r, color.g, color.b, 0.0)], [0.0, 0.35, 1.0])
-	_emit(parent, at, amount, life, pm, _cached("spark_mesh", func() -> Mesh:
+	_emit("sparks", parent, at, amount, life, pm, _cached("spark_mesh", func() -> Mesh:
 		# 縦に細長い 2 枚の板（どこから見ても線に見える）
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -244,7 +247,7 @@ static func motes(parent: Node3D, at: Vector3, reach: float, amount: int, color:
 	pm.scale_max = 1.3
 	pm.lifetime_randomness = 0.4
 	pm.color_ramp = _ramp([Color(color.r, color.g, color.b, 0.0), color, Color(color.r, color.g, color.b, 0.0)], [0.0, 0.2, 1.0])
-	_emit(parent, at, amount, life, pm, _dot_quad(0.075), 0.55)
+	_emit("motes", parent, at, amount, life, pm, _dot_quad(0.075), 0.55)
 
 
 static func _dot_quad(size: float) -> QuadMesh:
@@ -268,7 +271,7 @@ static func gather(parent: Node3D, at: Vector3, reach: float, amount: int, color
 	pm.scale_min = 0.5
 	pm.scale_max = 1.4
 	pm.color_ramp = _ramp([Color(color.r, color.g, color.b, 0.0), color, color.lerp(Color.WHITE, 0.7)], [0.0, 0.35, 1.0])
-	_emit(parent, at, amount, life, pm, _dot_quad(0.065), 0.35)
+	_emit("gather", parent, at, amount, life, pm, _dot_quad(0.065), 0.35)
 
 
 ## 土煙。床を這って広がる。
@@ -296,7 +299,7 @@ static func dust(parent: Node3D, at: Vector3, reach: float, amount: int, color: 
 	pm.scale_curve = _cached("dust_curve", func() -> CurveTexture: return _curve([Vector2(0, 0.35), Vector2(0.3, 0.8), Vector2(1, 1.25)]))
 	pm.color_ramp = _ramp([Color(color.r, color.g, color.b, 0.0), Color(color.r, color.g, color.b, 0.42), Color(color.r, color.g, color.b, 0.0)], [0.0, 0.12, 1.0])
 	pm.lifetime_randomness = 0.35
-	_emit(parent, at, amount, life, pm, _cached("dust_mesh", func() -> Mesh:
+	_emit("dust", parent, at, amount, life, pm, _cached("dust_mesh", func() -> Mesh:
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE
 		var m := StandardMaterial3D.new()
@@ -349,7 +352,7 @@ static func debris(parent: Node3D, at: Vector3, direction: Vector3, amount: int,
 	pm.scale_min = size * 0.35
 	pm.scale_max = size * 1.3
 	pm.scale_curve = _cached("rock_curve", func() -> CurveTexture: return _curve([Vector2(0, 1), Vector2(0.8, 1), Vector2(1, 0)]))
-	_emit(parent, at, amount, life, pm, _rock_mesh())
+	_emit("debris", parent, at, amount, life, pm, _rock_mesh())
 
 
 static func _rock_mesh() -> ArrayMesh:
