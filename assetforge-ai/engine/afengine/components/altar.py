@@ -431,7 +431,7 @@ def core(ctx, st):
     for a, m in spokes(4):
         flat(ctx, f"clamp{a:.0f}", P.rrect(.040, .034, .008, 3), .020, "edge" if s == "wind" else "trim", m @ T(0, -.1555, 0), 0, .005)
     ctx.node("core_inner")
-    n = {"wind": 12, "star": 8, "ember": 3}[s]
+    n = {"wind": 12, "star": 8, "ember": 3, "origin": 4}[s]
     turned(ctx, "inner", [(.138, .003), (.138, .015), (.134, .019), (.126, .019), (.122, .015), (.122, .003)], "trim", seg=96)
     for a, m in spokes(n):
         if s == "ember":
@@ -449,6 +449,9 @@ def core(ctx, st):
         flat(ctx, "em_b", star(.060, .24, 4, 45, 0, 0, 4), .009, "emblem", up, -.002, .003)
         ring(ctx, "em_r", .050, .005, "emblem", up, .004)
         gem(ctx, "em_c", .015, up @ T(0, 0, .010), 8, "emblem")
+    elif s == "origin":
+        ring(ctx, "em_r", .046, .010, "emblem", up, .004)
+        gem(ctx, "em_c", .020, up, 24, "emblem")
     else:
         for a, m in spokes(3):
             line(ctx, f"em{a:.0f}", arc(.050, -10, 105, 22, .022, 0), .020, "emblem", up @ m, .6, taper=lambda t: 1.1 - .95 * t)
@@ -500,7 +503,8 @@ def claw(ctx, name, pts, w0, w1, slot, flat_=.85, seg=12):
 def inside(ctx, st):
     """花弁の内側の光る溝。閉じている間は見えず、開くと見える（力の放出に使う）。"""
     pts, r = {"wind": ([(-.018, .026), (-.002, .052), (.030, .060), (.046, .056)], .022), "star": ([(-.022, .026), (-.008, .054), (.026, .066), (.050, .060)], .0125),
-              "ember": ([(-.024, .028), (-.006, .060), (.028, .072), (.052, .067)], .018)}[st["id"]]
+              "ember": ([(-.024, .028), (-.006, .060), (.028, .072), (.052, .067)], .018),
+              "origin": ([(-.020, .024), (-.004, .050), (.026, .058), (.044, .054)], .014)}[st["id"]]
     mid = Vector((.034, .004))
     path = [Vector(q) + (mid - Vector(q)).normalized() * r * (1 - .10 * i) for i, q in enumerate(pts)]
     G.tube(ctx, "inside", P.spline([(0, q.x, q.y) for q in path], 6), lambda t: .0052 * (.4 + .7 * sin(pi * t)), "glow", 8)
@@ -596,12 +600,12 @@ def rack(ctx, st):
         else:
             claw(ctx, f"claw{a:.0f}", [(0, -.045, .024), (0, -.053, .048), (0, -.046, .070), (0, -.037, .084)], .0085, .0025, "trim" if s == "wind" else "edge", 1, 8)
     ctx.node("shard")
-    n = {"wind": 6, "star": 4, "ember": 8}[s]
+    n = {"wind": 6, "star": 4, "ember": 8, "origin": 6}[s]
     rows = [(.004, .0), (.036, .046), (.040, .118), (.026, .168), (.003, .205)] if s != "star" else [(.004, .0), (.042, .070), (.044, .092), (.022, .150), (.003, .212)]
     ob = G.lathe(ctx, "shard", rows, "shell", n, R("Z", 180 / n))
     ob.data.shade_flat()
     ctx.node("shard_glyph")
-    glyph(ctx, {"wind": 0, "star": 3, "ember": 13}[s], .036, T(0, 0, .098) @ R("X", 90))
+    glyph(ctx, {"wind": 0, "star": 3, "ember": 13, "origin": 6}[s], .036, T(0, 0, .098) @ R("X", 90))
     ctx.node("counter")
     G.box(ctx, "slab", (.104, .034, .150), (0, 0, 0), "edge", .014, 4, R("X", -6) @ T(0, 0, .075))
     m = T(0, -.017, .078) @ R("X", -6)
@@ -660,6 +664,104 @@ def circuits(ctx, st):
         ribbon(ctx, "r", [(x, .150), (x, .176)], .012, D)
     ctx.node("circuit_wings")
     ribbon(ctx, "l", [(C - .222, 0), (-1.262, 0)], .012, D)
+
+
+# ---- 旅立ちの祭壇: 全員共通の初期筐体。木と縄と鉄だけの、素朴な手作り ----
+
+def rope(ctx, name, M, r, turns=4, w=.013, gap=1.0):
+    """軸 Z のまわりに巻いた縄。"""
+    for i in range(turns):
+        z = (i - (turns - 1) / 2) * w * .92 * gap
+        ring(ctx, f"{name}{i}", r + w * .30, w, "rope", M @ R("X", (-1) ** i * 1.5), z, 1, 40)
+
+
+def log(ctx, name, a, b, r, slot="face", sides=10, bow=0.0):
+    """手斧で削った丸太。面が立ち、切り口が明るい。"""
+    rng = ctx.rng
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    M = Matrix.Translation(a) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    n = max(4, int(d.length / .22))
+    prof = [(r * .80, 0)] + [(r * rng.uniform(.94, 1.05), .012 + (d.length - .024) * i / n) for i in range(n + 1)] + [(r * .80, d.length)]
+    ob = G.lathe(ctx, name, [(.0004, 0)] + prof + [(.0004, d.length)], slot, sides, M @ R("Z", rng.uniform(0, 36)))
+    ob.data.shade_flat()
+    G.bevel(ob, .005, 2, 20)
+    for z, t in ((-.002, 1), (d.length + .002, -1)):
+        turned(ctx, f"{name}_cut{t}", [(r * .74, 0), (.0004, .0006)] if t < 0 else [(.0004, -.0006), (r * .74, 0)], "edge", M @ T(0, 0, z), 20)
+    return M
+
+
+def origin_body(ctx, st, D):
+    rng = ctx.rng
+    P3 = lambda x, v, h=0.0: tuple(D @ Vector((x, v, h)))
+    for k, (v, h, r) in enumerate(((.118, -.060, .050), (-.125, -.066, .056))):     # 画面を横切る 2 本の丸太
+        cuts = [-2.35, -.70 - .02 * k, .640 + .02 * k, 2.35]
+        for i in range(3):
+            log(ctx, f"beam{k}{i}", P3(cuts[i] + .006, v + rng.uniform(-.006, .006), h), P3(cuts[i + 1] - .006, v + rng.uniform(-.006, .006), h), r)
+        for i, x in enumerate(cuts[1:3]):                                           # 継ぎ目を縄で縛る
+            rope(ctx, f"lash{k}{i}", D @ T(x, v, h) @ R("Y", 90), r, 6)
+    for i, (x, w) in enumerate([(CORE_X, .400)] + [(b, .290) for b in BTN_X] + [(BOARD_X, .400)]):     # 部品を載せる厚板。1 枚ずつ傾きが違う
+        m = D @ T(x, 0, -.030) @ R("Z", rng.uniform(-2.5, 2.5))
+        o = P.chamfer_rect(w, .345, .035) if hasattr(P, "chamfer_rect") else P.rrect(w, .345, .03, 3)
+        flat(ctx, f"plank{i}", rough(o, rng, .004), .034, "edge", m, -.006, .008, segs=3)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                turned(ctx, f"nail{i}{sx}{sz}", [(.0105, 0), (.0100, .005), (.0004, .009)], "trim", m @ T(sx * (w / 2 - .030), sz * .135, .027), 14)
+    for i in range(3):                                                              # 刻印の盤は、3 枚の板をつないだもの
+        flat(ctx, f"slat{i}", rough(P.rrect(.800, .098, .012, 3, 1.022, (i - 1) * .101), rng, .003), .036, "edge", D, -.038, .007)
+    for sx in (-1, 1):
+        rope(ctx, f"tray_lash{sx}", D @ T(1.022 + sx * .392, 0, -.020) @ R("X", 90) @ G.S(.42, 1.0, 1), .050, 3)
+    x, y, z = RACK                                                                  # 欠片を載せる台
+    log(ctx, "rack", (x - .215, -z, y - .040), (x + .215, -z, y - .040), .042, "face", 10)
+    G.box(ctx, "rack_top", (.400, .104, .022), (x, -z, y - .012), "edge", .007, 3)
+    for sx in (-1, 1):
+        rope(ctx, f"rack_l{sx}", T(x + sx * .168, -z, y - .034) @ R("Y", 90), .047, 3)
+    for sx, x0 in ((-1, 1.47), (1, 1.44)):                                          # 左右の杭と、風に鳴る小さな布
+        x = sx * x0
+        log(ctx, f"post{sx}", (x, -.440, .600), (x + sx * .012, -.440, .985 if sx < 0 else .905), .026, "face", 8)
+        rope(ctx, f"post_l{sx}", T(x + sx * .008, -.440, .900 if sx < 0 else .850), .027, 4, .011)
+
+
+def origin_reel(ctx, st, M, X, Y0, Y1):
+    y = -LCD_Z - .022
+    for sx in (-1, 1):
+        log(ctx, f"side{sx}", (sx * (X + .018), y, Y0 - .050), (sx * (X + .018), y, Y1 + .070), .030, "face", 9)
+    for k, z in enumerate((Y0 - .020, Y1 + .020)):
+        log(ctx, f"bar{k}", (-X - .085, y - .012, z), (X + .085, y - .012, z), .028, "face", 9)
+        for sx in (-1, 1):                                                          # 交差を縄で十字に縛る
+            for a in (45, -45):
+                rope(ctx, f"x{k}{sx}{a}", T(sx * (X + .018), y - .004, z) @ R("Y", a) @ G.S(1, 1.25, 1), .038, 3, .011)
+    front(ctx, "crest", P.circle(.046, 40, 0, Y1 + .034), .026, "edge", M, .030, .008)
+    front(ctx, "crest_r", P.circle(.034, 40, 0, Y1 + .034), .008, "trim", M, .054, .003, [P.circle(.026, 40, 0, Y1 + .034)])
+    gem(ctx, "crest_gem", .023, M @ T(0, -.056, Y1 + .034) @ R("X", 90), 24)
+    for i in range(6):                                                              # 旅の旗。小さな三角の布を横木に下げる
+        for sx in (-1, 1):
+            x = sx * (.135 + .098 * i)
+            if abs(x) < X - .02:
+                w, h = .034, .046
+                front(ctx, f"flag{sx}{i}", [(x - w, Y1 + .016), (x + w, Y1 + .016), (x + .004, Y1 + .016 - h * .52)], .003, "cloth" if i % 2 else "cloth2", M, .054, .001, segs=1)
+
+
+def origin_core(ctx, st):
+    turned(ctx, "stone", [(.236, -.03), (.236, .012), (.226, .028), (.206, .036), (.186, .036), (.176, .030)], "stone")
+    turned(ctx, "band", [(.239, -.008), (.242, -.004), (.242, .008), (.239, .012)], "trim")
+    for a, m in spokes(4, 45):
+        G.box(ctx, f"cleat{a:.0f}", (.044, .056, .022), (0, 0, 0), "trim", .006, 3, m @ T(0, -.214, .032))
+        turned(ctx, f"rivet{a:.0f}", [(.009, 0), (.0004, .008)], "edge", m @ T(0, -.216, .043), 14)
+
+
+def origin_petal(ctx, st):
+    claw(ctx, "hook", [(0, -.010, -.006), (0, -.020, .024), (0, -.004, .050), (0, .026, .058), (0, .050, .052)], .0170, .0075, "trim", .85, 8)
+
+
+def origin_button(ctx, st):
+    turned(ctx, "stone", [(.138, -.02), (.138, .010), (.131, .019), (.106, .023)], "stone")
+    turned(ctx, "band", [(.140, -.010), (.1425, -.006), (.1425, .004), (.140, .008)], "trim")
+    mouth(ctx)
+    letters(ctx, .1165, .0240, .0105, (45, 75, 135, 165, 225, 255, 315, 345))
+
+
+ORIGIN = dict(id="origin", rim=.004, body=origin_body, reel=origin_reel, core=origin_core, petal=origin_petal, button=origin_button)
 
 
 # ---- セットの成長。2・3・5 個で足されていく飾り ----
@@ -780,7 +882,7 @@ def grow(ctx, st):
 WIND = dict(id="wind", rim=.030, body=wind_body, reel=wind_reel, core=wind_core, petal=wind_petal, button=wind_button)
 STAR = dict(id="star", rim=.014, body=star_body, reel=star_reel, core=star_core, petal=star_petal, button=star_button)
 EMBER = dict(id="ember", rim=.020, body=ember_body, reel=ember_reel, core=ember_core, petal=ember_petal, button=ember_button)
-STYLES = {s["id"]: s for s in (WIND, STAR, EMBER)}
+STYLES = {s["id"]: s for s in (ORIGIN, WIND, STAR, EMBER)}
 
 
 # 交換できる単位。1 つずつ別に作れて、案をまたいで組み合わせられる

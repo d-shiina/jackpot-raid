@@ -40,7 +40,7 @@ pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists(), reas
 
 
 @pytest.mark.parametrize("part", PARTS)
-@pytest.mark.parametrize("style", ["wind", "star", "ember"])
+@pytest.mark.parametrize("style", ["origin", "wind", "star", "ember"])
 def test_part_is_independent(style, part, tmp_path):
     """パーツは 1 つだけで作れて、名前と材質が取り決めどおり。"""
     doc, mesh, names = _build(style, part, tmp_path)
