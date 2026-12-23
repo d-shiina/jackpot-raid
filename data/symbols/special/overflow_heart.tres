@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/heart.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"overflow_heart"
+display_name = "奔流の心臓"
+texture = ExtResource("2")
+glow_color = Color(0.5, 1, 0.6, 1)
+base_symbol = &"heart"
+rarity = &"epic"
+element = &"blood"
+evolves_from = &"undying_heart"
+evolved_only = true
+evolve_path = "奔流"
+description = "ハートとして成立。最大HP+1。あふれた回復の2倍を、ターンの最後に敵へ叩きつける"
+effect = {&"max_hp_gain": 1, &"overheal_percent": 200}

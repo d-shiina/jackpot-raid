@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
 [ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+[ext_resource type="Script" path="res://src/data/equipment/awaken_style_data.gd" id="A"]
 
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("B")
@@ -22,18 +23,49 @@ attack_bonus_percent = 15
 [sub_resource type="Resource" id="e4"]
 script = ExtResource("B")
 id = &"eq_maw_feast_true_awaken"
-attack_bonus_percent = 35
-heal_after_battle = 25
+heal_after_battle = 10
+attack_bonus_percent = 15
 
 [sub_resource type="Resource" id="e5"]
 script = ExtResource("B")
 id = &"eq_maw_feast_fusion_main"
-attack_bonus_percent = 15
+attack_bonus_percent = 10
 
 [sub_resource type="Resource" id="e6"]
 script = ExtResource("B")
 id = &"eq_maw_feast_fusion_sub"
-heal_after_battle = 8
+heal_after_battle = 5
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("A")
+id = &"maw_feast"
+display_name = "暴食"
+burst_name = "大捕食"
+color = Color(0.78, 0.36, 1, 1)
+cap = 6
+gain = {
+&"miss": 2,
+&"break": 4,
+&"kill": 3,
+&"heart": 1,
+&"rush": 1
+}
+burst = {
+&"power_one": 25,
+&"hp_percent": 12,
+&"hp_cap": 60,
+&"heal": 6,
+&"max_hp": 2
+}
+passive = {
+&"hungry": -20,
+&"rush_burst_percent": 130
+}
+affinity = &"explorer"
+affinity_cap = 1
+sub_flavor = {
+&"heal": 5
+}
 
 [resource]
 script = ExtResource("S")
@@ -46,8 +78,9 @@ bonus_texts = PackedStringArray("戦闘に勝つと HP を 6 回復", "敵への
 material_id = &"gluttony_core"
 boss_ids = Array[StringName]([&"mol"])
 true_awaken_effects = Array[Resource]([SubResource("e4")])
-true_awaken_text = "モルの最終形態: 敵へのダメージ +35%、勝利後に 25 回復"
+true_awaken_text = "モルの最終形態: ハズレ・ブレイク・撃破を喰らい、満腹で「大捕食」（最大 HP も増える）。空腹で始まるターンは攻撃 -20%。勝利後に 10 回復"
 fusion_main_effects = Array[Resource]([SubResource("e5")])
-fusion_main_text = "暴食が主: 敵へのダメージ +15%"
+fusion_main_text = "暴食が主: 喰らって「大捕食」（威力 6 割）。空腹のターンは攻撃 -20%"
 fusion_sub_effects = Array[Resource]([SubResource("e6")])
-fusion_sub_text = "暴食が副: 勝利後に 8 回復"
+fusion_sub_text = "暴食が副: 一撃のたびに HP を 5 回復。勝利後に 5 回復"
+style = SubResource("e7")

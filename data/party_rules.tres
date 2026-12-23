@@ -52,11 +52,13 @@ id = &"ultimate"
 label = "究極共鳴"
 description = "全員が大当たり。大当たりのダメージの 100% の追撃"
 roles = Array[StringName]([&"seven", &"rainbow_seven"])
+pair = {}
 members = 0
 group = &"jackpot"
 strike_percent = 100
 block = 0
 break_points = 30
+heal = 0
 
 [sub_resource type="Resource" id="l1"]
 script = ExtResource("3")
@@ -64,11 +66,13 @@ id = &"double_jackpot"
 label = "ダブルジャックポット"
 description = "2 人以上が大当たり。大当たりのダメージの 50% の追撃"
 roles = Array[StringName]([&"seven", &"rainbow_seven"])
+pair = {}
 members = 2
 group = &"jackpot"
 strike_percent = 50
 block = 0
 break_points = 20
+heal = 0
 
 [sub_resource type="Resource" id="l2"]
 script = ExtResource("3")
@@ -76,35 +80,83 @@ id = &"resonance"
 label = "全員共鳴"
 description = "全員が同じ役を成立。その役のダメージの 40% の追撃と、全員にブロック 4"
 roles = Array[StringName]([])
+pair = {}
 members = 0
 group = &"role"
 strike_percent = 40
 block = 4
 break_points = 15
+heal = 0
 
 [sub_resource type="Resource" id="l3"]
+script = ExtResource("3")
+id = &"spellblade"
+label = "雷光剣"
+description = "剣士が剣、魔法使いが雷を成立。剣と雷のダメージの 30% の追撃"
+roles = Array[StringName]([])
+pair = {"explorer": "sword", "mage": "bolt"}
+members = 2
+group = &"pair"
+strike_percent = 30
+block = 0
+break_points = 10
+heal = 0
+
+[sub_resource type="Resource" id="l4"]
+script = ExtResource("3")
+id = &"sanctified_guard"
+label = "祈りの盾"
+description = "剣士が盾、魔法使いがハートを成立。全員にブロック 3 と回復 3"
+roles = Array[StringName]([])
+pair = {"explorer": "shield", "mage": "heart"}
+members = 2
+group = &"pair"
+strike_percent = 0
+block = 3
+break_points = 0
+heal = 3
+
+[sub_resource type="Resource" id="l5"]
+script = ExtResource("3")
+id = &"star_offering"
+label = "星への供物"
+description = "剣士がドクロ、魔法使いが宝石を成立。ドクロのダメージの 40% の追撃"
+roles = Array[StringName]([])
+pair = {"explorer": "skull", "mage": "gem"}
+members = 2
+group = &"pair"
+strike_percent = 40
+block = 0
+break_points = 6
+heal = 0
+
+[sub_resource type="Resource" id="l6"]
 script = ExtResource("3")
 id = &"linked_bolt"
 label = "連携雷撃"
 description = "2 人以上が雷を成立。雷のダメージの 25% の追撃"
 roles = Array[StringName]([&"bolt"])
+pair = {}
 members = 2
 group = &"role"
 strike_percent = 25
 block = 0
 break_points = 8
+heal = 0
 
-[sub_resource type="Resource" id="l4"]
+[sub_resource type="Resource" id="l7"]
 script = ExtResource("3")
 id = &"joint_guard"
 label = "共同防衛"
 description = "2 人以上が盾を成立。全員にブロック 4"
 roles = Array[StringName]([&"shield"])
+pair = {}
 members = 2
 group = &""
 strike_percent = 0
 block = 4
 break_points = 0
+heal = 0
 
 [resource]
 script = ExtResource("1")
@@ -115,5 +167,8 @@ targets = PackedInt32Array(1, 1, 2, 2)
 ally_attack_by_act = PackedInt32Array(100, 165, 480)
 ally_hp_by_act = PackedInt32Array(100, 145, 270)
 revive_percent = 30
+aid_percent = 125
+rescue_hp_percent = 30
+ally_aid_hp_percent = 50
 allies = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
-links = Array[ExtResource("3")]([SubResource("l0"), SubResource("l1"), SubResource("l2"), SubResource("l3"), SubResource("l4")])
+links = Array[ExtResource("3")]([SubResource("l0"), SubResource("l1"), SubResource("l2"), SubResource("l3"), SubResource("l4"), SubResource("l5"), SubResource("l6"), SubResource("l7")])

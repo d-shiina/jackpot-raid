@@ -223,7 +223,7 @@ func _test_combos() -> void:
 		[[&"sword", &"sword", &"sword"], [&"triple", &"barrage"]],
 		[[&"sword", &"sword", &"heart"], [&"twin"]],
 		[[&"bolt", &"gem", &""], [&"thunder_edge"]],
-		[[&"shield", &"shield", &"sword"], [&"twin", &"counter"]],
+		[[&"shield", &"shield", &"sword"], [&"twin", &"counter", &"bulwark"]],
 		[[&"shield", &"heart", &""], [&"sanctuary"]],
 		[[&"sword", &"", &""], []],
 		[[&"", &"", &""], []],

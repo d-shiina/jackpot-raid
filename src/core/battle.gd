@@ -22,6 +22,12 @@ var head_count: int = 1
 ## 通信が切れて抜けた人。勝っても起き上がらない。
 var absent: bool = false
 var party_rules: PartyRules
+## 協力: 支援（盾・ハート・宝石）を渡す相手（order の番号。-1 なら自分に使う）。
+var aid: int = -1
+## このターンに仲間から渡されたブロック・宝石の段と、渡した人（貢献度と救援の判定に使う）。
+var lent_block: int = 0
+var lent_gem: int = 0
+var lent_by: int = -1
 var _leader: WeakRef
 ## 最大 HP（レリックで増減する。GameRules.player_max_hp × max_hp_percent / 100）。
 var player_max_hp: int
@@ -74,6 +80,26 @@ var resonance_healed: int = 0
 var resonance_gold: int = 0
 ## 狂戦士の刻印: ドクロの共鳴で払った HP の見返り（この戦闘の攻撃力 +%）。
 var resonance_rage: int = 0
+## 電力（雷霆の核・過充電。GameRules.volt_cap までたまると放電する）。戦闘のあいだ残る。
+var volt: int = 0
+## このターンに反映した行動での、役ごとの成立回数（追撃の剣が見る）と、払った HP。
+var turn_roles: Dictionary = {}
+var turn_paid: int = 0
+## このターンの締めに使うもの: ブロックで殴る割合・次へ持ち越すブロックの割合・あふれた回復の打撃・攻撃役がほかの敵へ届く割合。
+var bash_percent: int = 0
+var keep_block_percent: int = 0
+var banked_strike: int = 0
+var turn_splash: int = 0
+## 真覚醒・融合覚醒の戦い方（AwakenStyleData.pack。{} なら無し）と、ゲージ・灯った役・放った回数。
+var awaken: Dictionary = {}
+var awaken_gauge: int = 0
+## ターンの始めのゲージ（暴食の顎: 空腹で始まったターンは弱い）。
+var turn_start_gauge: int = 0
+var awaken_lit: Dictionary = {}
+var awaken_bursts: int = 0
+## 直前の回転の役（天球の機構: 同じ役が続くと弱まる）と、この行動だけの攻撃力の増減（%）。
+var awaken_prev: Array = []
+var _action_add: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
@@ -315,8 +341,10 @@ func damage_percent() -> int:
 	var add := gem_stacks * (rules.gem_bonus_percent + gem_bonus_add)
 	if rules.gem_bonus_cap_percent > 0:
 		add = mini(add, rules.gem_bonus_cap_percent)
-	add += resonance_rage
-	return (100 + add) * (100 - mini(player_status.power(&"attack_down"), 75)) / 100
+	add += resonance_rage + _action_add
+	if not awaken.is_empty():
+		add += int((awaken.passive as Dictionary).get("wound_attack", 0)) * (player_max_hp - player_hp) / player_max_hp
+	return maxi(100 + add, 10) * (100 - mini(player_status.power(&"attack_down"), 75)) / 100
 
 
 ## 効果によらないブロックの獲得（防御回転・戦闘開始時のレリック）。
@@ -327,6 +355,8 @@ func add_block(amount: int, source: StringName) -> Dictionary:
 
 func _gain_block(amount: int) -> int:
 	var n := maxi(amount, 0) * (100 - mini(player_status.power(&"defense_down"), 75)) / 100
+	if not awaken.is_empty():
+		n = n * int((awaken.passive as Dictionary).get("block_percent", 100)) / 100
 	player_block += n
 	return n
 
@@ -337,8 +367,10 @@ func on_action(action: SpinAction, rush: bool) -> Array[Dictionary]:
 	if outcome != Outcome.ONGOING:
 		return events
 	for r in action.roles():
+		turn_roles[r] = int(turn_roles.get(r, 0)) + 1
 		for b in everyone():
 			b.last_role = r
+	_awaken_action(action, rush, events)
 	for u in units:
 		if u.alive():
 			EnemyTraits.on_action(self, u, action, rush, events)
@@ -349,6 +381,58 @@ func on_action(action: SpinAction, rush: bool) -> Array[Dictionary]:
 	add_break(points, events)
 	_check_outcome(events)
 	return events
+
+
+## 覚醒の戦い方: 1 つの行動のはじめに、払う HP・この行動だけの増減・ゲージの溜まりを決める。
+func _awaken_action(action: SpinAction, rush: bool, events: Array[Dictionary]) -> void:
+	_action_add = 0
+	if awaken.is_empty():
+		return
+	var p: Dictionary = awaken.passive
+	var g: Dictionary = awaken.gain
+	var roles := action.roles()
+	for r: Dictionary in action.resonances:
+		if not roles.has(r.symbol):
+			roles.append(r.symbol)
+	var attacks := roles.any(func(r: StringName) -> bool: return not SpinAction.is_support(r))
+	if attacks and not rush and int(p.get("pay_percent", 0)) > 0:
+		var pay := mini(maxi(player_max_hp * int(p.pay_percent) / 100, 1), player_hp - 1)
+		if pay > 0:
+			events.append(_hit_player(pay, true))
+	if int(p.get("hungry", 0)) != 0 and turn_start_gauge == 0 and not rush:
+		_action_add += int(p.hungry)
+	if int(p.get("repeat", 0)) != 0 and not rush and roles.any(func(r: StringName) -> bool: return awaken_prev.has(r)):
+		_action_add += int(p.repeat)
+	awaken_prev = roles
+	var n := int(g.get("rush", 0)) if rush else 0
+	if roles.is_empty():
+		n += int(g.get("miss", 0))
+	for r in roles:
+		n += int(g.get(String(r), 0))
+		if not awaken_lit.has(r):
+			awaken_lit[r] = true
+			n += int(g.get("distinct", 0))
+	n += action.grades.count(0) * int(g.get("perfect", 0))
+	awaken_gain(n, events)
+
+
+## 覚醒ゲージを溜める。放つのは、攻撃が終わったあと（BattleFinishers）。
+func awaken_gain(n: int, events: Array[Dictionary]) -> void:
+	if awaken.is_empty() or n <= 0:
+		return
+	awaken_gauge = mini(awaken_gauge + n, int(awaken.cap) * 2)
+	events.append({"type": &"awaken_gauge", "id": StringName(awaken.id), "amount": n, "value": awaken_gauge, "max": int(awaken.cap)})
+
+
+func _awaken_on(what: String, events: Array[Dictionary], times: int = 1) -> void:
+	if not awaken.is_empty():
+		awaken_gain(int((awaken.gain as Dictionary).get(what, 0)) * times, events)
+
+
+## 電力をためる。
+func volt_gain(n: int, events: Array[Dictionary]) -> void:
+	volt = mini(volt + n, rules.volt_cap)
+	events.append({"type": &"volt", "value": volt, "max": rules.volt_cap, "used": 0})
 
 
 ## ブレイク値をためる（狙っている敵）。満ちたら崩れ、予告した行動が取り消される。
@@ -371,6 +455,7 @@ func add_break(points: int, events: Array[Dictionary], u: EnemyUnit = null) -> v
 	u.barrier = 0
 	events.append({"type": &"enemy_break", "unit": u.index, "cancelled": label})
 	EnemyTraits.on_break(self, u, events)
+	_awaken_on("break", events)
 
 
 ## 固有能力などによる直接のダメージ（ブロックも割合も掛からない）。
@@ -436,6 +521,8 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 			var lm: Dictionary = line_mods[wi]
 			mod = int(lm.get("power_percent", 100))
 			hits = maxi(int(lm.get("hits", 1)), 1)
+			if lm.has("wound"):
+				mod = mod * (100 + int(lm.wound) * (player_max_hp - player_hp) / player_max_hp) / 100
 		if charge_percent.has(sym):
 			mod = mod * (100 + int(charge_percent[sym])) / 100
 			used_charge[sym] = true
@@ -458,7 +545,7 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 			&"heart":
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
-				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line})
+				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before)})
 				if form > 0:   # 回復は増やさず、増えるはずのぶんをブロックにする（無限に回復し続けられないように）
 					events.append(add_block(base * mult * form * aim / 10000, &"formation"))
 			&"gem":
@@ -635,9 +722,50 @@ func apply_triggers(triggers: Array) -> Array[Dictionary]:
 			events.append({"type": &"gold_bonus", "percent": int(e[&"gold_percent"]), "cell": cell})
 		if e.has(&"golden"):
 			_gain_gold(int(e[&"golden"]), events)
+		if e.has(&"chase_percent"):
+			var times := mini(int(turn_roles.get(t.symbol, 0)) - 1, rules.chase_cap)
+			for ev in strike(int(t.get("line_damage", 0)) * int(e[&"chase_percent"]) * times / 100, &"chase") if times > 0 else []:
+				ev["cell"] = cell
+				events.append(ev)
+		if e.has(&"volt"):
+			volt_gain(int(e[&"volt"]), events)
+		if e.has(&"shock") and units[target].alive():
+			add_enemy_status(units[target], &"vulnerable", int(e[&"shock"]), rules.shock_turns, events)
+		if e.has(&"bash_percent"):
+			bash_percent = maxi(bash_percent, int(e[&"bash_percent"]))
+		if e.has(&"splash_percent"):
+			turn_splash = maxi(turn_splash, int(e[&"splash_percent"]))
+		if e.has(&"keep_block_percent"):
+			keep_block_percent = maxi(keep_block_percent, int(e[&"keep_block_percent"]))
+		if e.has(&"share_block_percent"):
+			_share_block(int(t.get("line_block", 0)) * int(e[&"share_block_percent"]) / 100, events)
+		if e.has(&"overheal_percent"):
+			banked_strike += int(t.get("line_over", 0)) * int(e[&"overheal_percent"]) / 100
 		if _check_outcome(events):
 			break
 	return events
+
+
+## いちばん傷ついている仲間（HP の割合。同じなら席の順）。いなければ null。
+func neediest_mate() -> Battle:
+	var out: Battle = null
+	for b in everyone():
+		if b != self and b.standing() and (out == null or b.player_hp * out.player_max_hp < out.player_hp * b.player_max_hp):
+			out = b
+	return out
+
+
+## 守護の盾: 仲間にも盾を張る。
+func _share_block(amount: int, events: Array[Dictionary]) -> void:
+	var mate := neediest_mate()
+	if mate == null or amount <= 0:
+		return
+	var ev := mate.add_block(amount, &"share")
+	mate.lent_block += int(ev.amount)
+	mate.lent_by = member
+	ev["member"] = mate.member
+	ev["from"] = member
+	events.append(ev)
 
 
 ## 効果による直接の攻撃（因果の魔導基板の追加攻撃など）。出来事を返す。
@@ -679,6 +807,15 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 	return events
 
 
+## 仲間の盾が無ければ倒れていた人がいたら、救援の出来事を足す（1 人 1 回）。
+func _tell_rescues(events: Array[Dictionary]) -> void:
+	var seen := {}
+	for e in events.duplicate():
+		if e.type == &"damage_player" and e.get("saved", false) and not seen.has(e.get("member", 0)):
+			seen[e.get("member", 0)] = true
+			events.append({"type": &"rescue", "member": int(e.get("member", 0)), "by": int(e.lent_by)})
+
+
 ## 敵の行動を解決する。生きている敵が並び順に 1 回ずつ動く。
 func resolve_enemy() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
@@ -712,6 +849,7 @@ func resolve_enemy() -> Array[Dictionary]:
 			for i in range(from, events.size()):
 				if not events[i].has("member"):
 					events[i]["member"] = b.member
+	_tell_rescues(events)
 	if outcome == Outcome.ONGOING:
 		for b in all:
 			b.turn += 1
@@ -729,9 +867,16 @@ func _end_player_turn(events: Array[Dictionary]) -> void:
 		p["source"] = &"poison"
 		events.append(p)
 		player_poison -= 1
-	# ブロックと反撃の準備はターンの終わりに消える
-	player_block = 0
+	# ブロックと反撃の準備はターンの終わりに消える（守護の盾は、残ったブロックの一部を持ち越す）
+	player_block = player_block * keep_block_percent / 100
 	reflect_percent = 0
+	keep_block_percent = 0
+	bash_percent = 0
+	banked_strike = 0
+	turn_splash = 0
+	turn_paid = 0
+	turn_roles = {}
+	turn_start_gauge = awaken_gauge
 	for d: Dictionary in [sealed, role_boost]:
 		if not d.is_empty():
 			d.turns = int(d.turns) - 1
@@ -873,7 +1018,7 @@ func _end_player_statuses(events: Array[Dictionary]) -> void:
 func _attack_enemies(amount: int, sym: StringName, line: int, events: Array[Dictionary]) -> void:
 	var main := units[target]
 	_attack_unit(main, amount, sym, line, events)
-	var splash := int(break_rules.splash_percent.get(sym, 0))
+	var splash := maxi(int(break_rules.splash_percent.get(sym, 0)), turn_splash)
 	if splash > 0:
 		for u in units:
 			if u != main and u.alive():
@@ -908,6 +1053,7 @@ func _retarget(events: Array[Dictionary]) -> void:
 			for b in everyone():
 				b.last_down = u.index
 			events.append({"type": &"enemy_down", "unit": u.index})
+			_awaken_on("kill", events)
 			release_holds(u)
 			EnemyMutations.on_ally_down(self, u, events)
 	if units[target].alive():
@@ -951,7 +1097,17 @@ func _hit_player(amount: int, self_inflicted: bool) -> Dictionary:
 	player_block -= blocked
 	var dealt := amount - blocked
 	player_hp = maxi(player_hp - dealt, 0)
-	return {"type": &"damage_player", "amount": dealt, "blocked": blocked, "self": self_inflicted}
+	if self_inflicted:
+		turn_paid += dealt
+		if not awaken.is_empty():   # 溜まったことは、締めの計算が知らせる
+			awaken_gauge = mini(awaken_gauge + dealt * int((awaken.gain as Dictionary).get("paid", 0)), int(awaken.cap) * 2)
+	var out := {"type": &"damage_player", "amount": dealt, "blocked": blocked, "self": self_inflicted}
+	if lent_block > 0 and blocked > 0:   # 仲間の盾で防いだぶん。無ければ倒れていたら救援
+		out["lent"] = mini(blocked, lent_block)
+		out["lent_by"] = lent_by
+		out["saved"] = player_hp > 0 and player_hp <= int(out.lent)
+		lent_block -= int(out.lent)
+	return out
 
 
 ## 勝敗を調べる。true なら、この人の行動はもう続かない（勝敗が付いた、またはこの人が倒れた）。

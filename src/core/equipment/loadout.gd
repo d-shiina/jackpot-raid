@@ -190,6 +190,15 @@ func _awaken_effects(aw: Dictionary) -> Array[Resource]:
 	return out
 
 
+## 真覚醒・融合覚醒の戦い方。{ main, sub }（AwakenStyleData。sub は融合だけ）。無ければ {}。
+func awaken_styles() -> Dictionary:
+	var aw := awakening()
+	if aw.type != &"true" and aw.type != &"fusion":
+		return {}
+	return {"main": (catalog.sets[aw.main_set] as EquipmentSetData).style,
+		"sub": (catalog.sets[aw.sub_set] as EquipmentSetData).style if aw.type == &"fusion" else null}
+
+
 ## 有効な効果の一覧（固定順）。
 func active_effects() -> Array[Resource]:
 	var out: Array[Resource] = []

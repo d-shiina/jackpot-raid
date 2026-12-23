@@ -4,12 +4,15 @@ extends Node
 ## 計算はしない。仲間のダメージは仲間ごとにまとめて、全員が重なるように見せる（人数ぶん順番に待たせない）。
 
 const LINK_COLOR := {&"ultimate": Color(1.0, 0.42, 0.80), &"double_jackpot": Color(1.0, 0.36, 0.18), &"resonance": Color(0.36, 0.92, 1.0),
-	&"linked_bolt": Color(1.0, 0.78, 0.18), &"joint_guard": Color(0.36, 0.66, 1.0)}
+	&"linked_bolt": Color(1.0, 0.78, 0.18), &"joint_guard": Color(0.36, 0.66, 1.0),
+	&"spellblade": Color(0.55, 1.0, 0.62), &"sanctified_guard": Color(0.62, 1.0, 0.80), &"star_offering": Color(0.80, 0.46, 1.0)}
+const RESCUE_COLOR := Color(0.52, 1.0, 0.72)
 ## 仲間が動き始める間隔（秒）。
 const STAGGER := 0.20
 
 var p: BattlePresenter
 var panel: PartyPanel
+var board: ContributionBoard
 var _running := 0
 
 
@@ -20,6 +23,8 @@ func setup(presenter: BattlePresenter) -> void:
 	panel.symbol_set = p.stage.cabinet.symbol_set
 	panel.visible = false
 	p.hud.add_child(panel)
+	board = ContributionBoard.new()
+	p._layer.add_child(board)
 	p.game.party_turn_ready.connect(func() -> void:
 		if panel.party != p.game.party:
 			line_up()
@@ -38,6 +43,7 @@ func line_up() -> void:
 			list.append(a.data)
 	p.stage.field.set_mates(list)
 	panel.bind(p.game.party)
+	board.close()
 	reset()
 
 
@@ -102,6 +108,53 @@ func support(events: Array) -> void:
 		p._number(p.stage.field.member_center(i + 1) + Vector3(0, 0.6, 0), "　".join(words), -0.35, color.lightened(0.4), 0.5)
 
 
+## 支援を渡した人から、受け取った人へ光が飛ぶ。
+func lend(events: Array) -> void:
+	var seen := {}
+	for e: Dictionary in events:
+		if e.get("step", &"") != &"support" or not e.has("from") or seen.has([e.from, e.member]):
+			continue
+		seen[[e.from, e.member]] = true
+		var color: Color = {&"block": Color(0.36, 0.66, 1.0), &"heal": Color(0.36, 1.0, 0.52), &"gem": Color(0.30, 1.0, 0.86)}.get(e.type, RESCUE_COLOR)
+		var k := maxf(p.director.rate * p.stage.BATTLE_CONFIG.speed, 0.01)
+		(_mate(int(e.from)) if int(e.from) > 0 else p.stage.field.ally).play_battle(&"cast")
+		for s in 3:
+			UltimateFx.shot(p.stage.field.fx_layer, p.stage.field.member_center(int(e.from)) + Vector3(0, 0.3 * (s - 1), 0), p.stage.field.member_center(int(e.member)), color, 0.24 / k, 1.0)
+
+
+## 仲間を救った: 助けた人と助けられた人の間が光り、名前を出す。at_enemy: 敵の番か（渡した盾で踏みとどまった）。
+func rescue(e: Dictionary, at_enemy: bool) -> void:
+	var saved := int(e.member)
+	var by := int(e.by)
+	var field := p.stage.field
+	field.show_all_mates = true
+	p.director.shot(&"PARTY", 0.12)
+	p._show_title("%s が %s を救った" % [name_of(by), name_of(saved)], 1.1, RESCUE_COLOR.lerp(Color.WHITE, 0.35))
+	_glow(saved, RESCUE_COLOR)
+	var at := field.member_center(saved)
+	BattleVfx.column(field.fx_layer, at - Vector3(0, p.stage.BATTLE_CONFIG.ally_height * 0.6, 0), 1.0, 5.0, RESCUE_COLOR, 0.9)
+	BattleVfx.star(field.fx_layer, at, 3.6, RESCUE_COLOR, 0.36)
+	p._number(at + Vector3(0, 1.0, 0), "踏みとどまった" if at_enemy else "救援", 0.6, RESCUE_COLOR.lightened(0.4), 0.9)
+	AudioManager.play(&"battle_guard_up" if at_enemy else &"rest_heal", -2.0)
+	AudioManager.play(&"synergy_on", -4.0)
+
+
+func name_of(member: int) -> String:
+	if member <= 0:
+		return "あなた"
+	return p.game.party.allies[member - 1].data.display_name
+
+
+## 勝ったとき、この戦いの貢献を見せる。
+func show_board() -> void:
+	if not on() or p.game.party.contribution.by_member.is_empty():
+		return
+	var names: Array[String] = ["あなた"]
+	for a in p.game.party.allies:
+		names.append(a.data.display_name)
+	board.open(p.game.party.contribution, names)
+
+
 func _glow(member: int, color: Color) -> void:
 	var layer := p.stage.field.fx_layer
 	var at := p.stage.field.member_center(member)
@@ -118,7 +171,7 @@ func attacks(plan: Dictionary, token: int) -> bool:
 	var jobs: Array[Dictionary] = []
 	var loud: Array[Dictionary] = []
 	for i in panel.hp.size():
-		var job := {"member": i + 1, "hits": {}, "roles": {}, "pending": [] as Array[Dictionary], "self": 0, "n": 0, "ult": false}
+		var job := {"member": i + 1, "hits": {}, "roles": {}, "pending": [] as Array[Dictionary], "self": 0, "n": 0, "ult": false, "fx": &"", "finisher": ""}
 		for e: Dictionary in plan.events:
 			if int(e.get("member", 0)) != i + 1 or e.get("step", &"attack") != &"attack" or e.has("link"):
 				continue
@@ -130,6 +183,9 @@ func attacks(plan: Dictionary, token: int) -> bool:
 					job.roles[role] = int(job.roles.get(role, 0)) + int(e.amount)
 					job.n += 1
 					job.ult = job.ult or e.get("source", &"") == &"ultimate"
+					if e.has("finisher") and (job.fx == &"" or String(e.fx).begins_with("awaken_")):   # 締めの一撃は、着弾の形と見出しを足す
+						job.fx = e.fx
+						job.finisher = e.finisher
 					if int(e.get("shield", 0)) > 0:
 						job.pending.append({"type": &"shield", "unit": u, "amount": e.shield})
 				&"damage_player": job.self += int(e.amount)
@@ -281,6 +337,11 @@ func _ultimate(job: Dictionary, who: PlayerCharacter3D, u: UltimateData, unit: i
 func _land(job: Dictionary, unit: int, at: Vector3, color: Color, total: int, big: bool, k: int) -> void:
 	var field := p.stage.field
 	var power := clampf(total / 60.0, 0.25, 1.0)
+	if job.fx != &"":
+		var look: Dictionary = FinisherStage.LOOKS.get(job.fx, FinisherStage.DEFAULT)
+		p.finishers._impact(look.shape, unit, look.color, 0.6)
+		p._number(field.member_center(job.member) + Vector3(0, 0.9, 0), job.finisher, 0.2, (look.color as Color).lerp(Color.WHITE, 0.5), 0.7)
+		AudioManager.play(look.hit, -8.0)
 	BattleVfx.star(field.fx_layer, at, 2.6 + 2.0 * power + (1.5 if big else 0.0), color, 0.28)
 	BattleVfx.sparks(field.fx_layer, at, Vector3(0, 0.5, 1), 24 + int(30 * power), 10.0, color, 60.0, 0.45)
 	if big:
@@ -352,6 +413,16 @@ func _link(l: Dictionary, events: Array, token: int) -> bool:
 			p.hud.show_player(p._player_hp, p._block)
 		else:
 			panel.block[m - 1] += int(e.amount)
+	for e: Dictionary in events:
+		if e.type != &"heal":
+			continue
+		var m := int(e.member)
+		p._number(field.member_center(m) + Vector3(0, 0.95, 0), "回復 +%d" % e.amount, -0.3, RESCUE_COLOR.lightened(0.4), 0.5)
+		if m == 0:
+			p._player_hp += int(e.amount)
+			p.hud.show_player(p._player_hp, p._block)
+		else:
+			panel.hp[m - 1] += int(e.amount)
 	if not guard.is_empty():
 		AudioManager.play(&"battle_guard_up", -2.0)
 	if not strike.is_empty():

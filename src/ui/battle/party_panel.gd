@@ -26,6 +26,9 @@ var block: Array[int] = []
 ## 待つ間に映す仲間。-1 なら、まだ回している人を順に選ぶ。
 var watching := -1
 
+## 支援を渡す相手を選べるか（自分の番の間だけ）。
+var can_aid := false
+
 var _clock := 0.0
 var _pop: Array[float] = []
 var _seen: Array[int] = []
@@ -97,6 +100,22 @@ func _watched() -> int:
 	return party.allies.size() - 1
 
 
+## 画面の点 at にある仲間の札（無ければ -1）。
+func row_at(at: Vector2) -> int:
+	if party == null or field or not is_visible_in_tree():
+		return -1
+	for i in party.allies.size():
+		if Rect2(28.0, 308.0 + i * (ROW + GAP), WIDTH, ROW).has_point(at):
+			return i
+	return -1
+
+
+## 仲間 i に支援を渡しているか。
+func aided(i: int) -> bool:
+	var a := party.allies[i].game.battle
+	return hp[i] > 0 and a.everyone().any(func(b: Battle) -> bool: return b.member == 0 and b.aid == a.order())
+
+
 func _process(delta: float) -> void:
 	if party == null or not is_visible_in_tree():
 		return
@@ -127,6 +146,8 @@ func _draw() -> void:
 		return
 	for i in party.allies.size():
 		_row(i, Rect2(28.0, 308.0 + i * (ROW + GAP), WIDTH, ROW))
+	if can_aid:
+		OrnateDraw.text(self, GameTheme.sans(true), Vector2(30.0, 308.0 + party.allies.size() * (ROW + GAP) + 14.0), "F：支援（盾・ハート・宝石）を渡す相手", 16, GameTheme.SUB)
 	if waiting:
 		_spectate(_watched())
 
@@ -197,6 +218,11 @@ func _row(i: int, r: Rect2) -> void:
 	if down:
 		OrnateDraw.text(self, sans, Vector2(r.position.x + 12, r.end.y - 20), "残りの仲間で戦う" if a.game.battle.absent else "戦闘に勝つと起き上がる", 17, GameTheme.SUB)
 		return
+	if aided(i):   # 支援の宛先
+		var green := Color(0.48, 1.0, 0.66)
+		draw_rect(r.grow(3), Color(green, 0.75 + 0.2 * sin(_clock * 4.0)), false, 3.0)
+		draw_rect(Rect2(r.end.x - 104, r.position.y - 12, 100, 24), Color(0.03, 0.16, 0.12, 0.96))
+		OrnateDraw.text(self, sans, Vector2(r.end.x - 97, r.position.y + 6), "支援を渡す", 17, green)
 	var tag := "準備完了" if ready else _left(a, done)
 	OrnateDraw.text_right(self, sans, Vector2(r.end.x - 12, r.position.y + 61), "RUSH　" + tag if rush else tag, 16, RUSH_COLOR.lightened(0.2) if rush else GameTheme.MANA if ready else GameTheme.SUB)
 	# 結果は新しい 3 つまで。RUSH で多く回したら「+n」で始める
@@ -297,6 +323,13 @@ func _spectate(i: int) -> void:
 		OrnateDraw.text(self, sans, r.position + Vector2(20, 90), "%d 回転目" % (n + 1), 19, GameTheme.SUB)
 		if _in_rush(a, done):
 			OrnateDraw.text(self, GameTheme.serif(), r.position + Vector2(20, 124), "RUSH", 28, RUSH_COLOR)
+		var y := r.position.y + 90.0   # ここまでの貢献
+		for k in Contribution.KEYS:
+			var v := party.contribution.value(i + 1, k)
+			if v > 0:
+				OrnateDraw.text(self, sans, Vector2(r.position.x + 482, y), Contribution.NAMES[k], 14, GameTheme.SUB)
+				OrnateDraw.text(self, sans, Vector2(r.position.x + 482, y + 20), str(v), 18, GameTheme.HILITE if k == party.contribution.best(i + 1) else GameTheme.TEXT)
+				y += 42.0
 		if int(elapsed) >= int(a.timeline[n].done):
 			_center(sans, str(a.timeline[n].title), 24, Vector2(r.get_center().x, r.position.y + 332), GameTheme.HILITE)
 	var word := "全員の準備ができた" if all_ready() else "%s を待っている…" % "・".join(party.allies.filter(func(m: PartyAlly) -> bool: return elapsed < m.ready_ms()).map(func(m: PartyAlly) -> String: return m.data.display_name))

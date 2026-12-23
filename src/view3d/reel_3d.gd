@@ -147,10 +147,11 @@ func _rebuild_mesh() -> void:
 
 
 ## コマ（配列上の位置）ごとの強化の見た目を設定する。level 0〜3、color は系統の色。見た目だけ。
-func set_symbol_upgrade(index: int, level: int, color: Color = Color(0.55, 0.9, 1.0)) -> void:
+## stage: 進化の段階（0〜2）。石板の左右に、系譜の色の帯と段階の数の菱形を彫る。
+func set_symbol_upgrade(index: int, level: int, color: Color = Color(0.55, 0.9, 1.0), stage: int = 0) -> void:
 	if _upgrade_image == null:
 		return
-	_upgrade_image.set_pixel(posmod(index, strip.length()), 0, Color(color.r, color.g, color.b, clampi(level, 0, 3) / 3.0))
+	_upgrade_image.set_pixel(posmod(index, strip.length()), 0, Color(color.r, color.g, color.b, (clampi(level, 0, 3) + 4 * clampi(stage, 0, 2)) / 15.0))
 	_upgrade_tex.update(_upgrade_image)
 
 

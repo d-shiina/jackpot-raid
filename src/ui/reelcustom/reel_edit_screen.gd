@@ -13,6 +13,7 @@ const OP_TEXT := {
 	&"enchant": ["刻印を付ける", "刻印を付けるコマを選ぶ"], &"convert": ["絵柄を変える", "変えるコマを選ぶ"], &"duplicate": ["コマを複製", "複製するコマを選ぶ（すぐ上に入る）"],
 	&"align": ["整列", "同じ絵柄を集めるコマを選ぶ"], &"transplant": ["移植", "移すコマを選ぶ → 別のリールの入れる場所を選ぶ"],
 	&"engrave": ["共鳴刻印", "3 つ並んだ絵柄の、まん中を選ぶ"], &"gild": ["黄金化", "黄金にするコマを選ぶ"],
+	&"evolve": ["進化", "進化させるコマを選ぶ（近い同じ絵柄もいっしょに変わる）"],
 	&"free": ["自由編集（デバッグ）", "絵柄を選んで置く。コマのドラッグで交換"], &"view": ["いまのリール", "並びと、発動中のシナジー"],
 }
 const MODES: Array[StringName] = [&"best", &"cluster", &"even", &"manual"]
@@ -328,7 +329,7 @@ func _on_draft_changed() -> void:
 			var c := build().cell_visual(r, i)
 			var def := build().catalog.get_symbol(c.symbol_id)
 			list.append({"texture": SymbolThumb.of(def.texture), "name": def.display_name, "upgrade": c.upgrade_level,
-				"enchant": c.enchantment_id != &"", "locked": c.is_locked, "seal": c.seal > 0, "golden": c.golden})
+				"enchant": c.enchantment_id != &"", "locked": c.is_locked, "seal": c.seal > 0, "golden": c.golden, "stage": c.stage, "path": c.path, "glow": c.glow})
 		views[r].set_cells(list)
 		views[r].marks = {}
 		views[r].target = -1
@@ -739,7 +740,7 @@ func _refresh_left() -> void:
 	var arg: StringName = _offer.get("free_arg", &"bolt") if op == &"free" else StringName(_offer.get("arg", &""))
 	if not _origin.is_empty():
 		arg = build().cell_at(_origin.from_reel, _origin.from_index).symbol_id
-	var def := build().catalog.get_symbol(arg) if op in [&"add", &"convert", &"free"] or not _origin.is_empty() else null
+	var def := build().catalog.get_symbol(arg) if op in [&"add", &"convert", &"evolve", &"free"] or not _origin.is_empty() else null
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_symbol_box.add_child(row)

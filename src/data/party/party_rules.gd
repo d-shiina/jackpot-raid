@@ -14,6 +14,12 @@ const MAX := 4
 @export var all_kinds: Array[StringName] = [&"devour"]
 ## 勝ったとき、倒れていた人が起き上がる HP（%）。
 @export var revive_percent: int = 30
+## 支援を仲間へ渡したときの強さ（%）。自分に使うより少し強い。
+@export var aid_percent: int = 125
+## 渡した回復が「救援」になる、相手の HP（%）。
+@export var rescue_hp_percent: int = 30
+## コンピューターの仲間が支援を渡す、相手の HP（%。自分より傷ついているときだけ）。
+@export var ally_aid_hp_percent: int = 50
 ## 幕ごとの仲間の成長（%）。
 @export var ally_attack_by_act: PackedInt32Array = [100, 130, 165]
 @export var ally_hp_by_act: PackedInt32Array = [100, 120, 140]

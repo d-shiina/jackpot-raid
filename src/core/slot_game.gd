@@ -173,6 +173,8 @@ var pity_count: int = 0
 var after_bonus_left: int = 0
 ## 装備の効果（Loadout.active_effects() の固定順）。レリックと同じ型で、同じ式に入る。
 var equipment_effects: Array[Resource] = []
+## 真覚醒・融合覚醒の戦い方（Loadout.awaken_styles()。{} なら無し）。set_equipment_effects の前に入れる。
+var awaken_styles: Dictionary = {}
 ## ランのマップ・ショップなど戦闘の外にいる（RunState が立てる）。真ならリール改造を始められる。
 var outside_battle: bool = false
 ## 次のレバーオンを防御回転にする（Shift+Space）。レバーオンで消費して偽に戻る。RUSH の回転では無視する。
@@ -297,6 +299,7 @@ func start_run() -> void:
 	pity_count = 0
 	after_bonus_left = 0
 	equipment_effects.clear()
+	awaken_styles = {}
 	guard_spin = false
 	if machine.config != base_config and machine.state == SlotMachine.State.IDLE:
 		machine.config = base_config
@@ -666,6 +669,8 @@ func next_ally_turn() -> void:
 func _start_enemy_turn() -> void:
 	_set_phase(Phase.ENEMY_PREPARING)
 	var events := battle.resolve_enemy()
+	if party != null:
+		party.contribution.tally(events)
 	for e in events:
 		if e.type == &"damage_player" and int(e.get("member", 0)) == battle.member:
 			battle_log["taken"] = int(battle_log.get("taken", 0)) + int(e.amount)
@@ -726,6 +731,12 @@ func _push_battle_mods() -> void:
 	battle.skull_self_add = battle_mods.skull_self_damage_add
 	battle.role_power_bonus = role_power_total()
 	battle.counter_percent = synergy_mods.counter_percent
+	battle.awaken = awaken_pack()
+
+
+## 覚醒の戦い方を、いまのキャラクターに合わせた値にする（AwakenStyleData.pack）。
+func awaken_pack() -> Dictionary:
+	return AwakenStyleData.pack(awaken_styles.get("main"), awaken_styles.get("sub"), hero.kit.id if hero.kit != null else &"")
 
 
 ## 役ごとの効果 +%（レリック・装備 ＋ シナジー ＋ キャラクターの得意な役。同じ段で足す）。

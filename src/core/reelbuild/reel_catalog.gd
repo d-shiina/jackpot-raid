@@ -41,6 +41,16 @@ func get_symbol(id: StringName) -> SymbolData:
 	return symbols.get(id)
 
 
+## 絵柄 id から進化できる先（枝分かれの順は id の順）。
+func evolutions_of(id: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for k: StringName in symbols:
+		if (symbols[k] as SymbolData).evolves_from == id and id != &"":
+			out.append(k)
+	out.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return out
+
+
 ## 役の判定で使う絵柄（特殊絵柄なら元の絵柄）。
 func role_of(id: StringName) -> StringName:
 	var s: SymbolData = symbols.get(id)

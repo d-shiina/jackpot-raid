@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_resync()
 	_test_leave()
 	_test_own_target()
+	_test_aid_and_awaken()
 	_test_rush_waits()
 	_test_early_messages()
 	_test_solo_seat_untouched()
@@ -138,6 +139,8 @@ func _spin(r: Room, s: int) -> void:
 ## 1 ターン。回す順は人をまたいで混ぜる。
 func _turn(r: Room) -> void:
 	var guard := 0
+	for s in r.peers.size():   # 支援の宛先もばらばらに選ぶ（自分・いない席も混ぜる）
+		(r.peers[s].game as SlotGame).battle.aid = r.rng.randi_range(-1, r.peers.size())
 	while guard < 400:
 		guard += 1
 		var up := range(r.peers.size()).filter(func(s: int) -> bool: return not r.host.gone.has(s) and (r.peers[s].game as SlotGame).can_play())
@@ -185,6 +188,52 @@ func _test_codec() -> void:
 	_check(str(a) == str(b), "行動は送って戻しても同じ")
 	_check(ActionCodec.decode({"wins": 3, "grades": "x", "bolt_count": []}).wins.is_empty(), "壊れた値は捨てる")
 	_check(ActionCodec.decode_all("x").is_empty(), "配列でない行動は空になる")
+
+
+## 支援の宛先・真覚醒・電力・進化した図柄が混ざっても、全員の計算が同じ。貢献度も、席で見れば同じ。
+func _test_aid_and_awaken() -> void:
+	for seed_value in 4:
+		var r := _room(3, ["fate_warden", "gear_rat"], 50 + seed_value)
+		var sets := ["thunder_legacy", "blood_pact", "orrery_core"]
+		for s in 3:
+			var st: AwakenStyleData = load("res://data/equipment/sets/%s.tres" % sets[s]).style
+			for p in 3:   # 各端末が持つ、席 s の人の Battle
+				for b in (r.peers[p].game as SlotGame).battle.everyone():
+					if b.order() == s:
+						b.awaken = AwakenStyleData.pack(st, null, &"")
+						b.volt = 3
+						b.player_max_hp = 400
+						b.player_hp = 150
+			for reel in 3:
+				var build: ReelBuild = (r.peers[s].game as SlotGame).build
+				for i in build.length(reel):
+					var to: StringName = {&"sword": &"chase_blade", &"bolt": &"storm_core", &"shield": &"oath_shield", &"heart": &"overflow_heart", &"gem": &"prism_gem"}.get(build.cell_at(reel, i).symbol_id, &"")
+					if to != &"":
+						build.cell_at(reel, i).symbol_id = to
+			var own: SlotGame = r.peers[s].game
+			own.machine.config = ReelBuildEditor.new(own.build_rules, own.rules, own.base_config).config_of(own.build)
+			own.machine.rebuild_reels()
+		for u in (r.peers[0].game as SlotGame).battle.units:
+			for p in 3:
+				(r.peers[p].game as SlotGame).battle.units[u.index].hp = 30000
+				(r.peers[p].game as SlotGame).battle.units[u.index].max_hp = 30000
+		var ok := true
+		for t in 6:
+			_turn(r)
+			ok = ok and _same(r)
+		_check(ok, "支援・真覚醒・進化した図柄でもずれない（%d）" % seed_value)
+		var cards := []
+		for p in 3:
+			var party: NetParty = r.peers[p].party
+			var by_seat := {}
+			for b in (r.peers[p].game as SlotGame).battle.everyone():
+				var row := []
+				for k in Contribution.KEYS:
+					row.append(party.contribution.value(b.member, k))
+				by_seat[b.order()] = row
+			cards.append([by_seat[0], by_seat[1], by_seat[2]])
+		_check(cards[0] == cards[1] and cards[1] == cards[2], "貢献度はどの端末でも同じ（%s）" % str(cards[0]))
+		_check(cards[0].any(func(x: Array) -> bool: return x[1] + x[2] > 0), "攻撃以外の貢献も数える")
 
 
 func _test_sync_roundtrip() -> void:

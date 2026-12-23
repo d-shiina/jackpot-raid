@@ -6,7 +6,7 @@ extends RefCounted
 ## 使い方: scan() で全候補（すぐ終わる）→ simulate() を結果がそろうまで毎フレーム呼ぶ → suggest(mode)。
 
 ## コマの並びを変えず、コマに力を足す操作。
-const MARK_OPS: Array[StringName] = [&"upgrade", &"enchant", &"engrave", &"gild"]
+const MARK_OPS: Array[StringName] = [&"upgrade", &"enchant", &"engrave", &"gild", &"evolve"]
 ## 場所が「絵柄の間」になる操作（ほかはコマそのものを選ぶ）。
 const SLOT_OPS: Array[StringName] = [&"add", &"transplant"]
 const REEL_NAMES := ReelBuildEditor.REEL_NAMES
@@ -447,6 +447,10 @@ func _resonance_reasons(c: Dictionary, out: Array[Dictionary]) -> void:
 		out.append({"kind": &"boost", "text": "この 3 マスの%sの共鳴の効果が +%d%%" % [role_name(_center_role(c)), session.game.build_rules.seal_strength]})
 	if op == &"gild":
 		out.append({"kind": &"boost", "text": "このコマが揃うと効果 +%d%%、戦闘後のゴールド +%d%%" % [session.game.build_rules.golden_power, session.game.build_rules.golden_gold]})
+	if op == &"evolve":
+		var def := session.draft().catalog.get_symbol(arg)
+		var n := ReelBuildEditor.evolve_targets(session.draft(), c.reel, c.slot, session.game.build_rules.evolve_cells).size()
+		out.append({"kind": &"new", "text": "%s（%d コマ）　%s" % [def.display_name, n, def.description]})
 	if op in [&"add", &"transplant"] and r.diff.gained.is_empty() and int(c.before.max_run) < 2 and int(c.after.max_run) == 2:
 		out.append({"kind": &"good", "text": "%sの共鳴まで、あと 1 枚" % role_name(c.role)})
 

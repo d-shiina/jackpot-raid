@@ -79,6 +79,8 @@ func tags() -> Array[StringName]:
 				out.append(t)
 	if guard_spin and not out.has(&"guard"):
 		out.append(&"guard")
+	if out.is_empty() and is_miss():
+		out.append(&"miss")
 	return out
 
 

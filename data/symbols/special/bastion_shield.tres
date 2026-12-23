@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/shield.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"bastion_shield"
+display_name = "城塞の盾"
+texture = ExtResource("2")
+glow_color = Color(0.45, 0.76, 1, 1)
+base_symbol = &"shield"
+rarity = &"epic"
+element = &"light"
+evolves_from = &"reflect_shield"
+evolved_only = true
+evolve_path = "城塞"
+description = "盾として成立。ターンの最後に、いまのブロックの80%で殴る"
+effect = {&"bash_percent": 80}

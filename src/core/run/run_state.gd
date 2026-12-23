@@ -454,10 +454,10 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				_rewards.append(_relic_reward(rules.rarity_weights))
 			if not slain.is_empty():
 				_add_spoils(enemy.spoils)
-			_rewards.append(_reel_reward())
+			_rewards.append(_reel_reward(rules.evolve_normal_percent))
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
-			_rewards.append(_reel_reward())
+			_rewards.append(_reel_reward(rules.evolve_elite_percent))
 			if rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
 				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
 			_offer_rare(rules.rare_reel_elite_percent)
@@ -644,7 +644,7 @@ func _relic_choice_reward() -> Dictionary:
 	return {"kind": &"relic_choice", "label": "レリックを 1 つ選ぶ", "description": "", "choices": choices, "taken": false}
 
 
-func _reel_reward() -> Dictionary:
+func _reel_reward(evolve_percent: int) -> Dictionary:
 	var choices := []
 	var seen := {}
 	for i in rules.reel_reward_choices:
@@ -655,7 +655,42 @@ func _reel_reward() -> Dictionary:
 				seen[key] = true
 				choices.append(o)
 				break
+	# 進化: ほかの抽選をずらさないように別の系列で引き、最後の品と入れ替える（選ぶ数は増やさない）
+	var evolved := _evolve_offers(evolve_percent, "evolve")
+	for i in evolved.size():
+		choices[choices.size() - evolved.size() + i] = evolved[i]
 	return {"kind": &"reel", "label": "リールを改造する", "description": "1 つ選んで、リールのどこに施すかを決める", "choices": choices, "taken": false}
+
+
+## いまのリールで進化できる絵柄から 1 つを選び、進化先を最大 2 つ返す（枝分かれなら 2 つから選べる）。確率 percent で起きる。
+## 2 段目に進める絵柄があるときは、そちらを優先する（始めたビルドが完成へ向かうように）。
+func _evolve_offers(percent: int, tag: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var r := _side_rng(tag)
+	if game == null or r.randi_range(0, 99) >= percent:
+		return out
+	var cat := game.catalog
+	var counts := {}   # 進化できる絵柄 → 枚数
+	for reel in game.build.reels:
+		for c: ReelCell in reel:
+			if not c.is_locked and not cat.evolutions_of(c.symbol_id).is_empty():
+				counts[c.symbol_id] = int(counts.get(c.symbol_id, 0)) + 1
+	var deep := counts.keys().filter(func(id: StringName) -> bool: return cat.get_symbol(id).evolves_from != &"")
+	if not deep.is_empty() and r.randi_range(0, 99) < rules.evolve_deep_percent:
+		for id: StringName in counts.keys():
+			if not deep.has(id):
+				counts.erase(id)
+	var from := RunMap._weighted(counts, [], r) if not counts.is_empty() else &""
+	if from == &"":
+		return out
+	var into := cat.evolutions_of(from)
+	while into.size() > 2:
+		into.remove_at(r.randi_range(0, into.size() - 1))
+	for id in into:
+		var d := cat.get_symbol(id)
+		out.append({"op": &"evolve", "arg": id, "kind": &"evolve", "label": "%s → %s" % [cat.get_symbol(from).display_name, d.display_name],
+			"description": "【%sの系譜】%s（%d コマ）" % [d.evolve_path, d.description, game.build_rules.evolve_cells], "rarity": &"rare" if d.evolved_only else &"uncommon"})
+	return out
 
 
 ## その絵柄を置けるリールがあるか（上限で置けない品は出さない・売らない）。
@@ -673,7 +708,7 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 			var specials: Array = []
 			for id: StringName in cat.symbols:
 				var s: SymbolData = cat.symbols[id]
-				if s.base_symbol != &"" and s.base_symbol != id and _can_add(id):
+				if s.base_symbol != &"" and s.base_symbol != id and not s.evolved_only and _can_add(id):
 					specials.append(id)
 			specials.sort()
 			if specials.is_empty():
@@ -789,6 +824,14 @@ func _make_shop() -> void:
 		o["kind_offer"] = o.kind
 		o["kind"] = &"reel"
 		_shop.append(o)
+	var evolved := _evolve_offers(rules.evolve_shop_percent, "evolve_shop")
+	if not evolved.is_empty():   # リール改造の最後の 1 枠と入れ替える
+		var o := evolved[_side_rng("evolve_pick").randi_range(0, evolved.size() - 1)]
+		o["price"] = maxi(rules.evolve_price[1 if o.rarity == &"rare" else 0] * pct / 100, 1)
+		o["sold"] = false
+		o["kind_offer"] = o.kind
+		o["kind"] = &"reel"
+		_shop[_shop.size() - 1] = o
 	var rare := _rare_offers(1, "rare_shop")
 	if not rare.is_empty():
 		var o := rare[0]
@@ -1171,6 +1214,7 @@ func _apply_equipment() -> Dictionary:
 			changed_aw = {"type": aw.type, "label": aw.label, "texts": aw.texts}
 	if game == null:
 		return changed_aw
+	game.awaken_styles = loadout.awaken_styles()
 	game.set_equipment_effects(loadout.active_effects())
 	var after := game.player_max_hp()
 	if after > max_hp:
@@ -1370,6 +1414,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r.no_bring = bool(d.get("no_bring", true))
 	r._awakening_type = r.loadout.awakening().type
 	if p_game != null:
+		p_game.awaken_styles = r.loadout.awaken_styles()
 		p_game.set_equipment_effects(r.loadout.active_effects())
 	r.max_hp = int(d.max_hp)
 	r.hp = int(d.hp)

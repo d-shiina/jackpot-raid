@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/bolt.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"shock_bolt"
+display_name = "感電の雷"
+texture = ExtResource("2")
+glow_color = Color(1, 0.88, 0.3, 1)
+base_symbol = &"bolt"
+rarity = &"epic"
+element = &"thunder"
+evolves_from = &"charged_bolt"
+evolved_only = true
+evolve_path = "感電"
+description = "雷として成立。敵を脆弱にする（受けるダメージ+25%、2ターン）"
+effect = {&"shock": 1}
