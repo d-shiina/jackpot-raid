@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // UV.x = 幅方向（0..1）、UV.y = 円周方向（0..1 で一周 = strip_len コマ）。
 // 内側から照らされている想定なのでライトは受けず、陰影は自前で付ける（目押しの視認性を一定に保つため）。
 
+uniform int rainbow_index = -1;
 uniform sampler2D symbol_atlas : filter_linear_mipmap, repeat_disable;
 // R: 絵柄番号/255, G: 発光量, B: 減光量, A: マーキングの対象なら 1
 uniform sampler2D strip_tex : filter_nearest, repeat_disable;
@@ -153,9 +154,11 @@ void fragment() {
 	// 配列上の位置。正面のコマを基準に数えるので、円筒1周のコマ数が配列と違っても合う
 	float s = pos - k;
 
+	int visible_id = int(texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).r * 255.0 + 0.5);
+	bool rainbow = visible_id == rainbow_index;
 	float smear = velocity * blur_strength / 60.0;
 	float marked = mark_mix > 0.0 ? mark_flag(s) * mark_mix : 0.0;
-	smear *= mix(1.0, mark_blur, marked);   // 対象の絵柄だけ、にじみを抑える（光が帯状に伸びないように）
+	smear *= rainbow ? 0.16 : mix(1.0, mark_blur, marked);   // 対象の絵柄だけ、にじみを抑える（光が帯状に伸びないように）
 	vec4 mark = vec4(0.0);
 	vec4 sym = vec4(0.0);
 	float glow = 0.0;
@@ -256,6 +259,13 @@ void fragment() {
 		// 対象のコマの背景を金色に（絵柄は染めない）
 		float tint = clamp(mark_level.z + mark.w * mark_level.y * mark_breath, 0.0, 1.0) * marked;
 		paper = mix(paper, mark_back * (0.90 + 0.10 * lit), tint);
+	}
+	// 虹7だけに菱形の台座。刻印時も外側の余白は刻印色を維持する。
+	{
+		float diamond = abs(UV.x - 0.5) / 0.47 + abs(dcell) / 0.49;
+		float edge = max(fwidth(diamond), 0.012);
+		vec3 badge = mix(vec3(0.008, 0.021, 0.062), vec3(0.48, 0.86, 0.99), smoothstep(0.91, 0.95, diamond));
+		paper = mix(paper, badge, rainbow ? 1.0 - smoothstep(1.0 - edge, 1.0 + edge, diamond) : 0.0);
 	}
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
