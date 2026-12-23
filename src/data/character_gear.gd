@@ -1,7 +1,7 @@
 class_name CharacterGear
 extends Resource
 ## キャラクター専用の永続の装備 1 つ（武器か心得。docs/CHARACTERS.md）。
-## 数値の成長は付けない。固有能力・必殺技の形を変え、得るものと失うものがある（決定 D-067）。
+## 数値の成長は付けない。固有能力・必殺技の形を変え、得るものと失うものがある（決定 D-069）。
 ## 値は tools/data/gen_characters.py の表から作る。
 
 const WEAPON := &"weapon"

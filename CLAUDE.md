@@ -53,7 +53,7 @@
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
 - **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
   演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
-- **図柄の分岐進化・3 スピンの締めの一撃・真覚醒の戦い方・武器と心得・協力の支援（D-064〜D-069）。** 新しい図柄の系統は作らず、特殊絵柄を段階でつないだ（`tools/data/gen_symbols.py`、`docs/REEL_BUILD.md` 9 章）。
+- **図柄の分岐進化・3 スピンの締めの一撃・真覚醒の戦い方・武器と心得・協力の支援（D-066〜D-071）。** 新しい図柄の系統は作らず、特殊絵柄を段階でつないだ（`tools/data/gen_symbols.py`、`docs/REEL_BUILD.md` 9 章）。
   ターンの最後の一撃と覚醒ゲージの計算は `BattleFinishers`（`src/core/`）、見せ方は `FinisherStage`・`AwakenHud`、残りスピンで届く組み合わせの表示は `TurnRules.guide` → `StockPanel`（最大 3 つ、推奨は付けない）。
   覚醒の戦い方は `AwakenStyleData`、武器と心得は `CharacterGearTable`（`CharacterKit.with_gear` で差分を重ねる。強さは横並び＝初期装備との差 5 ポイント以内、数値の成長は付けない）。
   支援の宛先は F キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
