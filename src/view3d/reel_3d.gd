@@ -25,8 +25,8 @@ var drum_koma: int = 0
 ## 演出による位置の上乗せ（コマ）。逆回転などが動かす。
 var visual_offset: float = 0.0
 var blur_scale: float = 1.0
-## 窓の上下の端（リールの中心からの高さ、m）。0 なら円筒を全部描く。
-var window_half: float = 0.0
+## 描く範囲（リールの中心からの、下と上の端の高さ、m）。ZERO なら円筒を全部描く。
+var clip_range := Vector2.ZERO
 ## バックライト量（上段・中段・下段）。
 var backlight: Vector3 = Vector3.ONE:
 	set(v):
@@ -62,6 +62,7 @@ var _marks: Array[StringName] = []
 var _mark_target := 0.0
 var _mark_mix := 0.0
 var _mark_still := 1.0
+var _mark_spin := 0.0
 var _time := 0.0
 var _logic_pos := 0.0
 var _logic_vel := 0.0
@@ -171,6 +172,7 @@ func apply_fx_config() -> void:
 		_mat.set_shader_parameter("paper_color", Vector3(1.0, 0.97, 0.90))
 		_mat.set_shader_parameter("backlight_color", Vector3(1.0, 0.99, 0.96))
 	_mat.set_shader_parameter("edge_shadow", fx.edge_shadow)
+	_mat.set_shader_parameter("preview_level", fx.preview_level)
 	var base := fx.stone_color if fx.stone_slabs else fx.paper_color
 	_mat.set_shader_parameter("paper_color", Vector3(base.r, base.g, base.b))
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
@@ -226,6 +228,7 @@ func apply_marking_config(cfg: SymbolMarkingConfig, atlas: SymbolAtlas) -> void:
 	_mat.set_shader_parameter("mark_symbol_gain", cfg.symbol_brightness)
 	_mat.set_shader_parameter("mark_other", Vector2(cfg.other_brightness, cfg.other_saturation))
 	_mat.set_shader_parameter("mark_blur", cfg.spin_blur)
+	_mat.set_shader_parameter("mark_back", Vector3(cfg.background_color.r, cfg.background_color.g, cfg.background_color.b))
 
 
 ## 役が揃ったコマの見た目の設定（見た目だけ。data/win_line.tres）。
@@ -297,11 +300,12 @@ func _process(delta: float) -> void:
 		else:
 			_drum.position.z = -fx.stop_sink * _bounce_scale * se
 
-	if window_half > 0.0:
+	if clip_range != Vector2.ZERO:
+		var up := global_basis.get_scale().y
 		for m: ShaderMaterial in [_mat, _brass_mat]:
-			m.set_shader_parameter("clip_origin", global_position)
+			m.set_shader_parameter("clip_origin", global_position + global_basis.y * (clip_range.x + clip_range.y) * 0.5)
 			m.set_shader_parameter("clip_up", global_basis.y.normalized())
-			m.set_shader_parameter("clip_half", window_half * global_basis.get_scale().y)
+			m.set_shader_parameter("clip_half", (clip_range.y - clip_range.x) * 0.5 * up)
 
 	var offset_vel := (visual_offset - _prev_offset) / maxf(delta, 0.0001)
 	_prev_offset = visual_offset
@@ -327,6 +331,9 @@ func _update_marking(delta: float) -> void:
 	var still := _logic_vel == 0.0 and not FxSettings.reduce_flashing
 	_mark_still = move_toward(_mark_still, 1.0 if still else 0.0, delta / (0.6 if still else 0.15))
 	var wave := 0.5 - 0.5 * cos(_time * TAU / marking_config.breath_period)
+	# 対象外のコマを沈めるのは回転中だけ。止まったら元の色へ戻す
+	_mark_spin = move_toward(_mark_spin, 1.0 if _logic_vel != 0.0 else 0.0, delta / 0.12)
+	_mat.set_shader_parameter("mark_spin", _mark_spin)
 	_mat.set_shader_parameter("mark_mix", _mark_mix)
 	_mat.set_shader_parameter("mark_breath", 1.0 - marking_config.breath_depth * wave * _mark_still)
 

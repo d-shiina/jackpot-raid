@@ -41,7 +41,11 @@ static func load_settings() -> void:
 	FxSettings.boss_intro = bool(cfg.get_value("fx", "boss_intro", true))
 	FxSettings.dof_enabled = bool(cfg.get_value("fx", "dof_enabled", true))
 	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
-	FxSettings.aim_detail = bool(cfg.get_value("aim", "detail", false))
+	# 以前の "detail" は既定がオフで、触っていなくても false が保存されている。新しい名前にして、既定のオンを効かせる
+	FxSettings.aim_detail = bool(cfg.get_value("aim", "error_text", true))
+	FxSettings.reel_speed_mode = int(cfg.get_value("aim", "reel_speed_mode", SlotConfig.SPEED_DEFAULT))
+	FxSettings.input_offset_ms = int(cfg.get_value("aim", "input_offset_ms", 0))
+	FxSettings.aim_relaxed = bool(cfg.get_value("aim", "relaxed", false))
 
 
 static func save_settings() -> void:
@@ -59,7 +63,10 @@ static func save_settings() -> void:
 	cfg.set_value("fx", "boss_intro", FxSettings.boss_intro)
 	cfg.set_value("fx", "dof_enabled", FxSettings.dof_enabled)
 	cfg.set_value("aim", "guide", FxSettings.aim_guide)
-	cfg.set_value("aim", "detail", FxSettings.aim_detail)
+	cfg.set_value("aim", "error_text", FxSettings.aim_detail)
+	cfg.set_value("aim", "reel_speed_mode", FxSettings.reel_speed_mode)
+	cfg.set_value("aim", "input_offset_ms", FxSettings.input_offset_ms)
+	cfg.set_value("aim", "relaxed", FxSettings.aim_relaxed)
 	cfg.save(PATH)
 
 
@@ -105,7 +112,7 @@ func _build() -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiSkin.panel())
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(1240, 0)
+	panel.custom_minimum_size = Vector2(1720, 0)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(panel)
@@ -118,13 +125,14 @@ func _build() -> void:
 	title.add_theme_color_override("font_color", GOLD.lightened(0.3))
 	root.add_child(title)
 	root.add_child(UiSkin.rule())
-	# 2 列に分ける（1 列では画面の高さに収まらない）
+	# 3 列に分ける（1 列では画面の高さに収まらない）
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 40)
 	root.add_child(columns)
 	var left := VBoxContainer.new()
+	var middle := VBoxContainer.new()
 	var right := VBoxContainer.new()
-	for column: VBoxContainer in [left, right]:
+	for column: VBoxContainer in [left, middle, right]:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.add_theme_constant_override("separation", 12)
 		columns.add_child(column)
@@ -137,9 +145,8 @@ func _build() -> void:
 	UiKit.option(left, "必殺技の演出", ["毎回", "初回だけ", "出さない"], FxSettings.special_mode, func(i: int) -> void: FxSettings.special_mode = i)
 	UiKit.check(left, "ボスの登場演出", FxSettings.boss_intro, func(on: bool) -> void: FxSettings.boss_intro = on)
 	UiKit.slider(left, "ダメージの数字", 0.6, 1.5, 0.05, FxSettings.damage_number_scale, func(v: float) -> void: FxSettings.damage_number_scale = v)
-	UiKit.heading(left, "目押し")
-	UiKit.check(left, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
-	UiKit.check(left, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
+	UiKit.heading(middle, "目押し")
+	aim_options(middle)
 	UiKit.heading(right, "演出")
 	UiKit.check(right, "画面の点滅を弱める", FxSettings.reduce_flashing, func(on: bool) -> void: FxSettings.reduce_flashing = on)
 	UiKit.check(right, "画面の揺れ", FxSettings.shake_enabled, func(on: bool) -> void: FxSettings.shake_enabled = on)
@@ -164,6 +171,34 @@ func _build() -> void:
 	UiSkin.style_button(UiKit.button(buttons, "ゲームを終了", func() -> void:
 		save_settings()
 		get_tree().quit()))
+
+
+## 目押しの設定の並び。練習モードも同じものを使う。
+static func aim_options(box: Node) -> void:
+	var speeds := []
+	for i in SlotConfig.SPEED_MODES.size():
+		speeds.append("%s（%d コマ/秒）" % [SlotConfig.SPEED_NAMES[i], SlotConfig.SPEED_MODES[i]])
+	UiKit.option(box, "リールの速さ", speeds, FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
+	_note(box, "次の回転から変わる。どの速さでも報酬は同じ。")
+	UiKit.option(box, "判定の幅", ["現行", "緩和案（比較用）"], int(FxSettings.aim_relaxed), func(i: int) -> void: FxSettings.aim_relaxed = i == 1)
+	var offset := UiKit.slider(box, "入力の補正", -FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_STEP, FxSettings.input_offset_ms,
+		func(v: float) -> void: FxSettings.input_offset_ms = int(v))
+	var value := offset.get_parent().get_child(-1) as Label
+	var show_ms := func(v: float) -> void: value.text = ("%+dms" if v != 0.0 else "%dms") % int(v)
+	value.custom_minimum_size.x = 72
+	offset.value_changed.connect(show_ms)
+	show_ms.call(offset.value)
+	_note(box, "いつも「遅い」と出るなら ＋、「早い」なら − へ。\n評価だけを直し、リールの止まる位置は変わらない。")
+	UiKit.check(box, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
+	UiKit.check(box, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
+
+
+static func _note(box: Node, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", GameTheme.SUB)
+	box.add_child(l)
 
 
 func _on_new_run() -> void:

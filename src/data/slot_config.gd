@@ -3,8 +3,14 @@ extends Resource
 ## スロットの挙動（ゲームロジック側）を決める調整値。
 ## ここにある値は目押しの結果に影響するため、演出用の ReelFxConfig とは分けている。
 
-## 定速回転時の速度（コマ/秒）。実機の約80回転/分 × 21コマ ≒ 28コマ/秒。
-@export_range(4.0, 60.0, 0.1) var reel_speed: float = 28.0
+## 設定画面で選べる基準の速度（コマ/秒）。ゆっくり / 標準 / 高速 / 実機風（実機の約80回転/分 × 21コマ ≒ 28）。
+## どれを選んでも報酬は同じ。減速・加速の効果は、選んだ速度に対する % で掛かる。
+const SPEED_MODES: Array[float] = [14.0, 18.0, 22.0, 28.0]
+const SPEED_NAMES: Array[String] = ["ゆっくり", "標準", "高速", "実機風"]
+const SPEED_DEFAULT := 1
+
+## 定速回転時の速度（コマ/秒）。プレイヤーが速度を選んでいないとき（SlotMachine.base_koma_per_sec が 0）に使う。
+@export_range(4.0, 60.0, 0.1) var reel_speed: float = 18.0
 ## 停止状態から定速に達するまでの時間（ミリ秒）。
 @export_range(0, 2000, 1) var accel_time_ms: int = 380
 ## レバーオンから各リールが回り始めるまでの遅延（ミリ秒）。左・中・右。

@@ -7,8 +7,8 @@ extends Node3D
 
 const SHADER := preload("res://shaders/altar_ascend.gdshader")
 const STONES: PackedStringArray = ["a_stone", "a_armor", "a_obsid", "a_steel"]
-const SHOULDER := Vector3(0.712, 1.448, 0.436)
-const SPIRE_AT := Vector3(0.0, 1.438, 0.446)
+const SHOULDER := Vector3(0.712, 1.618, 0.436)
+const SPIRE_AT := Vector3(0.0, 1.608, 0.446)
 const RING_AT := Vector3(0.0, 1.129, -0.30)
 const ARCS := 8
 

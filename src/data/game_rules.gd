@@ -28,6 +28,8 @@ extends Resource
 ## 暫定 ±500 / ±1000 / ±1500mk（U-501、2026-12-21 の人間の指示。旧 ±50 / ±150 / ±300）。
 ## 判定は評価だけで、絵柄が揃うかどうか（滑り制御・役判定）とは分けたまま。
 @export var aim_window_mk: PackedInt32Array = PackedInt32Array([500, 1000, 1500])
+## 緩和案（刻印あり）。設定で切り替えて比べるための候補で、既定では使わない（docs/AIM_TUNING.md 4 章）。
+@export var aim_window_relaxed_mk: PackedInt32Array = PackedInt32Array([750, 1250, 1750])
 ## 狙いが決まっていない回転の幅。いちばん近いコマの中心との距離で決める。どのコマでもよいので距離は最大 500mk しかなく、
 ## 上の幅を使うと全部 PERFECT になる。適当に押したときの割合と通常役の倍率が、修正前と同じくらいになる値（docs/DECISIONS.md D-046）。
 @export var aim_window_free_mk: PackedInt32Array = PackedInt32Array([135, 270, 400])
@@ -77,12 +79,19 @@ func is_bonus(symbol: StringName) -> bool:
 
 
 ## 押し位置と絵柄の中心の距離（mk）から判定の段階（0 = PERFECT 〜 3 = MISS）。free: 狙いが決まっていない回転の幅を使う。
-func aim_grade(distance_mk: int, free: bool = false) -> int:
-	var windows := aim_window_free_mk if free else aim_window_mk
+## relaxed: 刻印ありの幅を緩和案にする（free には効かない。広げると、どこで押しても PERFECT になる）。
+func aim_grade(distance_mk: int, free: bool = false, relaxed: bool = false) -> int:
+	var windows := aim_windows(free, relaxed)
 	for i in windows.size():
 		if distance_mk <= windows[i]:
 			return i
 	return windows.size()
+
+
+func aim_windows(free: bool, relaxed: bool = false) -> PackedInt32Array:
+	if free:
+		return aim_window_free_mk
+	return aim_window_relaxed_mk if relaxed else aim_window_mk
 
 
 func aim_grade_name(grade: int) -> String:

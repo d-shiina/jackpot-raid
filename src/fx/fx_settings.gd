@@ -74,10 +74,31 @@ var aim_guide: bool = true:
 	set(v):
 		aim_guide = v
 		changed.emit()
-## 停止直後の判定に、ずれの大きさ（ミリ秒）も出すか。
-var aim_detail: bool = false:
+## 停止直後の判定に、ずれの大きさ（ミリ秒）と、狙った絵柄が止まった段も出すか。
+var aim_detail: bool = true:
 	set(v):
 		aim_detail = v
+		changed.emit()
+
+## ---- ここから 3 つは目押しの遊びやすさの設定。演出ではないが、保存と画面が同じなのでここに置く。
+## ロジックはここを読まない。表示側（Cabinet3D・main_3d・練習モード）が SlotMachine と SlotGame へ渡す。 ----
+## リールの基準の速さ（SlotConfig.SPEED_MODES の番号）。次の回転から反映。
+var reel_speed_mode: int = SlotConfig.SPEED_DEFAULT:
+	set(v):
+		reel_speed_mode = clampi(v, 0, SlotConfig.SPEED_MODES.size() - 1)
+		changed.emit()
+## 入力の補正（ミリ秒、-100〜+100、5 刻み）。+ にすると、押した時刻をその分だけ早かったとみなす（いつも「遅い」と出る人は +）。
+## 目押しの評価だけに効く。リールが止まる位置は変わらない。
+const OFFSET_LIMIT := 100
+const OFFSET_STEP := 5
+var input_offset_ms: int = 0:
+	set(v):
+		input_offset_ms = clampi(roundi(v / float(OFFSET_STEP)) * OFFSET_STEP, -OFFSET_LIMIT, OFFSET_LIMIT)
+		changed.emit()
+## 刻印した絵柄の判定の幅を、緩和案（GameRules.aim_window_relaxed_mk）にするか。比較用。
+var aim_relaxed: bool = false:
+	set(v):
+		aim_relaxed = v
 		changed.emit()
 
 ## 演出専用の乱数。ゲーム進行用の乱数とは別系列。

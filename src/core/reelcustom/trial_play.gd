@@ -18,10 +18,13 @@ var last: Dictionary = {}
 static func create(source: SlotGame, build: ReelBuild, seed_value: int = 0) -> TrialPlay:
 	var t := TrialPlay.new()
 	t.machine = SlotMachine.new(source.base_config)
+	t.machine.base_koma_per_sec = source.machine.base_koma_per_sec
 	var g := SlotGame.new(t.machine, source.rules, RngService.new(seed_value), source.rush_rules, source.lottery.rules,
 		source.announcer.config, source.omen.config, source.time_rules)
 	t.game = g
 	t.machine.slip_provider = g.provide_slip
+	g.aim_offset_usec = source.aim_offset_usec
+	g.aim_relaxed = source.aim_relaxed
 	g.synergies = source.synergies
 	g.run_max_hp_bonus = source.run_max_hp_bonus
 	for r in source._rush_relics:

@@ -23,6 +23,8 @@ var state: State = State.IDLE
 ## 滑りコマ数を決める関数。func(reel: int, press_pos_mk: int, base_index: int) -> int
 ## Phase 1B で内部抽選に基づくリール制御をここへ差し込む。未設定なら滑りなし。
 var slip_provider: Callable
+## プレイヤーが選んだ基準の速度（コマ/秒）。0 なら config.reel_speed。次のレバーオンから反映する（回転中のリールには触らない）。
+var base_koma_per_sec: float = 0.0
 ## 定速（コマ/秒）への倍率。デバッグ用。次のレバーオンから反映。
 var speed_scale: float = 1.0
 ## 次のレバーオンでのリールごとの速度（%）。ASSIST_SLOW などのゲーム効果が使う（100 = 通常）。
@@ -47,6 +49,11 @@ func _init(p_config: SlotConfig) -> void:
 		reels.append(ReelModel.new(n, 0))
 
 
+## 次のレバーオンで使う基準の速度（コマ/秒）。装備や敵の補正（%）はこれに掛かる。
+func koma_per_sec() -> float:
+	return (base_koma_per_sec if base_koma_per_sec > 0.0 else config.reel_speed) * speed_scale
+
+
 ## 配列（config.strips）の長さが変わったあとに、リールのモデルを作り直す（リール改造の確定後。待機中だけ）。
 func rebuild_reels() -> bool:
 	if state != State.IDLE:
@@ -67,7 +74,7 @@ func lever_on(t: int, lock_usec: int = 0) -> bool:
 		return false
 	_last_lever_time = t
 	input_log.append([t, &"lever", lock_usec])
-	var speed := int(round(config.reel_speed * speed_scale * ReelModel.MK))
+	var speed := int(round(koma_per_sec() * ReelModel.MK))
 	_base_speed = speed
 	var accel := config.accel_time_ms * 1000
 	var latest_cruise := 0

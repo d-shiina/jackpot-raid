@@ -1,0 +1,260 @@
+extends SceneTree
+## 回転速度の設定・入力の補正・判定の幅・ずれの表示・入力を受け取る時刻の自動テスト（描画なし）。
+## 使い方: godot --headless --path . -s tests/test_aim.gd
+## 仕様: docs/AIM_TUNING.md
+
+var _fail := 0
+var _count := 0
+
+
+func _initialize() -> void:
+	_test_modes()
+	_test_next_spin_only()
+	_test_modifiers()
+	_test_same_reward()
+	_test_offset()
+	_test_relaxed()
+	_test_free_never_all_perfect()
+	_test_texts()
+	_test_passed()
+	_test_frames()
+	_test_practice()
+	print("%d checks, %d failed" % [_count, _fail])
+	quit(1 if _fail > 0 else 0)
+
+
+func _check(cond: bool, what: String) -> void:
+	_count += 1
+	if not cond:
+		_fail += 1
+		printerr("FAIL: ", what)
+
+
+func _game(speed: float = 0.0, seed_value: int = 1) -> SlotGame:
+	var m := SlotMachine.new(load("res://data/slot_config.tres"))
+	m.base_koma_per_sec = speed
+	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
+		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
+	m.slip_provider = g.provide_slip
+	_heal(g)
+	return g
+
+
+func _heal(g: SlotGame) -> void:
+	g.battle.player_max_hp = 1000000
+	g.battle.player_hp = 1000000
+	g.battle.enemy_hp = 1000000
+
+
+## 時刻 t より後で、リール reel の位置が symbol の中心から err_ms（+ = 遅い）ずれる最初の時刻。
+func _press_time(g: SlotGame, reel: int, t: int, symbol: StringName, err_ms: float) -> int:
+	var m := g.machine.reels[reel]
+	var strip: ReelStrip = g.machine.config.strips[reel]
+	var span := strip.length() * ReelModel.MK
+	var from := t + 150000
+	var best := span
+	for i in strip.length():
+		if strip.symbols[i] == symbol:
+			best = mini(best, posmod(i * ReelModel.MK - m.pos_mk_at(from), span))
+	return from + best * 1000000 / m.cruise_speed() + roundi(err_ms * 1000.0)
+
+
+## 1 回転して、3 リールの評価の情報を返す。
+func _spin(g: SlotGame, t: Array, symbol: StringName, err_ms: float) -> Array:
+	var aims := []
+	var cb := func(a: Dictionary) -> void: aims.append(a)
+	g.reel_aimed.connect(cb)
+	_heal(g)
+	_check(g.machine.lever_on(t[0]), "レバーオン")
+	t[0] += 1000000
+	for r in 3:
+		t[0] = _press_time(g, r, t[0], symbol, err_ms)
+		g.machine.stop_reel(r, t[0])
+	t[0] += 2000000
+	g.machine.advance(t[0])
+	g.reel_aimed.disconnect(cb)
+	return aims
+
+
+func _test_modes() -> void:
+	_check(SlotConfig.SPEED_MODES == ([14.0, 18.0, 22.0, 28.0] as Array[float]) and SlotConfig.SPEED_MODES[SlotConfig.SPEED_DEFAULT] == 18.0, "4 つの速さ、標準は 18")
+	_check(SlotMachine.new(load("res://data/slot_config.tres")).koma_per_sec() == 18.0, "選んでいなければ 18 コマ/秒")
+	for speed in SlotConfig.SPEED_MODES:
+		var g := _game(speed)
+		g.machine.lever_on(0)
+		g.machine.advance(2000000)
+		var m := g.machine.reels[0]
+		var lap := 21 * 1000000.0 / speed
+		_check(m.velocity_at(2000000) == int(speed * 1000), "%d コマ/秒で回る" % speed)
+		# 位置の実測: 1 周の時間で同じ位置へ戻る
+		_check(absi(m.pos_mk_at(2000000 + int(lap)) - m.pos_mk_at(2000000)) <= 1, "%d コマ/秒の 1 周は %.2f 秒" % [speed, lap / 1e6])
+
+
+func _test_next_spin_only() -> void:
+	var g := _game(18.0)
+	g.machine.lever_on(0)
+	g.machine.advance(1500000)
+	var m := g.machine.reels[1]
+	var before := m.pos_mk_at(1500000)
+	g.machine.base_koma_per_sec = 28.0
+	_check(m.pos_mk_at(1500000) == before and m.cruise_speed() == 18000, "回転中に変えても、位置も速度も飛ばない")
+	_check(m.pos_mk_at(1600000) - before == 1800 or m.pos_mk_at(1600000) < before, "そのまま 18 コマ/秒で進む")
+	for r in 3:
+		g.machine.stop_reel(r, 1700000)
+	g.machine.advance(4000000)
+	g.machine.lever_on(4000000)
+	_check(g.machine.reels[1].cruise_speed() == 28000, "次の回転から 28 コマ/秒")
+
+
+## 減速・加速は、選んだ速さに対する割合で掛かる。
+func _test_modifiers() -> void:
+	for speed in SlotConfig.SPEED_MODES:
+		var g := _game(speed)
+		g.gauge.mana = g.gauge.rules.gauge_max
+		_check(g.release_fate(), "運命解放")
+		g.machine.lever_on(0)
+		_check(g.machine.reels[0].cruise_speed() == int(speed * 1000) * 70 / 100, "%d コマ/秒 × 運命解放 70%%" % speed)
+		var h := _game(speed)
+		h.machine.next_speed_percent = PackedInt32Array([60, 125, 100])
+		h.machine.lever_on(0)
+		h.machine.advance(2000000)
+		_check(h.machine.reels[0].cruise_speed() == int(speed * 1000) * 60 / 100 and h.machine.reels[1].cruise_speed() == int(speed * 1000) * 125 / 100, "減速 60%・敵の加速 125%")
+		var at := h.machine.reels[2].pos_mk_at(2000000)
+		h.machine.set_reel_speed_percent(2, 2000000, 25)
+		_check(h.machine.reels[2].cruise_speed() == int(speed * 1000) / 4 and h.machine.reels[2].pos_mk_at(2000000) == at, "回転中の減速も基準の速さに掛かり、位置は飛ばない")
+
+
+## 同じ位置で押せば、速さが違っても、抽選・停止位置・役・効果・報酬が同じ（低速の不利も有利もない）。
+func _test_same_reward() -> void:
+	var logs := []
+	for speed in SlotConfig.SPEED_MODES:
+		var g := _game(speed, 42)
+		g.aim_target = &"sword"
+		var rows := []
+		g.turn_resolved.connect(func(res: Dictionary) -> void: rows.append([g.machine.result_indices(), res.wins, res.bonus, res.grade_percent, res.player_events]))
+		var t := 0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 3
+		for i in 200:
+			_heal(g)
+			if i % 25 == 0:
+				g.force_jackpot = true
+			g.machine.lever_on(t)
+			t += 2000000
+			for r in 3:
+				# 目的の位置（評価の境目を避けた、中心から 300mk 過ぎ）で押す
+				var m := g.machine.reels[r]
+				var want := rng.randi_range(0, 20) * 1000 + 300
+				t += posmod(want - m.pos_mk_at(t), 21000) * 1000000 / m.cruise_speed()
+				g.machine.stop_reel(r, t)
+				t += 2000000   # 滑りが終わってから次を押す
+			t += 1000000
+			g.machine.advance(t)
+			t += 100000
+		logs.append(rows)
+	_check(logs[0].size() == 200 and logs.count(logs[0]) == 4, "4 つの速さで 200 回転の結果がすべて同じ")
+
+
+func _test_offset() -> void:
+	for speed in SlotConfig.SPEED_MODES:
+		var g := _game(speed)
+		g.aim_target = &"sword"
+		var t := [0]
+		var late := _spin(g, t, &"sword", 40.0)
+		_check(late.all(func(a: Dictionary) -> bool: return absi(int(a.error_mk) + roundi(40 * speed)) <= 2), "40ms 遅い（%d コマ/秒）%s" % [speed, late.map(func(a: Dictionary) -> int: return a.error_mk)])
+		g.aim_offset_usec = 40000
+		var fixed := _spin(g, t, &"sword", 40.0)
+		_check(fixed.all(func(a: Dictionary) -> bool: return a.grade == 0 and absi(a.error_mk) <= 2), "補正 +40ms で、40ms 遅い入力が中心になる")
+		g.aim_offset_usec = -40000
+		fixed = _spin(g, t, &"sword", -40.0)
+		_check(fixed.all(func(a: Dictionary) -> bool: return a.grade == 0 and absi(a.error_mk) <= 2), "補正 -40ms で、40ms 早い入力が中心になる")
+	# 補正は評価だけ。停止位置・ボーナスの報酬の判定は同じ
+	var logs := []
+	for off: int in [0, 60000, -100000]:
+		var g := _game(18.0, 9)
+		g.aim_target = &"sword"
+		g.aim_offset_usec = off
+		var t := [0]
+		var rows := []
+		for i in 60:
+			for a: Dictionary in _spin(g, t, &"sword", (i * 7) % 120 - 60):
+				rows.append([a.slip, a.stop_grade, a.stop_distance_mk])
+			rows.append(g.machine.result_indices())
+		logs.append(rows)
+	_check(logs[0] == logs[1] and logs[0] == logs[2], "補正を変えても、停止位置と報酬の判定は同じ")
+
+
+func _test_relaxed() -> void:
+	var r: GameRules = load("res://data/game_rules.tres")
+	_check(r.aim_windows(false) == PackedInt32Array([500, 1000, 1500]), "現行の幅")
+	_check(r.aim_windows(false, true) == PackedInt32Array([750, 1250, 1750]), "緩和案の幅")
+	_check(r.aim_windows(true, true) == r.aim_window_free_mk, "刻印なしの幅は変わらない")
+	# 18 コマ/秒での境目（ミリ秒）
+	for c: Array in [[false, 27.0, 0], [false, 28.5, 1], [false, 55.0, 1], [false, 56.5, 2], [false, 83.0, 2], [false, 84.0, 3],
+			[true, 41.0, 0], [true, 42.3, 1], [true, 69.0, 1], [true, 70.0, 2], [true, 97.0, 2], [true, 98.0, 3]]:
+		for side: float in [-1.0, 1.0]:
+			var g := _game(18.0)
+			g.aim_target = &"seven"
+			g.aim_relaxed = c[0]
+			var a: Dictionary = _spin(g, [0], &"seven", c[1] * side)[0]
+			_check(a.grade == c[2], "%s %+.1fms → %d（%d）" % ["緩和" if c[0] else "現行", c[1] * side, c[2], a.grade])
+			_check(a.stop_grade == r.aim_grade(a.stop_distance_mk), "報酬の判定は現行の幅のまま")
+
+
+## 刻印なしは、どちらの幅でも「全部 PERFECT」にならない。
+func _test_free_never_all_perfect() -> void:
+	for relaxed: bool in [false, true]:
+		var g := _game(18.0)
+		g.aim_relaxed = relaxed
+		var hits := 0
+		for i in 1000:
+			hits += 1 if g.judge_press(0, i * 21, &"").grade == 0 else 0
+		_check(hits > 240 and hits < 300, "刻印なしで適当に押した PERFECT は約 27%%（%d / 1000）" % hits)
+
+
+func _test_texts() -> void:
+	var want := {8.0: ["PERFECT", "+8ms"], -8.0: ["PERFECT", "-8ms"], -42.0: ["GREAT", "42ms 早い"], 76.0: ["GOOD", "76ms 遅い"], 125.0: ["MISS", "125ms 遅い"]}
+	for ms: float in want:
+		var g := _game(18.0)
+		g.aim_target = &"seven"
+		var a: Dictionary = _spin(g, [0], &"seven", ms)[0]
+		var tx := AimFeedback.texts(AimFeedback.describe(a), true)
+		_check(a.grade_name == want[ms][0] and tx[0] == want[ms][1], "%+dms → %s %s（%s %s）" % [ms, want[ms][0], want[ms][1], a.grade_name, tx[0]])
+	_check(AimFeedback.texts({}, true)[0] == "", "情報が無ければ何も出さない")
+
+
+## 評価と、止まった場所は別に伝える。
+func _test_passed() -> void:
+	for c: Array in [[-10.0, 0, 0, "中段"], [10.0, 0, 1, "下段"], [-10.0, 1, 1, "下段"], [-60.0, 0, -1, "上段"], [-10.0, 3, 3, "枠の外"]]:
+		var g := _game(18.0)
+		g.aim_target = &"seven"
+		g.machine.slip_provider = func(_r: int, _p: int, _b: int) -> int: return c[1]
+		var a: Dictionary = _spin(g, [0], &"seven", c[0])[0]
+		var tx := AimFeedback.texts(AimFeedback.describe(a), true)
+		_check(a.passed_koma == c[2] and tx[1].contains(c[3]), "%+dms・滑り %d → 狙ったコマは %s（%d %s）" % [c[0], c[1], c[3], a.passed_koma, tx[1]])
+
+
+## 入力はコマの始めにまとめて届く。最後に描いた時刻で判定すれば、描いた位置と判定の位置がどの fps でも同じ。
+## 「届いた時刻」で判定すると、1 コマぶん先の、まだ描いていない位置になる。
+func _test_frames() -> void:
+	for fps: int in [30, 60, 120, 144]:
+		var g := _game(18.0)
+		var frame := 1000000 / fps
+		g.machine.lever_on(0)
+		var now := 0
+		while now < 1500000:
+			now += frame
+			g.machine.advance(now)
+		var m := g.machine.reels[0]
+		var drawn := m.pos_mk_at(now)              # このコマで描いた位置
+		var arrive := now + frame                  # 次のコマの始めに入力が届く
+		var ahead := posmod(m.pos_mk_at(arrive) - drawn, 21000)
+		_check(absi(ahead - 18000 / fps) <= 1, "%dfps: 届いた時刻だと %dmk 先" % [fps, ahead])
+		var got := []
+		g.machine.reel_stop_accepted.connect(func(_r: int, info: Dictionary) -> void: got.append(info.press_pos_mk))
+		g.machine.stop_reel(0, now)
+		_check(got == [drawn], "%dfps: 描いた時刻なら、判定の位置 = 描いた位置" % fps)
+
+
+func _test_practice() -> void:
+	pass

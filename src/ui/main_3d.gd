@@ -965,10 +965,12 @@ func _on_ability(info: Dictionary) -> void:
 
 ## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。
 func _sync_guide() -> void:
+	game.aim_offset_usec = FxSettings.input_offset_ms * 1000
+	game.aim_relaxed = FxSettings.aim_relaxed
 	var guide := stage.cabinet.aim_guide
 	guide.visible = FxSettings.aim_guide
 	var free := game.aim_target == &""
-	var w: int = (game.rules.aim_window_free_mk if free else game.rules.aim_window_mk)[0]
+	var w: int = game.rules.aim_windows(free, game.aim_relaxed)[0]
 	guide.build(stage.cabinet.reel_views, w, w)
 
 
@@ -984,7 +986,7 @@ func _sync_aim_target() -> void:
 func _on_reel_aimed(info: Dictionary) -> void:
 	var reel: int = info.reel
 	var fb := AimFeedback.describe(info)
-	var at := stage.camera.unproject_position(stage.cabinet.cell_position(reel, -1)) + Vector2(0, -70)
+	var at := stage.camera.unproject_position(stage.cabinet.window_top(reel)) + Vector2(0, -26)
 	hud.show_grade(at, info.grade_name, fb, FxSettings.aim_detail)
 
 

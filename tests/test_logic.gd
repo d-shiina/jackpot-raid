@@ -105,7 +105,7 @@ func _test_slip() -> void:
 		var info: Dictionary = infos[0]
 		_check(info.slip == slip, "滑りコマ数 %d" % slip)
 		_check(info.target_index == posmod(info.base_index + slip, 21), "滑りぶん先のコマ")
-		_check(info.stop_time - 700000 <= int((slip + 1) * 1000000.0 / 28.0) + 1, "滑り%dの停止時間が上限以内" % slip)
+		_check(info.stop_time - 700000 <= int((slip + 1) * 1000000.0 / m.koma_per_sec()) + 1, "滑り%dの停止時間が上限以内" % slip)
 		m.advance(info.stop_time)
 		_check(m.reels[0].stopped_index() == info.target_index, "滑り後の停止位置")
 	# 上限を超える滑りは最大滑りに丸められる

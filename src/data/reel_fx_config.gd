@@ -33,7 +33,10 @@ extends Resource
 @export_range(0.0, 0.05, 0.001) var stop_sink: float = 0.012
 
 @export_group("陰影・バックライト")
-@export_range(0.0, 1.0, 0.01) var edge_shadow: float = 0.85
+## 窓の下の端の暗さ。
+@export_range(0.0, 1.0, 0.01) var edge_shadow: float = 0.60
+## 上段よりさらに上（これから来る絵柄の予告。有効ラインに入らない）の明るさ。刻印した絵柄は暗くしない。
+@export_range(0.0, 1.0, 0.01) var preview_level: float = 0.62
 @export_range(0.0, 2.0, 0.01) var backlight_strength: float = 1.0
 @export var paper_color: Color = Color(0.93, 0.88, 0.76)
 @export var backlight_color: Color = Color(1.0, 0.93, 0.78)
