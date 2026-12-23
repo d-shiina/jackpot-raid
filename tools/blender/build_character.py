@@ -266,7 +266,7 @@ def uv_mask(o, box, size):
     d = ImageDraw.Draw(im)
     uv = o.data.uv_layers.active.data
     for f in o.data.polygons:
-        if box[0] < f.center.z < box[1] and f.center.y < box[2] and (len(box) < 4 or abs(f.center.x) < box[3]):
+        if f.material_index == 0 and box[0] < f.center.z < box[1] and f.center.y < box[2] and (len(box) < 4 or abs(f.center.x) < box[3]):
             pts = [tuple(uv[i].uv * size) for i in f.loop_indices]
             d.polygon(pts, fill=1)
             d.line(pts + pts[:1], fill=1, width=5)
