@@ -32,7 +32,10 @@ static func aims(b: Battle, u: EnemyUnit) -> String:
 
 ## 仲間の短い呼び名（「遺跡の盾守」→「盾守」）。
 static func ally_name(b: Battle, member: int) -> String:
-	var n := b.party_rules.allies[(member - 1) % b.party_rules.allies.size()].display_name
+	var a := b.party_rules.allies[(member - 1) % b.party_rules.allies.size()]
+	if a.human:
+		return a.display_name
+	var n := a.display_name
 	return n.get_slice("の", n.get_slice_count("の") - 1)
 
 

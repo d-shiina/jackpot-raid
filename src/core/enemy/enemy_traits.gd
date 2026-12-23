@@ -171,7 +171,7 @@ static func on_action(b: Battle, u: EnemyUnit, action: SpinAction, rush: bool, e
 
 ## 協力では、成立役も目押しも人数ぶん増える。ゲージのたまる速さが 1 人のときと同じになるよう、人数で割る（余りは持ち越す）。
 static func _share(b: Battle, u: EnemyUnit, key: StringName, gain: int) -> int:
-	var n := b.everyone().size()
+	var n := b.head_count
 	if n <= 1:
 		return gain
 	var rest := StringName("%s_rest" % key)

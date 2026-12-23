@@ -6,6 +6,8 @@ const WIDTH := 300.0
 const TOP := 52.0
 const ROW := 54.0
 const GAP := 6.0
+## 一度に見せる札の数。RUSH の回転も貯めるとき（協力）は、新しいほうだけを残して送る。
+const SHOWN := 6
 
 const CATEGORY_COLOR := {&"attack": Color(1.0, 0.52, 0.42), &"bonus": Color(1.0, 0.80, 0.34), &"guard": Color(0.52, 0.76, 1.0),
 	&"heal": Color(1.0, 0.62, 0.70), &"boost": Color(0.42, 0.95, 0.86)}
@@ -82,6 +84,11 @@ func end_flash() -> void:
 	_refresh()
 
 
+## いま見せているいちばん上の札。
+func _first() -> int:
+	return maxi(mini(entries.size() + (1 if current >= 0 else 0), total) - SHOWN, 0)
+
+
 ## 札の中心（このパネルの中の割合 0..1）。
 func slot_uv(i: int) -> Vector2:
 	var r := _slot_rect(i)
@@ -89,12 +96,12 @@ func slot_uv(i: int) -> Vector2:
 
 
 func _refresh() -> void:
-	size = Vector2(WIDTH, TOP + maxi(total, 3) * (ROW + GAP) + (34.0 if footer != "" else 6.0))
+	size = Vector2(WIDTH, TOP + clampi(total, 3, SHOWN) * (ROW + GAP) + (34.0 if footer != "" else 6.0))
 	queue_redraw()
 
 
 func _slot_rect(i: int) -> Rect2:
-	return Rect2(12, TOP + i * (ROW + GAP), WIDTH - 24, ROW)
+	return Rect2(12, TOP + clampi(i - _first(), 0, SHOWN - 1) * (ROW + GAP), WIDTH - 24, ROW)
 
 
 func _draw() -> void:
@@ -106,7 +113,7 @@ func _draw() -> void:
 	if footer != "":
 		var w := sans.get_string_size(footer, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		OrnateDraw.text(self, sans, Vector2((size.x - w) * 0.5, size.y - 12), footer, 19, GameTheme.SUB)
-	for i in total:
+	for i in range(_first(), mini(total, _first() + SHOWN)):
 		var r := _slot_rect(i)
 		var filled := i < entries.size()
 		var e: Dictionary = entries[i] if filled else {}

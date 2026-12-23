@@ -67,12 +67,12 @@ func begin_turn() -> void:
 
 
 func all_ready() -> bool:
-	return party == null or elapsed >= party.ready_ms()
+	return party == null or (party.can_resolve() if party.online else elapsed >= party.ready_ms())
 
 
 ## 待たずに、全員ぶんを見せ終わったことにする。
 func finish_now() -> void:
-	if party != null:
+	if party != null and not party.online:
 		elapsed = maxf(elapsed, party.ready_ms())
 
 
@@ -102,7 +102,9 @@ func _process(delta: float) -> void:
 		return
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	_clock += real
-	if running:
+	if party.online:
+		elapsed = (party as NetParty).now_ms()   # 仲間は実際の時刻で動く。こちらの演出やメニューでは止まらない
+	elif running:
 		elapsed += real * 1000.0
 	for i in party.allies.size():
 		var n := party.allies[i].done_at(int(elapsed))
@@ -133,6 +135,13 @@ func _name(a: PartyAlly) -> String:
 	return a.data.display_name
 
 
+## まだ届いていないスピンがある仲間の残り回数。
+func _left(a: PartyAlly, done: int) -> String:
+	if not a is NetAlly:
+		return "残り %d 回" % (a.timeline.size() - done)
+	return "これから回す" if a.timeline.is_empty() else "残り %d 回" % ((a as NetAlly).left + (0 if done == a.timeline.size() else 1))
+
+
 func _face(a: PartyAlly, r: Rect2, dim: bool) -> void:
 	var d: CharacterData = load("res://data/characters/%s.tres" % a.data.character)
 	draw_rect(r, Color(0.05, 0.13, 0.15, 0.9))
@@ -148,6 +157,8 @@ func _bar(i: int, r: Rect2) -> void:
 
 
 func _hp_text(i: int) -> String:
+	if party.allies[i].game.battle.absent:
+		return "部屋を出た"
 	return "倒れている" if hp[i] <= 0 else "%d / %d" % [hp[i], party.allies[i].game.battle.player_max_hp] + ("　盾 %d" % block[i] if block[i] > 0 else "")
 
 
@@ -184,9 +195,9 @@ func _row(i: int, r: Rect2) -> void:
 	_bar(i, Rect2(x, r.position.y + 34, w, 8))
 	OrnateDraw.text(self, sans, Vector2(x, r.position.y + 61), _hp_text(i), 16, GameTheme.BAD if down else GameTheme.SUB)
 	if down:
-		OrnateDraw.text(self, sans, Vector2(r.position.x + 12, r.end.y - 20), "戦闘に勝つと起き上がる", 17, GameTheme.SUB)
+		OrnateDraw.text(self, sans, Vector2(r.position.x + 12, r.end.y - 20), "残りの仲間で戦う" if a.game.battle.absent else "戦闘に勝つと起き上がる", 17, GameTheme.SUB)
 		return
-	var tag := "準備完了" if ready else "残り %d 回" % (a.timeline.size() - done)
+	var tag := "準備完了" if ready else _left(a, done)
 	OrnateDraw.text_right(self, sans, Vector2(r.end.x - 12, r.position.y + 61), "RUSH　" + tag if rush else tag, 16, RUSH_COLOR.lightened(0.2) if rush else GameTheme.MANA if ready else GameTheme.SUB)
 	# 結果は新しい 3 つまで。RUSH で多く回したら「+n」で始める
 	var from := maxi(mini(done, a.timeline.size() - 1) - 2, 0) if not ready else maxi(a.timeline.size() - 3, 0)
@@ -277,7 +288,7 @@ func _spectate(i: int) -> void:
 	var ready := ready_at(i)
 	OrnateDraw.heading(self, r, "%s の筐体" % _name(a))
 	if hp[i] <= 0 or a.timeline.is_empty():
-		_center(sans, "倒れている", 26, r.get_center(), GameTheme.SUB)
+		_center(sans, _hp_text(i) if hp[i] <= 0 else "まだ回していない", 26, r.get_center(), GameTheme.SUB)
 	else:
 		var n := mini(done, a.timeline.size() - 1)
 		if done > 0 and not ready and int(elapsed) < int(a.timeline[n].lever):
@@ -290,7 +301,7 @@ func _spectate(i: int) -> void:
 			_center(sans, str(a.timeline[n].title), 24, Vector2(r.get_center().x, r.position.y + 332), GameTheme.HILITE)
 	var word := "全員の準備ができた" if all_ready() else "%s を待っている…" % "・".join(party.allies.filter(func(m: PartyAlly) -> bool: return elapsed < m.ready_ms()).map(func(m: PartyAlly) -> String: return m.data.display_name))
 	_center(sans, word, OrnateDraw.fit(sans, word, 20, r.size.x - 30), Vector2(r.get_center().x, r.end.y - 34), GameTheme.TEXT)
-	_center(sans, "A / D：見る仲間を替える　　E：敵の情報　　Enter：待たずに進む", 16, Vector2(r.get_center().x, r.end.y - 9), GameTheme.SUB)
+	_center(sans, "A / D：見る仲間を替える　　E：敵の情報" + ("" if party.online else "　　Enter：待たずに進む"), 16, Vector2(r.get_center().x, r.end.y - 9), GameTheme.SUB)
 
 
 func _center(font: Font, s: String, px: int, at: Vector2, color: Color) -> void:

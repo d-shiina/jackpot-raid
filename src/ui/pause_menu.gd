@@ -13,6 +13,8 @@ const INK := Color(0.97, 0.94, 0.84)
 
 ## 「新しいランを始める」を出すか（1 戦だけのモードでは出さない）。
 var show_new_run := true
+## オンラインのランの途中か（「新しいラン」のかわりに「部屋を出る」を出す）。
+var online := false
 var _confirm_new := false
 var _new_button: Button
 
@@ -157,7 +159,7 @@ func _build() -> void:
 	root.add_child(UiSkin.glyph_strip(0.38))
 	UiSkin.style_button(UiKit.button(buttons, "閉じる（Esc）", close))
 	if show_new_run:
-		_new_button = UiKit.button(buttons, "新しいランを始める", _on_new_run)
+		_new_button = UiKit.button(buttons, "部屋を出る" if online else "新しいランを始める", _on_new_run)
 		UiSkin.style_button(_new_button)
 	UiSkin.style_button(UiKit.button(buttons, "ゲームを終了", func() -> void:
 		save_settings()
@@ -168,7 +170,7 @@ func _on_new_run() -> void:
 	# 押し間違いでランを失わないよう、2 回押して確定
 	if not _confirm_new:
 		_confirm_new = true
-		_new_button.text = "いまのランを捨てる（もう一度押す）"
+		_new_button.text = "部屋を出てランを捨てる（もう一度押す）" if online else "いまのランを捨てる（もう一度押す）"
 		return
 	close()
 	new_run_requested.emit()

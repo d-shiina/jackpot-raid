@@ -6,7 +6,8 @@ signal action_finished
 
 ## 演出用の時間の倍率（VISUAL_SLOW）。待機の揺れと動きの速さに掛かる。結果や入力には関与しない。
 var time_scale: float = 1.0
-## 3D の敵（石の番人）。骨は使わず、切り分けた部品（胴体・両腕・光輪）を動かして待機・攻撃・防御・被弾を見せる。
+## 3D の敵。専用のモデルがある敵は EnemyRig3D（骨と動き付き）、まだ無い敵は石の番人で見せる（set_model）。
+## 石の番人は骨を使わず、切り分けた部品（胴体・両腕・光輪）を動かして待機・攻撃・防御・被弾を見せる。
 ## 見せ方だけで、戦闘の結果には関与しない。動きは実時間で進み、入力を待たせない。
 
 const MODEL := "res://assets/models/boss_stone_guardian.glb"
@@ -31,6 +32,7 @@ var _eye := 1.0
 var _down := false
 var _model: Node3D
 var _tint_mat: StandardMaterial3D
+var _tint := Color.WHITE
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _shake := 0.0
@@ -39,6 +41,10 @@ var look_scale := 1.0
 ## ブレイクして崩れているか（前のめりにうなだれ、目が暗くなる）。
 var slumped := false
 var _shake_left := 0.0
+var _stone: Node3D
+var _rig: EnemyRig3D
+## 発光の強さに掛ける、目の光の強さ（専用モデルは体の質感を飛ばさないよう弱める）。
+var _light := 1.0
 
 
 func _ready() -> void:
@@ -50,6 +56,7 @@ func _ready() -> void:
 	model.scale = Vector3.ONE * height
 	add_child(model)
 	_model = model
+	_stone = model
 	body = model.find_child("Body", true, false)
 	arm_l = model.find_child("Arm_L", true, false)
 	arm_r = model.find_child("Arm_R", true, false)
@@ -80,11 +87,18 @@ func _process(delta: float) -> void:
 	_time += delta
 	if halo:
 		halo.rotation.z += delta * (0.25 if not _down else 0.02)
-	eye_light.light_energy = _eye * (1.2 + 0.35 * sin(_time * 2.3))
+	eye_light.light_energy = _eye * _light * (1.2 + 0.35 * sin(_time * 2.3))
+	if _rig != null:
+		var real := delta / maxf(Engine.time_scale, 0.01) if _busy or _down else delta   # 動きの最中は、当たりの一瞬の停止に巻き込まれない
+		_rig.advance(real, _eye)
 	if _busy or _down:
 		return
-	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
 	var ease_in := 1.0 - exp(-delta * 7.0)
+	if _rig != null:   # 待機と崩れた姿は、モデルの動きに含まれている
+		_eye = lerpf(_eye, 0.25 if slumped else 1.0, ease_in)
+		_rig.rest(slumped)
+		return
+	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
 	rotation.x = lerpf(rotation.x, 0.30 if slumped else 0.0, ease_in)
 	_eye = lerpf(_eye, 0.12 if slumped else 1.0, ease_in)
 	position.y = lerpf(position.y, _base_y + (-0.35 if slumped else bob * sin(_time * 1.1)), ease_in)
@@ -94,7 +108,92 @@ func _process(delta: float) -> void:
 	arm_r.rotation.z = 0.03 * (1.0 + sin(_time * 0.7))
 
 
-## 敵ごとの見た目（EnemyData の tint・scale・glow）。モデルが 1 種類のあいだは、色・大きさ・目の光で区別する。
+## 敵のモデルを替える。専用のモデルが無い id なら石の番人にする。set_look より先に呼ぶ。
+func set_model(id: StringName) -> void:
+	if _stone == null or (_rig != null and _rig.id == id):
+		return
+	if _rig == null and not EnemyRig3D.exists(id):
+		return
+	if _flash_tween:
+		_flash_tween.kill()
+	_swap_rig(id)
+	_stone.visible = _rig == null
+	_model = _rig if _rig != null else _stone
+	_light = 0.45 if _rig != null else 1.0
+
+
+func _swap_rig(id: StringName) -> void:
+	if _rig != null:
+		remove_child(_rig)
+		_rig.queue_free()
+		_rig = null
+	if EnemyRig3D.exists(id):
+		_rig = EnemyRig3D.create(id)
+		add_child(_rig)
+
+
+## 同じ敵の別の姿（第 2 形態・正体）に替える。大きさ・色・いまの動きは引き継ぐ。替えたら true。
+func change_form(id: StringName) -> bool:
+	if _rig == null or _rig.id == id or not EnemyRig3D.exists(id):
+		return false
+	if _flash_tween:
+		_flash_tween.kill()
+	var clip := _rig.player.assigned_animation
+	var at := _rig.player.current_animation_position if _rig.player.is_playing() else 0.0
+	_swap_rig(id)
+	_model = _rig
+	_rig.scale = Vector3.ONE * height * look_scale
+	_paint()
+	if clip != "":
+		_rig.play(clip, 0.0)
+		_rig.player.advance(at)
+	return true
+
+
+## いまの姿（専用のモデルが無い敵では空）。
+func form() -> StringName:
+	return _rig.id if _rig != null else &""
+
+
+## 敵ごとの固有の動きと合図（EnemyRig3D.set_state / cue）。専用のモデルが無い敵では何もしない。
+func set_state(state: Dictionary) -> void:
+	if _rig != null:
+		_rig.set_state(state)
+
+
+func cue(kind: StringName) -> void:
+	if _rig != null:
+		_rig.cue(kind)
+
+
+## 口や腹のリールを回して、face の絵柄で止める。
+func roll_reels(face: Array) -> void:
+	if _rig != null and _rig.reels != null:
+		_rig.reels.roll(face)
+
+
+## 擬態している敵が正体を現す。煙の中で姿が替わる。
+func _unmask() -> void:
+	if _rig == null:
+		return
+	for id: StringName in EnemyRig3D.DISGUISE:
+		if EnemyRig3D.DISGUISE[id] == _rig.id and change_form(id):
+			BattleVfx.dust(get_parent(), position + Vector3(0, height * look_scale * 0.4, 0.3), 1.6, 26)
+			return
+
+
+## 専用のモデルで見せているか。
+func has_own_model() -> bool:
+	return _rig != null
+
+
+## 蓄積・満腹度など、溜まり具合（0〜1）。専用のモデルだけが姿で見せる。
+func set_charge(rate: float) -> void:
+	if _rig != null:
+		_rig.set_charge(rate)
+
+
+## 敵ごとの見た目（EnemyData の tint・scale・glow）。石の番人で代用している敵は、色・大きさ・目の光で区別する。
 func set_look(tint: Color, size: float, glow: Color) -> void:
 	if _model == null:
 		return
@@ -102,8 +201,17 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 	var k := clampf(1.0 + (size - 1.0) * 0.5, 0.7, 1.3)
 	look_scale = k
 	_model.scale = Vector3.ONE * height * k
-	eye_light.position = Vector3(0.0, 0.72, 0.30) * height * k
+	eye_light.position = (Vector3(0.0, 0.72, 0.30) if _rig == null else Vector3(0.0, 0.45, 0.80)) * height * k
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
+	if _rig != null:   # 体の色を染めない
+		eye_light.light_color = eye_light.light_color.lerp(Color(1.0, 0.95, 0.88), 0.7)
+	_tint = tint
+	_paint()
+
+
+## 体の色を重ねる。
+func _paint() -> void:
+	var tint := _tint
 	var plain := tint.is_equal_approx(Color.WHITE)
 	if _tint_mat == null:
 		_tint_mat = StandardMaterial3D.new()
@@ -154,6 +262,8 @@ func play_intro(duration: float = 1.6) -> void:
 	var tw := _begin()
 	position.y = _base_y + 5.0
 	_eye = 0.0
+	if _rig != null:
+		_rig.play(&"idle")
 	tw.tween_property(self, "position:y", _base_y, duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "_eye", 2.5, duration * 0.15)
 	tw.tween_property(self, "_eye", 1.0, duration * 0.15)
@@ -169,6 +279,17 @@ func play_attack(kind: StringName = &"attack", impact: Callable = Callable()) ->
 		return
 	var tw := _begin()
 	var heavy := kind == &"heavy"
+	_unmask()
+	if _rig != null:
+		var clip := &"heavy" if heavy else &"attack"
+		_rig.play(clip)
+		var hit_at: float = EnemyRig3D.IMPACT[clip]
+		tw.tween_property(self, "_eye", 2.0 if heavy else 1.4, hit_at)
+		if impact.is_valid():
+			tw.tween_callback(impact)
+		tw.tween_property(self, "_eye", 1.0, _rig.length(clip) - hit_at)
+		tw.tween_callback(_end)
+		return
 	var wind := 0.45 if heavy else 0.28
 	# 予備動作: 腕を後ろへ引き上げる（x の正の回転で後ろ、負で手前）
 	tw.set_parallel(true)
@@ -207,6 +328,11 @@ func play_guard() -> void:
 		action_finished.emit.call_deferred()
 		return
 	var tw := _begin()
+	if _rig != null:
+		_rig.play(&"guard")
+		tw.tween_interval(_rig.length(&"guard"))
+		tw.tween_callback(_end)
+		return
 	tw.set_parallel(true)
 	tw.tween_property(arm_r, "rotation:x", -0.9, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(arm_l, "rotation:x", -0.9, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -228,6 +354,9 @@ func play_hit(strength: float = 0.5, twist: float = 0.0) -> void:
 		return
 	var tw := _begin()
 	var s := clampf(strength, 0.1, 1.0)
+	_unmask()
+	if _rig != null:
+		_rig.play(&"hit", 0.03)   # 体のつぶれはモデルの動き、のけぞりとひねりは下で強さに応じて足す
 	tw.set_parallel(true)
 	tw.tween_property(self, "rotation", Vector3(-0.12 - 0.26 * s, twist * (0.16 + 0.34 * s), -twist * (0.05 + 0.12 * s)), 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:z", _base_z - 0.30 - 0.75 * s, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -255,6 +384,12 @@ func play_down() -> void:
 		return
 	var tw := _begin()
 	_down = true
+	if _rig != null:
+		_rig.play(&"down")
+		_rig.spill()
+		tw.tween_property(self, "_eye", 1.8, 0.25)
+		tw.tween_property(self, "_eye", 0.0, 0.7)
+		return
 	tw.tween_property(self, "_eye", 0.0, 0.3)
 	tw.set_parallel(true)
 	tw.tween_property(self, "rotation:z", 0.22, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -283,6 +418,9 @@ func reset_pose() -> void:
 	position.z = _base_z
 	_shake_left = 0.0
 	_model.position = Vector3.ZERO
+	if _rig != null:
+		_rig.reset()
+		_rig.play(&"idle", 0.0)
 	for arm: Node3D in [arm_l, arm_r]:
 		arm.rotation = Vector3.ZERO
 

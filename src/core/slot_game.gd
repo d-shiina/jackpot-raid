@@ -92,6 +92,9 @@ var stock: TurnActionBuffer
 var party: Party
 ## 仲間（コンピューター）の筐体か。RUSH の回転もその場では反映せず貯め、スピンが尽きたら PARTY_WAIT で止まる。
 var is_ally: bool = false
+## RUSH の回転もターンの終わりにまとめて反映するか（仲間の筐体と、オンライン協力の全員）。
+var defers_rush: bool:
+	get: return is_ally or (party != null and party.online)
 ## RUSH の調整値。
 var rush_rules: RushRules
 ## 筐体の設定（ランをまたがない。start_run でリセット）。
@@ -389,13 +392,13 @@ func finish_player_presentation() -> void:
 
 ## 協力: まだスピンを見せ終わっていない仲間を待っている。全員がそろった（または待たずに進む）ときに呼ぶ。
 func finish_party_wait() -> void:
-	if phase == Phase.PARTY_WAIT and not is_ally:
+	if phase == Phase.PARTY_WAIT and not is_ally and (party == null or party.can_resolve()):
 		_resolve_player_battle()
 
 
 ## 全スピンが終わった: 貯めた成立役を戦闘へまとめて反映する（ここで 1 回だけ。演出を飛ばしても結果は同じ）。
 func _start_player_battle() -> void:
-	if party != null and not auto_advance:
+	if party != null and (party.online or not auto_advance):
 		_set_phase(Phase.PARTY_WAIT)
 	else:
 		_resolve_player_battle()
@@ -451,6 +454,16 @@ func pass_turn() -> bool:
 	spins_left = 0
 	free_spins = 0
 	_start_player_battle()   # 貯めた役があればそれで戦う
+	return true
+
+
+## オンライン協力の時間切れ: 残りの回転を捨ててターンを終える。RUSH の残りは次のターンへ持ち越す。
+func force_end_turn() -> bool:
+	if phase != Phase.PLAYER_READY or not defers_rush or battle.outcome != Battle.Outcome.ONGOING:
+		return false
+	spins_left = 0
+	free_spins = 0
+	_start_player_battle()
 	return true
 
 
@@ -1081,12 +1094,12 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
 	result["action"] = action
-	result["stocked"] = not _rush_spin or is_ally
+	result["stocked"] = not _rush_spin or defers_rush
 	if battle.outcome == Battle.Outcome.ONGOING:
 		action.follows = _roll_follows(wins)
 		action.slow_hits = _slow_success_hits()
 		battle.spin_count += 1
-		if _rush_spin and not is_ally:
+		if _rush_spin and not defers_rush:
 			result.player_events.append_array(BattleResolver.resolve_now(battle, action))
 			_log_events(result.player_events)
 			if battle.outcome == Battle.Outcome.WIN:
@@ -1099,7 +1112,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 			result.player_events.append_array(stock.preview_action(battle, action))
 		# RUSH の進行（突入・継続・ストック・昇格）
 		result.rush_events = _advance_rush(wins, bonus, bonus_worst, result.player_events)
-		if not _rush_spin and rush.is_active() and not is_ally:
+		if not _rush_spin and rush.is_active() and not defers_rush:
 			_log_events(stock.commit_support(battle))
 	if battle.outcome != Battle.Outcome.ONGOING and rush.is_active() and rush_rules.end_rush_on_battle_end:
 		result.rush_events.append_array(rush.force_end(&"battle_end"))

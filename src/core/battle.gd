@@ -14,6 +14,13 @@ var rules: GameRules
 var mates: Array[Battle] = []
 ## 自分の番号（0 = 代表。出来事の member に入る）。
 var member: int = 0
+## オンライン協力での席の番号（0 = 部屋を作った人）。全員の端末で同じ順に計算するための並びで、-1 なら member と同じ。
+## member は端末ごとに違う（自分がいつも 0）ので、計算の順番や狙いの決定には使わない。
+var seat: int = -1
+## いっしょに戦う人数（写しでも変わらない）。
+var head_count: int = 1
+## 通信が切れて抜けた人。勝っても起き上がらない。
+var absent: bool = false
 var party_rules: PartyRules
 var _leader: WeakRef
 ## 最大 HP（レリックで増減する。GameRules.player_max_hp × max_hp_percent / 100）。
@@ -133,15 +140,24 @@ func join(mate: Battle, p_member: int) -> void:
 	mate.turn = turn
 	mate._leader = weakref(self)
 	mates.append(mate)
+	for b in everyone():
+		b.head_count = mates.size() + 1
 
 
-## 全員（代表が先頭）。1 人なら自分だけ。
+## 計算の並びでの番号。
+func order() -> int:
+	return seat if seat >= 0 else member
+
+
+## 全員（席の順。通信のない協力では代表が先頭）。1 人なら自分だけ。
 func everyone() -> Array[Battle]:
 	var lead: Battle = _leader.get_ref() if _leader != null else self
 	if lead == null:
 		lead = self   # 写しだけが残っているとき
 	var out: Array[Battle] = [lead]
 	out.append_array(lead.mates)
+	if lead.seat >= 0:
+		out.sort_custom(func(a: Battle, b: Battle) -> bool: return a.order() < b.order())
 	return out
 
 
@@ -187,7 +203,7 @@ func _aim(u: EnemyUnit) -> void:
 	if party_rules.hits_all(u):
 		n = alive.size()
 	alive.sort_custom(func(a: Battle, b: Battle) -> bool:
-		return hash([ai_seed, turn, u.index, a.member, "aim"]) < hash([ai_seed, turn, u.index, b.member, "aim"]))
+		return hash([ai_seed, turn, u.index, a.order(), "aim"]) < hash([ai_seed, turn, u.index, b.order(), "aim"]))
 	u.aims = PackedInt32Array()
 	for b in alive.slice(0, n):
 		u.aims.append(b.member)
@@ -210,12 +226,21 @@ func set_target(i: int) -> bool:
 	return true
 
 
+## 狙っている敵が倒れていたら、次の敵へ替える（ほかの人が倒したあと）。
+func ensure_target() -> void:
+	if not units[target].alive():
+		for u in units:
+			if u.alive():
+				target = u.index
+				return
+
+
 ## 生きている敵の次の行動を決める（ターンの始めに 1 回）。
 func _plan_all() -> void:
 	for u in units:
 		if u.alive():
 			u.plan = EnemyAI.plan(self, u)
-			if not mates.is_empty():
+			if head_count > 1:
 				_aim(u)
 
 
@@ -503,6 +528,8 @@ func resolve_enemy() -> Array[Dictionary]:
 	if outcome != Outcome.ONGOING:
 		return events
 	var all := everyone()
+	if all[0] != self and seat >= 0:
+		return all[0].resolve_enemy()   # どの端末でも、先頭の席の人の Battle が敵の番を進める
 	for b in all:
 		b.reel_haste = {}   # 前のターンの干渉は 1 ターンだけ
 	for u in units:
@@ -779,7 +806,7 @@ func _check_outcome(events: Array[Dictionary]) -> bool:
 	if units.all(func(u: EnemyUnit) -> bool: return not u.alive()):
 		for b in all:
 			b.outcome = Outcome.WIN
-			if all.size() > 1 and not b.standing():
+			if all.size() > 1 and not b.standing() and not b.absent:
 				b.player_hp = maxi(b.player_max_hp * party_rules.revive_percent / 100, 1)
 				events.append({"type": &"revive", "member": b.member, "amount": b.player_hp})
 		events.append({"type": &"win"})

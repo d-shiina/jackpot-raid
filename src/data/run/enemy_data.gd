@@ -57,7 +57,7 @@ extends Resource
 @export_multiline var lore: String = ""
 
 @export_group("見た目（表示側）")
-## 3D モデルの種類。いまは石の番人 1 体だけなので色違い・大きさ・発光色で区別する。
+## 3D モデル（assets/models/enemies/<名前>.glb）。無ければ石の番人を、色・大きさ・発光色で見分けて使う。
 @export var model: StringName = &"stone_guardian"
 @export var tint: Color = Color(1, 1, 1)
 @export var scale: float = 1.0
