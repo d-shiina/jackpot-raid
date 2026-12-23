@@ -224,7 +224,6 @@ func press_key(code: Key) -> bool:
 		KEY_DOWN, KEY_S: select(index + 1)
 		KEY_LEFT, KEY_A: return _step(-1)
 		KEY_RIGHT, KEY_D: return _step(1)
-		KEY_SPACE: activate()
 		_: return false
 	return true
 
