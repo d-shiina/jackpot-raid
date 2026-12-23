@@ -66,7 +66,7 @@ func _run() -> void:
 		add_child(cab)
 		await get_tree().create_timer(0.4).timeout
 		await _shot("len_%02d_idle" % n)
-		_check(cab.reel_views[0].drum_len() == 11 and cab.reel_views[0].strip.length() == n, "%d コマ: 石板は 11 枚のまま、配列は %d コマ" % [n, n])
+		_check(cab.reel_views[0].drum_len() == Cabinet3D.DRUM_KOMA and cab.reel_views[0].strip.length() == n, "%d コマ: 石板は %d 枚のまま、配列は %d コマ" % [n, Cabinet3D.DRUM_KOMA, n])
 		_check(cab.pull_lever(), "%d コマ: レバーオン" % n)
 		await get_tree().create_timer(1.2).timeout
 		for r: int in [1, 2, 0]:

@@ -10,6 +10,11 @@
 - 停止直後に、ずれのミリ秒・早い遅い・刻印の止まった段。
 - 練習モード（タイトルと、戦闘の外の設定メニュー）。
 - 速さ × 幅 × 打ち手の試算 `docs/reports/AIM_SPEED_REPORT.md`（シミュレーション）。
+- 確認済み（クラウド）: ロジックのテスト 16 種（失敗 0。D-059 の取り込み前に実行。取り込んだのは表示側だけ）、`run_check` 26・`input_check` 16・`marking_check` 21・`aim_practice_check` 21（タイトルからの出入りは 6）、`title_look`、`slot_view_look`（はみ出し 0）。
+  画面の自動確認 14 種（`altar`・`sigil`・`release`・`scene_rest`・`restart`・`battle_flow`・`celebration`・`sound`・`party`・`enemies`・`hunt`・`rush`・`camera`・`reel_len`）。
+  - `party_check` は、標準の速さで仲間の停止時刻と出目が変わり、敗北の前に敵を倒して失敗した（develop の速さだけ 18 にしても再現）。敵の HP を戻しながら確かめる形に直した。
+  - `reel_len_check` は石板の枚数（11 → 17）を定数で比べるよう直した。
+  - `rush_check` は画面つきで 1 度だけ赤 7 がそろわず失敗し、やり直しと develop との並走では通過した。3 本を並べて動かした回で、原因は特定していない。
 - **未確認: 人間の手応え、実機の画面の遅れと fps、回転音が遅い速さに合うか、ゲームパッド。**
 
 ## 攻撃とマップのカクつき対策（2026-12-23、D-059）
