@@ -137,6 +137,7 @@ func rescue(e: Dictionary, at_enemy: bool) -> void:
 	p._number(at + Vector3(0, 1.0, 0), "踏みとどまった" if at_enemy else "救援", 0.6, RESCUE_COLOR.lightened(0.4), 0.9)
 	AudioManager.play(&"battle_guard_up" if at_enemy else &"rest_heal", -2.0)
 	AudioManager.play(&"synergy_on", -4.0)
+	p.reactions.say(&"rescued", saved, 0.2)
 
 
 func name_of(member: int) -> String:
@@ -508,6 +509,7 @@ func take_hit(e: Dictionary, heavy: bool) -> void:
 		AudioManager.play(&"battle_hurt", -7.0)
 	else:
 		_mate(m).play_battle(&"guard")
+	p.reactions.on_hit(m, amount, blocked, panel.hp[i], p.game.party.allies[i].game.battle.player_max_hp, heavy)
 
 
 func _hurt(m: int, amount: int) -> void:
@@ -545,6 +547,7 @@ func down(m: int) -> void:
 	p._show_title("%sが倒れた" % name, 0.9, Color(1.0, 0.55, 0.48))
 	BattleVfx.dust(field.fx_layer, field.member_center(m) - Vector3(0, 0.9, 0), 1.6, 18)
 	AudioManager.play(&"battle_smash", -9.0)
+	p.reactions.on_down(m)
 
 
 ## 勝った: 倒れていた人が起き上がる。

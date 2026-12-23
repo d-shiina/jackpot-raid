@@ -1148,6 +1148,7 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 	sigil.begin_spin()
 	win_fx.on_lever()
 	rush_fx.on_lever()
+	presenter.reactions.on_lever()
 
 
 func _restart() -> void:
@@ -1200,12 +1201,14 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			if hit:
 				# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
 				win_fx.set_reach(true, symbol == RainbowSevenFx.CONFIG.symbol)
+				presenter.reactions.on_reach()
 				return
 
 
 ## 告知・予告の合図（ロジック側の演出抽選の結果）。見せるだけで、結果には関与しない。
 func _on_announce_cue(c: Dictionary) -> void:
 	var kind: StringName = c.get("kind", &"")
+	presenter.reactions.on_announce(c)
 	if kind == &"omen":
 		var tiers := {&"oddity": FateFx.Cue.ODD, &"weak": FateFx.Cue.WEAK, &"strong": FateFx.Cue.STRONG, &"hot": FateFx.Cue.HOT}
 		fate.play_cue(tiers.get(c.get("tier", &"weak"), FateFx.Cue.WEAK))
@@ -1225,6 +1228,7 @@ func _on_announce_cue(c: Dictionary) -> void:
 ## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。
 func _on_aim_prompt(info: Dictionary) -> void:
 	var symbol: StringName = info.get("symbol", &"seven")
+	presenter.reactions.on_aim()
 	aim_callout.play(symbol, stage.cabinet.symbol_set.index_of(symbol))
 	var look := AimCallout.CONFIG
 	stage.flash.flash(Color(1.0, 0.80, 0.50), FxSettings.flash_amount(look.flash), 0.3)
@@ -1405,6 +1409,7 @@ func _show_outcome(result: Dictionary) -> void:
 		attack_fx.gain = 2.2
 		attack_fx.play(_lead_role(result), equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 		presenter.finishers.flash_in_slot(result.player_events)
+	presenter.reactions.on_outcome(result, win_fx.tier_of(result))
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
 	presenter.sync()

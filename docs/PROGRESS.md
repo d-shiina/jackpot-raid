@@ -2,6 +2,18 @@
 
 最終更新: 2026-12-24
 
+## キャラクターの吹き出し（2026-12-24、D-084、`docs/REACTIONS.md`）
+
+- 主人公と仲間が、リーチ・大当たり・惜しい外れ・被弾・勝利などで吹き出しを出す。場面は 21、セリフは無く、顔マーク（判子風の古代の仮面 12 種）だけ（目押しのやらかしは、じっと見てから目をそらす）。表は `tools/data/gen_reactions.py`。
+- 確認済み（クラウド）: `reaction_look`（決まりごと、リールの窓と画面の端に重ならないこと、筐体・RUSH・敵 3 体・戦場・4 人協力の静止画を目視）、`test_logic`・`test_battle_turn`、画面なしの確認 12 種（`battle_flow_check`・`party_check`・`celebration_check` など）、`menu_look`。
+- 未確認: 人間の試遊（出る回数、「やらかし」の線引き）、Mac での見え方と速さ、離れた 2 台でのオンライン。吹き出しの音は無い。
+
+## マップの戦闘を減らし、出来事を増やした（2026-12-24、D-086、`docs/RUN_SYSTEM.md` の末尾）
+
+- 1 幕の道の平均: 戦闘 5.9 → 3.8、出来事 2.1 → 3.8。戦闘は続けて 2 回まで。出来事は 8 種 → 20 種。
+- 検証: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`、`event_look`・`map_route_check`・`rewards_check`・`cancel_check`・`net_session_check`・`run_check`・`online_play.sh 3 2` が通過。踏破率の試算は以前とほぼ同じ。
+- 未確認: 人間の試遊。出来事の情景は、どれも同じ紫の水晶の祭壇のまま。
+
 ## Esc は取り消し、何もなければ設定メニュー（2026-12-24、D-083）
 
 - Esc は、いちばん手前に開いているものを 1 つ閉じ、閉じるものがないときだけ設定メニューを開く。左上の「メニュー」ボタンでも開く。

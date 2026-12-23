@@ -42,7 +42,7 @@ const ERASE_RADIUS := 20.0
 const SEND_EVERY := 0.12
 enum Tool { HAND, PEN, ERASER }
 enum Drag { NONE, PRESS, PAN, DRAW, ERASE }
-const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "石碑", &"treasure": "宝物庫"}
+const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "出来事", &"treasure": "宝物庫"}
 
 var nodes: Array = []
 var order_ids: Array[int] = []
