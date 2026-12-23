@@ -48,6 +48,7 @@
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・停止・役の判定からは参照しない（目押しの評価の基準にはなる。D-046）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
+- **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-060）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
   画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
@@ -107,6 +108,7 @@ $GODOT --path . --resolution 1920x1080 res://tests/marking_check.tscn   # マー
 $GODOT --path . --resolution 1920x1080 res://tests/marking_look.tscn -- <出力先> seven sword   # マーキングの有無の静止画
 $GODOT --path . --resolution 1280x720 --write-movie <出力.avi> --fixed-fps 60 res://tests/marking_movie.tscn -- <seven|off> 2   # 回転中の比較動画の素材
 $GODOT --path . --resolution 1920x1080 --fixed-fps 60 res://tests/win_look.tscn -- <出力先>   # 役が揃ったラインの演出の静止画（約 2 分半）
+$GODOT --path . --fixed-fps 30 --resolution 960x540 res://tests/monitor_role_look.tscn -- <出力先> sword/shield,bolt!   # 役が揃ったときのモニターの演出の静止画（役を / で区切る。同時は , 、大きい当たりは !）
 $GODOT --headless --path . -s tests/test_synergy.gd  # 隣接シナジー・成立率の試算・おすすめ配置・試し打ちのテスト（必須・数十秒）
 $GODOT --path . --resolution 1920x1080 res://tests/reel_edit_check.tscn -- <出力先> <接尾辞>   # リール編集画面の操作の確認と静止画（要ディスプレイ、約 1 分）
 python3 tools/data/gen_synergies.py           # シナジーのデータを表から生成（数値はこの表で直す）
@@ -184,7 +186,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。

@@ -20,6 +20,8 @@ uniform float glass = 0.055;        // ガラスの映り込み
 uniform float glitch = 0.0;         // 映像の乱れ（合図の瞬間だけ）
 uniform float clock = 0.0;
 
+#include "res://shaders/monitor_role.gdshaderinc"
+
 float lcd_hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -31,7 +33,8 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	// 乱れ: 横の帯ごとに左右へずれる
 	float band = floor(uv.y * 26.0);
 	float torn = (lcd_hash(vec2(band, floor(clock * 24.0))) - 0.5) * step(0.62, lcd_hash(vec2(band + 7.0, floor(clock * 18.0))));
-	vec2 at = uv + vec2(torn * 0.045 * glitch * video, 0.0);
+	float aspect = view.x / view.y;
+	vec2 at = role_bend(uv, aspect) + vec2(torn * 0.045 * glitch * video, 0.0);
 	// 色ずれ: 中央は合っていて、端ほど赤と青が離れる
 	vec2 off = vec2(p.x * abs(p.x) * fringe + torn * 0.012 * glitch, p.y * fringe * 0.35) * video;
 	vec3 c = vec3(texture(screen, at + off).r, texture(screen, at).g, texture(screen, at - off).b) * tint;
@@ -41,6 +44,7 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	float low = smoothstep(0.35, 1.0, uv.y) * 0.55;
 	float side = smoothstep(0.55, 1.15, length(p * vec2(0.9, 0.75))) * 0.45;
 	c *= 1.0 - shade * clamp(low + side, 0.0, 0.8);
+	c = role_apply(c, uv, aspect);
 	// 走査線と画素。幅は画面の高さに合わせた整数の画素なので、縞（モアレ）が出ない
 	float n = max(3.0, floor(view.y / 360.0 + 0.5));
 	float row = mod(floor(px.y), n);
