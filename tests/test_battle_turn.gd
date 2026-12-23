@@ -386,8 +386,7 @@ func _test_reward_once() -> void:
 	_check(run.finish_battle(g).ok, "勝つと報酬へ")
 	var n := run.rewards().size()
 	_check(not run.finish_battle(g).ok and run.rewards().size() == n and run.stats.battles == 1, "決着を二重に知らせても報酬は増えない")
-	var gold := run.gold
-	run.take_reward(0)
-	var got := run.gold - gold
-	run.take_reward(0)
-	_check(got > 0 and run.gold == gold + got, "同じ報酬は 1 回だけ受け取れる（+%d）" % got)
+	var first := run.take_reward(0, 0)
+	var after := [run.gold, g.build.display_symbols(0), run.loadout.upgrades.duplicate()]
+	var again := run.take_reward(0, 0)
+	_check(first.ok and not again.ok and after == [run.gold, g.build.display_symbols(0), run.loadout.upgrades], "同じ報酬は 1 回だけ受け取れる")
