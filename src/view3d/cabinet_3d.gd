@@ -18,6 +18,8 @@ signal start_fx_requested(fx_name: StringName, duration: float)
 signal model_changed
 
 const LINE_STEPS := 12
+## 役のラインの光を、リールの外の液晶へ伸ばす長さ（m）。
+const LINE_REACH := 0.62
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
 ## リールの配置。祭壇のモデル（tools/blender/build_altar.py）の寸法と合わせること。
@@ -55,6 +57,8 @@ const BUTTON_HIT := 0.115
 var machine: SlotMachine
 var reel_views: Array[Reel3D] = []
 var line_overlay: LineGlow3D
+## 液晶の映像の中（リールの後ろ）に出す演出を足す節。SlotStage3D が渡す。無ければ出さない。
+var inside_fx: Node3D
 ## 目押しガイド（判定ラインの照準）。見た目だけ。
 var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
@@ -127,7 +131,7 @@ func _ready() -> void:
 	_built = true
 
 
-## リールの窓の保護ガラス（ふちの影と淡い映り込み）。
+## リールの窓のふちの、細い接触影。
 func _build_recess() -> void:
 	var quad := QuadMesh.new()
 	quad.size = LCD_WINDOW * 2.0
@@ -135,7 +139,6 @@ func _build_recess() -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = RECESS
 		mat.set_shader_parameter("half_size", LCD_WINDOW)
-		mat.set_shader_parameter("center_x", (i - 1) * LCD_PITCH)
 		mat.render_priority = -1   # 役のラインや照準より先に描く
 		var mi := MeshInstance3D.new()
 		mi.name = "Recess%d" % i
@@ -243,7 +246,8 @@ func _snap(reel: int) -> void:
 			row = r
 			break
 	view.play_snap(strip_index_at(reel, row))
-	RuneSpark3D.spawn(self, to_local(cell_position(reel, row)) + Vector3(0, 0, 0.02), reel_views[reel].width * 0.36)
+	if inside_fx != null:
+		RuneSpark3D.spawn(inside_fx, window_top(reel) + Vector3(0, 0.055, 0), reel_views[reel].width * 0.40)
 
 
 func apply_fx_config() -> void:
@@ -410,6 +414,15 @@ func _build_lines() -> void:
 			for k in LINE_STEPS:
 				pts.append(_on_drum(corners[i].lerp(corners[i + 1], float(k) / LINE_STEPS)))
 		pts.append(_on_drum(corners[corners.size() - 1]))
+		# リールの外の液晶まで、まっすぐ伸ばす（光はリールの後ろを通るので、見えるのは外側）
+		for s: float in [-1.0, 1.0]:
+			var end := pts[0] if s < 0.0 else pts[pts.size() - 1]
+			for k in LINE_STEPS:
+				var at := end + Vector3(s * LINE_REACH * float(k + 1) / LINE_STEPS, 0.0, 0.0)
+				if s < 0.0:
+					pts.insert(0, at)
+				else:
+					pts.append(at)
 		all.append(pts)
 	line_overlay.build(all, node_x, REEL_R * reel_views[0].koma_angle() * fx_config.symbol_scale * 0.5)
 

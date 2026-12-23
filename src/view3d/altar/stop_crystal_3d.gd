@@ -49,10 +49,10 @@ func build(p_config: AltarFxConfig, letter: String, index: int) -> void:
 	cap = AltarLib.place(_pivot, "Cap", "button_cap_shrine")
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ripple = AltarLib.disc(self, "Ripple", AltarLib.RIPPLE, 0.52, Vector3(0, 0.050, 0))
-	_circle = AltarLib.disc(self, "PerfectCircle", AltarLib.CIRCLE, 0.46, Vector3(0, 0.058, 0))
+	_circle = AltarLib.disc(self, "PerfectCircle", AltarLib.CIRCLE, 0.29, Vector3(0, 0.058, 0))
 	_circle_node = get_node("PerfectCircle")
 	_circle.set_shader_parameter("color", Vector3(1.0, 0.95, 0.78))
-	_circle.set_shader_parameter("hole", 0.36)
+	_circle.set_shader_parameter("hole", 0.62)
 	_circle.set_shader_parameter("fine", 0.018)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0, 0.12, 0)
