@@ -426,7 +426,7 @@ func _tell_ultimate() -> void:
 ## いまの連撃の段階で出る必殺技。
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
-	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage)
+	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage, hero.spread())
 	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	return a
@@ -1319,10 +1319,12 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 				roles.append(w.symbol)
 		var pct := hero.advance_chain(roles, skilled)
 		attack = attack * (100 + pct) / 100
+		var creed := hero.creed_percent(roles, _guard_this_spin, battle.player_hp, battle.player_max_hp)
+		attack = attack * (100 + creed) / 100
 		var was_full := gauge.is_full()
 		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled))
-		if pct > 0 or got > 0:
-			ability = {"chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
+		if pct > 0 or got > 0 or creed > 0:
+			ability = {"creed": creed, "chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
 	result["ability"] = ability
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false

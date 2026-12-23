@@ -1,0 +1,176 @@
+[gd_resource type="Resource" script_class="CharacterGearTable" format=3]
+
+[ext_resource type="Script" path="res://src/data/character_gear_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/character_gear.gd" id="2"]
+
+[sub_resource type="Resource" id="g0"]
+script = ExtResource("2")
+id = &"ruin_sword"
+hero = &"explorer"
+slot = &"weapon"
+display_name = "遺跡の剣"
+gain_text = "いつもの連撃と天翔斬"
+cost_text = "なし"
+unlock = {}
+unlock_text = ""
+ability = {}
+ultimate = {}
+creed = {}
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2")
+id = &"twin_fang"
+hero = &"explorer"
+slot = &"weapon"
+display_name = "双牙の剣"
+gain_text = "連撃が 1 段、次のターンへ残る"
+cost_text = "連撃 1 段ごとの増加が小さい"
+unlock = {"tier_boss": 1}
+unlock_text = "剣士でボスを倒す"
+ability = {"chain_percent": [0, 5, 12, 16], "chain_carry": 1}
+ultimate = {}
+creed = {}
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2")
+id = &"cliff_blade"
+hero = &"explorer"
+slot = &"weapon"
+display_name = "断崖の大剣"
+gain_text = "天翔斬が重い 1 発になり、ブレイク値が大きい"
+cost_text = "連撃で天翔斬の回数が増えない"
+unlock = {"ultimates": 2}
+unlock_text = "剣士で 1 戦に天翔斬を 2 回放って勝つ"
+ability = {}
+ultimate = {"hits": 1, "hits_per_chain": 0, "power": 50, "break_points": 26, "description": "魔力 5。跳び上がり、重い 1 撃を叩きつける。ブレイク値が大きい。"}
+creed = {}
+
+[sub_resource type="Resource" id="g3"]
+script = ExtResource("2")
+id = &"star_staff"
+hero = &"mage"
+slot = &"weapon"
+display_name = "星見の杖"
+gain_text = "いつもの魔力共鳴とメテオ"
+cost_text = "なし"
+unlock = {}
+unlock_text = ""
+ability = {}
+ultimate = {}
+creed = {}
+
+[sub_resource type="Resource" id="g4"]
+script = ExtResource("2")
+id = &"storm_rod"
+hero = &"mage"
+slot = &"weapon"
+display_name = "避雷の杖"
+gain_text = "雷を揃えるたび、メテオがほかの敵へ届く割合 +10%。狙った敵への威力も上がる"
+cost_text = "宝石では魔力を得られない"
+unlock = {"tier_boss": 1}
+unlock_text = "魔法使いでボスを倒す"
+ability = {"mana_roles": ["bolt"], "bolt_spread_percent": 10}
+ultimate = {"power": 48}
+creed = {}
+
+[sub_resource type="Resource" id="g5"]
+script = ExtResource("2")
+id = &"prayer_staff"
+hero = &"mage"
+slot = &"weapon"
+display_name = "祈りの杖"
+gain_text = "メテオと一緒に、味方全員を 8 回復しブロック 8"
+cost_text = "メテオの威力が下がる"
+unlock = {"blocked": 40}
+unlock_text = "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ"
+ability = {}
+ultimate = {"power": 28, "party_heal": 8, "party_block": 8, "description": "魔力 6。隕石を落とし、星の光で味方全員を 8 回復してブロック 8 を与える。"}
+creed = {}
+
+[sub_resource type="Resource" id="g6"]
+script = ExtResource("2")
+id = &"calm"
+hero = &""
+slot = &"creed"
+display_name = "平常心"
+gain_text = "外した次の回転の攻撃 +25%"
+cost_text = "続けて成立させると働かない"
+unlock = {}
+unlock_text = ""
+ability = {}
+ultimate = {}
+creed = {"kind": "calm", "percent": 25}
+
+[sub_resource type="Resource" id="g7"]
+script = ExtResource("2")
+id = &"closing"
+hero = &""
+slot = &"creed"
+display_name = "締めの構え"
+gain_text = "ターンの 3 回転目の攻撃 +15%"
+cost_text = "1・2 回転目には働かない"
+unlock = {"perfects": 6}
+unlock_text = "1 戦に PERFECT を 6 回決めて勝つ"
+ability = {}
+ultimate = {}
+creed = {"kind": "closing", "percent": 15}
+
+[sub_resource type="Resource" id="g8"]
+script = ExtResource("2")
+id = &"backs"
+hero = &""
+slot = &"creed"
+display_name = "背水"
+gain_text = "HP が 40% 以下のとき攻撃 +25%"
+cost_text = "HP が多いと働かない"
+unlock = {"low_hp": 1}
+unlock_text = "HP 25% 以下で勝つ"
+ability = {}
+ultimate = {}
+creed = {"kind": "backs", "percent": 25}
+
+[sub_resource type="Resource" id="g9"]
+script = ExtResource("2")
+id = &"breath"
+hero = &""
+slot = &"creed"
+display_name = "守りの呼吸"
+gain_text = "防御回転の次の回転の攻撃 +40%"
+cost_text = "防御回転をしないと働かない"
+unlock = {"unhurt": 1, "tier_elite": 1}
+unlock_text = "強敵に無傷で勝つ"
+ability = {}
+ultimate = {}
+creed = {"kind": "breath", "percent": 40}
+
+[sub_resource type="Resource" id="g10"]
+script = ExtResource("2")
+id = &"focus"
+hero = &""
+slot = &"creed"
+display_name = "一点集中"
+gain_text = "直前と同じ役を続けた攻撃 +15%"
+cost_text = "役が変わると働かない"
+unlock = {"max_hit": 150}
+unlock_text = "1 撃で 150 以上のダメージを出して勝つ"
+ability = {}
+ultimate = {}
+creed = {"kind": "focus", "percent": 15}
+
+[sub_resource type="Resource" id="g11"]
+script = ExtResource("2")
+id = &"variety"
+hero = &""
+slot = &"creed"
+display_name = "千変万化"
+gain_text = "このターンでまだ出ていない役の攻撃 +15%"
+cost_text = "1 回転目と、同じ役では働かない"
+unlock = {"tier_elite": 1}
+unlock_text = "強敵に勝つ"
+ability = {}
+ultimate = {}
+creed = {"kind": "variety", "percent": 15}
+
+[resource]
+script = ExtResource("1")
+items = Array[ExtResource("2")]([SubResource("g0"), SubResource("g1"), SubResource("g2"), SubResource("g3"), SubResource("g4"), SubResource("g5"), SubResource("g6"), SubResource("g7"), SubResource("g8"), SubResource("g9"), SubResource("g10"), SubResource("g11")])

@@ -1,7 +1,7 @@
 extends Node
 ## 協力（仲間はコンピューター）の画面の確認: スロットの間の仲間の様子、待つ間の観戦、同時攻撃・連携・被弾。
 ## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/party_look.tscn -- <出力先> <敵のid,…> [代表の役,…] [仲間の役（; で区切る）] [何コマおき] [slot]
-## 仲間の役を渡すと、その役が成立したことにする（ult はその仲間の必殺技。連携を撮るため。渡さなければ仲間が自分で回した結果）。slot は筐体の画面だけ。
+## 仲間の役を渡すと、その役が成立したことにする（ult はその仲間の必殺技、pray は祈りの杖の必殺技。連携を撮るため。渡さなければ仲間が自分で回した結果）。slot は筐体の画面だけ。
 
 const Pack := preload("res://tests/enemy_pack.gd")
 
@@ -44,7 +44,10 @@ func _ready() -> void:
 			var s := game.party.allies[i].game.stock
 			s.clear()
 			for r in list[i].split(","):
-				var a := _action("sword" if r == "ult" else r)
+				var a := _action("sword" if r in ["ult", "pray"] else r)
+				if r == "pray":   # 祈りの杖: 味方全員の回復とブロック
+					a.wins.clear()
+					a.ultimate = CharacterKit.load_id(&"mage").with_gear(CharacterGearTable.table().get_item(&"prayer_staff"), null).ultimate.pack(0)
 				if r == "ult":   # その仲間の必殺技
 					a.wins.clear()
 					a.ultimate = game.party.allies[i].game.hero.kit.ultimate.pack(2)

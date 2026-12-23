@@ -32,6 +32,7 @@ var TACTIC := false
 var NO_EVOLVE := false
 ## build=剣の系譜の id などを付けると、その進化を最優先で選ぶ（系譜ごとの比較用。例 build=chase_blade）。
 var BUILD: StringName = &""
+var GEAR_IDS: PackedStringArray = []
 var _catalog := ReelCatalog.load_default()
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
@@ -56,6 +57,8 @@ func _initialize() -> void:
 	TACTIC = args.has("tactic")
 	NO_EVOLVE = args.has("noevolve")
 	for a in args:
+		if a.begins_with("gear="):   # 武器か心得を選んで回る（比較用。例 gear=twin_fang,closing）
+			GEAR_IDS = a.trim_prefix("gear=").split(",")
 		if a.begins_with("build="):
 			BUILD = StringName(a.trim_prefix("build="))
 			var role := _catalog.role_of(BUILD)
@@ -106,6 +109,9 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.party_size = PARTY
 	run.character_id = HERO
+	for id in GEAR_IDS:
+		run.collection.gear.append(StringName(id))
+		run.collection.choose_gear(HERO, CharacterGearTable.table().get_item(StringName(id)).slot, StringName(id))
 	run.start(seed_value, g)
 	var battles := []
 	var guard := 0

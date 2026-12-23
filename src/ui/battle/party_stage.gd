@@ -145,6 +145,35 @@ func name_of(member: int) -> String:
 	return p.game.party.allies[member - 1].data.display_name
 
 
+## 武器「祈りの杖」: 必殺技の光が味方全員に降る（1 人のときは自分だけ）。
+func prayer(events: Array, token: int) -> bool:
+	var list := events.filter(func(e: Dictionary) -> bool: return e.get("source", &"") == &"prayer")
+	if list.is_empty():
+		return true
+	p.stage.field.show_all_mates = on()
+	p.director.shot(&"PARTY" if on() else &"ALLY", 0.2)
+	p._show_title("祈り", 0.7, RESCUE_COLOR.lerp(Color.WHITE, 0.4))
+	AudioManager.play(&"rest_heal", -2.0)
+	for e: Dictionary in list:
+		var m := int(e.member)
+		var heal: bool = e.type == &"heal"
+		p._number(p.stage.field.member_center(m) + Vector3(0, 0.9 if heal else 0.45, 0), ("回復 +%d" if heal else "盾 +%d") % e.amount, 0.1, RESCUE_COLOR.lightened(0.4) if heal else Color(0.64, 0.86, 1.0), 0.7)
+		_glow(m, RESCUE_COLOR)
+		if m == 0 and heal:
+			p._player_hp += int(e.amount)
+		elif m == 0:
+			p._block += int(e.amount)
+		elif heal:
+			panel.hp[m - 1] += int(e.amount)
+		else:
+			panel.block[m - 1] += int(e.amount)
+	p.hud.show_player(p._player_hp, p._block)
+	if not await p._wait(0.65, token):
+		return false
+	p.stage.field.show_all_mates = false
+	return true
+
+
 ## 勝ったとき、この戦いの貢献を見せる。
 func show_board() -> void:
 	if not on() or p.game.party.contribution.by_member.is_empty():

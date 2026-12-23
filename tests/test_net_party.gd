@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_test_leave()
 	_test_own_target()
 	_test_aid_and_awaken()
+	_test_gear()
 	_test_rush_waits()
 	_test_early_messages()
 	_test_solo_seat_untouched()
@@ -234,6 +235,37 @@ func _test_aid_and_awaken() -> void:
 			cards.append([by_seat[0], by_seat[1], by_seat[2]])
 		_check(cards[0] == cards[1] and cards[1] == cards[2], "貢献度はどの端末でも同じ（%s）" % str(cards[0]))
 		_check(cards[0].any(func(x: Array) -> bool: return x[1] + x[2] > 0), "攻撃以外の貢献も数える")
+
+
+## 武器と心得が人ごとに違っても、全員の計算が同じ。祈りの杖は味方全員に届く。
+func _test_gear() -> void:
+	var table := CharacterGearTable.table()
+	var kits: Array[CharacterKit] = [
+		CharacterKit.load_id(&"explorer").with_gear(table.get_item(&"twin_fang"), table.get_item(&"closing")),
+		CharacterKit.load_id(&"mage").with_gear(table.get_item(&"prayer_staff"), table.get_item(&"breath")),
+		CharacterKit.load_id(&"mage").with_gear(table.get_item(&"storm_rod"), table.get_item(&"variety"))]
+	for seed_value in 3:
+		var r := _room(3, ["fate_warden", "gear_rat"], 90 + seed_value)
+		for s in 3:
+			var g: SlotGame = r.peers[s].game
+			g.hero = CharacterState.new(kits[s])
+			g.hero.begin_battle()
+			for b in g.battle.everyone():
+				b.player_max_hp = 500
+				b.player_hp = 200
+			for u in g.battle.units:
+				u.max_hp = 30000
+				u.hp = 30000
+		var ok := true
+		var used := 0
+		for t in 5:
+			for s in 3:
+				var g: SlotGame = r.peers[s].game
+				g.gauge.mana = g.gauge.rules.gauge_max
+				used += 1 if g.use_ultimate() else 0
+			_turn(r)
+			ok = ok and _same(r)
+		_check(ok and used > 5, "武器と心得が違ってもずれない（%d、必殺技 %d 回）" % [seed_value, used])
 
 
 func _test_sync_roundtrip() -> void:

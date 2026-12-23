@@ -337,8 +337,10 @@ func _play_player(plan: Dictionary) -> void:
 		return
 	if not await _play_attacks(plan, token):
 		return
+	if not party.on() and not await party.prayer(plan.events, token):
+		return
 	if party.on():
-		if not await party.fell(plan.events, true, token) or not await party.attacks(plan, token) or not await party.links(plan, token):
+		if not await party.fell(plan.events, true, token) or not await party.attacks(plan, token) or not await party.prayer(plan.events, token) or not await party.links(plan, token):
 			return
 		var over_kills: Array[Dictionary] = []
 		over_kills.assign(plan.events.filter(func(e: Dictionary) -> bool: return e.type == &"overkill"))

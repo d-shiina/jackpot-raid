@@ -804,6 +804,21 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 				events[i]["source"] = &"ultimate"
 			events[i]["hit"] = h
 		_check_outcome(events)
+	if not fallen and int(u.get("heal", 0)) + int(u.get("block", 0)) > 0:   # 祈り: 味方全員の回復とブロック
+		for m in everyone():
+			if not m.standing():
+				continue
+			var gain := mini(int(u.heal), m.player_max_hp - m.player_hp)
+			m.player_hp += gain
+			if gain > 0:
+				events.append({"type": &"heal", "amount": gain, "symbol": &"heart", "line": -1, "source": &"prayer", "member": m.member, "from": member})
+			var ev := m.add_block(int(u.block), &"prayer")
+			ev["member"] = m.member
+			ev["from"] = member
+			events.append(ev)
+			if m != self:
+				m.lent_block += int(ev.amount)
+				m.lent_by = member
 	return events
 
 

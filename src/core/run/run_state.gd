@@ -25,6 +25,8 @@ var gold: int = 0
 var party_size: int = 1
 ## 選んだキャラクター（CharacterKit の id）。start の前に決める。空なら共通の性能（テスト用）。
 var character_id: StringName = &""
+## このランの武器と心得 { weapon, creed }（start で所持品から決まり、ランの途中では替わらない）。
+var gear: Dictionary = {}
 ## オンライン協力のランか。マップ・敵・出来事は全員同じ（ランの種から作る）、報酬・店・ゴールドは席ごとに別。
 var shared: bool = false
 var seat: int = 0
@@ -101,6 +103,33 @@ static func _load_all(dir: String) -> Array:
 	return out
 
 
+## 選んだ武器と心得を重ねた性能。
+func geared_kit() -> CharacterKit:
+	var kit := CharacterKit.load_id(character_id)
+	if kit == null or gear.is_empty():
+		return kit
+	var t := CharacterGearTable.table()
+	return kit.with_gear(t.get_item(StringName(str(gear.get("weapon", "")))), t.get_item(StringName(str(gear.get("creed", "")))))
+
+
+## 勝った戦闘で条件を満たした武器・心得を解放する。
+func _earn_gear(b: Battle) -> void:
+	if collection == null or character_id == &"" or game == null:
+		return
+	var L := game.battle_log
+	var facts := {"win": 1, "ultimates": int(L.get("ultimates", 0)), "perfects": int(L.get("perfects", 0)), "blocked": int(L.get("blocked", 0)), "max_hit": int(L.get("max_hit", 0)),
+		"unhurt": 1 if int(L.get("taken", 0)) == 0 else 0, "low_hp": 1 if b.player_hp * 100 <= b.player_max_hp * 25 else 0, "tier_boss": 0, "tier_elite": 0}
+	for u in b.units:
+		if not u.fled:
+			facts["tier_" + String(u.data.tier)] = 1
+	var labels: Array = last_battle.get("gear", [])
+	for g in CharacterGearTable.table().earned(character_id, facts, collection.gear):
+		collection.gear.append(g.id)
+		labels.append(g.display_name)
+	if not labels.is_empty():
+		last_battle["gear"] = labels
+
+
 # ---------------------------------------------------------------- ラン
 
 ## 新しいラン。p_game を渡すと、そのスロットのラン状態（設定・フラグ・RUSH・リール・レリック）も初期化する。
@@ -112,7 +141,13 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	rng.seed = hash([seed_value, "run"]) if not shared else hash([seed_value, "run", seat])
 	if game != null:
 		game.party = null
-		game.set_character(CharacterKit.load_id(character_id))
+		gear = {}
+		if collection != null and character_id != &"":
+			for slot: StringName in [CharacterGear.WEAPON, CharacterGear.CREED]:
+				var g := collection.chosen_gear(character_id, slot)
+				if g != null:
+					gear[String(slot)] = String(g.id)
+		game.set_character(geared_kit())
 		game.start_run()
 		game.party = Party.create(game, party_size)
 		game.outside_battle = true
@@ -444,6 +479,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	last_battle["overkills"] = kills
 	last_battle["fled"] = b.units.size() - slain.size()
 	_gain_drops(b)
+	_earn_gear(b)
 	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
 	_rewards = []
 	if g > 0:
@@ -1325,7 +1361,7 @@ func to_dict() -> Dictionary:
 		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
-		"slot": _slot_dict(), "party_size": party_size, "character": String(character_id), "loadout": loadout.to_dict(), "no_bring": no_bring,
+		"slot": _slot_dict(), "party_size": party_size, "character": String(character_id), "gear": gear.duplicate(), "loadout": loadout.to_dict(), "no_bring": no_bring,
 	}
 
 
@@ -1386,7 +1422,8 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r.character_id = StringName(str(d.get("character", CharacterKit.DEFAULT)))   # 以前のセーブは少年。リールと HP はセーブの値のまま
 	if p_game != null:
 		p_game.party = null
-		p_game.set_character(CharacterKit.load_id(r.character_id))
+		r.gear = d.get("gear", {})
+		p_game.set_character(r.geared_kit())
 		p_game.start_run()
 		p_game.party = Party.create(p_game, r.party_size)
 		p_game.outside_battle = true
