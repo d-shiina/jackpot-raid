@@ -180,6 +180,8 @@ func _check_down() -> void:
 	game.battle.player_hp = 1
 	game.battle.player_block = 0
 	for i in 6:
+		for u in game.battle.units:
+			u.hp = u.max_hp   # 仲間が先に倒してしまうと、自分が倒れるところを確かめられない
 		await turn([])
 		if game.battle.fallen:
 			break

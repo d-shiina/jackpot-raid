@@ -238,7 +238,7 @@ func _last_text() -> String:
 	var out := _head("直前の回転")
 	var cat := trial.game.build.catalog
 	if (r.wins as Array).is_empty():
-		out += "[color=#%s]役なし[/color]\n" % GameTheme.SUB.to_html(false)
+		out += "[color=#%s]%s[/color]\n" % ([GameTheme.SUB.to_html(false), "役なし"] if r.snipe.is_empty() else [GameTheme.HILITE.to_html(false), "%sの狙い撃ち" % SpinAction.NAMES[r.snipe.symbol]])
 	for w: Dictionary in r.wins:
 		out += "[b]%s[/b]　%s\n" % [cat.get_symbol(w.symbol).display_name, trial.machine.config.paylines[w.line].display_name if w.get("line") is int else ""]
 	if (r.wins as Array).size() > 1:

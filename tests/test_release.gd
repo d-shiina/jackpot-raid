@@ -26,6 +26,8 @@ func _initialize() -> void:
 	_test_mark_keeps_results()
 	_test_feedback()
 	_test_independent()
+	_test_snipe()
+	_test_snipe_effect()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -35,6 +37,84 @@ func _check(cond: bool, what: String) -> void:
 	if not cond:
 		_fail += 1
 		printerr("FAIL: ", what)
+
+
+## 狙い撃ちが出る条件: 刻印あり・自分で停止・狙った役が揃わなかった・PERFECT 2 本以上。盤面と抽選は変えない。
+func _test_snipe() -> void:
+	var g := _game(77)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var got := [{}]
+	g.turn_resolved.connect(func(r: Dictionary) -> void: got[0] = r)
+	var t := 0
+	var seen := {"full": 0, "half": 0, "none": 0, "formed": 0}
+	for n in 400:
+		if g.battle.outcome != Battle.Outcome.ONGOING:
+			g.start_battle()
+		g.battle.player_hp = g.battle.player_max_hp
+		var mark: StringName = [&"sword", &"shield", &"gem", &""][n % 4]
+		g.aim_target = mark
+		t += 1000000
+		if not g.machine.lever_on(t):
+			continue
+		t += 800000
+		var manual := n % 9 != 0
+		for reel in 3:
+			var m := g.machine.reels[reel]
+			var strip := g.machine.config.strips[reel]
+			var want: StringName = mark if mark != &"" else &"sword"
+			var off := rng.randi_range(-700, 700)
+			var wait := strip.length() * 1000
+			for i in strip.length():
+				if strip.symbols[i] == want:
+					wait = mini(wait, posmod(i * 1000 + off - m.pos_mk_at(t), strip.length() * 1000))
+			t += wait * 1000000 / m.velocity_at(t) + 1
+			g.machine.stop_reel(reel, t, manual)
+		t += 3000000
+		g.machine.advance(t)
+		var r: Dictionary = got[0]
+		var s: Dictionary = r.snipe
+		var a: SpinAction = r.action
+		var formed: bool = (r.wins as Array).any(func(w: Dictionary) -> bool: return w.symbol == mark)
+		var perfect: int = (r.reel_grades as Array).count(0)
+		var expect: bool = manual and mark != &"" and not formed and r.bonus == &"" and perfect >= (3 if mark == &"gem" else 2)
+		_check(s.is_empty() != expect, "狙い撃ちの条件 %d" % n)
+		_check(a.snipe == s, "行動へ入る")
+		seen.formed += 1 if formed and perfect >= 2 else 0
+		if s.is_empty():
+			seen.none += 1
+			continue
+		_check(s.symbol == mark and s.full == (perfect == 3) and int(s.percent) == g.rules.snipe_percent[perfect], "中身")
+		_check(not a.is_miss() and a.roles().has(mark) == bool(s.full) and a.shown().has(mark), "3 本 PERFECT だけが、成立した役に数えられる")
+		_check(ActionCodec.decode(ActionCodec.encode(a)).snipe == s, "ほかの端末へ送られる")
+		seen["full" if s.full else "half"] += 1
+	_check(seen.full > 5 and seen.half > 5 and seen.none > 5 and seen.formed > 5, "どの場合も試した %s" % seen)
+
+
+## 効果は、その役が中段に 1 ラインだけ揃ったのと同じ。PERFECT 2 本なら半分。封印には勝てない。
+func _test_snipe_effect() -> void:
+	for sym: StringName in [&"sword", &"bolt", &"shield", &"heart"]:
+		var sums := []
+		for kind: String in ["line", "full", "half", "sealed"]:
+			var g := _game(3)
+			g.battle.player_hp = 10
+			var a := SpinAction.new()
+			a.grade_percent = 150
+			a.line_multipliers = PackedInt32Array([1, 1, 1, 1, 1])
+			if kind == "line":
+				a.wins.assign([{"symbol": sym, "line": 0}])
+				a.line_mods = [{"power_percent": 130, "hits": 1}]
+			else:
+				a.snipe = {"symbol": sym, "percent": 50 if kind == "half" else 100, "full": kind != "half", "perfect": 3, "multiplier": 1, "mods": {"power_percent": 130, "hits": 1}}
+			if kind == "sealed":
+				g.battle.sealed = {"role": sym, "turns": 1}
+			var ev := BattleResolver.resolve_now(g.battle, a)
+			_check(kind == "line" or ev.all(func(e: Dictionary) -> bool: return int(e.get("line", -1)) == -1), "ラインには紐づかない")
+			var s := TurnActionBuffer.summarize(ev)
+			sums.append(int(s.damage) + int(s.block) + int(s.heal))
+		_check(sums[0] > 0 and sums[1] == sums[0], "%s: 1 ラインぶん %s" % [sym, sums])
+		_check(sums[2] > 0 and absi(sums[2] * 2 - sums[1]) <= 3, "%s: 半分 %s" % [sym, sums])
+		_check(sums[3] == 0, "%s: 封印された役は出ない" % sym)
 
 
 func _rules() -> FateReleaseRules:

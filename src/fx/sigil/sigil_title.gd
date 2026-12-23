@@ -9,7 +9,7 @@ const SHADER := preload("res://shaders/sigil/sigil_title.gdshader")
 @export var font_size: int = 138
 @export var spacing: float = 6.0
 ## 行の中心の高さ（画面の高さに対する割合）。リールの出目と戦闘の数字に重ねない。
-@export_range(0.0, 1.0) var center_y: float = 0.315
+@export_range(0.0, 1.0) var center_y: float = 0.27
 ## 文字が飛び始める円の半径（画面の高さに対する割合）。
 @export var ring: float = 0.62
 

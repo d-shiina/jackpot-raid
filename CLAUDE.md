@@ -54,6 +54,7 @@
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
+- **狙い撃ち（D-074、`docs/FATE_RELEASE.md` 8 章）。** 刻印した絵柄を PERFECT 2〜3 本で止めたのに揃わなかった回転でも、その役の効果を出す。条件は `SlotGame._snipe`、計算は `Battle.snipe`、割合は `GameRules.snipe_percent`。`action.wins` が空でもハズレとは限らないので、絵柄を出すときは `SpinAction.shown()` を使う。
 - **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
   演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
 - **図柄の分岐進化・3 スピンの締めの一撃・真覚醒の戦い方・武器と心得・協力の支援（D-066〜D-071）。** 新しい図柄の系統は作らず、特殊絵柄を段階でつないだ（`tools/data/gen_symbols.py`、`docs/REEL_BUILD.md` 9 章）。
@@ -87,6 +88,7 @@ $GODOT --headless --path . -s tests/test_lottery.gd # 内部抽選・滑り制�
 $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテスト（必須・約 40 秒）
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
 $GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
+$GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/snipe_look.tscn -- <出力先>   # 狙い撃ちの確認と静止画（約 4 分）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入力の補正・判定の幅・ずれの表示・練習の記録のテスト（必須・数秒）
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
