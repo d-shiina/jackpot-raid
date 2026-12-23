@@ -145,7 +145,6 @@ func _build_cabinet_front() -> void:
 	lcd.setup(field, BATTLE_CONFIG)
 	lcd.add_window(cabinet)
 	lcd.show_inside(cabinet.engine.halo())
-	lcd.show_inside(cabinet.line_overlay.ribbons)
 	cabinet.inside_fx = lcd.inside_fx()
 	_front_ui = CanvasLayer.new()
 	_front_ui.name = "FrontUi"
@@ -162,8 +161,9 @@ func _build_cabinet_front() -> void:
 	forecast_panel.position += Vector2(-28.0, 28.0)
 
 
+## 画面全体の 2D の演出は、リールが回っている間だけリールの上を避ける（止まったあとは上も通る。D-079）。
 func _process(_delta: float) -> void:
-	var shown := cabinet.visible and not cabinet.folding() and not get_viewport().disable_3d
+	var shown := cabinet.visible and not cabinet.folding() and not get_viewport().disable_3d and cabinet.spinning()
 	ReelCutout.put(ReelCutout.area(cabinet, camera, BATTLE_CONFIG.reel_frame) if shown else Vector4.ZERO)
 
 

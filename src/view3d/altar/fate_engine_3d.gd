@@ -31,6 +31,8 @@ var rack: FateShardRack3D
 var buttons: Array[StopCrystal3D] = []
 var circuits: MagicCircuits3D
 var ascension: AltarAscension3D
+## 右の円盤にはめた魔力の計器。
+var mana_dial: ManaDial3D
 ## 部品名 → MeshInstance3D（装備の光・RUSH の膜を重ねる相手）
 var parts: Dictionary = {}
 ## 部位 → { series, tint }
@@ -88,7 +90,11 @@ func build() -> void:
 	_body = AltarLib.place(self, "AltarBody", "body_shrine")
 	_board = AltarLib.place(self, "Board", "board_shrine")
 	_board.transform = AltarLib.deck_transform(AltarLib.BOARD_X)
-	_reels = AltarLib.place(self, "ReelAssembly", "reel_shrine")
+	mana_dial = ManaDial3D.new()
+	mana_dial.name = "ManaDial"
+	mana_dial.transform = _board.transform
+	add_child(mana_dial)
+	_reels = AltarLib.place(self, "ReelAssembly", "reel_shrine", Vector3(0.0, Cabinet3D.REEL_LIFT, 0.0))
 	circuits = MagicCircuits3D.new()
 	circuits.name = "MagicCircuits"
 	add_child(circuits)
@@ -120,6 +126,7 @@ func build() -> void:
 		buttons.append(b)
 	var aw := Node3D.new()
 	aw.name = "AwakeningParts"
+	aw.position.y = Cabinet3D.REEL_LIFT
 	add_child(aw)
 	_crown = AltarLib.place(aw, "Crown", "reel_awaken_shrine", CROWN_AT)
 	_runes = AltarLib.place(aw, "Runes", "runes")
@@ -132,6 +139,7 @@ func build() -> void:
 	_halo_mat.set_shader_parameter("fine", 0.006)
 	ascension = AltarAscension3D.new()
 	ascension.name = "Ascension"
+	ascension.position.y = Cabinet3D.REEL_LIFT
 	add_child(ascension)
 	ascension.build(CONFIG)
 	_split_layers()
