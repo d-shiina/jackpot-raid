@@ -11,8 +11,8 @@ def srgb(c):
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c)
 
 
-def build(name, base, warm, dark, light, edge=.9, edge_r=.004, cavity=.85, cav_dist=.035, blotch=5.0, stroke=.35, seed=0):
-    """base と warm の間を大きな筆むらで行き来し、dark をくぼみ、light を縁へ置く。"""
+def build(name, base, warm, dark, light, edge=.9, edge_r=.004, cavity=.85, cav_dist=.035, blotch=5.0, stroke=.35, seed=0, size=1.0):
+    """base と warm の間を大きな筆むらで行き来し、dark をくぼみ、light を縁へ置く。size は塗りの大きさ（背景のような大きな物で上げる）。"""
     mat = bpy.data.materials.new(name)
     if not mat.node_tree:
         mat.use_nodes = True
@@ -21,6 +21,8 @@ def build(name, base, warm, dark, light, edge=.9, edge_r=.004, cavity=.85, cav_d
     g = Graph(nt)
     base, warm, dark, light = (srgb(c) for c in (base, warm, dark, light))
     pos = g.mapping(g.n("ShaderNodeTexCoord").outputs["Object"], loc=(seed * 1.7 % 9, seed * 2.3 % 7, seed * .9 % 5))
+    pos = g.mapping(pos, (1 / size,) * 3)
+    edge_r, cav_dist = edge_r * size, cav_dist * size
     geom = g.n("ShaderNodeNewGeometry").outputs["Normal"]
     # 筆むら: 境目のはっきりした大きな斑と、薄い筆の跡
     big = g.noise(pos, blotch, 3, .5, .8)

@@ -1,6 +1,6 @@
 """祭壇の交換パーツを 1 つ作る。 blender -b --factory-startup --python run_altar.py -- spec.json パーツ名 出力フォルダ 解像度
 
-パーツ名は deck / frame / core / button / shard / dial / set（セットの成長）。ほかのパーツには触れず、それだけで完結する。
+パーツ名は deck / frame / core / button / shard / dial / set（セットの成長）/ weapon。遺跡の小物は ruin.py の GROUPS の名前。ほかのパーツには触れず、それだけで完結する。
 出力: part.glb と paint.png（そのパーツ専用の塗り）。
 """
 import json
@@ -16,9 +16,9 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 from afengine import bake, core, paint, render  # noqa: E402
-from afengine.components import altar  # noqa: E402
+from afengine.components import altar, ruin  # noqa: E402
 
-GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow"}   # 塗りを焼かず、ゲームが光らせる材質
+GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow", "crystal", "crystal_v", "rune_v", "leaf_gold", "leaf_green", "leaf_grass"}   # 塗りを焼かず、ゲームが光らせる材質
 
 
 def main(spec_path, part, out, px):
@@ -29,7 +29,7 @@ def main(spec_path, part, out, px):
     core.reset_scene()
     ctx = core.Ctx(spec)
     ctx.add = lambda ob, slot: _add(ctx, ob, slot)
-    altar.build(ctx, spec["style"], part)
+    {"ruin": ruin}.get(spec.get("module"), altar).build(ctx, spec["style"], part)
     say("形状", len(ctx.objects))
     paints = {k: paint.build("af_" + k, seed=i + spec.get("seed", 0), **v) for i, (k, v) in enumerate(spec["paint"].items())}
     dg = bpy.context.evaluated_depsgraph_get()
@@ -41,7 +41,7 @@ def main(spec_path, part, out, px):
         slot = ob["af_slot"]
         me.materials.clear()
         if slot in GAME:
-            key = "gem" if slot == "mark" else "af_" + slot if slot in ("glow", "flow") else slot
+            key = {"mark": "gem", "glow": "af_glow", "flow": "af_flow", "rune_v": "af_glow", "crystal": "af_crystal", "crystal_v": "af_crystal", "leaf_gold": "af_foliage", "leaf_green": "af_foliage", "leaf_grass": "af_foliage"}.get(slot, slot)
             me.materials.append(bpy.data.materials.get(key) or bpy.data.materials.new(key))
             col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
             c = spec["colors"].get("glow" if slot == "flow" else slot, (1, 1, 1))
@@ -51,6 +51,23 @@ def main(spec_path, part, out, px):
                     k = ctx.rng.uniform(.72, 1.25)
                     for li in p.loop_indices:
                         col.data[li].color = (*(min(1, x * k) for x in c), 1)
+            elif key == "af_foliage":                         # 葉 1 枚ごとの明るさ（Shade）で、陰の色から日なたの色へ
+                dark, mid, lit = (np.array(paint.srgb(q)) for q in spec["foliage"][slot])
+                shade = me.color_attributes["Shade"]
+                for li, lo in enumerate(me.loops):
+                    k = shade.data[lo.vertex_index].color[0]
+                    q = dark + (mid - dark) * min(1, k * 2) + (lit - mid) * max(0, k * 2 - 1)
+                    col.data[li].color = (*q, 1)
+                me.color_attributes.remove(shade)
+                col = me.color_attributes["Color"]
+            elif key == "af_crystal":                          # 根元は暗く、先ほど明るい。面ごとにも濃さを変える
+                zs = [v.co.z for v in me.vertices]
+                lo, hi = min(zs), max(zs)
+                for p in me.polygons:
+                    k = ctx.rng.uniform(.74, 1.22)
+                    for li in p.loop_indices:
+                        t = (me.vertices[me.loops[li].vertex_index].co.z - lo) / (hi - lo)
+                        col.data[li].color = (*(min(1, x * k * (.45 + .75 * t) + .22 * t ** 3) for x in c), 1)
             else:
                 col.data.foreach_set("color", np.tile((*c, 1), len(me.loops)).astype(np.float32))
             me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0
@@ -72,7 +89,7 @@ def main(spec_path, part, out, px):
     # 部品は原点を共有しているので、焼くあいだだけ離して置く（陰が隣の部品から付かないように）
     solid = [ob for (n, p), ob in joined.items() if p]
     for i, ob in enumerate(solid):
-        ob.location = (0, 0, 10 * i)
+        ob.location = (0, 0, 20 * i)
     for (n, p), ob in joined.items():
         ob.hide_render = not p
     bpy.context.view_layer.update()
