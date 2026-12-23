@@ -61,7 +61,7 @@ def toon_normals(V, F):
     return n / np.linalg.norm(n, axis=1)[:, None]
 
 
-def iris_image(rim, top, band, low, pupil, ring, shape=(.29, .42), size=512):
+def iris_image(rim, top, band, low, pupil, ring, shape=(.29, .42), size=512, sparks=()):
     """瞳の絵。濃い上半分、細い帯、明るい下半分の3段に、輪で囲んだ瞳孔を重ねる。"""
     S = size
     y, x = np.mgrid[0:S, 0:S] / (S - 1) * 2 - 1
@@ -72,6 +72,8 @@ def iris_image(rim, top, band, low, pupil, ring, shape=(.29, .42), size=512):
     pr = np.hypot(x / shape[0], (y - .04) / shape[1])
     c = pick(pr < 1.16, ring, c)
     c = pick(pr < 1, pupil, c)
+    for sx, sy, sr in sparks:
+        c = pick(np.hypot(x - sx, (y - sy) * .85) < sr, np.array([1., 1., .97]), c)
     c = pick(r > .885, rim, c)
     im = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8))
     a = Image.fromarray(((r < .985) * 255).astype(np.uint8))
@@ -101,7 +103,7 @@ def add_character(st, p: HeadParams, look, locks, cap=True):
     # 鼻の点
     q = s.front(.6 * np.array([0, .0035, .0055, .004, 0, -.004, -.0055, -.0035]), p.nose_z + .6 * np.array([-.014, -.003, .004, .008, .009, .008, .004, -.003]), .006)
     st.add('nose', q, [list(range(8))], rgb(look['lash']), rgb(look['lash']), cast=False)
-    img = iris_image(*[rgb(c) for c in look['iris']], p.pupil)
+    img = iris_image(*[rgb(c) for c in look['iris']], p.pupil, sparks=look.get('sparks', ()))
     for sd in (1, -1):
         w, ir, gl = eyeball(s, sd)
         z = w[0][:, 2]
@@ -125,7 +127,7 @@ def add_character(st, p: HeadParams, look, locks, cap=True):
             q = np.concatenate([s.front(sd * x - half, z, .002), s.front(sd * x + half, z, .002)])
             st.add('blush', q, [[j, j + 1, 8 + j, 7 + j] for j in range(6)], rgb(look['blush']), rgb(look['blush']), cast=False)
     if cap:
-        q, f, t = H.cap_mesh(s)
+        q, f, t = H.cap_mesh(s, look.get('cap_off', .012))
         st.add('cap', q, f, hs, hs)
     for i, L in enumerate(locks):
         if isinstance(L, H.Shell):
@@ -205,13 +207,15 @@ def lathe(profile, n=48, squash=1.0, cy=.06):
 
 
 def ear(s, sd, look, st):
+    m = float(look['ears'])     # 大きさの倍率
     """耳。外側へ開いた浅い皿。"""
     c = s.at(np.radians(sd * 92), np.radians(-3))
     t = np.linspace(0, 2 * np.pi, 20, endpoint=False)
     P, F = [c + [sd * .012, .02, 0]], []
     for k, (r, d) in enumerate(((.45, .012), (.8, .030), (1, .040), (1.02, .026), (.7, -.02))):
-        y = .062 * r * np.cos(t) * (1 + .15 * np.sin(t))
-        z = .088 * r * np.sin(t) + .012 * r * np.cos(t)
+        d *= m
+        y = .062 * m * r * np.cos(t) * (1 + .15 * np.sin(t))
+        z = .088 * m * r * np.sin(t) + .012 * m * r * np.cos(t)
         P += list(np.stack([c[0] + sd * (d + .35 * y + .012), c[1] + .02 + y, c[2] + z], -1))
     for i in range(20):
         F.append([0, 1 + i, 1 + (i + 1) % 20])
@@ -238,6 +242,16 @@ def bust(st, s, look):
     P, F = lathe(prof, squash=.78)
     c, d = rgb(look['cloth']), rgb(look['cloth_shade'])
     st.add('cloth', P, F, c, d, line=rgb('#16241f'), line_w=.005)
+    if look.get('scarf'):
+        # 首に巻いた布。太い輪を少し傾けて2段に重ねる
+        a, b = np.linspace(0, 2 * np.pi, 40, endpoint=False), np.linspace(0, 2 * np.pi, 12, endpoint=False)
+        for R, r, z, tilt, tw in ((.30, .095, -.115, .03, 0.), (.250, .090, -.015, -.035, 1.3)):
+            A, D = np.meshgrid(a, b, indexing='ij')
+            rr = r * (1 + .16 * np.sin(3 * A + tw) + .10 * np.sin(7 * A + 2 * D + tw))
+            q = np.stack([(R + rr * np.cos(D)) * np.sin(A), .04 - (R * .92 + rr * np.cos(D)) * np.cos(A), z + rr * 1.05 * np.sin(D) + tilt * np.sin(A) - .03 * np.cos(A)], -1).reshape(-1, 3)
+            f = [[i * 12 + j, i * 12 + (j + 1) % 12, (i + 1) % 40 * 12 + (j + 1) % 12, (i + 1) % 40 * 12 + j] for i in range(40) for j in range(12)]
+            st.add('scarf', q, f, *(rgb(v) for v in look['scarf']), line=rgb('#4a1a22'), line_w=.006)
+        return
     for z0, z1, r0, r1 in ((-.085, -.103, .187, .213),):
         P, F = lathe([(r0 + .006, z0 + .004), (r1 + .006, z1)], squash=.79)
         st.add('trim', P, F, rgb('#d8ae55'), rgb('#94692f'), cast=False)
