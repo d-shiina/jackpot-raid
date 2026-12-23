@@ -3,6 +3,7 @@ extends Control
 ## 祭壇の右の刻印盤（操作台の黒いくぼみ）に置く、マーキングする絵柄の一覧（docs/SYMBOL_MARKING.md）。
 ##
 ## 操作: 左クリックで指定（もう一度で解除）、右クリックで解除。← → でカーソル、↑ で指定／解除、↓ で解除（ゲームパッドは十字キー）。
+## 右手を J・K・L に置いたままなら、Z・X でカーソル、S で指定／解除。リールの回転中も同じ操作で変えられる。
 ## 指定の中身は SymbolMarking が持つ。ここは見せることと、操作を伝えることだけ。
 
 enum Mode { HIDDEN, LOCKED, EDITABLE }
@@ -30,6 +31,7 @@ var mode := Mode.HIDDEN
 
 var _cursor := -1
 var _cursor_left := 0.0
+var _was_spinning := false
 var _sparks: CPUParticles2D
 var _title: Label
 ## 盤の面を写した土台。中の部品は盤の上の座標（BOARD）のまま置けばよい。
@@ -147,7 +149,10 @@ func _process(delta: float) -> void:
 	var alpha: float = [0.0, 0.62, 1.0][mode]
 	if modulate.a != alpha:
 		modulate.a = move_toward(modulate.a, alpha, delta / 0.18)
-	if _cursor >= 0:
+	if marking.spinning != _was_spinning:
+		_was_spinning = marking.spinning
+		_update_tooltip()
+	if _cursor >= 0 and not marking.spinning:   # 回転中は、カーソルを出したままにして押す回数を減らす
 		_cursor_left -= delta
 		if _cursor_left <= 0.0:
 			_set_cursor(-1)
@@ -222,7 +227,7 @@ func _update_tooltip() -> void:
 	for i in icons:
 		if i.hovered:
 			target = i
-	if target == null or not info_source.is_valid():
+	if target == null or marking.spinning or not info_source.is_valid():   # 回転中は、説明でリールや停止結晶をふさがない
 		tooltip.visible = false
 		return
 	tooltip.show_info(info_source.call(target.symbol), (target.get_parent() as Node2D).transform * Vector2(0.0, -ICON * 0.5))

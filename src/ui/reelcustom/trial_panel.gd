@@ -178,7 +178,7 @@ func _on_mark() -> void:
 	for c in _chips.get_children():
 		c.queue_redraw()
 	var aimed := marking.symbols_for(0)
-	trial.game.aim_target = aimed[0] if not aimed.is_empty() else &""   # 本編と同じく、刻印が目押しの評価の基準になる
+	trial.game.aim_target = marking.basis   # 本編と同じく、刻印が目押しの評価の基準になる
 	# 試算: いまのマーキングの絵柄を狙ったときと、適当に押したとき
 	var ctx := PlacementAdvisor.make_context(trial.game)
 	var input := HitRateSim.make_input(trial.game.build, ctx)

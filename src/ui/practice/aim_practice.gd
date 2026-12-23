@@ -72,6 +72,7 @@ func _ready() -> void:
 	view.practice = self
 	layer.add_child(view)
 	_load_best()
+	marking.follow_machine(cab.machine)
 	marking.changed.connect(_on_marking_changed)
 	FxSettings.changed.connect(_apply_settings)
 	_apply_settings()
@@ -133,8 +134,7 @@ func set_single(reel: int) -> void:
 
 func _on_marking_changed() -> void:
 	stage.cabinet.apply_marking(marking)
-	var marks := marking.symbols_for(0)
-	game.aim_target = marks[0] if not marks.is_empty() else &""
+	game.aim_target = marking.basis
 	_sync_guide()
 	view.refresh()
 

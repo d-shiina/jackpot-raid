@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AimCalloutConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/fx/aim_callout_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+slam_time = 0.22
+hold_time = 1.0
+settle_time = 0.25
+band_y = 0.265
+band_height = 0.205
+shake = 0.35
+flash = 0.4
+badge_y = 0.178
+badge_scale = 0.5
+pulse_time = 1.1
+pulse_amount = 0.35
