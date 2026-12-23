@@ -32,6 +32,7 @@ var _eye := 1.0
 var _down := false
 var _model: Node3D
 var _tint_mat: StandardMaterial3D
+var _tint := Color.WHITE
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _shake := 0.0
@@ -95,7 +96,7 @@ func _process(delta: float) -> void:
 	var ease_in := 1.0 - exp(-delta * 7.0)
 	if _rig != null:   # 待機と崩れた姿は、モデルの動きに含まれている
 		_eye = lerpf(_eye, 0.25 if slumped else 1.0, ease_in)
-		_rig.play(&"broken" if slumped else &"idle", 0.25)
+		_rig.rest(slumped)
 		return
 	# 待機: ゆっくり浮き沈みし、腕がわずかに揺れる
 	rotation.x = lerpf(rotation.x, 0.30 if slumped else 0.0, ease_in)
@@ -115,6 +116,13 @@ func set_model(id: StringName) -> void:
 		return
 	if _flash_tween:
 		_flash_tween.kill()
+	_swap_rig(id)
+	_stone.visible = _rig == null
+	_model = _rig if _rig != null else _stone
+	_light = 0.45 if _rig != null else 1.0
+
+
+func _swap_rig(id: StringName) -> void:
 	if _rig != null:
 		remove_child(_rig)
 		_rig.queue_free()
@@ -122,9 +130,56 @@ func set_model(id: StringName) -> void:
 	if EnemyRig3D.exists(id):
 		_rig = EnemyRig3D.create(id)
 		add_child(_rig)
-	_stone.visible = _rig == null
-	_model = _rig if _rig != null else _stone
-	_light = 0.45 if _rig != null else 1.0
+
+
+## 同じ敵の別の姿（第 2 形態・正体）に替える。大きさ・色・いまの動きは引き継ぐ。替えたら true。
+func change_form(id: StringName) -> bool:
+	if _rig == null or _rig.id == id or not EnemyRig3D.exists(id):
+		return false
+	if _flash_tween:
+		_flash_tween.kill()
+	var clip := _rig.player.assigned_animation
+	var at := _rig.player.current_animation_position if _rig.player.is_playing() else 0.0
+	_swap_rig(id)
+	_model = _rig
+	_rig.scale = Vector3.ONE * height * look_scale
+	_paint()
+	if clip != "":
+		_rig.play(clip, 0.0)
+		_rig.player.advance(at)
+	return true
+
+
+## いまの姿（専用のモデルが無い敵では空）。
+func form() -> StringName:
+	return _rig.id if _rig != null else &""
+
+
+## 敵ごとの固有の動きと合図（EnemyRig3D.set_state / cue）。専用のモデルが無い敵では何もしない。
+func set_state(state: Dictionary) -> void:
+	if _rig != null:
+		_rig.set_state(state)
+
+
+func cue(kind: StringName) -> void:
+	if _rig != null:
+		_rig.cue(kind)
+
+
+## 口や腹のリールを回して、face の絵柄で止める。
+func roll_reels(face: Array) -> void:
+	if _rig != null and _rig.reels != null:
+		_rig.reels.roll(face)
+
+
+## 擬態している敵が正体を現す。煙の中で姿が替わる。
+func _unmask() -> void:
+	if _rig == null:
+		return
+	for id: StringName in EnemyRig3D.DISGUISE:
+		if EnemyRig3D.DISGUISE[id] == _rig.id and change_form(id):
+			BattleVfx.dust(get_parent(), position + Vector3(0, height * look_scale * 0.4, 0.3), 1.6, 26)
+			return
 
 
 ## 専用のモデルで見せているか。
@@ -150,6 +205,13 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
 	if _rig != null:   # 体の色を染めない
 		eye_light.light_color = eye_light.light_color.lerp(Color(1.0, 0.95, 0.88), 0.7)
+	_tint = tint
+	_paint()
+
+
+## 体の色を重ねる。
+func _paint() -> void:
+	var tint := _tint
 	var plain := tint.is_equal_approx(Color.WHITE)
 	if _tint_mat == null:
 		_tint_mat = StandardMaterial3D.new()
@@ -217,6 +279,7 @@ func play_attack(kind: StringName = &"attack", impact: Callable = Callable()) ->
 		return
 	var tw := _begin()
 	var heavy := kind == &"heavy"
+	_unmask()
 	if _rig != null:
 		var clip := &"heavy" if heavy else &"attack"
 		_rig.play(clip)
@@ -291,6 +354,7 @@ func play_hit(strength: float = 0.5, twist: float = 0.0) -> void:
 		return
 	var tw := _begin()
 	var s := clampf(strength, 0.1, 1.0)
+	_unmask()
 	if _rig != null:
 		_rig.play(&"hit", 0.03)   # 体のつぶれはモデルの動き、のけぞりとひねりは下で強さに応じて足す
 	tw.set_parallel(true)
@@ -355,7 +419,7 @@ func reset_pose() -> void:
 	_shake_left = 0.0
 	_model.position = Vector3.ZERO
 	if _rig != null:
-		_rig.set_charge(0.0)
+		_rig.reset()
 		_rig.play(&"idle", 0.0)
 	for arm: Node3D in [arm_l, arm_r]:
 		arm.rotation = Vector3.ZERO

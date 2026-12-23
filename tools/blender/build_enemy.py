@@ -2,7 +2,7 @@
 
 使い方: python3 tools/blender/build_enemy.py <入力.glb> <敵の id> [出力.glb]
 
-- 骨は敵ごとに ENEMIES に書く。どの骨も真上を向くので、動きの値はそのまま世界の軸（X 横・Y 奥行き・Z 高さ）で読める。
+- 骨は敵ごとに ENEMIES か `enemy_rigs/` に書く（新しい敵は `enemy_rigs/` に 1 体 1 ファイル。書き方は `enemy_rigs/kit.py`）。どの骨も真上を向くので、動きの値はそのまま世界の軸（X 横・Y 奥行き・Z 高さ）で読める。
 - ウェイトは「どの範囲がどの骨に付くか」を上から順に重ねる（あとの行が優先）。境目は最後にならす。
 - 動き: idle, attack, heavy, guard, hit, broken, down（30fps）。当たる瞬間は attack が 0.5 秒、heavy が 0.8 秒（Boss3D と同じ）。
 - `Charge` という骨には動きを付けない。溜まり具合（蓄積・満腹度）に合わせてゲーム側が大きさを変える。
@@ -14,26 +14,19 @@ import sys
 import tempfile
 
 import bpy
+import bmesh  # bpy を読み込んだあとでないと使えない
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_character import load_mesh, new_image, pixels, smooth, uv_mask  # noqa: E402
+from enemy_rigs import SPECS  # noqa: E402
+from enemy_rigs.kit import Faces, ball, band, r, s, t  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 
 # ---------------------------------------------------------------- ウェイトの範囲
-
-def band(v, a, b, soft):
-    """a〜b で 1、外側 soft の幅で 0 になる。"""
-    return smooth(a - soft, a, v) * (1 - smooth(b, b + soft, v))
-
-
-def ball(P, center, inner, outer, stretch=(1, 1, 1)):
-    d = np.linalg.norm((P - np.array(center)) / np.array(stretch), axis=1)
-    return 1 - smooth(inner, outer, d)
-
 
 def mosslim_weights(P):
     x, y, z = P.T
@@ -102,18 +95,6 @@ def mol_weights(P):
 
 # ---------------------------------------------------------------- 動き
 # 姿勢 = {骨: (回転 (度), 移動, 大きさ)}。回転 X+ は前へ倒す。前は -Y。省いた項目は動かさない。
-
-def r(x=0, y=0, z=0):
-    return ((x, y, z), None, None)
-
-
-def t(x=0, y=0, z=0, rot=(0, 0, 0), s=None):
-    return (rot, (x, y, z), s)
-
-
-def s(x=1, y=1, z=1, rot=(0, 0, 0)):
-    return (rot, None, (x, y, z))
-
 
 def mosslim_clips():
     rest = {}
@@ -263,7 +244,36 @@ ENEMIES = {
 }
 
 
+ENEMIES.update(SPECS)
+
+
 # ---------------------------------------------------------------- 組み立て
+
+def place(c):
+    """元の座標 → ゲームの座標（中心を原点へ、浮かせる、大きさ）。"""
+    return Matrix.Scale(c["size"], 4) @ Matrix.Translation((c["shift"], c.get("back", 0), c.get("up", 0)))
+
+
+def cut_rigid(o, c):
+    """rigid の部品を体から切り離し、頂点に「どの部品か」（1 から）を残す。切り離すので、回しても体が引きずられない。"""
+    m = Faces(o)
+    label = np.zeros(len(o.data.polygons), int)
+    for i, (bone, mask) in enumerate(c["rigid"]):
+        hit = np.asarray(mask(m), bool)
+        label[hit] = i + 1
+        print("切り離した部品", bone, hit.sum(), "面")
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    part = bm.verts.layers.int.new("rigid")
+    bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if len({int(label[f.index]) for f in e.link_faces}) > 1])
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        for v in f.verts:
+            v[part] = int(label[f.index])
+    bm.to_mesh(o.data)
+    bm.free()
+
 
 def build_armature(c):
     arm = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig"))
@@ -272,7 +282,9 @@ def build_armature(c):
     bpy.ops.object.mode_set(mode="EDIT")
     for name, (at, parent) in c["bones"].items():
         b = arm.data.edit_bones.new(name)
-        p = (Vector(at) + Vector((c["shift"], 0, 0))) * c["size"]
+        p = place(c) @ Vector(at)
+        if name == "Root":   # 浮いている敵も、倒れる・跳ねるときの支点は床に置く
+            p.z = 0
         b.head, b.tail = p, p + Vector((0, 0, .08))
         b.parent = arm.data.edit_bones[parent] if parent else None
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -295,6 +307,20 @@ def skin(o, arm, c):
         np.add.at(acc, E[:, 0], M[E[:, 1]])
         np.add.at(acc, E[:, 1], M[E[:, 0]])
         M = .5 * M + .5 * acc / np.maximum(cnt, 1)
+    if "rigid" in c:
+        part = np.empty(len(P), int)
+        o.data.attributes["rigid"].data.foreach_get("value", part)
+        for i, (bone, _mask) in enumerate(c["rigid"]):
+            hit = part == i + 1
+            if isinstance(bone, str):
+                M[hit] = np.eye(len(names))[names.index(bone)]
+                continue
+            only = [names.index(b) for b in bone]   # この部品はこの骨だけ、ほかはこの骨以外
+            M[np.ix_(hit, [k for k in range(len(names)) if k not in only])] = 0
+            M[np.ix_(~hit, only)] = 0
+            M[hit & (M.sum(1) < 1e-4), only[0]] = 1
+            M[~hit & (M.sum(1) < 1e-4), names.index("Body")] = 1
+        o.data.attributes.remove(o.data.attributes["rigid"])
     np.put_along_axis(M, np.argsort(M, 1)[:, :-4], 0.0, 1)   # 1 頂点 4 本まで
     M[M < .01] = 0
     M /= M.sum(1, keepdims=True)
@@ -307,7 +333,7 @@ def skin(o, arm, c):
         for v in np.nonzero(M[:, i])[0]:
             g.add([int(v)], float(M[v, i]), "REPLACE")
     # 全高 1.0・中心を原点へ（骨と同じ変換）
-    o.data.transform(Matrix.Scale(c["size"], 4) @ Matrix.Translation((c["shift"], 0, 0)))
+    o.data.transform(place(c))
     o.parent = arm
     o.modifiers.new("Armature", "ARMATURE").object = arm
 
@@ -402,7 +428,7 @@ def main():
     src, eid = sys.argv[1:3]
     dst = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "assets", "models", "enemies", eid + ".glb")
     c = ENEMIES[eid]
-    o = load_mesh(src, c["tris"])
+    o = load_mesh(src, c["tris"], c.get("fix"), (lambda o: cut_rigid(o, c)) if "rigid" in c else None)
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         build_material(o, eid, c, tmp)

@@ -150,7 +150,9 @@ ROSTER = {
 }
 
 # 専用の 3D モデルがある敵。色は付けず、モデルの色のまま見せる
-OWN_MODEL = {"mosslim", "mimic", "mol"}
+OWN_MODEL = {"mosslim", "gear_rat", "float_eye", "moss_crab", "lamp_wisp", "scrap_golem", "clock_bird", "mimic", "fate_warden", "odds_eater", "time_executor", "mol", "ordia"}
+# ほかの敵のモデルを借りる敵 → (モデル, 体に重ねる色)
+BORROWED = {"golden_rat": ("gear_rat", (1.0, .84, .40)), "vault_keeper": ("fate_warden", (1.0, .88, .58)), "luck_wisp": ("lamp_wisp", (.82, 1.0, .80))}
 
 # レア敵（乱入）。ROSTER と同じ書き方。home = 数値の基準の幕
 RARES = {
@@ -279,8 +281,8 @@ def write_roster(out_dir):
                   'trait_id = &"%s"' % tid, "trait_params = {%s}" % ", ".join('&"%s": %d' % kv for kv in params.items()),
                   'trait_name = "%s"' % tname, 'trait_text = "%s"' % ttext, 'counter_text = "%s"' % counter,
                   "parts = Array[Dictionary]([%s])" % ", ".join('{"id": &"%s", "name": "%s", "hp_percent": %d, "weak": &"%s"}' % p for p in e.get("parts", [])),
-                  *(['model = &"%s"' % eid] if eid in OWN_MODEL else []),
-                  "tint = %s" % color((1, 1, 1) if eid in OWN_MODEL else e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
+                  *(['model = &"%s"' % BORROWED.get(eid, (eid,))[0]] if eid in OWN_MODEL or eid in BORROWED else []),
+                  "tint = %s" % color((1, 1, 1) if eid in OWN_MODEL else BORROWED[eid][1] if eid in BORROWED else e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
                   "rare = %s" % str(e.get("rare", False)).lower(), "flee_turns = %d" % e.get("flee", 0), "mutations = " + names(e.get("mutations", [])),
                   "spoils = {%s}" % ", ".join('&"%s": %d' % kv for kv in e.get("spoils", {}).items()), ""]
         with open(os.path.join(out_dir, eid + ".tres"), "w", encoding="utf-8") as f:

@@ -1,7 +1,8 @@
 # 中継サーバー（Cloudflare Workers + Durable Objects）
 
 離れた人どうしが、5 文字の合言葉だけで同じ部屋に入るための小さなサーバー。中身を読まず、保存もせず、届いたものを渡すだけ。
-**まだ公開していない。** `project.godot` の `network/relay_url` が空の間、ゲームは「直接つなぐ」だけになる。
+2026-12-23 に公開済み（Daiki さんの Cloudflare アカウント、無料プラン）。アドレスは `project.godot` の `network/relay_url`。空にすると、ゲームは「直接つなぐ」だけになる。
+`worker.js` を直したら、下の手順 2 の `npx wrangler deploy` をもう一度行う（人間の了承を得てから）。
 
 ## 手元で動かす
 
