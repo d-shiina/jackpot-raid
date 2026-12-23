@@ -2,6 +2,12 @@
 
 最終更新: 2026-12-24
 
+## マップの戦闘を減らし、出来事を増やした（2026-12-24、D-086、`docs/RUN_SYSTEM.md` の末尾）
+
+- 1 幕の道の平均: 戦闘 5.9 → 3.8、出来事 2.1 → 3.8。戦闘は続けて 2 回まで。出来事は 8 種 → 20 種。
+- 検証: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`、`event_look`・`map_route_check`・`rewards_check`・`cancel_check`・`net_session_check`・`run_check`・`online_play.sh 3 2` が通過。踏破率の試算は以前とほぼ同じ。
+- 未確認: 人間の試遊。出来事の情景は、どれも同じ紫の水晶の祭壇のまま。
+
 ## Esc は取り消し、何もなければ設定メニュー（2026-12-24、D-083）
 
 - Esc は、いちばん手前に開いているものを 1 つ閉じ、閉じるものがないときだけ設定メニューを開く。左上の「メニュー」ボタンでも開く。

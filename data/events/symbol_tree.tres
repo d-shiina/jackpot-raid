@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"symbol_tree"
+title = "図柄のなる樹"
+text = "枝に、見覚えのある絵柄が実っている。いくつかは、見たことのない形に熟していた。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "熟した実をもぐ", "description": "絵柄を 1 種、進化させる。HP −8。", "effects": {"reel_op": "evolve", "hp": -8, "text": "棘が手に刺さる。それでも、実は確かに脈打っていた。"}}, {"label": "若い実をもぐ", "description": "絵柄を 1 つ足す。", "effects": {"reel_op": "add_symbol", "text": "若い実は、手の中でコマの形になった。"}}, {"label": "木陰で休む", "description": "最大 HP の 15% を回復。", "effects": {"heal_percent": 15, "text": "葉擦れの音を聞きながら、少し眠った。"}}])

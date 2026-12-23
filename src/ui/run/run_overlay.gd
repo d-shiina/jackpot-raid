@@ -36,7 +36,7 @@ const INK := UiSkin.INK
 const INK_DIM := UiSkin.INK_DIM
 const GOOD := UiSkin.GOOD
 const BAD := UiSkin.BAD
-const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "謎の石碑", "踏破", "力尽きた"]
+const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "遺跡の出来事", "踏破", "力尽きた"]
 
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
 var run: RunState
@@ -992,7 +992,7 @@ func _rest(kind: StringName) -> void:
 
 func _build_event() -> void:
 	var ev: Dictionary = run.event_view()
-	_encounter("石碑の記憶")
+	_encounter("道すがらの出会い")
 	_strip.line(str(ev.get("title", "")), &"title", GameTheme.HILITE)
 	_strip.line(str(ev.get("text", "")), &"body", GameTheme.TEXT)
 	var result := str(ev.get("result_text", ""))
@@ -1016,7 +1016,7 @@ func _event(index: int) -> void:
 		_say(str(r.get("error", "選べません")), false)
 	else:
 		AudioManager.play(&"ui_select")
-		if str(r.get("result_text", "")) == "" and run.screen == RunState.Screen.EVENT and run.pending_reel_edit().is_empty():
+		if str(r.get("result_text", "")) == "" and not r.has("next") and run.screen == RunState.Screen.EVENT and run.pending_reel_edit().is_empty():
 			run.leave()
 			return
 	refresh()

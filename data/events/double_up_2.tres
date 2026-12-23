@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"double_up_2"
+title = "倍がけの台　― 60 ゴールド"
+text = "当たりの音が響き、金貨が積み上がる。盤面がまた瞬いた。「降りるか、倍か」"
+page = true
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "受け取って降りる", "description": "60 ゴールドを得る。", "effects": {"gold": 60, "text": "金貨を袋に詰めて、台を離れた。"}}, {"label": "もう一度、倍", "description": "半々で 120 ゴールドになるか、すべて失う。", "chance": 50, "effects": {"next": "double_up_3"}, "fail": {"text": "外れ。積み上がった金貨が、音もなく消えた。"}}])

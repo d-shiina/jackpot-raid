@@ -61,7 +61,7 @@ func rest_options() -> Array[Dictionary]   # { kind: &"heal" / &"upgrade" / &"fo
 func rest(kind: StringName, slot: StringName = &"") -> Dictionary  # { ok, error?, reel_edit?: {...}, level? }。forge の slot を省くと、装備付きで段階の最も低いスロット
 # --- イベント ---
 func event_view() -> Dictionary            # { id, title, text, options: [{ label, description, enabled }] }
-func choose_event(index: int) -> Dictionary   # { ok, result_text, reel_edit?: {...} }
+func choose_event(index: int) -> Dictionary   # { ok, result_text, reel_edit?: {...}, next? }。next があるときは続きの場面へ進んだだけで、まだ終わっていない
 # --- リール改造（報酬・ショップ・休憩・イベントから） ---
 func pending_reel_edit() -> Dictionary     # 改造待ち { op, arg, source, label }。無ければ {}
 func apply_reel_edit(game: SlotGame, target: Dictionary) -> Dictionary
@@ -207,3 +207,25 @@ class_name EnemyActionData extends Resource
 - 線のデータは `MapSketch`（`RunState.sketch`、`src/core/run/`）。床の位置（x, z）で持ち、操作は `apply(席, 命令)` の 1 つの入口を通る。オンラインでは同じ命令を仲間へ送る。
 - 画面は `RunMap3D`（カメラと入力）と `MapInk`（線・名前・票を 2D で重ねる）。
 - 確認: `tests/map_route_check.tscn`。
+
+## マスの配分と出来事（D-086）
+
+1 幕の道を 1 本通ったときに踏むマスの平均（ボスを除く 12 段、2,000 枚のマップで各 5 本）。
+
+| | 戦闘 | 強敵 | 出来事 | ショップ | 休憩 | 宝箱 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 以前 | 5.9 | 0.7 | 2.1 | 0.8 | 1.5 | 1.0 |
+| いま | 3.8 | 0.7 | 3.8 | 1.2 | 1.6 | 1.0 |
+
+- 重みは `RunRules.node_weights`。`max_streak` で、どの道でも戦闘（強敵を含む）と出来事は続けて 2 つまで。置けるものが無くなった段だけ、出来事が 3 つ続くことがある。
+- 最初の段が戦闘、7 段目が宝箱、最後が休憩なのは以前と同じ。
+- 出来事は 20 種（1 幕は 17 種）。同じランでは、出尽くすまで同じものは出ない。文と数値は `tools/data/gen_events.py`、効果のキーは `EventData` の冒頭。
+- 続きの場面: 効果に `next` を書くと、結果を出さずに `page = true` の出来事へ進む（倍がけの台）。
+- 手に入れたレリックと装備の名前は、結果の文に付く。
+- 踏破率の試算（`run_sim` casual・buy・place=even、各 120 ラン、± は標準誤差）。戦闘が減っても難しさはほぼ変わらない。
+
+| | 剣士 | 魔法使い | 1 ランの戦闘の数（剣士） |
+| --- | --- | --- | --- |
+| 以前 | 62%（±4） | 32%（±4） | 22.4 |
+| いま | 61%（±4） | 40%（±4） | 16.0 |
+| いま、出来事を優先して歩く | 57%（±5） | 37%（±4） | 14.5 |

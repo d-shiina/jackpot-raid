@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lost_traveler"
+title = "倒れた旅人"
+text = "壁ぎわに旅人が座りこんでいる。荷物は重そうで、息は浅い。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "手当てをする", "description": "HP −7。お礼にレリックを 1 つ得る。", "effects": {"hp": -7, "relic": "random", "text": "「お守りです。あなたのほうが、似合う」"}}, {"label": "食料を分ける", "description": "25 ゴールドを渡す。最大 HP +3。", "cost_gold": 25, "effects": {"gold": -25, "max_hp": 3, "text": "分け合って食べた。立ち上がる足が、軽くなった。"}}, {"label": "荷物を持ち去る", "description": "70 ゴールドを得る。最大 HP −4。", "effects": {"gold": 70, "max_hp": -4, "text": "背中に視線が刺さる。それは、いつまでも消えなかった。"}}])
