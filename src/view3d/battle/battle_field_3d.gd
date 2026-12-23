@@ -24,6 +24,7 @@ var fx_layer: Node3D
 ## 主人公がいま手にしている武器（assets/models/weapons/ の名前と、そのノード）。
 var weapon: Node3D
 var _weapon_name := ""
+static var _weapons := {}
 ## 協力の仲間（番号 1 から順）。立ち位置は ally_markers[番号]。
 var mates: Array[PlayerCharacter3D] = []
 ## 真の間は、カメラの前をふさぐ仲間も隠さない（全員を見せる構図）。
@@ -127,7 +128,7 @@ func set_mates(list: Array[AllyData]) -> void:
 		m.height = config.ally_height
 		m.name = "Mate%d" % (i + 1)
 		add_child(m)
-		m.hold((load("res://assets/models/weapons/%s.glb" % (m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer")) as PackedScene).instantiate())
+		m.hold(weapon_scene(m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer").instantiate())
 		mates.append(m)
 		reset_mate(i)
 
@@ -156,12 +157,19 @@ func clear_view(camera: Camera3D, target: Vector3) -> void:
 		mates[i].visible = show_all_mates or along < 0.0 or along > line.length() or off > (1.7 if along < 3.4 else 0.9)
 
 
+## 武器のモデル。持ち替えるたびにファイルから読み直すと攻撃の途中で引っかかるので、読んだものを残す。
+static func weapon_scene(name: String) -> PackedScene:
+	if not _weapons.has(name):
+		_weapons[name] = load("res://assets/models/weapons/%s.glb" % name)
+	return _weapons[name]
+
+
 ## 武器を持ち替える。
 func arm(name: String) -> void:
 	if _weapon_name == name and is_instance_valid(weapon) and weapon.is_inside_tree():
 		return
 	_weapon_name = name
-	weapon = (load("res://assets/models/weapons/%s.glb" % name) as PackedScene).instantiate()
+	weapon = weapon_scene(name).instantiate()
 	ally.hold(weapon)
 
 
@@ -187,6 +195,67 @@ func shot(name: StringName) -> Dictionary:
 		off.y = 0.0
 		pos += off * clampf((5.0 - pos.z) / 5.0, 0.0, 0.8)   # 敵に近いカメラほど一緒に動く
 	return {"pos": to_global(pos), "target": to_global(target), "fov": s.fov}
+
+
+## 筐体の画面の構図。並びの最後の敵をリールの右に大きく、ほかの敵をリールの上に、全身が見えるように画角とずらしを決める。
+## カメラは振らずに映す範囲だけをずらす（shift）。画面の端に立つ敵がゆがまない。
+## reel_corner はリールの枠の右上の角（画面に対する割合）、aspect は画面の横 ÷ 縦。
+func slot_shot(reel_corner: Vector2, aspect: float) -> Dictionary:
+	var s: Dictionary = config.shot(&"SLOT" if count == 1 else &"SLOT_CROWD").duplicate()
+	var out := _fit_slot(s, reel_corner, aspect)
+	# 主人公がいつも同じあたりに立つように、カメラを横へずらして合わせ直す
+	var near := absf(ally_markers[0].position.z - s.pos.z)
+	var far := absf(enemy_markers[count - 1].position.z - s.pos.z)
+	for step in 5:
+		var want: float = (config.slot_ally_x - 0.5) * 2.0 * tan(deg_to_rad(out.fov) * 0.5) * aspect + out.shift.x
+		var x := clampf(s.pos.x + ((ally_markers[0].position.x - s.pos.x) / near - want) / (1.0 / near - 1.0 / far), config.slot_camera_x.x, config.slot_camera_x.y)
+		s.target.x += x - s.pos.x
+		s.pos.x = x
+		out = _fit_slot(s, reel_corner, aspect)
+	return out
+
+
+func _fit_slot(s: Dictionary, reel_corner: Vector2, aspect: float) -> Dictionary:
+	var t := tan(deg_to_rad(s.fov) * 0.5)
+	var t_min := tan(deg_to_rad(config.slot_fov.x) * 0.5)
+	var t_max := tan(deg_to_rad(config.slot_fov.y) * 0.5)
+	var last := count - 1
+	var top := config.slot_top if count == 1 else config.slot_top_crowd
+	var base := config.slot_side_feet if count == 1 else reel_corner.y
+	var view := Basis.looking_at((s.target as Vector3) - s.pos, Vector3.UP).inverse()
+	var rects: Array[Rect2] = []
+	for i in count:
+		rects.append(_view_rect(i, s.pos, view))
+	var side := rects[last]
+	var shift := Vector2.ZERO
+	for step in 16:
+		# 足元が下の端に、最後の敵の左端がリールの枠のすぐ右に来るようにずらす
+		shift = Vector2(side.position.x - (reel_corner.x - 0.5) * 2.0 * t * aspect, -INF)
+		var high := -INF
+		var left := INF
+		for i in count:
+			var feet := config.slot_side_feet if i == last else reel_corner.y
+			shift.y = maxf(shift.y, rects[i].end.y - (feet - 0.5) * 2.0 * t)
+			high = maxf(high, -rects[i].position.y)
+			if i != last:
+				left = minf(left, rects[i].position.x)
+		# いちばん高い頭・右端・左端が範囲に収まる画角
+		var need := maxf((high + shift.y + (base - 0.5) * 2.0 * t) / (base - top), side.size.x / (config.slot_side_right - reel_corner.x) / aspect)
+		if count > 1:
+			need = maxf(need, (side.position.x - left) / (reel_corner.x - config.slot_crowd_left) / aspect)
+		t = clampf(need * 0.5, t_min, t_max)
+	return {"pos": to_global(s.pos), "target": to_global(s.target), "fov": rad_to_deg(atan(t) * 2.0), "shift": Vector2(shift.x, -shift.y)}
+
+
+## カメラから見た敵 i の体の範囲（正面からの傾き。x は右、y は下が正）。
+func _view_rect(i: int, pos: Vector3, view: Basis) -> Rect2:
+	var box := enemies[i].bounds()
+	var r := Rect2()
+	for k in 8:
+		var q := view * (enemy_markers[i].transform * box.get_endpoint(k) - pos)
+		var at := Vector2(q.x, -q.y) / -q.z
+		r = Rect2(at, Vector2.ZERO) if k == 0 else r.expand(at)
+	return r
 
 
 ## 必殺技の間、まわりの光を落とす。amount 0 で元へ戻す。

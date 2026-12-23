@@ -9,8 +9,8 @@ extends Resource
 ## 敵の立ち位置。敵の数 → 位置の並び。
 @export var enemy_positions: Dictionary = {
 	1: [Vector3(0.9, 0.35, -4.2)],
-	2: [Vector3(-1.9, 0.35, -4.4), Vector3(3.1, 0.35, -3.6)],
-	3: [Vector3(-3.4, 0.35, -4.4), Vector3(0.6, 0.35, -5.4), Vector3(4.2, 0.35, -3.4)],
+	2: [Vector3(-0.8, 0.35, -5.0), Vector3(4.6, 0.35, -1.9)],
+	3: [Vector3(-3.6, 0.35, -4.8), Vector3(0.6, 0.35, -5.6), Vector3(4.9, 0.35, -2.0)],
 }
 ## 敵の数ごとの大きさ（1 体・2 体・3 体）。
 @export var crowd_scale: PackedFloat32Array = PackedFloat32Array([1.0, 0.86, 0.76])
@@ -22,8 +22,10 @@ extends Resource
 @export_group("カメラ")
 ## 構図。{ pos, target, fov }。SLOT は筐体の画面の背景、WIDE は突入して最初に見える全体（背景の映像も突入の間に SLOT から WIDE へ動く）。
 @export var shots: Dictionary = {
-	# 筐体の画面の背景。主人公を左の手前に、敵を中央の上に見せる（中央の下はリールと祭壇で隠れる）
-	&"SLOT": {"pos": Vector3(-0.35, 1.55, 6.9), "target": Vector3(-0.19, 1.42, -2.0), "fov": 40.0},
+	# 筐体の画面の背景。主人公を左の手前に、敵をリールの右の空いた場所に大きく見せる。複数の敵がいるときは高めから見下ろし、ほかの敵をリールの上に並べる。
+	# 画角と、映す範囲のずらしは、敵の大きさと数に合わせて BattleField3D.slot_shot が決める（fov は出発点）
+	&"SLOT": {"pos": Vector3(1.7, 1.6, 6.9), "target": Vector3(1.7, 1.6, -4.0), "fov": 46.0},
+	&"SLOT_CROWD": {"pos": Vector3(1.6, 4.3, 9.0), "target": Vector3(1.6, 2.6, -3.0), "fov": 48.0},
 	&"WIDE": {"pos": Vector3(4.6, 3.1, 9.4), "target": Vector3(-0.1, 1.9, -1.6), "fov": 42.0},
 	&"ALLY": {"pos": Vector3(-3.9, 1.9, 7.4), "target": Vector3(-0.2, 1.7, -1.8), "fov": 46.0},
 	&"IMPACT": {"pos": Vector3(4.9, 2.2, 3.6), "target": Vector3(-0.1, 2.0, -3.2), "fov": 46.0},
@@ -105,6 +107,21 @@ extends Resource
 @export var tempo_special_rates: PackedFloat32Array = [1.0, 1.0, 1.5, 3.2]
 
 @export_group("筐体の画面の背景")
+## 敵を収める範囲（画面に対する割合）。上の端は、敵の名前と予告の下。複数いるときは頭上の札のぶん下げる。
+@export_range(0.0, 0.5) var slot_top: float = 0.18
+@export_range(0.0, 0.5) var slot_top_crowd: float = 0.225
+## リールの右に立つ敵（1 体のとき、または並びの最後の 1 体）の足元と右端。左端はリールの枠のすぐ右。
+@export_range(0.4, 0.9) var slot_side_feet: float = 0.685
+@export_range(0.7, 1.0) var slot_side_right: float = 0.955
+## ほかの敵を並べる左端（主人公と「このターンの役」のぶんを空ける）。足元はリールの枠の上。
+@export_range(0.0, 0.5) var slot_crowd_left: float = 0.20
+## 画角の下限と上限（小さい敵へ寄りすぎない・大きい敵から引きすぎない）。
+@export var slot_fov: Vector2 = Vector2(42.0, 74.0)
+## 主人公が立つ横の位置（画面に対する割合）と、それに合わせてカメラを横へずらしてよい範囲（メートル）。
+@export_range(0.0, 0.5) var slot_ally_x: float = 0.17
+@export var slot_camera_x: Vector2 = Vector2(0.4, 4.2)
+@export var slot_follow: float = 9.0   # 敵の顔ぶれが変わったときに構図が移る速さ
+@export var reel_frame: float = 0.035   # リールの窓の上に出ている枠の厚み（メートル）
 ## リールと祭壇の後ろを落ち着かせる量（0〜1）。
 @export var slot_shade: float = 0.75
 ## 背景の映像を描き直す間隔（コマ）。
