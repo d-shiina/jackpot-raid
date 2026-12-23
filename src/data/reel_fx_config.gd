@@ -34,9 +34,9 @@ extends Resource
 
 @export_group("陰影・バックライト")
 ## 円筒の丸みの暗さ（中段は変わらず、上下へゆるく）。
-@export_range(0.0, 0.6, 0.01) var drum_round: float = 0.10
+@export_range(0.0, 0.6, 0.01) var drum_round: float = 0.07
 ## 窓の上下の端（見切れる半コマ）の落ち込み。
-@export_range(0.0, 1.0, 0.01) var drum_edge: float = 0.42
+@export_range(0.0, 1.0, 0.01) var drum_edge: float = 0.08
 ## 左右の端の接触影。
 @export_range(0.0, 0.33, 0.01) var side_shadow: float = 0.12
 ## コマの境目の細い線の濃さ（光らせない）。

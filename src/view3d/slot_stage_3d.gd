@@ -145,6 +145,8 @@ func _build_cabinet_front() -> void:
 	lcd.setup(field, BATTLE_CONFIG)
 	lcd.add_window(cabinet)
 	lcd.show_inside(cabinet.engine.halo())
+	lcd.show_inside(cabinet.line_overlay.ribbons)
+	cabinet.inside_fx = lcd.inside_fx()
 	_front_ui = CanvasLayer.new()
 	_front_ui.name = "FrontUi"
 	_front_ui.layer = 3

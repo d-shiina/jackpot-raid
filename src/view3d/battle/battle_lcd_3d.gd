@@ -29,6 +29,7 @@ var _mats: Array[ShaderMaterial] = []
 var _clock := 0.0
 ## 映像の中に映す物 → 後ろの戦場を隠す割合を返す関数（足し合わせるだけの物は空）。
 var _inside := {}
+var _inside_fx: Node3D
 var _inside_view: SubViewport
 var _inside_cam: Camera3D
 var _live := false
@@ -128,6 +129,26 @@ func add_window(cabinet: Cabinet3D) -> void:
 ## cover は func() -> float（0〜1）。画面いっぱいの空のように、後ろの戦場を隠す物だけ渡す。
 func show_inside(node: Node3D, cover: Callable = Callable()) -> void:
 	_inside[node] = cover
+	_to_inside(node)
+
+
+## 短い演出（粒・文字など）を映像の中に出すための節。ここへ足した物は、消えるまで映像の中にだけ映る。
+func inside_fx() -> Node3D:
+	if _inside_fx == null:
+		_inside_fx = Node3D.new()
+		_inside_fx.name = "InsideFx"
+		_inside_fx.visible = false
+		add_child(_inside_fx)
+		show_inside(_inside_fx)
+		_inside_fx.child_entered_tree.connect(func(n: Node) -> void:
+			_inside_fx.visible = true
+			_to_inside.call_deferred(n))
+	return _inside_fx
+
+
+func _to_inside(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
 	var all: Array[Node] = node.find_children("*", "VisualInstance3D", true, false)
 	all.append(node)
 	for n in all:
@@ -137,6 +158,8 @@ func show_inside(node: Node3D, cover: Callable = Callable()) -> void:
 
 ## 映す物があるときだけ、筐体のカメラと同じ位置から撮って重ねる。
 func _update_inside() -> void:
+	if _inside_fx != null:
+		_inside_fx.visible = _inside_fx.get_child_count() > 0
 	var cam := get_viewport().get_camera_3d()
 	var on := false
 	var through := 1.0
