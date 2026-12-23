@@ -14,7 +14,7 @@ uniform float blush_amount = 0.17;
 varying vec3 mark;
 
 void vertex() {
-	mark = is_face ? vec3(0.5, 0.0, 0.0) : COLOR.rgb;
+	mark = COLOR.rgb;
 }
 
 void fragment() {
