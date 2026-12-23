@@ -67,7 +67,7 @@ func burst_from(world_position: Vector3) -> void:
 	if _pending.is_empty():
 		return
 	_wait = -1.0
-	_launch(stage.camera.unproject_position(world_position))
+	_launch(_above_reels(world_position))
 
 
 func on_started(_snap: Dictionary) -> void:
@@ -104,7 +104,13 @@ func _process(delta: float) -> void:
 	if _wait >= 0.0 and not (is_waiting.is_valid() and is_waiting.call()):
 		_wait -= delta / maxf(Engine.time_scale, 0.01)
 		if _wait < 0.0:
-			_launch(stage.camera.unproject_position(stage.cabinet.cell_position(1, 0)))
+			_launch(_above_reels(stage.cabinet.cell_position(1, 0)))
+
+
+## 粒の出どころ。リールに重なる点なら、すぐ上の液晶から出す。
+func _above_reels(world: Vector3) -> Vector2:
+	var at := stage.camera.unproject_position(world)
+	return Vector2(at.x, minf(at.y, stage.camera.unproject_position(stage.cabinet.window_top(1)).y - 40.0))
 
 
 func _launch(from: Vector2) -> void:
@@ -134,6 +140,7 @@ class ManaFlight:
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = ReelCutout.material()
 		visible = false
 
 	func launch(from: Vector2, to: Vector2, count: int, dur: float) -> void:

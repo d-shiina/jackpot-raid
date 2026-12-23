@@ -52,6 +52,7 @@ func _ready() -> void:
 	_band.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_band.clip_contents = true
+	_band.material = ReelCutout.material()   # 帯もリールの後ろを通す
 	_band.draw.connect(_draw_band)
 	add_child(_band)
 	_title = Label.new()
@@ -72,12 +73,8 @@ func _update_window() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var cab := _stage.cabinet
 	var cam := _stage.camera
-	var a := cam.unproject_position(cab.cell_position(0, -1))
-	var b := cam.unproject_position(cab.cell_position(2, 1))
-	var cell := (cam.unproject_position(cab.cell_position(1, 0)) - cam.unproject_position(cab.cell_position(1, -1))).y * 0.5
 	_mat.set_shader_parameter("view", view)
 	_mat.set_shader_parameter("focus", cam.unproject_position(cab.cell_position(1, 0)))
-	_mat.set_shader_parameter("window", Vector4(a.x - cell, a.y - cell, b.x + cell, b.y + cell))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -173,7 +170,7 @@ func _draw_band() -> void:
 	var open := ease(clampf(t / 0.16, 0.0, 1.0), 0.25)
 	var h := BAND * open
 	var w := size.x + 500.0
-	_band.draw_set_transform(size * Vector2(0.5, 0.52), deg_to_rad(-6.0))
+	_band.draw_set_transform(size * Vector2(0.5, 0.235), deg_to_rad(-4.0))
 	_band.draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), _color.darkened(0.82))
 	for i in 26:
 		var y := -h * 0.5 + h * fposmod(i * 0.381, 1.0)

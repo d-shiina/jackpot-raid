@@ -162,6 +162,15 @@ func _build_cabinet_front() -> void:
 	forecast_panel.position += Vector2(-28.0, 28.0)
 
 
+func _process(_delta: float) -> void:
+	var shown := cabinet.visible and not cabinet.folding() and not get_viewport().disable_3d
+	ReelCutout.put(ReelCutout.area(cabinet, camera, BATTLE_CONFIG.reel_frame) if shown else Vector4.ZERO)
+
+
+func _exit_tree() -> void:
+	ReelCutout.put(Vector4.ZERO)
+
+
 ## 突入: 祭壇が沈み、左右の表示が薄れる（0 操作の画面 〜 1 戦場だけ）。
 func _on_dive(v: float) -> void:
 	cabinet.position.y = -DIVE_DEPTH * v
