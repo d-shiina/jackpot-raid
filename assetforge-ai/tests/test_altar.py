@@ -39,8 +39,10 @@ def _build(style, part, out):
 pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists(), reason="Blender がない")]
 
 
-@pytest.mark.parametrize("part", PARTS)
-@pytest.mark.parametrize("style", ["origin", "wind", "star", "ember"])
+CASES = [("plain", "frame")] + [(s, p) for s in ("origin", "wind", "star", "ember") for p in PARTS if p != "frame"]
+
+
+@pytest.mark.parametrize("style,part", CASES)
 def test_part_is_independent(style, part, tmp_path):
     """パーツは 1 つだけで作れて、名前と材質が取り決めどおり。"""
     doc, mesh, names = _build(style, part, tmp_path)
@@ -60,3 +62,4 @@ def test_part_is_independent(style, part, tmp_path):
 def test_set_grows_in_three_steps(style, tmp_path):
     _, mesh, _ = _build(style, "set", tmp_path)
     assert {n.split("_")[1] for n in mesh} == {"2", "3", "5"}
+    assert not any(n.startswith("rise") for n in mesh)   # リールは筐体と別物。飾りを付けない

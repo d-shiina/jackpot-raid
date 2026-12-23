@@ -301,7 +301,7 @@ def window(hw, grow, r=.012, seg=6, x=0.0):
 
 
 def reel(ctx, st):
-    """窓の位置と大きさは取り決めのまま。外側の枠の形と紋だけを変える。"""
+    """リールの枠。筐体とは別物なので、飾りを付けず、どの装備でも同じ 1 つを使う。"""
     ctx.node("reel")
     M = T(0, -LCD_Z, 0)
     half = WIN_X + WIN_HW
@@ -316,104 +316,11 @@ def reel(ctx, st):
     outer, inner = window(half, HOUSE), window(half, -.001)
     front(ctx, "house", outer, .036, "frame", M, -.030, .006, [inner])
     cut = window(half, HOUSE - .002)
-    front(ctx, "rim", window(half, HOUSE + st["rim"]), .030, "edge" if st["id"] == "wind" else "trim", M, -.018, .010, [cut], 4)
+    front(ctx, "rim", window(half, HOUSE + .014), .030, "trim", M, -.018, .010, [cut], 4)
     for x, sides in ((-half - HOUSE * .5, (1,)), (-WIN_X / 2, (-1, 1)), (WIN_X / 2, (-1, 1)), (half + HOUSE * .5, (-1,))):
         for d in sides:                      # 目押しの基準の印（位置は固定）
             w, z = (.0235, .008) if len(sides) == 2 else (.017, .006)
             front(ctx, f"mark{x:.2f}{d}", [(x, mid - .019), (x + d * w, mid), (x, mid + .019)], .005, "mark", M, z, .001, segs=1)
-    st["reel"](ctx, st, M, half + HOUSE, WIN_Y0 - HOUSE, WIN_Y1 + HOUSE)
-
-
-def corners(X, Y0, Y1):
-    return [(sx, sy, T(sx * X, 0, Y1 if sy > 0 else Y0) @ G.S(sx, 1, sy)) for sx in (-1, 1) for sy in (-1, 1)]
-
-
-def wind_reel(ctx, st, M, X, Y0, Y1):
-    rng = ctx.rng                            # 枠の上の縁に草が生え、右の角から蔦が垂れる
-    for i, x in enumerate((-.70, -.63, -.36, .31, .52, .60, .72)):
-        tuft(ctx, f"rg{i}", M @ T(x, -.010, Y1 + .026), rng.uniform(.045, .080), 9, .034, i in (1, 5))
-    for k, (sx, L) in enumerate(((-1, .30), (1, .46), (1, .24))):
-        x = sx * (X + .022 + .016 * (k == 2))
-        pts = [(x + .012 * sin(i * 1.1 + k), -.030, Y1 + .02 - L * i / 12) for i in range(13)]
-        G.tube(ctx, f"vine{k}", pts, .0036, "leaf", 5, M=M)
-        for i, (a, b, c) in enumerate(pts[1:]):
-            for d in (-1, 1):
-                front(ctx, f"vl{k}{i}{d}", feather(.034 * (1.15 - i / 20), .022, .1, 5), .003, "leaf", M @ T(a, b - .001, c) @ R("Y", d * rng.uniform(60, 125)) @ R("X", rng.uniform(-18, 18)), 0, .001, segs=1)
-    for sx, sy, m in corners(X, Y0, Y1):     # 四隅の角石
-        o = [(-.115, -.004), (-.115, .030), (-.040, .044), (.022, .044), (.044, .022), (.044, -.040), (.030, -.115), (-.004, -.115), (-.004, -.020), (-.020, -.004)]
-        front(ctx, f"corner{sx}{sy}", o, .040, "edge", M @ m, -.018, .010, segs=4)
-        line(ctx, f"corner_s{sx}{sy}", swirl(.017, 1.1, 200, .22, 18, .014, .014), .0075, "trim", M @ m @ R("X", 90), .6, .022)
-    for d in (-1, 1):                        # 紋: 風の渦と、左右の石の葉
-        for i in range(2):
-            o = feather(.150 - .045 * i, .050 - .008 * i, .10)
-            front(ctx, f"crest_leaf{d}{i}", o, .018, "edge" if i == 0 else "trim", M @ T(d * .030, -.004 * i, Y1 + .040 + .012 * i) @ G.S(d, 1, 1) @ R("Y", 76 - 20 * i), -.006, .007, segs=4)
-    front(ctx, "crest", P.circle(.060, 48, 0, Y1 + .050), .030, "edge", M, -.010, .010, segs=4)
-    front(ctx, "crest_ring", P.circle(.044, 48, 0, Y1 + .050), .008, "trim", M, .018, .004, [P.circle(.034, 48, 0, Y1 + .050)])
-    gem(ctx, "crest_gem", .030, M @ T(0, -.020, Y1 + .050) @ R("X", 90), 24)
-
-
-def star_reel(ctx, st, M, X, Y0, Y1):
-    # リールを囲む星の輪。左右だけを見せ、敵の名前と操作台には掛けない
-    cz = (Y0 + Y1) / 2
-    for sx in (-1, 1):
-        m = M @ T(0, 0, cz) @ G.S(sx, 1, 1)
-        for r, w in ((.930, .020), (.985, .0085)):
-            line(ctx, f"orbit{sx}{r}", arc(r, 3, 47, 48), w, "trim", m @ R("X", 90), .8, .004, taper=lambda t: .25 + .85 * sin(pi * t) ** .6)
-        front(ctx, f"orbit_b{sx}", sector(.936, .980, 7, 43, 40), .005, "enamel", m, .001, .001)
-        for i in range(3, 15):
-            a = radians(3 * i)
-            big = i % 5 == 0
-            q = m @ T(cos(a) * .958, 0, sin(a) * .958) @ R("Y", -3 * i)
-            front(ctx, f"tick{sx}{i}", star(.030, .24, 4, 90, 0, 0, 4) if big else P.rrect(.020, .0032, .001, 2), .010 if big else .004, "trim" if big else "edge", q, .006, .002)
-        for a, r in ((3, .015), (47, .013), (25, .020)):
-            q = m @ T(cos(radians(a)) * (.930 if r < .02 else .958), 0, sin(radians(a)) * (.930 if r < .02 else .958))
-            gem(ctx, f"orbit_g{sx}{a}", r, q @ T(0, -.012, 0) @ R("X", 90), 8)
-        for i, (z, L) in enumerate(((.33, .150), (.20, .170), (.08, .130))):     # 枠から輪へ伸びる羽根
-            front(ctx, f"side_w{sx}{i}", feather(L, .046, -.10), .012, "trim" if i == 1 else "edge", m @ T(X + .004, 0, z) @ R("Y", 74 - 22 * i + 10), .002, .005)
-    for sx, sy, m in corners(X, Y0, Y1):
-        front(ctx, f"corner{sx}{sy}", star(.056, .26, 4, 45, .004, .004, 4), .012, "trim", M @ m, .010, .004)
-        for k, (a, L) in enumerate(((-90, .130), (180, .130))):
-            pts = [(-.02, .016), (-.06, .024), (-L, .018), (-L - .012, .006), (-L + .004, .002)] if k else [(.016, -.02), (.024, -.06), (.018, -L), (.006, -L - .012), (.002, -L + .004)]
-            line(ctx, f"corner_c{sx}{sy}{k}", P.spline(pts, 6), .012, "trim", M @ m @ R("X", 90), .7, .010, taper=lambda t: 1.1 - .75 * t)
-        gem(ctx, f"corner_g{sx}{sy}", .010, M @ m @ T(.004, -.022, .004) @ R("X", 90), 8)
-    c = Y1 + .050
-    for d in (-1, 1):                        # 紋: 四芒星と翼
-        for i in range(4):
-            o = feather(.175 - .030 * i, .036 - .003 * i, .16)
-            front(ctx, f"crest_w{d}{i}", o, .012, "trim" if i % 2 == 0 else "edge", M @ T(d * .018, .004 * i - .004, c - .024) @ G.S(d, 1, 1) @ R("Y", 80 - 17 * i), -.004, .004)
-    front(ctx, "crest_disc", P.circle(.038, 48, 0, c), .014, "enamel", M, .006, .004)
-    front(ctx, "crest_ring", P.circle(.044, 48, 0, c), .018, "trim", M, .004, .004, [P.circle(.036, 48, 0, c)])
-    front(ctx, "crest_star", star(.088, .20, 4, 90, 0, c, 5), .012, "trim", M, .018, .004)
-    gem(ctx, "crest_gem", .019, M @ T(0, -.030, c) @ R("X", 90), 8)
-
-
-def ember_reel(ctx, st, M, X, Y0, Y1):
-    for sx in (-1, 1):                       # 枠を抱く、大きな石の角
-        pts = P.spline([(sx * .770, -LCD_Z + .02, 1.115), (sx * .865, -LCD_Z - .03, 1.215), (sx * .925, -LCD_Z - .05, 1.400), (sx * .905, -LCD_Z - .05, 1.610), (sx * .800, -LCD_Z - .05, 1.780), (sx * .610, -LCD_Z - .05, 1.850), (sx * .470, -LCD_Z - .05, 1.835)], 9)
-        rad = lambda t: .012 + .062 * sin(pi * min(1, (t * .86 + .10))) ** .8 * (1 - .35 * t)
-        G.tube(ctx, f"horn{sx}", pts, rad, "edge", 8, flat=.8).data.shade_flat()
-        n = len(pts)
-        for i, t in enumerate((.20, .36, .54)):
-            k = int(t * (n - 1))
-            d = Vector(pts[k + 1]) - Vector(pts[k - 1])
-            r = rad(t)
-            turned(ctx, f"horn_b{sx}{i}", [(r * .98, -.016), (r + .008, -.010), (r + .008, .010), (r * .98, .016)], "trim", T(*pts[k]) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ G.S(1, 1, 1), 32)
-        mid_ = [(x, y - rad(i / (n - 1)) * .80 - .001, z) for i, (x, y, z) in enumerate(pts)]
-        for i, (t0, t1) in enumerate(((.24, .33), (.40, .51), (.58, .90))):
-            G.tube(ctx, f"horn_g{sx}{i}", mid_[int(t0 * n):int(t1 * n)], lambda t: .0068 * (.35 + .75 * sin(pi * t)), "glow", 8)
-    for sx, sy, m in corners(X, Y0, Y1):
-        for k, r in enumerate((.052, .030)):
-            line(ctx, f"corner{sx}{sy}{k}", [(x - .036, z - .036) for x, z in arc(r + .036, -8 if k else -20, 98 if k else 110, 18)], .020 - .006 * k, "trim", M @ m @ R("X", 90), .8, .006, taper=lambda t: .30 + .85 * sin(pi * t))
-        turned(ctx, f"corner_g{sx}{sy}", [(.011, 0), (.009, .005), (.0004, .007)], "glow", M @ m @ T(.006, -.012, .006) @ R("X", 90), 20)
-    for sx in (-1, 1):                       # 縦に走る光の溝
-        line(ctx, f"side{sx}", [(sx * (X + .007), Y0 + .13), (sx * (X + .007), Y1 - .13)], .0060, "glow", M @ R("X", 90), .8, .012)
-    c = Y1 + .040
-    for d in (-1, 1):                        # 紋: 火を抱く二本の弧
-        for i, (r, w) in enumerate(((.066, .022), (.104, .017))):
-            line(ctx, f"crest_arc{d}{i}", [(d * x, z) for x, z in arc(r, -28 + 8 * i, 76 - 16 * i, 22, 0, c)], w, "trim" if i == 0 else "edge", M @ R("X", 90), .8, .004, taper=lambda t: 1.15 - .95 * t)
-        line(ctx, f"crest_tail{d}", P.spline([(d * .06, Y1 + .008), (d * .15, Y1 + .016), (d * .25, Y1 + .008), (d * .33, Y1 + .010)], 6), .018, "trim", M @ R("X", 90), .7, .004, taper=lambda t: 1.1 - .9 * t)
-    front(ctx, "crest_seat", P.circle(.040, 40, 0, c), .018, "trim", M, 0, .006)
-    gem(ctx, "crest_gem", .029, M @ T(0, -.017, c) @ R("X", 90), 24, h=.95)
 
 
 # ---- 起動核 ----
@@ -722,26 +629,6 @@ def origin_body(ctx, st, D):
         rope(ctx, f"post_l{sx}", T(x + sx * .008, -.440, .900 if sx < 0 else .850), .027, 4, .011)
 
 
-def origin_reel(ctx, st, M, X, Y0, Y1):
-    y = -LCD_Z - .022
-    for sx in (-1, 1):
-        log(ctx, f"side{sx}", (sx * (X + .018), y, Y0 - .050), (sx * (X + .018), y, Y1 + .070), .030, "face", 9)
-    for k, z in enumerate((Y0 - .020, Y1 + .020)):
-        log(ctx, f"bar{k}", (-X - .085, y - .012, z), (X + .085, y - .012, z), .028, "face", 9)
-        for sx in (-1, 1):                                                          # 交差を縄で十字に縛る
-            for a in (45, -45):
-                rope(ctx, f"x{k}{sx}{a}", T(sx * (X + .018), y - .004, z) @ R("Y", a) @ G.S(1, 1.25, 1), .038, 3, .011)
-    front(ctx, "crest", P.circle(.046, 40, 0, Y1 + .034), .026, "edge", M, .030, .008)
-    front(ctx, "crest_r", P.circle(.034, 40, 0, Y1 + .034), .008, "trim", M, .054, .003, [P.circle(.026, 40, 0, Y1 + .034)])
-    gem(ctx, "crest_gem", .023, M @ T(0, -.056, Y1 + .034) @ R("X", 90), 24)
-    for i in range(6):                                                              # 旅の旗。小さな三角の布を横木に下げる
-        for sx in (-1, 1):
-            x = sx * (.135 + .098 * i)
-            if abs(x) < X - .02:
-                w, h = .034, .046
-                front(ctx, f"flag{sx}{i}", [(x - w, Y1 + .016), (x + w, Y1 + .016), (x + .004, Y1 + .016 - h * .52)], .003, "cloth" if i % 2 else "cloth2", M, .054, .001, segs=1)
-
-
 def origin_core(ctx, st):
     turned(ctx, "stone", [(.236, -.03), (.236, .012), (.226, .028), (.206, .036), (.186, .036), (.176, .030)], "stone")
     turned(ctx, "band", [(.239, -.008), (.242, -.004), (.242, .008), (.239, .012)], "trim")
@@ -761,7 +648,7 @@ def origin_button(ctx, st):
     letters(ctx, .1165, .0240, .0105, (45, 75, 135, 165, 225, 255, 315, 345))
 
 
-ORIGIN = dict(id="origin", rim=.004, body=origin_body, reel=origin_reel, core=origin_core, petal=origin_petal, button=origin_button)
+ORIGIN = dict(id="origin", body=origin_body, core=origin_core, petal=origin_petal, button=origin_button)
 
 
 # ---- セットの成長。2・3・5 個で足されていく飾り ----
@@ -787,6 +674,11 @@ F = T(0, -LCD_Z, 0)
 X, Y0, Y1 = WIN_X + WIN_HW + HOUSE, WIN_Y0 - HOUSE, WIN_Y1 + HOUSE
 
 
+def end(sx, z):
+    """操作台の端の飾りの付け根。右は「刻印した絵柄で貯まる」の文字を避けて、内側へ寄せて立てる。"""
+    return T(-1.44, -.44, z - .02) @ G.S(-1, 1, 1) if sx < 0 else T(1.17, -.44, z - .055) @ R("Y", -34) @ G.S(.74, .74, .74)
+
+
 def wind_grow(ctx, st):
     rng = ctx.rng
     ctx.node("grow_2")                           # 2: 草花が増え、浮き石に渦が灯る
@@ -805,22 +697,16 @@ def wind_grow(ctx, st):
     for sx in (-1, 1):
         for k in range(2):                       # 浮き石のまわりを昇る、小さなつむじ風
             streak(ctx, f"coil{sx}{k}", [(sx * 1.56 + (.045 + .0026 * a) * cos(a * .27 + k * pi), -.47, .84 + .0068 * a + .016 * sin(a * .27 + k * pi)) for a in range(48)], .018)
-    ctx.node("rise_3")
+    ctx.node("grow_5")                           # 5: 操作台の両端で、石の翼が開く
     for sx in (-1, 1):
-        for k in range(3):
-            streak(ctx, f"up{sx}{k}", [(sx * (X + .055 + .030 * k + .022 * sin(i * .30 + k * 2)), -LCD_Z - .05, Y0 + .30 + (Y1 - Y0 - .16) * i / 40) for i in range(41)], .020)
-    ctx.node("rise_5")                           # 5: 石の翼が開く
-    for sx in (-1, 1):
-        root = F @ T(sx * (X - .030), -.012, Y1 + .008) @ G.S(sx, 1, 1)
-        for i, (a, L, w) in enumerate(((14, .285, .086), (33, .330, .090), (52, .335, .088), (70, .300, .080), (87, .245, .070))):
+        root = end(sx, .800)
+        for i, (a, L, w) in enumerate(((-6, .330, .092), (15, .370, .098), (36, .365, .094), (57, .320, .086), (77, .260, .074))):
             m = root @ T(0, .008 * i, 0) @ R("Y", a) @ T(0, 0, .045)
             front(ctx, f"wing{sx}{i}", feather(L, w, .12, 12), .026, "edge", m, 0, .010, segs=4)
             front(ctx, f"wing_t{sx}{i}", feather(L * .60, w * .46, .12, 10), .008, "trim", m @ T(.002, 0, .020), .024, .004)
             G.tube(ctx, f"wing_g{sx}{i}", [(.12 * L * (t * .75 + .12) ** 2, -.034, L * (t * .75 + .12)) for t in [j / 10 for j in range(11)]], lambda t: .0050 * (.35 + .8 * sin(pi * t)), "glow", 8, M=m)
-        front(ctx, f"hub{sx}", P.circle(.052, 40), .040, "trim", root, .004, .010)
-        gem(ctx, f"hub_g{sx}", .030, root @ T(0, -.044, 0) @ R("X", 90), 24)
-    for i, (x, z, w) in enumerate(((-.36, 1.865, .070), (-.20, 1.925, .046), (.20, 1.925, .046), (.36, 1.865, .070))):
-        island(ctx, f"high{i}", squircle(w, w * .62, 2.6, 30), T(x, -LCD_Z - .06, z) @ R("Y", 9 if i % 2 else -9), 0, w * .22, w * .70)
+        front(ctx, f"hub{sx}", P.circle(.056, 40), .040, "trim", root, .004, .010)
+        gem(ctx, f"hub_g{sx}", .032, root @ T(0, -.044, 0) @ R("X", 90), 24)
 
 
 def star_grow(ctx, st):
@@ -833,12 +719,6 @@ def star_grow(ctx, st):
             line(ctx, f"{n}l{i}", [p, q], .0052, "glow", D, .8, .004)
         for i, (x, v) in enumerate(row):
             flat(ctx, f"{n}s{i}", star(.026 if i % 2 else .020, .28, 4, 90, x, v, 4), .008, "glow", D, .008, .001)
-    ctx.node("rise_2")
-    for sx in (-1, 1):                           # 枠の角から下がる星の飾り
-        for k, (dx, L) in enumerate(((.040, .22), (.075, .13))):
-            x = sx * (X + dx)
-            G.tube(ctx, f"cord{sx}{k}", [(x, -LCD_Z - .02, Y0 + .30), (x, -LCD_Z - .02, Y0 + .30 - L)], .0022, "trim", 6)
-            front(ctx, f"pend{sx}{k}", star(.026, .26, 4, 90, 0, 0, 4), .008, "glow", T(x, -LCD_Z - .02, Y0 + .30 - L), 0, .001)
     ctx.node("spin_3")                           # 3: 惑星の輪が起動核を回る
     for k, (r, tilt, az) in enumerate(((.222, 6, 20), (.250, -5, 140))):
         m = R("Z", az) @ R("X", tilt) @ T(0, 0, .085 + .016 * k)
@@ -851,25 +731,24 @@ def star_grow(ctx, st):
     ctx.node("grow_3")
     for k in range(2):
         streak(ctx, f"trail{k}", [(-1.95 + 3.9 * i / 80, -.455 - .012 * k, .830 + .018 * k + .020 * sin(i * .12 + k * 2.4)) for i in range(81)], .020)
-    ctx.node("rise_5")                           # 5: 天球の輪がリールの上に架かる
-    m = F @ T(0, -.004, 0)
-    dome_ = lambda rx, rz, n=60: [(rx * cos(radians(180 - 180 * i / n)), 1.800 + rz * sin(radians(180 - 180 * i / n))) for i in range(n + 1)]
-    for rx, rz, w in ((.735, .215, .020), (.700, .165, .009)):
-        line(ctx, f"vault{rx}", dome_(rx, rz), w, "trim", m @ R("X", 90), .8, .006, taper=lambda t: .35 + .75 * sin(pi * t) ** .5)
-    a, b = dome_(.722, .200), dome_(.708, .177)
-    flat_ = a + b[::-1]
-    front(ctx, "vault_in", flat_, .004, "enamel", m, .002, .0)
-    for i in range(1, 12):
-        t = radians(180 - 15 * i)
-        big = i % 3 == 0
-        front(ctx, f"vs{i}", star(.044 if big else .022, .22, 4, 90, .718 * cos(t), 1.800 + .190 * sin(t), 4), .010, "glow" if not big else "trim", m, .012, .001)
-        if big:
-            gem(ctx, f"vg{i}", .012, m @ T(.718 * cos(t), -.022, 1.800 + .190 * sin(t)) @ R("X", 90), 8)
-    for sx in (-1, 1):                           # 角から大きく開く翼
-        root = m @ T(sx * (X - .010), .004, Y1 - .02) @ G.S(sx, 1, 1)
-        for i, (an, L, w) in enumerate(((28, .270, .058), (44, .300, .060), (60, .290, .058), (76, .250, .052), (92, .200, .046))):
+    ctx.node("grow_5")                           # 5: 操作台の両端に天球の輪が立ち、翼が開く
+    for sx in (-1, 1):
+        root = end(sx, .815)
+        arc_ = lambda r, a0=-25, a1=150, n=50: [(r * cos(radians(a0 + (a1 - a0) * i / n)), r * sin(radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+        up = root @ R("X", 90)
+        front(ctx, f"vault_in{sx}", arc_(.312) + arc_(.288)[::-1], .004, "enamel", root, .010, .0)
+        for r, w in ((.316, .015), (.284, .008)):
+            line(ctx, f"vault{sx}{r}", arc_(r), w, "trim", up, .8, .006, taper=lambda t: .4 + .7 * sin(pi * t) ** .5)
+        for i in range(7):
+            t, big = radians(-10 + 25 * i), i % 3 == 0
+            x, z = .300 * cos(t), .300 * sin(t)
+            front(ctx, f"vs{sx}{i}", star(.040 if big else .021, .22, 4, 90, x, z, 4), .010, "trim" if big else "glow", root, .014, .001)
+            if big:
+                gem(ctx, f"vg{sx}{i}", .011, root @ T(x, -.026, z) @ R("X", 90), 8)
+        for i, (an, L, w) in enumerate(((-4, .265, .058), (15, .290, .060), (34, .280, .058), (53, .240, .052), (71, .195, .046))):
             front(ctx, f"wing{sx}{i}", feather(L, w, .16, 12), .014, "edge" if i % 2 else "trim", root @ T(0, .006 * i, 0) @ R("Y", an) @ T(0, 0, .03), 0, .005)
             streak(ctx, f"wing_f{sx}{i}", [tuple(root @ T(0, .006 * i - .020, 0) @ R("Y", an) @ Vector((.16 * L * t * t, 0, .05 + L * t))) for t in [j / 12 for j in range(13)]], .014)
+        gem(ctx, f"hub{sx}", .034, root @ T(0, -.02, 0) @ R("X", 90), 8)
 
 
 GROW = {"wind": wind_grow, "star": star_grow}
@@ -879,10 +758,11 @@ def grow(ctx, st):
     GROW[st["id"]](ctx, st)
 
 
-WIND = dict(id="wind", rim=.030, body=wind_body, reel=wind_reel, core=wind_core, petal=wind_petal, button=wind_button)
-STAR = dict(id="star", rim=.014, body=star_body, reel=star_reel, core=star_core, petal=star_petal, button=star_button)
-EMBER = dict(id="ember", rim=.020, body=ember_body, reel=ember_reel, core=ember_core, petal=ember_petal, button=ember_button)
-STYLES = {s["id"]: s for s in (ORIGIN, WIND, STAR, EMBER)}
+WIND = dict(id="wind", body=wind_body, core=wind_core, petal=wind_petal, button=wind_button)
+STAR = dict(id="star", body=star_body, core=star_core, petal=star_petal, button=star_button)
+EMBER = dict(id="ember", body=ember_body, core=ember_core, petal=ember_petal, button=ember_button)
+PLAIN = dict(id="plain")                      # リールの枠だけ（全装備で共通）
+STYLES = {s["id"]: s for s in (PLAIN, ORIGIN, WIND, STAR, EMBER)}
 
 
 # 交換できる単位。1 つずつ別に作れて、案をまたいで組み合わせられる
@@ -891,5 +771,7 @@ PARTS = {"deck": (body, circuits), "frame": (reel,), "core": (core,), "button": 
 
 def build(ctx, style, part):
     ctx.begin_part(part)
+    if (part == "frame") != (style == "plain"):
+        raise ValueError("リールの枠（frame）は共通の plain だけで作る")
     for fn in PARTS[part]:
         fn(ctx, STYLES[style])
