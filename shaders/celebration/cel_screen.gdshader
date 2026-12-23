@@ -6,8 +6,8 @@ render_mode unshaded, blend_disabled;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform bool linear_canvas = false;
 uniform float aspect = 1.7778;
-uniform vec2 center = vec2(0.5, 0.30);   // 光・線・波の中心。液晶の中央はリールで隠れるので、リールの上に置く
-uniform float circle_drop = 0.20;        // 虹 7 の魔法陣だけは、ここまで下げてリールを囲む
+uniform vec2 center = vec2(0.5, 0.22);   // 光・線・波の中心。液晶の中央はリールで隠れるので、リールの上に置く
+uniform float circle_drop = 0.28;        // 虹 7 の魔法陣だけは、ここまで下げてリールを囲む
 uniform vec3 color = vec3(1.0, 0.76, 0.3);
 uniform vec3 color2 = vec3(1.0, 0.96, 0.8);
 uniform vec3 wave_color = vec3(1.0, 0.9, 0.7);
@@ -236,7 +236,7 @@ void fragment() {
 				col += (color2 * exp(-pow(q.x / w, 2.0)) + color * 0.45 * exp(-abs(q.x) * 26.0) + color * 0.10 * exp(-abs(q.x) * 5.0)) * tall * smoothstep(0.0, 0.15, omen_open);
 			} else if (omen == 2) {
 				// 神の眼が開く
-				vec2 e = vec2(abs(q.x) - 0.21, q.y + 0.03);
+				vec2 e = vec2(abs(q.x) - 0.21, q.y + 0.01);
 				e.y += e.x * 0.30;
 				float lid = 0.050 * omen_open * max(1.0 - pow(e.x / 0.125, 2.0), 0.0);
 				float inside = smoothstep(0.0, 0.006, lid - abs(e.y));

@@ -21,7 +21,7 @@ extends Resource
 		"gather": 0.4, "shards": 0.55, "dolly": 0.06, "pull": 0.04, "shake": 0.8, "flash": 0.35, "rays": 0.25, "wave_size": 0.7, "prism": 0.25, "dim": 0.75},
 	# 赤 7: 炎。灯りが落ち、火の粉が舞い上がる
 	&"seven": {"color": Color(1.0, 0.20, 0.10), "color2": Color(1.0, 0.72, 0.30), "wave": Color(1.0, 0.30, 0.15), "tint": Color(1.0, 0.24, 0.12), "tint_amount": 0.55,
-		"words": [["777", 0]], "word_motion": &"slam", "word_size": 1.50, "word_drop": 0.24,
+		"words": [["777", 0]], "word_motion": &"slam", "word_size": 1.35, "word_drop": 0.21,
 		"gather": 0.8, "shards": 0.7, "ribbons": 0.7, "rain": 0.9, "rain_speed": -1.3, "crack": 0.35, "sky": 4,
 		"dolly": 0.12, "pull": 0.08, "shake": 0.95, "flash": 0.60, "rays": 0.6, "wave_size": 1.1, "prism": 0.45, "dim": 0.97},
 	# 虹 7: 虹の洪水
@@ -31,17 +31,17 @@ extends Resource
 		"dolly": 0.15, "pull": 0.11, "shake": 1.0, "flash": 0.85, "rays": 1.0, "wave_size": 1.3, "rainbow": 1.0, "prism": 1.0, "fountain": 1.0, "veil": 0.30},
 	# RUSH 突入: 黄金一色。左右から文字が突っ込み、コインが噴き上がる
 	&"rush": {"color": Color(1.0, 0.70, 0.16), "color2": Color(1.0, 0.95, 0.70), "wave": Color(1.0, 0.82, 0.35), "tint": Color(1.0, 0.72, 0.22), "tint_amount": 0.50,
-		"words": [["JACKPOT", 0, 0.62], ["RUSH", 1, 1.08]], "word_motion": &"sides", "word_gap": 0.06,
+		"words": [["JACKPOT", 0, 0.62], ["RUSH", 1, 0.98]], "word_motion": &"sides", "word_gap": 0.06,
 		"gather": 1.0, "shards": 1.0, "ribbons": 0.8, "rain": 0.6, "crack": 0.5, "sky": 3,
 		"dolly": 0.16, "pull": 0.11, "shake": 1.0, "flash": 0.80, "rays": 0.8, "wave_size": 1.3, "prism": 0.55, "fountain": 1.0, "veil": 0.15},
 	# 上位 RUSH: 青白い静けさ。暗闇に扉の隙間が開き、世界が割れて門が開く
 	&"upper": {"color": Color(0.35, 0.95, 0.98), "color2": Color(0.94, 1.0, 1.0), "wave": Color(0.55, 1.0, 1.0), "tint": Color(0.60, 0.96, 1.0), "tint_amount": 0.45,
-		"words": [["HEAVEN'S", 0, 0.72], ["GATE", 1, 1.05]], "word_motion": &"far", "word_gap": 0.05,
+		"words": [["HEAVEN'S", 0, 0.72], ["GATE", 1, 0.95]], "word_motion": &"far", "word_gap": 0.05,
 		"gather": 0.8, "shards": 1.0, "ribbons": 0.5, "rain": 0.8, "rain_speed": 0.35, "crack": 1.0, "shatter": true, "sky": 1, "sky_cold": 0.85,
 		"dolly": 0.18, "pull": 0.15, "shake": 1.15, "flash": 0.90, "rays": 0.7, "wave_size": 1.6, "prism": 0.40, "omen": 1},
 	# 最上位 RUSH: 長い闇に神の眼が開き、黒い宇宙に神と虹が現れる
 	&"top": {"color": Color(1.0, 0.86, 0.50), "color2": Color(1.0, 1.0, 0.96), "wave": Color(1.0, 0.95, 0.80),
-		"words": [["GOD'S", 0, 0.70], ["DOMAIN", 1, 0.95]], "word_motion": &"descend", "word_gap": 0.05,
+		"words": [["GOD'S", 0, 0.70], ["DOMAIN", 1, 0.90]], "word_motion": &"descend", "word_gap": 0.05,
 		"gather": 1.0, "shards": 1.0, "ribbons": 1.0, "rain": 1.0, "crack": 1.0, "shatter": true, "sky": 2,
 		"dolly": 0.20, "pull": 0.16, "shake": 1.3, "flash": 1.0, "rays": 1.0, "wave_size": 1.9, "rainbow": 0.75, "grain_rainbow": 0.25, "sky_rainbow": 0.30, "sky_void": 1.0, "prism": 0.15, "fountain": 1.0, "veil": 0.60, "omen": 2, "hide_enemy": true},
 }
