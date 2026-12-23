@@ -1,6 +1,8 @@
 // リールの帯の素材（ReelFxConfig.surface）。見た目だけ。
 //   0 = 無地（D-078 まで）  1 = 石（祭壇と同じ石に顔料）  2 = 古布（色あせた布に染め）  3 = 硝子（液晶と同じ暗い硝子に光る絵柄）
 //   4 = 陶板（真鍮の胴に象牙色の陶板を並べ、絵柄を七宝で焼き付ける）
+//   5 = 生成りの石（丸い大きな石を積む）  6 = 深緑の石板（生成りの石の縁に深緑の面）  7 = 風彫りの石（継ぎ目のない石の胴に風の彫り）
+//   5〜7 は手描き風の塗り: 細かい粒やツヤを使わず、大きな色の面と、縁の面取りだけで見せる
 // 遺跡の小物と同じ筆むら（stone_detail.png）を帯に貼り、光は画面に固定する。回っている間は、むらを薄くして絵柄を追いやすくする。
 uniform int surface = 0;
 uniform int bar_index = -1;
@@ -39,10 +41,10 @@ vec3 surface_paper(vec3 lit_paper, float u, float s, float dcell, float smear, f
 
 // 絵柄: 素材に染み込ませる。硝子では、暗い色の絵柄が沈まないように明るさをそろえる。
 vec3 surface_symbol(vec3 c, float u, float s, float smear, int id) {
-	if (surface == 0 || surface == 4) {
+	if (surface == 0 || surface == 4 || surface == 5 || surface == 7) {
 		return c;
 	}
-	if (surface == 3) {
+	if (surface == 3 || surface == 6) {
 		if (id == bar_index) {
 			// BAR は黒い札に白い文字なので、硝子の上では明暗を入れ替える（象牙色の札に濃い文字）
 			float l = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
@@ -179,12 +181,136 @@ vec3 tile_symbol(vec3 c, float a, float u, float s, float smear) {
 	return mix(c, vec3(1.0, 0.97, 0.90), over * tile_level.w * 1.3);
 }
 
+// ---- 手描き風の石（surface 5〜7）----
+uniform vec4 stone_shape = vec4(0.135, 0.024, 0.130, 0.082);  // 左右の余白・継ぎ目の半分・角の丸み・面取りの幅（コマの高さに対する比）
+uniform vec4 stone_level = vec4(0.10, 0.27, 0.42, 0.40);      // 塗りむら・面取りの明暗・下と右の寒色の陰・絵柄の彫りの深さ
+uniform vec3 stone_seam = vec3(0.105, 0.185, 0.175);          // 継ぎ目の影（黒でなく深い青緑）
+uniform vec3 stone_moss = vec3(0.30, 0.38, 0.17);
+uniform vec3 stone_cool = vec3(0.66, 0.84, 0.86);             // 陰は寒色へ寄せる
+uniform vec3 stone_panel = vec3(0.075, 0.175, 0.170);         // 深緑の面
+uniform vec3 stone_carve = vec3(0.30, 0.60, 0.54);            // 彫りに残る青緑（光らせない）
+
+float paint_hash(vec2 c) {
+	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// なめらかな濃淡。縦は配列の長さで繰り返すので、終わりと始めで切れない
+float paint_noise(vec2 p, float wrap) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	float y0 = mod(i.y, wrap);
+	float y1 = mod(i.y + 1.0, wrap);
+	return mix(mix(paint_hash(vec2(i.x, y0)), paint_hash(vec2(i.x + 1.0, y0)), f.x),
+			mix(paint_hash(vec2(i.x, y1)), paint_hash(vec2(i.x + 1.0, y1)), f.x), f.y);
+}
+
+// 筆の面: 3 段の色の面に分ける。-1 暗い 〜 1 明るい
+float paint_planes(float x, float s) {
+	float n = float(strip_len);
+	float v = 0.68 * paint_noise(vec2(x * 1.2, s), n) + 0.32 * paint_noise(vec2(x * 4.0 + 9.0, s * 5.0), n * 5.0);
+	return smoothstep(0.30, 0.42, v) + smoothstep(0.56, 0.68, v) - 1.0;
+}
+
+float round_box(vec2 q, vec2 h, float r) {
+	vec2 b = abs(q) - h + r;
+	return length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - r;
+}
+
+// 面取りの向きの明るさ: 上と左が明るく、下と右が暗い（+1 〜 -1）
+float facet_light(vec2 q, vec2 h, float r) {
+	vec2 b = abs(q) - h + r;
+	vec2 d = b.x > 0.0 && b.y > 0.0 ? normalize(b) : (b.x > b.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+	return dot(d * sign(q), vec2(-0.45, 0.89));
+}
+
+vec3 stone_paper(vec3 c, float u, float s, float dcell, float smear, float light) {
+	if (surface < 5) {
+		return c;
+	}
+	float calm = 1.0 - smoothstep(0.02, 0.20, abs(smear));
+	float n = float(strip_len);
+	float idx = mod(floor(s + 0.5), n);
+	vec2 q = vec2((u - 0.5) * aspect, dcell);
+	float planes = paint_planes(q.x, s) * mix(0.4, 1.0, calm);
+	vec3 rock = surface_color * (1.0 + planes * stone_level.x * 0.5);
+	rock *= mix(vec3(1.0), stone_cool, clamp(-planes, 0.0, 1.0) * 0.12);
+	vec3 col;
+	if (surface == 7) {
+		// 継ぎ目のない胴。左右に深緑の帯を彫り、風の線を流す
+		float edge = aspect * 0.5 - abs(q.x);
+		float band = smoothstep(0.350, 0.338, edge);
+		float lip = smoothstep(0.390, 0.378, edge) - band;
+		float wave = sin(s * 6.28318) * 0.030;
+		float line = smoothstep(0.016, 0.009, abs(edge - 0.255 - wave)) + 0.6 * smoothstep(0.011, 0.005, abs(edge - 0.195 - wave));
+		vec3 inlay = mix(stone_panel * (1.0 + planes * 0.12), stone_carve, clamp(line, 0.0, 1.0) * 0.75);
+		col = mix(rock * (1.0 + lip * stone_level.y * (q.x < 0.0 ? 0.7 : -0.8)), inlay, band);
+		// コマの境目: 浅い彫り。上に影、下に光を受ける縁
+		float at = abs(dcell) - 0.5;
+		float groove = smoothstep(-0.016, -0.008, at) * (1.0 - band);
+		float under = smoothstep(-0.036, -0.026, dcell - 0.5) * (1.0 - groove) * (1.0 - band);
+		col = mix(col, rock * vec3(0.62, 0.70, 0.70), groove * 0.55);
+		col *= 1.0 + under * 0.10;
+		return col * light;
+	}
+	// 1 コマに 1 つの石。輪郭をわずかに揺らし、機械で切った形にしない
+	vec2 h = vec2(aspect * 0.5 - stone_shape.x, 0.5 - stone_shape.y);
+	float wobble = (paint_noise(vec2(q.x * 3.0, s * 4.0), n * 4.0) - 0.5) * 0.022;
+	float box = round_box(q, h, stone_shape.z) + wobble;
+	float tone = paint_hash(vec2(idx, 7.0)) - 0.5;
+	rock *= 1.0 + tone * 0.09 * calm;
+	float bevel = smoothstep(-stone_shape.w - 0.006, -stone_shape.w + 0.006, box);
+	float face = facet_light(q, h, stone_shape.z);
+	vec3 lit_face = rock * (1.0 + stone_level.y * max(face, 0.0));
+	vec3 dark_face = rock * mix(vec3(1.0), stone_cool * (1.0 - stone_level.z * 0.6), max(-face, 0.0));
+	col = mix(rock, face > 0.0 ? lit_face : dark_face, bevel);
+	if (surface == 6) {
+		vec2 ph = h - vec2(0.105, 0.052);
+		float inner = round_box(q, ph, 0.085) + wobble * 0.5;
+		float inside = smoothstep(0.005, -0.005, inner);
+		vec3 deep = stone_panel * (1.0 + planes * 0.16);
+		float wall = smoothstep(-0.030, -0.022, inner);
+		deep *= 1.0 - 0.45 * wall * max(facet_light(q, ph, 0.085), 0.0);     // 彫り込みの上の壁は影
+		col = mix(col, deep, inside);
+	}
+	float moss = smoothstep(0.56, 0.62, paint_noise(vec2(q.x * 4.0 + 3.0, s * 3.0), n * 3.0));
+	vec3 seam = mix(stone_seam, stone_moss, moss * 0.75);
+	col = mix(col, seam, smoothstep(-0.006, 0.006, box));
+	return col * light;
+}
+
+// 絵柄: 石に浅く彫って色を入れた面。上の縁に影、下の縁の石が光を受ける。ツヤは付けない。
+void stone_symbol(inout vec3 paper, inout vec3 c, float a, float u, float s, float smear, bool plain) {
+	if (surface < 5 || abs(smear) > 0.02 || !plain) {
+		return;
+	}
+	float g;
+	float dm;
+	float up = sample_strip(s + 0.024, u - 0.010 / aspect, 0.0, g, dm).a;
+	float cut = clamp(a - up, 0.0, 1.0);
+	float ledge = clamp(up - a, 0.0, 1.0);
+	float d = fract(s + 0.5) - 0.5;
+	float planes = paint_planes((u - 0.5) * aspect, s);
+	c *= 1.0 + 0.09 * planes + 0.10 * smoothstep(-0.10, 0.05, d) - 0.05;   // 上半分をひと塗り明るく
+	c *= mix(vec3(1.0), stone_cool * 0.62, cut * stone_level.w * 1.6);
+	paper *= 1.0 + ledge * stone_level.w * (surface == 6 ? 1.2 : 0.55);
+}
+
 // 円筒の丸み（画面に固定）。上から差す光で上がわずかに明るく、下は祭壇の青緑の光を受ける。
 vec3 surface_shade(vec3 c, float k, float u) {
 	if (surface == 0) {
 		return c;
 	}
 	float y = clamp(k * 0.5, -1.0, 1.0);
+	if (surface >= 5) {
+		// 塗りの陰: 下と上の端を、境目の見える寒色の面で落とす
+		float bend = 0.05 * sin(u * 7.0 + 0.6);
+		float low = 0.5 * smoothstep(0.40, 0.56, y + bend) + 0.5 * smoothstep(0.74, 0.86, y + bend);
+		float high = smoothstep(-0.72, -0.86, y + bend);
+		c *= mix(vec3(1.0), stone_cool * 0.88, clamp(low * surface_level.z * 2.2 + high * surface_level.z * 1.2, 0.0, 1.0));
+		c *= mix(vec3(1.0), stone_cool, smoothstep(0.60, 1.0, u) * 0.30);
+		return c + c * surface_bounce * surface_level.w * smoothstep(0.55, 1.0, y);
+	}
 	float round_dark = surface_level.z * y * y;
 	c *= 1.0 - round_dark;
 	c *= 1.0 - 0.10 * pow(abs(u * 2.0 - 1.0), 3.0);

@@ -51,8 +51,10 @@ func _ready() -> void:
 				cab.apply_fx_config()
 				await hold(0.0, 0.0, 3)
 				await shot("all%d_%d" % [page, f])
-	if "surface" in want:   # 帯の素材の比較（停止・回転・刻印・成立）
+	if "surface" in want or "paint" in want:   # 帯の素材の比較（停止・回転・刻印・成立）。paint は手描き風の石 3 案だけ
 		for f in ReelFxConfig.SURFACE_NAMES.size():
+			if "surface" not in want and f < ReelFxConfig.Surface.BLOCK:
+				continue
 			cab.fx_config.surface = f as ReelFxConfig.Surface
 			cab.apply_fx_config()
 			main.marking.clear()

@@ -51,13 +51,13 @@ extends Resource
 
 @export_group("帯の素材")
 ## 帯の素材。見た目だけで、絵柄の画像・配列・判定は同じ（shaders/reel_surface.gdshaderinc）。
-enum Surface { PLAIN, STONE, CLOTH, GLASS, TILE }
-const SURFACE_NAMES: Array[String] = ["無地", "石", "古布", "硝子", "陶板"]
-@export var surface: Surface = Surface.TILE
+enum Surface { PLAIN, STONE, CLOTH, GLASS, TILE, BLOCK, SLAB, WIND }
+const SURFACE_NAMES: Array[String] = ["無地", "石", "古布", "硝子", "陶板", "生成りの石", "深緑の石板", "風彫りの石"]
+@export var surface: Surface = Surface.PLAIN
 ## 素材ごとの帯の色（無地は paper_color）。
-@export var surface_colors: Array[Color] = [Color(0.79, 0.75, 0.66), Color(0.69, 0.71, 0.66), Color(0.76, 0.68, 0.53), Color(0.075, 0.150, 0.160), Color(0.80, 0.75, 0.63)]
+@export var surface_colors: Array[Color] = [Color(0.79, 0.75, 0.66), Color(0.69, 0.71, 0.66), Color(0.76, 0.68, 0.53), Color(0.075, 0.150, 0.160), Color(0.80, 0.75, 0.63), Color(0.77, 0.73, 0.62), Color(0.72, 0.68, 0.58), Color(0.77, 0.73, 0.62)]
 ## 素材ごとの x: 筆むらの強さ、y: 絵柄にも乗せる割合、z: 円筒の丸み、w: 祭壇の青緑の照り返し。
-@export var surface_levels: Array[Vector4] = [Vector4.ZERO, Vector4(1.0, 0.55, 0.30, 0.16), Vector4(0.9, 0.55, 0.30, 0.10), Vector4(0.25, 0.0, 0.30, 0.30), Vector4(0.8, 0.0, 0.32, 0.12)]
+@export var surface_levels: Array[Vector4] = [Vector4.ZERO, Vector4(1.0, 0.55, 0.30, 0.16), Vector4(0.9, 0.55, 0.30, 0.10), Vector4(0.25, 0.0, 0.30, 0.30), Vector4(0.8, 0.0, 0.32, 0.12), Vector4(1.0, 0.0, 0.30, 0.20), Vector4(1.0, 0.0, 0.26, 0.24), Vector4(1.0, 0.0, 0.30, 0.20)]
 
 @export_group("モーションブラー")
 ## ブラーの強さ。0 で無効。1 で 1/60 秒ぶんの移動量を露光する。
