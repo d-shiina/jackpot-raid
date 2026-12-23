@@ -34,7 +34,7 @@ static func make(c: Dictionary, state: Dictionary, game: SlotGame, catalog: Reel
 	if not any:
 		out += _c("まだない。同じリールで決まった並びを作ると、常に効く。", GameTheme.SUB) + "\n"
 	if c.is_empty():
-		return out + _counts(game, catalog, strips)
+		return out + _resonances(ResonanceReport.spots(strips, game.rules, game.resonance_rules), strips, game, catalog) + _counts(game, catalog, strips)
 	if not c.ok:
 		return out + _head("置けない") + _c(c.error, GameTheme.BAD)
 	# 失われる効果
@@ -46,6 +46,7 @@ static func make(c: Dictionary, state: Dictionary, game: SlotGame, catalog: Reel
 			var b := int(base.stacks.get(id, 0))
 			var a := int(after.stacks.get(id, 0))
 			out += _c("[b]× %s[/b]　%s" % [s.display_name, s.effect_text(b)] + ("" if a == 0 else "　→　%s" % s.effect_text(a)), GameTheme.BAD) + "\n"
+	out += _resonance_change(c, game, catalog)
 	# 比較
 	var def := catalog.get_symbol(c.role)
 	var name := def.display_name if def != null else String(c.role)
@@ -72,7 +73,18 @@ static func make(c: Dictionary, state: Dictionary, game: SlotGame, catalog: Reel
 		out += "[table=4]"
 		out += _row(name + "を狙う", _pct(s0[1].roles.get(c.role, 0.0)), _pct(s1[1].roles.get(c.role, 0.0)), 1, "%.1f%%")
 		out += _row("適当に押す", _pct(s0[0].roles.get(c.role, 0.0)), _pct(s1[0].roles.get(c.role, 0.0)), 1, "%.1f%%")
+		out += _row("横・斜めの役（狙う）", _pct(s0[1].any), _pct(s1[1].any), 1, "%.1f%%")
 		out += _row("何か揃う（適当）", _pct(s0[0].any), _pct(s1[0].any), 1, "%.1f%%")
+		var syms := []
+		for sym: StringName in s0[1].resonance.keys() + s1[1].resonance.keys():
+			if not syms.has(sym):
+				syms.append(sym)
+				out += _row(_name(catalog, sym) + "の共鳴（狙う）", _pct(s0[1].resonance.get(sym, 0.0)), _pct(s1[1].resonance.get(sym, 0.0)), 1, "%.1f%%")
+		for f in game.resonance_rules.formations:
+			var p0 := _pct(s0[1].formations.get(f.id, 0.0))
+			var p1 := _pct(s1[1].formations.get(f.id, 0.0))
+			if maxf(p0, p1) >= 0.05:
+				out += _row(f.label, p0, p1, 1, "%.1f%%")
 		for k: Array in [["damage", "平均ダメージ（狙う）"], ["block", "平均ブロック（狙う）"], ["heal", "平均回復（狙う）"]]:
 			if maxf(s0[1][k[0]], s1[1][k[0]]) >= 0.05:
 				out += _row(k[1], s0[1][k[0]], s1[1][k[0]], 1, "%.1f")
@@ -85,10 +97,80 @@ static func make(c: Dictionary, state: Dictionary, game: SlotGame, catalog: Reel
 	return out
 
 
+## 縦役の変化: 停止位置の番号と、届く複合役。確率ではないので、成立率の欄とは分ける。
+static func _resonance_change(c: Dictionary, game: SlotGame, catalog: ReelCatalog) -> String:
+	var r: Dictionary = c.get("resonance", {})
+	if r.is_empty():
+		return ""
+	var out := _head("縦役（共鳴）と複合役")
+	var any := false
+	for s: StringName in r.reach:
+		var b: PackedInt32Array = r.spots0.get(s, PackedInt32Array())
+		var a: PackedInt32Array = r.spots1.get(s, PackedInt32Array())
+		if b.is_empty() and a.is_empty() and (r.reach[s].after as Array).is_empty() and (r.reach[s].before as Array).is_empty():
+			continue
+		any = true
+		var col := GameTheme.TEXT
+		var tag := ""
+		if b.is_empty() and not a.is_empty():
+			col = KIND_COLOR[&"new"]
+			tag = "NEW "
+		elif a.is_empty() and not b.is_empty():
+			col = GameTheme.BAD
+			tag = "× "
+		elif a.size() != b.size():
+			col = GameTheme.GOOD if a.size() > b.size() else GameTheme.BAD
+		if not a.is_empty() or not b.is_empty():
+			out += _c("[b]%s%sの共鳴[/b]　中段に来るコマ：%s" % [tag, _name(catalog, s), _places(a) if not a.is_empty() else "なし"], col) + "\n"
+			var e := game.resonance_rules.effect_of(s)
+			if e != null and not a.is_empty():
+				out += _c("　" + e.description, GameTheme.SUB) + "\n"
+		if not (r.reach[s].after as Array).is_empty():
+			out += _c("　%sで届く複合役：" % _name(catalog, s), GameTheme.SUB) + _forms(r.reach[s].before, r.reach[s].after, game.resonance_rules) + "\n"
+	return out if any else ""
+
+
+static func _forms(before: Array, after: Array, res: ResonanceRules) -> String:
+	var parts := PackedStringArray()
+	for id: StringName in after:
+		parts.append(_c(ResonanceReport.label_of(res, id), GameTheme.SUB if before.has(id) else KIND_COLOR[&"new"]))
+	return "、".join(parts)
+
+
+## いまのリールで成立する縦役（何も選んでいないとき）。
+static func _resonances(spots: Array[Dictionary], strips: Array[ReelStrip], game: SlotGame, catalog: ReelCatalog) -> String:
+	var out := _head("縦役（共鳴）")
+	var seen := []
+	for r in spots.size():
+		for s: StringName in spots[r]:
+			out += _c("[b]%s[/b]　%s　中段に来るコマ：%s" % [_name(catalog, s), ReelBuildEditor.REEL_NAMES[r], _places(spots[r][s])], GameTheme.TEXT) + "\n"
+			if not seen.has(s):
+				seen.append(s)
+	if seen.is_empty():
+		return out + _c("まだない。同じリールで同じ絵柄を 3 つ続けると、縦にそろう。", GameTheme.SUB) + "\n"
+	for s: StringName in seen:
+		var reach := ResonanceReport.reachable(strips, s, game.rules, game.resonance_rules)
+		if not reach.is_empty():
+			out += _c("%sで届く複合役：" % _name(catalog, s), GameTheme.SUB) + _forms(reach, reach, game.resonance_rules) + "\n"
+	return out
+
+
+static func _places(at: PackedInt32Array) -> String:
+	return "、".join(Array(at).map(func(i: int) -> String: return "%d番" % (i + 1)))
+
+
+static func _name(catalog: ReelCatalog, id: StringName) -> String:
+	var def := catalog.get_symbol(id)
+	return def.display_name if def != null else String(id)
+
+
 ## 何も選んでいないとき: リールごとの絵柄の枚数。
 static func _counts(game: SlotGame, catalog: ReelCatalog, strips: Array[ReelStrip]) -> String:
-	var out := _head("絵柄の枚数") + "[table=5]" + "[cell][/cell]"
-	for h in ["左", "中央", "右", "計"]:
+	var all := 0
+	for strip in strips:
+		all += strip.length()
+	var out := _head("絵柄の枚数と割合") + "[table=6]" + "[cell][/cell]"
+	for h in ["左", "中央", "右", "計", "割合"]:
 		out += "[cell]%s[/cell]" % _c(h, GameTheme.SUB)
 	for s in SymbolMarkInfo.available(strips, load("res://data/symbol_set.tres"), game.rules.blank_symbol):
 		var total := 0
@@ -97,8 +179,8 @@ static func _counts(game: SlotGame, catalog: ReelCatalog, strips: Array[ReelStri
 			var n := strip.symbols.count(s)
 			total += n
 			out += "[cell]%d[/cell]" % n
-		out += "[cell][b]%d[/b][/cell]" % total
-	out += "[/table]\n"
+		out += "[cell][b]%d[/b][/cell][cell]%s[/cell]" % [total, _c("%.0f%%" % (total * 100.0 / maxi(all, 1)), GameTheme.SUB)]
+	out += "[/table]\n" + _c("割合は枚数だけの値。そろう確率は、目押しと並びで決まる。", GameTheme.SUB) + "\n"
 	return out
 
 

@@ -801,12 +801,37 @@ func _refresh_links() -> void:
 			for id: StringName in now:
 				if not after.has(id):
 					out.append(_link(id, Array(now[id].cells), &"lost"))
+			_resonance_links(out, r, c)
 		else:
+			_resonance_links(out, r, {})
 			for id: StringName in now:
 				var fresh_one: bool = not _placed.is_empty() and _placed.reel == r and (_placed.diff.gained.has(id) or _placed.diff.raised.has(id))
 				out.append(_link(id, Array(now[id].cells), &"new" if fresh_one else &"active"))
 		_assign_lanes(out)
 		views[r].links = out
+
+
+## 縦役の線。シナジーと同じ描き方で、名前は「剣の共鳴」。候補を見ている間は、成立後の姿と、失われるものを重ねる。
+func _resonance_links(out: Array[Dictionary], reel: int, c: Dictionary) -> void:
+	var strips := build().role_strips()
+	var now := ResonanceReport.spots([strips[reel]] as Array[ReelStrip], game.rules, game.resonance_rules)[0]
+	if c.is_empty():
+		var placed: Array = _placed.resonance.diff.gained if not _placed.is_empty() and _placed.get("reel", -1) == reel and _placed.has("resonance") else []
+		for x in ResonanceReport.runs(now, strips[reel].length()):
+			out.append(_resonance_link(x.symbol, x.cells, &"new" if placed.has(x.symbol) else &"active"))
+		return
+	var after: Dictionary = c.resonance.spots1
+	for x in ResonanceReport.runs(after, (c.build as ReelBuild).length(reel)):
+		var kind: StringName = &"new" if c.resonance.diff.gained.has(x.symbol) else (&"boost" if c.resonance.diff.raised.has(x.symbol) else &"active")
+		out.append(_resonance_link(x.symbol, _to_current(PackedInt32Array(x.cells), c), kind))
+	for x in ResonanceReport.runs(now, strips[reel].length()):
+		if c.resonance.diff.lost.has(x.symbol):
+			out.append(_resonance_link(x.symbol, x.cells, &"lost"))
+
+
+func _resonance_link(symbol: StringName, link_cells: Array, kind: StringName) -> Dictionary:
+	var win: WinLineConfig = preload("res://data/win_line.tres")
+	return {"cells": link_cells, "color": win.color_of(symbol).lerp(GameTheme.HILITE, 0.25), "name": build().catalog.get_symbol(symbol).display_name + "の共鳴", "kind": kind}
 
 
 func _link(id: StringName, link_cells: Array, kind: StringName) -> Dictionary:

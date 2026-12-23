@@ -25,6 +25,13 @@ extends Resource
 @export var weight_gap: float = 1.0
 ## 同じ理由の候補を 2 つ目以降に出すときに引く点（似た候補ばかりにしない）。
 @export var same_reason_penalty: float = 45.0
+## 縦役（共鳴）が新しくできる・停止位置が増える・減る・なくなる。
+@export var weight_resonance_new: float = 45.0
+@export var weight_resonance_more: float = 15.0
+@export var weight_resonance_less: float = -15.0
+@export var weight_resonance_lost: float = -60.0
+## 新しい複合役 1 つに届くようになる。
+@export var weight_formation: float = 8.0
 ## 1 回転あたりの効果をまとめるときの、ブロックと回復の重み（攻撃 = 1）。
 @export var block_value: float = 0.8
 @export var heal_value: float = 1.0

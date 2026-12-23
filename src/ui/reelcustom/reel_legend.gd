@@ -2,7 +2,7 @@ class_name ReelLegend
 extends Control
 ## 挿入スロットの印の凡例。
 
-const ITEMS := [[&"new", "新シナジー"], [&"boost", "効果が強まる"], [&"plain", "通常"], [&"lost", "シナジー消失"], [&"blocked", "選べない"]]
+const ITEMS := [[&"new", "新しい共鳴・シナジー"], [&"boost", "効果が強まる"], [&"plain", "通常"], [&"lost", "共鳴・シナジー消失"], [&"blocked", "選べない"]]
 
 
 func _ready() -> void:

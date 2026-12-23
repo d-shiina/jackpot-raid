@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_rush()
 	_test_codec()
 	_test_slip_unchanged()
+	_test_report()
 	_test_sim()
 	print("%d checks, %d failed" % [_checks, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -375,6 +376,61 @@ func _test_slip_unchanged() -> void:
 			g.machine.advance(t)
 		out.append(str(log))
 	_check(out[0] == out[1], "縦役の有無で、停止位置・抽選・予告が変わらない")
+
+
+## 編集画面の調べもの: 縦役の停止位置・届く複合役（総当たりと一致）・理由の文。
+func _test_report() -> void:
+	var strips: Array[ReelStrip] = [_strip("SSB-DH"), _strip("SSSS-B"), _strip("S-SWBH")]
+	var spots := ResonanceReport.spots(strips, rules, res)
+	_check(spots[0].is_empty() and spots[1][&"sword"] == PackedInt32Array([1, 2]) and not spots[2].has(&"sword"), "停止位置 %s" % [spots])
+	var runs := ResonanceReport.runs(spots[1], 6)
+	_check(runs.size() == 1 and runs[0].cells == [0, 1, 2, 3], "4 連続は 1 本の線 %s" % [runs])
+	_check(ResonanceReport.runs({&"sword": PackedInt32Array([0, 1, 2])}, 3).size() <= 3, "全部同じ絵柄でも止まる")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for t in 40:
+		strips = []
+		for r in 3:
+			var text := ""
+			for i in 8:
+				text += "SSSSBWD-"[rng.randi_range(0, 7)]
+			strips.append(_strip(text))
+		var c: SlotConfig = cfg.duplicate()
+		c.strips = strips
+		var want := {}
+		for i in 512:
+			var idx := PackedInt32Array([i % 8, (i / 8) % 8, i / 64])
+			for f: Dictionary in ResonanceJudge.evaluate(c, rules, res, idx, LineJudge.evaluate(c, rules, idx)).formations:
+				if f.symbol == &"sword":
+					want[f.id] = true
+		var got := {}
+		for id in ResonanceReport.reachable(strips, &"sword", rules, res):
+			got[id] = true
+		var same := got.size() == want.size()
+		for id in want:
+			same = same and got.has(id)
+		_check(same, "届く複合役が総当たりと一致 %s / %s %s" % [got.keys(), want.keys(), strips.map(func(s: ReelStrip) -> Array: return s.symbols)])
+	# 理由の文
+	var g := _game(["SSBDHG", "SBDHGK", "SBDHGK"])
+	g.outside_battle = true
+	var texts := func(sg: SlotGame, op: StringName, arg: StringName, target: Dictionary) -> String:
+		var s := ReelEditSession.open(sg, {"op": op, "arg": arg})
+		s.editor.rules = s.editor.rules.duplicate()
+		s.editor.rules.min_cells = 3
+		var a := PlacementAdvisor.new(s, HitRateService.new())
+		a.begin_scan()
+		var c := a.evaluate(target)
+		_check(c.ok, "置ける %s" % c.error)
+		a.simulate_one(c)
+		var out := "\n".join(c.reasons.map(func(x: Dictionary) -> String: return x.text))
+		s.close()
+		return out
+	var t1: String = texts.call(g, &"add", &"sword", {"reel": 0, "at": 1})
+	_check(t1.contains("ここに剣を追加すると、剣の共鳴が解放されます") and t1.contains("CROSS") == false, t1)
+	g = _game(["BBBSHG", "SBDHGK", "SBDHGK"])
+	g.outside_battle = true
+	var t2: String = texts.call(g, &"add", &"sword", {"reel": 0, "at": 1})
+	_check(t2.contains("既存の雷の共鳴が失われます"), t2)
 
 
 ## 編集画面の試算（HitRateSim）と、本番の 1 回転を全押し位置で比べる。刻印なしの等確率。
