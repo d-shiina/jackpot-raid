@@ -8,9 +8,9 @@
 - リール編集画面に、縦役になる停止位置・届く複合役・失われる縦役・割合と成立率の区別・試算・おすすめの場所と理由。
 - レア改造（複製・整列・移植・変換・共鳴刻印・黄金化）と共鳴のレリック 8 種、剣士と魔法使いの相性。通信の版は 3。
 - 演出と音 22 種。ほかのリールが回っている間は、止まったリールの上だけで短く光る。
-- 確認済み（クラウド）: `test_resonance` 1948・`test_rare_reel` 282・`test_synergy` 187・`test_net_party` 136、画面の自動確認 17 種（`rare_reel`・`reel_edit`・`resonance`・`battle_flow`・`release`・`sound`・`celebration`・`sigil`・`aim_practice`・`party`・`hunt`・`enemies`・`restart`・`scene_rest`・`altar`・`debug_room`・`net_session`）で失敗 0。
-- 確認済み（クラウド）: 計算側のテスト 18 種すべて失敗 0（2026-12-23、目押しの更新 D-060 を取り込んだ後）。
-- バランスの試算: `docs/reports/RESONANCE_SIM_REPORT.md`（9 構成 × 打ち手 4、各 10 万回転と、12 条件 × 300 ラン）。シミュレーションの値で、人間の実測ではない。
+- 確認済み（クラウド）: `test_resonance` 1953・`test_rare_reel` 282・`test_synergy` 187・`test_net_party` 136、画面の自動確認 17 種（`rare_reel`・`reel_edit`・`resonance`・`battle_flow`・`release`・`sound`・`celebration`・`sigil`・`aim_practice`・`party`・`hunt`・`enemies`・`restart`・`scene_rest`・`altar`・`debug_room`・`net_session`）で失敗 0。
+- 確認済み（クラウド）: 計算側のテスト 18 種すべて失敗 0（2026-12-23、モニターの演出 D-061 を取り込んだ最終版）。同じ版で `run_check`・`input_check`・`battle_flow`・`resonance`、3 人のオンライン自動対戦 2 戦（1 台の中）も失敗 0。
+- バランスの試算: `docs/reports/RESONANCE_SIM_REPORT.md`（9 構成 × 打ち手 4 × 導入前後、各 10 万回転と、16 条件 × 300 ラン）。シミュレーションの値で、人間の実測ではない。
 - **未確認: 人間の試遊（手触り・数値）、音を耳で、Mac での速さ、離れた 2 台でのオンライン。**
 
 ## 役が揃ったときのモニターの演出（2026-12-23、D-061）
