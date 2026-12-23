@@ -69,6 +69,8 @@ var _on_celebrated: Callable       # 祝福演出が終わったらすること
 var run: RunState
 var run_overlay: RunOverlay
 var pause_menu: PauseMenu
+## 設定とメニューを開くボタン（左上の見出しの右）。Esc は取り消しだけに使う。
+var menu_button: Button
 ## オンライン協力（部屋・投票・ターンの同期）。ランとして遊ぶときだけ作る。
 var online: OnlineRun
 ## ランの中で戦闘の最中か（マップや報酬の画面ではレバーを引けない）。
@@ -254,12 +256,14 @@ func _ready() -> void:
 	pause_menu.new_run_requested.connect(_new_run)
 	pause_menu.practice_requested.connect(open_practice)
 	hud.sync(game.battle)
+	_build_menu_button(layer)
 	if run_enabled:
-		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：メニュー"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：取り消し"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
 		layer.add_child(run_overlay)
+		layer.move_child(menu_button, -1)   # マップや野営地の画面でも手前に出す
 		run_overlay.new_run_requested.connect(_new_run)
 		run_overlay.continue_requested.connect(_load_run)
 		run_overlay.collection_changed.connect(_save_collection)
@@ -294,6 +298,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	_sync_menu_button()
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
 		_need_release = false
 	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
@@ -368,9 +373,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif presenter.active and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
 			presenter.skip()
 		elif event.physical_keycode == KEY_ESCAPE:
-			# 設定とメニュー。リールが回っている間は開かない（目押しを邪魔しない）
-			if stage.cabinet.machine.state == SlotMachine.State.IDLE and not reel_editor.visible:
-				open_menu()
+			_cancel_in_battle()
 		elif event.physical_keycode == KEY_T:
 			# 回転権を残してターンを終える（RUSH 中・演出中・メニュー中はできない）
 			if _can_pull_lever() and stage.cabinet.machine.state == SlotMachine.State.IDLE:
@@ -830,7 +833,36 @@ func toggle_relic_list() -> void:
 	relic_list.toggle(run.relics())
 
 
-## 設定とメニュー（Esc、タイトルの「設定」）。
+func _build_menu_button(parent: Node) -> void:
+	menu_button = UiKit.button(parent, "メニュー", _on_menu_button)
+	menu_button.position = Vector2(424, 24)
+	menu_button.custom_minimum_size = Vector2(124, 48)
+	UiSkin.style_button(menu_button)
+
+
+## リールが回っている間は押せない（目押しを邪魔しない）。戦場の演出中や、別の窓が手前にある間は隠す。
+func _sync_menu_button() -> void:
+	var on_run := run_overlay != null and run_overlay.visible
+	menu_button.visible = not pause_menu.visible and (run_overlay.shows_menu_button() if on_run else _hint.visible and not _intro_playing and not reel_editor.visible)
+	menu_button.disabled = stage.cabinet.machine.state != SlotMachine.State.IDLE
+
+
+func _on_menu_button() -> void:
+	AudioManager.play(&"ui_open")
+	open_menu()
+
+
+## 戦闘中の Esc: 出したままの敵の説明をしまう。なければ、必殺技の予約を取り消す。
+func _cancel_in_battle() -> void:
+	if run_overlay != null and run_overlay.visible:
+		return
+	if hud.info_pinned():
+		hud.hide_info()
+	elif game.stock.pending != null and game.can_play():
+		toggle_ultimate()
+
+
+## 設定とメニュー（「メニュー」のボタン、タイトルの「設定」）。
 func open_menu() -> void:
 	stage.cabinet.input_enabled = false
 	if run_overlay:

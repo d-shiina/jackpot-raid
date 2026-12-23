@@ -1,7 +1,7 @@
 class_name CharacterSelectScreen
 extends Control
 ## 主人公を選ぶ画面（タイトル → ここ → 出発の準備）。左に 3D の本人、右に性能。性能は CharacterKit を読んで写すだけ。
-## ← → で選ぶ、Enter で決める、V で必殺技をもう 1 度見る、Backspace でもどる（ゲームパッドは十字キー・A・X・B）。
+## ← → で選ぶ、Enter で決める、V で必殺技をもう 1 度見る、Esc でもどる（ゲームパッドは十字キー・A・X・B）。
 
 signal chosen(id: StringName)
 signal canceled
