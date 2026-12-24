@@ -629,7 +629,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				last_battle["wager"] = {"kind": wager, "won": won}
 				var n := 1 + rules.wager_win_boosts if won else 0
 				for i in n:
-					_rewards.append(_boost_reward(i == 0))
+					_rewards.append(_boost_reward(i == 0) if i == 0 else {"kind": &"boost", "label": "", "description": "", "choices": [], "taken": false})
 					_rewards[-1].label = "強化を 1 つ選ぶ（%d / %d）" % [i + 1, n]
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
@@ -761,10 +761,21 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 				_pending_edit["source"] = &"battle_reward"
 				res["reel_edit"] = _pending_edit.duplicate()
 	r.taken = true
+	_open_next_boost()
 	if _rewards.all(func(x: Dictionary) -> bool: return x.taken) and _pending_edit.is_empty():
 		_after_rewards()
 	changed.emit()
 	return res
+
+
+## 賭けに勝ったあとの 2 回目からの強化は、前の 1 つを受け取ってから中身を決める（いまのリールに合わせるため）。
+func _open_next_boost() -> void:
+	for r: Dictionary in _rewards:
+		if r.kind == &"boost" and not r.taken:
+			if (r.choices as Array).is_empty():
+				r.choices = _boost_reward(false).choices
+				r.description = "選ぶとすぐに効く"
+			return
 
 
 func skip_rewards() -> void:

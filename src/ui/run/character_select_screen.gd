@@ -16,6 +16,9 @@ var index := 0
 var collection: Collection
 ## いま変えている枠（↑ ↓ で選び、Z / C で替える）。
 var _slot: StringName = CharacterGear.WEAPON
+## 次のランの深度。踏破するまでは選べない（札も出さない）。
+var depth := 0
+var depth_picker: DepthPicker
 ## 見ている装備（解放前のものも見られるが、選んだことにはならない）。{ 枠: 番号 }
 var _shown := {}
 
@@ -75,7 +78,7 @@ func _build() -> void:
 		b.add_theme_color_override("icon_hover_color", Color.WHITE)
 		b.add_theme_color_override("icon_pressed_color", Color.WHITE)
 		_tabs.append(b)
-	var hint := GameTheme.label("← →　主人公　　↑ ↓　武器と心得の枠　　Z / C　替える　　V　必殺技　　Enter　決める", &"note", GameTheme.SUB)
+	var hint := GameTheme.label("← →　主人公　　↑ ↓　武器・心得・深度の枠　　Z / C　替える　　V　必殺技　　Enter　決める", &"note", GameTheme.SUB)
 	add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -107,10 +110,37 @@ func open(id: StringName) -> void:
 		if stage.heroes[i].data.id == id:
 			index = i
 	_shown.clear()
+	_make_depth()
 	stage.pick(index, true)
 	_show_info()
 	_transition.reveal()
 	_auto_preview(1.0)
+
+
+## 深度の札。左下、顔の札のすぐ上。
+func _make_depth() -> void:
+	if depth_picker != null:
+		depth_picker.queue_free()
+		depth_picker = null
+	var top := collection.open_depth((load("res://data/run_rules.tres") as RunRules).depth_max) if collection != null else 0
+	depth = clampi(depth, 0, top)
+	if _slot == &"depth" and top == 0:
+		_slot = CharacterGear.WEAPON
+	if top == 0:
+		return
+	depth_picker = DepthPicker.create(top, depth)
+	depth_picker.changed.connect(func(d: int) -> void: depth = d)
+	add_child(depth_picker)
+	depth_picker.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	depth_picker.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	depth_picker.position += Vector2(56, -206)
+	_mark_depth()
+
+
+func _mark_depth() -> void:
+	if depth_picker != null:
+		depth_picker.focused = _slot == &"depth"
+		depth_picker.refresh()
 
 
 func close() -> void:
@@ -379,10 +409,22 @@ func _reel_counts(k: CharacterKit) -> Array:
 
 # ---- 入力 ----
 
-func _swap_slot() -> void:
-	_slot = CharacterGear.CREED if _slot == CharacterGear.WEAPON else CharacterGear.WEAPON
+func _swap_slot(step: int) -> void:
+	var list: Array[StringName] = [CharacterGear.WEAPON, CharacterGear.CREED]
+	if depth_picker != null:
+		list.append(&"depth")
+	_slot = list[posmod(list.find(_slot) + step, list.size())]
 	AudioManager.play(&"ui_select")
 	_show_info(false)
+	_mark_depth()
+
+
+## Z / C: いまの枠の中身を替える。
+func _cycle(step: int) -> void:
+	if _slot == &"depth":
+		depth_picker.cycle(step)
+	else:
+		cycle_gear(_slot, step)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -394,9 +436,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_LEFT, KEY_A: act = select.bind(index - 1)
 			KEY_RIGHT, KEY_D: act = select.bind(index + 1)
 			KEY_V: act = preview
-			KEY_UP, KEY_DOWN, KEY_W, KEY_S: act = _swap_slot
-			KEY_Z: act = cycle_gear.bind(_slot, -1)
-			KEY_C: act = cycle_gear.bind(_slot, 1)
+			KEY_UP, KEY_W: act = _swap_slot.bind(-1)
+			KEY_DOWN, KEY_S: act = _swap_slot.bind(1)
+			KEY_Z: act = _cycle.bind(-1)
+			KEY_C: act = _cycle.bind(1)
 			KEY_ENTER, KEY_KP_ENTER: act = confirm
 			KEY_BACKSPACE, KEY_ESCAPE: act = cancel
 	elif event is InputEventJoypadButton:
@@ -404,9 +447,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_LEFT: act = select.bind(index - 1)
 			JOY_BUTTON_DPAD_RIGHT: act = select.bind(index + 1)
 			JOY_BUTTON_X: act = preview
-			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN: act = _swap_slot
-			JOY_BUTTON_LEFT_SHOULDER: act = cycle_gear.bind(_slot, -1)
-			JOY_BUTTON_RIGHT_SHOULDER: act = cycle_gear.bind(_slot, 1)
+			JOY_BUTTON_DPAD_UP: act = _swap_slot.bind(-1)
+			JOY_BUTTON_DPAD_DOWN: act = _swap_slot.bind(1)
+			JOY_BUTTON_LEFT_SHOULDER: act = _cycle.bind(-1)
+			JOY_BUTTON_RIGHT_SHOULDER: act = _cycle.bind(1)
 			JOY_BUTTON_A: act = confirm
 			JOY_BUTTON_B: act = cancel
 	if act.is_valid():

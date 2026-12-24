@@ -57,6 +57,7 @@ var marking_bar: MarkingBar
 ## 魔力ゲージと運命解放（docs/FATE_RELEASE.md）。
 var gauge_hud: FateGaugeHud
 var ultimate_hud: UltimateHud
+var wager_panel: WagerPanel
 var awaken_hud: AwakenHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
@@ -258,7 +259,7 @@ func _ready() -> void:
 	hud.sync(game.battle)
 	_build_menu_button(layer)
 	if run_enabled:
-		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　T：ターンを終える　Enter：早送り　Esc：取り消し・メニュー"
+		hint.text = "SPACE：起動核　Shift+SPACE：防御回転　J / K / L：停止　← → ↑（Z X S）：刻印　F：運命解放　V：必殺技　B：賭け札　T：ターンを終える　Enter：早送り　Esc：取り消し・メニュー"
 		hud.run_mode = true
 		run_overlay = RunOverlay.new()
 		run_overlay.marking = marking
@@ -306,6 +307,7 @@ func _process(_delta: float) -> void:
 		game.finish_party_wait()
 	ultimate_hud.usable = _can_operate() and not presenter.active and (game.can_use_ultimate() or game.stock.pending != null)
 	ultimate_hud.mana = game.gauge.mana
+	_sync_wager()
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	presenter.party.panel.can_aid = _can_aid()
 	if _flag_label.visible:
@@ -360,6 +362,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_target(1 if event.physical_keycode == KEY_D else -1)
 		elif event.physical_keycode == KEY_C and not presenter.active:
 			_cycle_aid()
+		elif event.physical_keycode == KEY_B and _can_wager():
+			_pick_wager(wager_panel.next_kind())
 		elif event.physical_keycode == KEY_E and not _debug.visible and not presenter.active:
 			hud.toggle_info()
 		elif event.physical_keycode == KEY_R and run != null:
@@ -403,6 +407,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			_skip_intro()
 		else:
 			presenter.skip()
+
+
+## ---- 賭け札 ----
+
+func _can_wager() -> bool:
+	return run != null and _in_battle and _can_operate() and not presenter.active and run.wager_open()
+
+
+func _pick_wager(kind: StringName) -> void:
+	if not _can_wager() or not run.set_wager(kind):
+		return
+	AudioManager.play(&"ui_select" if kind != &"" else &"ui_cancel")
+	_sync_wager()
+
+
+func _sync_wager() -> void:
+	if run == null or not _in_battle or not ultimate_hud.shown or _intro_playing or game.battle.outcome != Battle.Outcome.ONGOING:
+		wager_panel.visible = false
+		return
+	wager_panel.show_view(run.wager_view(), run.wager_options())
 
 
 ## 狙う敵を、画面の並び（左から右）の順に替える。倒れた敵は飛ばす。
@@ -736,7 +760,7 @@ func is_in_battle() -> bool:
 
 
 ## 全員同じ種で、オンラインのランを始める。1 人用のセーブには触れない。
-func start_online_run(seed_run: int, seat: int) -> void:
+func start_online_run(seed_run: int, seat: int, depth: int = 0) -> void:
 	_save_hold = true
 	_in_battle = false
 	marking.reset()
@@ -747,6 +771,7 @@ func start_online_run(seed_run: int, seat: int) -> void:
 	run.party_size = 1   # コンピューターの仲間は入れない
 	_use_character((load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]) as CharacterData).id)
 	run_overlay.begin_online()
+	run.depth = depth
 	run.start(seed_run, game)
 	run.offer_starting_equipment()
 
@@ -769,6 +794,7 @@ func leave_online_run() -> void:
 	marking.reset()
 	_restart()
 	_use_character(run_overlay.character_id)
+	run.depth = 0
 	run.start(seed_value, game)
 	run.offer_starting_equipment()
 	var saved := _read_save()
@@ -860,6 +886,8 @@ func _cancel_in_battle() -> void:
 		hud.hide_info()
 	elif game.stock.pending != null and game.can_play():
 		toggle_ultimate()
+	elif run != null and run.wager != &"" and _can_wager():
+		_pick_wager(&"")
 	elif stage.cabinet.machine.state == SlotMachine.State.IDLE and not reel_editor.visible:
 		open_menu()
 
@@ -953,6 +981,7 @@ func _new_run(bring: StringName = &"") -> void:
 	_restart()
 	run.party_size = run_overlay.party_size
 	_use_character(run_overlay.character_id)
+	run.depth = run_overlay.character_screen.depth
 	run.start(0, game, bring)
 	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
 	if bring == &"":
@@ -1044,6 +1073,10 @@ func _setup_release(layer: CanvasLayer) -> void:
 	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 	ultimate_hud.position += Vector2(24, -240)   # 主人公の顔と HP の上。右側は敵が立つ場所
 	ultimate_hud.pressed.connect(toggle_ultimate)
+	wager_panel = WagerPanel.new()
+	hud.add_child(wager_panel)
+	wager_panel.position = Vector2(342, 92)   # 「このターンの役」と、敵の HP の間。リールの左上
+	wager_panel.picked.connect(_pick_wager)
 	awaken_hud = AwakenHud.new()
 	hud.add_child(awaken_hud)
 	awaken_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)

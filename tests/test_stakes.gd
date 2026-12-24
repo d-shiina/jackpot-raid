@@ -68,6 +68,9 @@ func _test_wager() -> void:
 	run.set_wager(&"swift")
 	_finish(run, 2, 30)
 	_check(run.last_battle.wager.won and run.rewards().size() == 1 + run.rules.wager_win_boosts, "2 ターンで倒すと強化を %d 回選べる" % (1 + run.rules.wager_win_boosts))
+	for i in run.rewards().size():
+		_check(run.rewards()[i].choices.size() == run.rules.boost_choices and run.take_reward(i, 0).ok, "強化 %d つ目を受け取れる" % (i + 1))
+	_check(run.screen == RunState.Screen.MAP, "受け取り終わるとマップへ")
 	_check(run.wagers_left == run.rules.wagers_per_act - 1, "1 枚減る")
 	_check(run.wager == &"" or run.screen == RunState.Screen.REWARD, "報酬の画面")
 	run = _run(8)

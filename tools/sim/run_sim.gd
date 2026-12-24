@@ -320,7 +320,7 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 	for i in rw.size():
 		if run.screen != RunState.Screen.REWARD:
 			return
-		var r: Dictionary = rw[i]
+		var r: Dictionary = run.rewards()[i]   # 賭けに勝ったあとの 2 つ目からは、受け取るたびに中身が決まる
 		_tally.clicks += 1 if r.kind in [&"gold", &"relic"] or rw.size() == 1 else 2   # 一覧から開く + 選ぶ
 		match r.kind:
 			&"gold", &"relic":

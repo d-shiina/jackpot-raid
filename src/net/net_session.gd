@@ -6,8 +6,8 @@ extends Node
 
 signal roster_changed
 signal room_opened(code: String)
-## ランが始まる。seed は全員同じ。
-signal started(seed: int)
+## ランが始まる。seed と深度は全員同じ。
+signal started(seed: int, depth: int)
 signal votes_changed
 signal decided(node: int)
 ## 仲間がマップに書き込んだ（MapSketch.apply の命令）。自分の書き込みは返ってこない。
@@ -24,7 +24,7 @@ signal left(seat: int, display_name: String)
 signal ended(reason: String)
 
 ## 中身のやりとりの版。変えたら必ず増やす（違う版どうしは入れない）。
-const PROTOCOL := 7   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん、6: 狙い撃ち、7: マップの配分と出来事の追加
+const PROTOCOL := 8   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん、6: 狙い撃ち、7: マップの配分と出来事の追加、8: 深度・賭け札・懸ける札と作戦札・ボスの候補
 const MAX_SEATS := 4
 const PING_EVERY := 5.0
 const SILENCE_LIMIT := 30.0
@@ -41,6 +41,8 @@ var my_seat := 0
 var room_code := ""
 ## 席 → { name, character, ready, where, here（つながっているか） }
 var roster: Dictionary = {}
+## 次のランの深度（部屋の主が決める）。
+var depth := 0
 ## 行き先の投票 { 席: マスの番号 }
 var votes: Dictionary = {}
 ## 同じ票数の行き先を決めるじゃんけん。していないときは空。
@@ -122,6 +124,7 @@ func _begin(p_name: String, character: String) -> void:
 	leave()
 	_name = clean_name(p_name)
 	_character = character
+	depth = 0
 	state = State.CONNECTING
 	link = NetLink.new()
 	add_child(link)
@@ -194,10 +197,17 @@ func can_start() -> bool:
 	return is_host() and state == State.LOBBY and roster.size() >= 2 and roster.values().all(func(r: Dictionary) -> bool: return r.ready)
 
 
+## 部屋の深度を決める（主だけ）。全員の画面に出る。
+func set_depth(d: int) -> void:
+	if is_host() and state == State.LOBBY and d != depth:
+		depth = d
+		_share_roster()
+
+
 func start_run() -> bool:
 	if not can_start():
 		return false
-	_down({"m": "start", "seed": randi_range(1, 2147483646)})
+	_down({"m": "start", "seed": randi_range(1, 2147483646), "depth": depth})
 	return true
 
 
@@ -332,7 +342,7 @@ func _welcome(id: int, m: Dictionary) -> void:
 
 
 func _share_roster() -> void:
-	_down({"m": "roster", "list": roster.duplicate(true)})
+	_down({"m": "roster", "list": roster.duplicate(true), "depth": depth})
 
 
 func _on_peer_left(id: int) -> void:
@@ -533,12 +543,13 @@ func _at_member(m: Dictionary) -> void:
 			_end(str(m.get("why", "")))
 		"roster":
 			roster = m.list
+			depth = int(m.get("depth", 0))
 			roster_changed.emit()
 		"start":
 			state = State.RUN
 			_step = 0
 			votes = {}
-			started.emit(int(m.seed))
+			started.emit(int(m.seed), int(m.get("depth", 0)))
 		"votes":
 			votes = m.votes
 			votes_changed.emit()
