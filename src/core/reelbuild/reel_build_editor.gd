@@ -21,6 +21,8 @@ var ops_left: int = -1
 var rare: bool = false
 ## 蹴飛ばし検査（重い）を、いまの下書きについて済ませてあるか。ReelEditSession が別スレッドで検査したときだけ立てる。
 var kick_checked: bool = false
+## 追加と強化を 3 本のリールへまとめて施すか（D-113）。選んだ場所と同じ置き方・同じ絵柄を、ほかの 2 本にも 1 コマずつ。
+var spread: bool = false
 ## 行った操作の記録。[{ "op", ... }]
 var history: Array[Dictionary] = []
 
@@ -38,6 +40,7 @@ func begin(build: ReelBuild, p_source: StringName, in_battle: bool) -> Dictionar
 	target = build
 	draft = build.copy()
 	source = p_source
+	spread = rules.spread_ops and source != &"debug"
 	ops_left = int(rules.ops_by_source.get(p_source, rules.ops_per_battle_reward))
 	history.clear()
 	return _ok()
@@ -58,7 +61,13 @@ func add(reel: int, at: int, symbol: StringName) -> Dictionary:
 	if draft.length(reel) >= rules.max_cells:
 		return _err("コマ数の上限 %d" % rules.max_cells)
 	var cells: Array = draft.reels[reel]
-	cells.insert(clampi(at, 0, cells.size()), draft.new_cell(symbol))
+	at = clampi(at, 0, cells.size())
+	cells.insert(at, draft.new_cell(symbol))
+	if spread:
+		var near := _touches(reel, at)
+		for r in draft.reel_count():
+			if r != reel and has_room(r, symbol):
+				(draft.reels[r] as Array).insert(_spread_at(r, symbol, near), draft.new_cell(symbol))
 	return _after(reel, {"op": &"add", "reel": reel, "at": at, "symbol": symbol})
 
 
@@ -113,6 +122,11 @@ func upgrade(reel: int, index: int) -> Dictionary:
 	if c.upgrade_level >= rules.max_upgrade:
 		return _err("強化の上限 +%d" % rules.max_upgrade)
 	c.upgrade_level += 1
+	if spread:
+		for r in draft.reel_count():
+			var other := _spread_upgrade(r, draft.catalog.role_of(c.symbol_id)) if r != reel else null
+			if other != null:
+				other.upgrade_level += 1
 	return _after(reel, {"op": &"upgrade", "reel": reel, "index": index, "level": c.upgrade_level})
 
 
@@ -224,6 +238,50 @@ func has_room(reel: int, symbol: StringName) -> bool:
 func _last_bonus(reel: int, index: int) -> bool:
 	var role := draft.catalog.role_of(draft.cell_at(reel, index).symbol_id)
 	return game_rules.is_bonus(role) and int(draft.role_counts(reel).get(role, 0)) <= 1
+
+
+## リール reel の番号 at のコマが、同じ役の絵柄と隣り合っているか。
+func _touches(reel: int, at: int) -> bool:
+	var role := draft.catalog.role_of(draft.cell_at(reel, at).symbol_id)
+	return [at - 1, at + 1].any(func(i: int) -> bool: return draft.catalog.role_of(draft.cell_at(reel, i).symbol_id) == role)
+
+
+## まとめて足すときの、ほかのリールでの場所。near なら同じ絵柄の隣（長く続くところ）、そうでなければ同じ絵柄からいちばん遠いところ。
+func _spread_at(reel: int, symbol: StringName, near: bool) -> int:
+	var role := draft.catalog.role_of(symbol)
+	var n := draft.length(reel)
+	var best := 0
+	var best_score := -(1 << 30)
+	for at in n:
+		# at - 1 と at の間に入る。前後に同じ絵柄が続く数と、いちばん近い同じ絵柄までの距離
+		var run := 0
+		for dir: int in [-1, 1]:
+			var i := at - 1 if dir < 0 else at
+			while run < n and draft.catalog.role_of(draft.cell_at(reel, i).symbol_id) == role:
+				run += 1
+				i += dir
+		var gap := n
+		for d in n:
+			if draft.catalog.role_of(draft.cell_at(reel, at + d).symbol_id) == role or draft.catalog.role_of(draft.cell_at(reel, at - 1 - d).symbol_id) == role:
+				gap = d
+				break
+		# 共鳴刻印の 3 マスの間には割り込まない
+		var seal := draft.cell_at(reel, at).seal
+		var split := seal > 0 and seal == draft.cell_at(reel, at - 1).seal
+		var score := (run if near else gap) - (1000 if split else 0)
+		if score > best_score:
+			best_score = score
+			best = at
+	return best
+
+
+## まとめて強化するときの、ほかのリールのコマ。同じ役で、強化がいちばん少ないもの。無ければ null。
+func _spread_upgrade(reel: int, role: StringName) -> ReelCell:
+	var best: ReelCell = null
+	for c: ReelCell in draft.reels[reel]:
+		if draft.catalog.role_of(c.symbol_id) == role and not c.is_locked and c.upgrade_level < rules.max_upgrade and (best == null or c.upgrade_level < best.upgrade_level):
+			best = c
+	return best
 
 
 ## 移植の 1 段目（コマを抜いた姿）を調べるためだけの操作。履歴に残しても RunState は受け付けない。

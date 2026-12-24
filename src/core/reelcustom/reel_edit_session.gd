@@ -154,6 +154,7 @@ func preview(target: Dictionary, p_op: StringName = &"", p_arg: StringName = &""
 	ed.begin(editor.draft, &"debug", false)
 	ed.ops_left = -1
 	ed.rare = editor.rare
+	ed.spread = editor.spread
 	var r := apply_op(ed, p_op if p_op != &"" else op(), p_arg if p_arg != &"" else arg(), target)
 	return {"ok": r.ok, "error": r.error, "build": ed.draft}
 

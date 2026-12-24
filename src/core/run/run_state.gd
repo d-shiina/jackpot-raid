@@ -228,11 +228,11 @@ static func depth_laws_text(p_rules: RunRules, d: int) -> Array[Dictionary]:
 
 
 func _depth_hp() -> int:
-	return 100 + rules.depth_hp_percent * depth
+	return rules.enemy_hp_percent * (100 + rules.depth_hp_percent * depth) / 100
 
 
 func _depth_attack() -> int:
-	return 100 + rules.depth_attack_percent * depth
+	return rules.enemy_attack_percent * (100 + rules.depth_attack_percent * depth) / 100
 
 
 ## 装備が付いていて、強化できるスロットのうち段階が最も低いもの（並びの先が優先）。無ければ &""。
@@ -933,14 +933,14 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 				return _reel_offer(&"upgrade")
 			var sid: StringName = specials[rng.randi_range(0, specials.size() - 1)]
 			var sd: SymbolData = cat.symbols[sid]
-			return {"op": &"add", "arg": sid, "kind": kind, "label": "%s を足す" % sd.display_name, "description": sd.description}
+			return {"op": &"add", "arg": sid, "kind": kind, "label": "%s を足す" % sd.display_name, "description": "3 本のリールに 1 コマずつ。%s" % sd.description}
 		&"add_symbol":
 			var syms := rules.add_symbols.filter(_can_add)
 			if syms.is_empty():
 				return _reel_offer(&"upgrade")
 			var sym: StringName = syms[rng.randi_range(0, syms.size() - 1)]
 			var nd: SymbolData = cat.get_symbol(sym)
-			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "リールにコマを 1 つ足す"}
+			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "3 本のリールに 1 コマずつ足す"}
 		&"exchange":
 			var into: Array = rules.add_symbols.filter(func(id: StringName) -> bool: return id != &"wild" and _can_add(id))
 			if into.is_empty():
@@ -950,14 +950,14 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 		&"remove":
 			return {"op": &"remove", "arg": &"", "kind": kind, "label": "コマを 1 つ削る", "description": "いらない絵柄を減らして、狙いやすくする"}
 		&"upgrade":
-			return {"op": &"upgrade", "arg": &"", "kind": kind, "label": "コマを 1 つ強化", "description": "そのコマの効果 +25%（3 段まで）"}
+			return {"op": &"upgrade", "arg": &"", "kind": kind, "label": "絵柄を強化（3 本とも）", "description": "選んだコマと、ほかの 2 本の同じ絵柄 1 コマずつの効果 +25%（3 段まで）"}
 		&"enchant":
 			var ens: Array = cat.enchants.keys()
 			ens.sort()
 			var en: StringName = ens[rng.randi_range(0, ens.size() - 1)]
 			var ed: EnchantData = cat.enchants[en]
 			return {"op": &"enchant", "arg": en, "kind": kind, "label": "%s を刻む" % ed.display_name, "description": ed.description}
-	return {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "コマを 1 つ強化", "description": ""}
+	return {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "絵柄を強化（3 本とも）", "description": ""}
 
 
 ## レア改造（強敵・ボス・宝箱）。確率 percent で、報酬に 1 つ足す。受け取らなくてもよい。
@@ -1134,7 +1134,7 @@ func leave() -> void:
 func rest_options() -> Array[Dictionary]:
 	return [
 		{"kind": &"heal", "label": "休む", "description": "最大 HP の %d%% を回復（%d）" % [rules.rest_heal_percent, max_hp * rules.rest_heal_percent / 100], "enabled": not _rest_done},
-		{"kind": &"upgrade", "label": "鍛える", "description": "コマを 1 つ強化（+25%）", "enabled": not _rest_done},
+		{"kind": &"upgrade", "label": "鍛える", "description": "同じ絵柄を 3 本のリールで 1 コマずつ強化（+25%）", "enabled": not _rest_done},
 		{"kind": &"forge", "label": "部位を鍛える", "description": "装備のスロットを 1 つ選んで、部位強化 +%d（無料）" % equipment_rules.rest_upgrade_levels,
 			"enabled": not _rest_done and equipment_rules.upgradable_slots.any(func(s: StringName) -> bool: return loadout.can_upgrade(s))},
 		{"kind": &"arrange", "label": "リールを整える", "description": "コマを好きに入れ替える。自動の並べ替えもできる", "enabled": not _rest_done and game != null},
@@ -1165,7 +1165,7 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 		&"heal":
 			hp = mini(hp + max_hp * rules.rest_heal_percent / 100, max_hp)
 		&"upgrade":
-			_pending_edit = {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "コマを 1 つ強化", "description": "", "source": &"smith"}
+			_pending_edit = {"op": &"upgrade", "arg": &"", "kind": &"upgrade", "label": "絵柄を強化（3 本とも）", "description": "", "source": &"smith"}
 			res["reel_edit"] = _pending_edit.duplicate()
 		&"arrange":
 			_pending_edit = {"op": &"arrange", "arg": &"", "kind": &"arrange", "label": "リールを整える", "description": "", "source": &"workshop"}
@@ -1183,7 +1183,7 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 ## リールの改造を 1 つ、代金なしで選ぶ。
 func workshop_options() -> Array[Dictionary]:
 	return [
-		{"kind": &"upgrade", "label": "強化する", "description": "コマを %d つ、1 段ずつ強化（1 段で +25%%）" % rules.workshop_upgrades, "enabled": true},
+		{"kind": &"upgrade", "label": "強化する", "description": "コマを %d つ選び、同じ絵柄を 3 本のリールで 1 段ずつ強化（1 段で +25%%）" % rules.workshop_upgrades, "enabled": true},
 		{"kind": &"remove", "label": "削る", "description": "いらないコマを 1 つ取り除く", "enabled": _rare_possible(&"remove", &"")},
 		{"kind": &"duplicate", "label": "複製する", "description": "選んだコマを、強化ごと隣に 1 つ増やす", "enabled": _rare_possible(&"duplicate", &"")},
 	]
@@ -1198,7 +1198,7 @@ func workshop(kind: StringName) -> Dictionary:
 	_pending_edit["source"] = &"smith"
 	if kind == &"upgrade" and rules.workshop_upgrades > 1:
 		_pending_edit["repeat"] = rules.workshop_upgrades
-		_pending_edit["label"] = "コマを強化（あと %d つ）" % rules.workshop_upgrades
+		_pending_edit["label"] = "絵柄を強化（あと %d 回）" % rules.workshop_upgrades
 	screen = Screen.MAP
 	changed.emit()
 	return {"ok": true, "reel_edit": _pending_edit.duplicate()}
@@ -1465,7 +1465,7 @@ func commit_reel_editor(p_game: SlotGame, ed: ReelBuildEditor) -> Dictionary:
 	var again := int(_pending_edit.get("repeat", 1)) - 1
 	if again > 0:   # 工房の強化: 同じ改造をもう一度
 		_pending_edit["repeat"] = again
-		_pending_edit["label"] = "コマを強化（あと %d つ）" % again
+		_pending_edit["label"] = "絵柄を強化（あと %d 回）" % again
 		changed.emit()
 		return {"ok": true}
 	_pending_edit = {}

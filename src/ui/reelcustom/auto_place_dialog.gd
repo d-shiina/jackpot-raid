@@ -8,7 +8,7 @@ extends Control
 signal closed(result: StringName)
 
 const PATH := "user://reel_place.cfg"
-const NOTES := {&"even": "絵柄の少ないリールへ、離して入れる", &"cluster": "同じ絵柄の隣へ入れて、縦の 3 つ揃いを狙う", &"manual": "3 本のリールを見ながら、自分で場所を選ぶ"}
+const NOTES := {&"even": "同じ絵柄から離して入れる", &"cluster": "同じ絵柄の隣へ入れて、縦の 3 つ揃いを狙う", &"manual": "3 本のリールを見ながら、自分で場所を選ぶ"}
 
 ## 真を返す間はキーを受けない（設定メニューが上に出ているとき）。
 var blocked: Callable = func() -> bool: return false
@@ -185,7 +185,7 @@ func _build_head() -> void:
 	texts.add_theme_constant_override("separation", 0)
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	_tile_box.add_child(texts)
-	_title = GameTheme.label("%s をリールに入れる" % def.display_name, &"title", GameTheme.HILITE)
+	_title = GameTheme.label("%s を 3 本のリールに入れる" % def.display_name, &"title", GameTheme.HILITE)
 	texts.add_child(_title)
 	_sub = GameTheme.label(def.description if def.description != "" else SymbolMarkInfo.effect_text(_game, _game.catalog.role_of(def.id)), &"body", GameTheme.TEXT)
 	texts.add_child(_sub)
@@ -253,16 +253,25 @@ func _refresh() -> void:
 	var after: ReelBuild = c.build if not c.is_empty() and c.ok else before
 	var role := before.catalog.role_of(_session.arg())
 	for r in 3:
-		_reels[r].show_reel(after, r, role, int(c.slot) if not c.is_empty() and int(c.reel) == r else -1)
+		_reels[r].show_reel(after, r, role, _new_cell(before, after, r))
 		var a := after.length(r)
 		var b := before.length(r)
 		_heads[r].text = "%s　%s コマ" % [["左", "中央", "右"][r], str(b) if a == b else "%d→%d" % [b, a]]
 	_table.text = _text(c, before, after, role)
 
 
+## そのリールで新しく入ったコマの番号（3 本まとめて入るので、選んだ場所のほかにもある）。無ければ -1。
+static func _new_cell(before: ReelBuild, after: ReelBuild, reel: int) -> int:
+	for i in after.length(reel):
+		if before.find(after.cell_at(reel, i).instance_id).x < 0:
+			return i
+	return -1
+
+
 ## 下書きに施したあとは番号がずれるので、施す前のリールで場所の名前を作る。
 func _where(c: Dictionary) -> String:
-	return PlacementAdvisor.describe(_session.before, &"add", c.reel, c.slot)
+	var at := PlacementAdvisor.describe(_session.before, &"add", c.reel, c.slot)
+	return at + "と、ほかの 2 本" if _session.editor.spread else at
 
 
 ## すすめる置き方の、いちばん強い理由（もう一方の置き方には無いもの）。

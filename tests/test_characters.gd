@@ -78,6 +78,7 @@ func _test_data() -> void:
 		_check(k.job != "" and k.ability.display_name != "" and k.ultimate.display_name != "" and k.build_name != "" and not k.favored.is_empty(), "%s の選択画面の文章がある" % id)
 		var c := k.config_from(load("res://data/slot_config.tres"))
 		_check(ReelValidator.problems(c, rules).is_empty(), "%s の初期リールに、揃えられない・蹴飛ばせないボーナスが無い" % id)
+		_check_aim(id, c, rules)
 		for s in c.strips:
 			_check(s.length() >= build_rules.min_cells and s.length() <= build_rules.max_cells, "%s のコマ数が制限の中" % id)
 			for sym in s.symbols:
@@ -91,6 +92,40 @@ func _test_data() -> void:
 	_check(count.call(m, &"bolt") > count.call(e, &"bolt") and count.call(m, &"gem") > count.call(e, &"gem"), "魔法使いは雷と宝石が多い")
 
 
+## 狙った役が最優先（D-111）: 初期リールでは、刻印した絵柄の中心から前後 1 コマ以内に 3 本とも押せば、どの押し順でも必ずその役が揃う。
+## 3 本目だけ大きく外したときは、ほかの役（フォロー役）を拾える。
+func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
+	for sym: StringName in [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"wild"]:
+		var at := c.strips.map(func(s: ReelStrip) -> Array: return range(s.length()).filter(func(i: int) -> bool: return s.symbols[i] == sym))
+		if at.any(func(a: Array) -> bool: return a.is_empty()):
+			continue
+		var missed := 0
+		for order: Array in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
+			var total: int = at[0].size() * at[1].size() * at[2].size() * 8
+			for i in total:
+				var n: int = i / 8
+				var want := [at[0][n % at[0].size()], at[1][n / at[0].size() % at[1].size()], at[2][n / (at[0].size() * at[1].size())]]
+				var stopped := {}
+				for r: int in order:
+					var base: int = want[r] + ((i >> r) & 1)   # 中心の手前で押すと 0、過ぎて押すと 1
+					stopped[r] = base + ReelControl.choose_slip(c, rules, stopped, r, base, &"", sym)
+				var wins := LineJudge.evaluate(c, rules, PackedInt32Array([stopped[0], stopped[1], stopped[2]]))
+				missed += int(not wins.any(func(w: Dictionary) -> bool: return w.symbol == sym))
+		_check(missed == 0, "%s: %s を前後 1 コマ以内で狙えば必ず揃う（外れ %d）" % [id, sym, missed])
+	# フォロー役: 狙った役が消えたあとの最後のリールは、遠くまで拾うぶん、拾わない設定より多く揃う
+	var none: GameRules = rules.duplicate()
+	none.follow_slip = 0
+	var got := [0, 0]
+	for a in c.strips[0].length():
+		for b in c.strips[1].length():
+			for d in c.strips[2].length():
+				for k in 2:
+					var st := {0: a, 1: b}
+					st[2] = d + ReelControl.choose_slip(c, [rules, none][k], st, 2, d, &"", &"seven")
+					got[k] += int(LineJudge.evaluate(c, rules, PackedInt32Array([a, b, st[2]])).any(func(w: Dictionary) -> bool: return not rules.is_bonus(w.symbol)))
+	_check(got[0] > got[1], "%s: フォロー役で拾える回が増える %s" % [id, got])
+
+
 func _test_start() -> void:
 	for x: Array in [[&"explorer", 60], [&"mage", 50]]:
 		var r := _run(x[0])
@@ -100,7 +135,7 @@ func _test_start() -> void:
 	var again := RunState.new()
 	again.character_id = &"explorer"
 	again.start(5, g)
-	_check(g.battle.player_max_hp == 60 and g.machine.config.strips[0].symbols.count(&"sword") == 4, "同じ筐体でキャラクターを替えて始め直せる")
+	_check(g.battle.player_max_hp == 60 and g.machine.config.strips[0].symbols.count(&"sword") == 3, "同じ筐体でキャラクターを替えて始め直せる")
 
 
 func _test_neutral() -> void:

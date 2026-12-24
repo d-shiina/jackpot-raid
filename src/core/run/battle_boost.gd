@@ -134,6 +134,7 @@ static func apply(run: RunState, o: Dictionary) -> Dictionary:
 	if ed == null:
 		return {"ok": false, "error": "いまは改造できない"}
 	ed.ops_left = -1   # 1 つの報酬で複数のコマに付く
+	ed.spread = false   # コマは AutoPlacer が 3 本ぶん選んである
 	for c in cells:
 		var r := ReelEditSession.apply_op(ed, &"upgrade" if kind == &"lean" else kind, StringName(o.arg), {"reel": c.x, "index": c.y})
 		if not r.ok:

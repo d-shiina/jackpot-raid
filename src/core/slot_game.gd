@@ -893,7 +893,9 @@ func commit_reel_edit(ed: ReelBuildEditor) -> Dictionary:
 
 ## SlotMachine.slip_provider に渡す関数。
 func provide_slip(reel: int, _press_pos_mk: int, base_index: int) -> int:
-	return ReelControl.choose_slip(machine.config, rules, _stopped, reel, base_index, bonus_flag)
+	# 狙いは最初の停止で決まる（_on_stop_accepted が _spin_target に入れる。ここはその直前に呼ばれる）
+	var aim := aim_target if _aims.is_empty() else _spin_target
+	return ReelControl.choose_slip(machine.config, rules, _stopped, reel, base_index, bonus_flag, aim)
 
 
 func _on_lever(_t: int, _lock: int) -> void:
@@ -1291,7 +1293,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	var mults := PackedInt32Array()
 	for line in config.paylines:
 		mults.append(line.multiplier)
-	var bonus_line := config.line_bonus(wins.size())
+	var bonus_line := config.line_bonus(LineJudge.bonus_lines(wins))
 	var result := {
 		"wins": wins,
 		"grade_percent": grade_percent,

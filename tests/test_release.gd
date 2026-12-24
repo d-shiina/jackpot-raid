@@ -43,6 +43,10 @@ func _check(cond: bool, what: String) -> void:
 ## 狙い撃ちが出る条件: 刻印あり・自分で停止・狙った役が揃わなかった・PERFECT 2 本以上。盤面と抽選は変えない。
 func _test_snipe() -> void:
 	var g := _game(77)
+	# いまの滑り（D-111）では、正確に狙えばほぼ必ず揃い、外れる場面がほとんど出ない。引き込みを切って、揃わない回を作る
+	g.rules = g.rules.duplicate()
+	g.rules.assist_slip = 0
+	g.rules.follow_slip = 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var got := [{}]
@@ -567,26 +571,33 @@ func _test_retarget() -> void:
 	_check(seen == [[&"seven", 0], [&"seven", 0], [&"seven", 0]], "最初の停止までに替えた刻印で、3 リールとも評価する %s" % [seen])
 
 
-## 刻印の有無で変わるのは、評価と通常役の倍率だけ。停止位置・成立・ボーナスの報酬・昇格・ストックは同じ。
+## 刻印で変わるのは、評価・通常役の倍率と、通常役の引き込み（D-111）だけ。同じ場所で押せば、ボーナスが揃うかどうかは刻印の有無で変わらない。
+## （ランを通した比較はできない。通常役の止まる位置が変わると、次の回転の始まりの位置も変わるため）
 func _test_mark_keeps_results() -> void:
-	var runs := []
-	for mark: StringName in [&"", &"sword", &"seven"]:
-		var g := _game(77)
-		g.gauge.rules.gauge_max = 1000000
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		var t := [0]
-		var rows := []
-		for i in 600:
-			_heal(g)
-			g.aim_target = mark
-			if i % 40 == 0:
-				g.force_jackpot = true
-			var res := _spin(g, t, rng.randi_range(0, 999), -1, [true, true, true], &"")
-			rows.append([g.machine.result_indices(), res.wins, res.bonus, res.bonus_grade, _no_damage(res.rush_events), _no_damage([res.rush])])
-		runs.append(rows)
-	var bonuses: int = runs[0].filter(func(r: Array) -> bool: return r[2] != &"").size()
-	_check(runs[0] == runs[1] and runs[0] == runs[2] and bonuses > 0, "刻印の有無で停止位置・役・ボーナス・昇格・ストックが同じ（ボーナス %d 回）" % bonuses)
+	var g := _game(77)
+	var config: SlotConfig = g.machine.config
+	var orders := [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var hits := 0
+	var same := true
+	for i in 3000:
+		var bases := []
+		for strip in config.strips:
+			bases.append(rng.randi_range(0, strip.length() - 1))
+		var order: Array = orders[i % 6]
+		for flag: StringName in [&"", &"seven", &"bar"]:
+			var results := []
+			for mark: StringName in [&"", &"sword", &"skull", &"seven"]:
+				var stopped := {}
+				for r: int in order:
+					var slip := ReelControl.choose_slip(config, g.rules, stopped, r, bases[r], flag, mark)
+					stopped[r] = bases[r] + slip
+				var wins := LineJudge.evaluate(config, g.rules, [stopped[0], stopped[1], stopped[2]])
+				results.append(wins.filter(func(w: Dictionary) -> bool: return g.rules.is_bonus(w.symbol)).size() > 0)
+			same = same and results.count(results[0]) == results.size() and (flag != &"" or not results[0])
+			hits += int(results[0])
+	_check(same and hits > 0, "刻印の有無でボーナスの成立が同じ（成立 %d 回）" % hits)
 
 
 ## ダメージの数字を除いた写し（倍率が変われば、RUSH の累計ダメージの表示だけは変わる）。

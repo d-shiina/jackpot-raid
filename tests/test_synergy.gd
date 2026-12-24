@@ -331,6 +331,7 @@ func _test_hit_rate() -> void:
 	g.turn_resolved.connect(func(r: Dictionary) -> void: res[0] = r)
 	g.lottery = BonusLottery.new(g.lottery.rules.duplicate())
 	g.lottery.rules.total_cap_ppm = 0
+	g.aim_target = &"sword"   # 試算は、狙う役に刻印も付けている想定
 	for i in spins:
 		g.battle.enemy_hp = 1000000
 		g.battle.enemy_block = 0
@@ -411,8 +412,10 @@ func _test_session() -> void:
 	var ed := g.begin_reel_edit(&"event")
 	ed.add(0, 0, &"wild")
 	_check(not run.commit_reel_editor(g, ed).ok, "選んだ品と違う絵柄は確定できない")
+	run._pending_edit = {"op": &"add", "arg": &"gem", "source": &"event"}
 	ed = g.begin_reel_edit(&"event")
-	var twice: bool = ed.add(0, 0, &"bolt").ok and ed.add(1, 0, &"bolt").ok
+	ed.spread = false
+	var twice: bool = ed.add(0, 0, &"gem").ok and ed.add(1, 0, &"gem").ok
 	_check(twice and not run.commit_reel_editor(g, ed).ok, "2 回は確定できない")
 	# 不正な配列（ボーナスが揃えられない）は検査で止まる
 	var g2 := _game(2, true)
