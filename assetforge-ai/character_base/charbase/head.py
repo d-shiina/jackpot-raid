@@ -8,6 +8,7 @@ import os
 import numpy as np
 import scipy.sparse as sp
 from scipy import ndimage
+from scipy.interpolate import PchipInterpolator
 from scipy.sparse.linalg import spsolve
 
 from . import facepaint
@@ -194,59 +195,60 @@ def mesh(R, na=132, ne=92):
     return P, N, uv, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
-def under(P, N, neck_y, na=132, ne=92):
-    """顎の下を作り直す。元のモデルの顎の下は、首の跡が残って波打っているので、顎の線から首の付け根まで 1 本の曲線で結ぶ。
-    neck_y は首の付け根の高さ。返り値は 頂点・法線・（影の濃さ, 開け具合）。影は、上を向いたときに顎の線を見せる"""
-    n = na + 1
-    G = P.reshape(ne + 1, n, 3).copy()
-    az = np.pi * ((s := np.linspace(-1, 1, n)) * .45 + s ** 3 * .55)
-    C = np.array([CENTER[0], CENTER[2]])
-    rho = np.linalg.norm(G[:, :, [0, 2]] - C, axis=2)
-    y = G[:, :, 1]
-    slope = np.gradient(y, axis=0) / np.maximum(np.gradient(rho, axis=0), 1e-6)     # 下へ向かって回り込む所の傾き
-    J = np.zeros((n, 2))
-    for i in range(n):
-        k = ne // 2
-        while k > 4 and not (rho[k, i] > .04 and np.gradient(rho[:, i])[k] > 0 and slope[k, i] < 1.0 and y[k, i] < CENTER[1] - .04):
-            k -= 1
-        J[i] = rho[k, i], y[k, i]
-    J = ndimage.gaussian_filter1d(np.r_[J[:-1], J[:1]], 5, axis=0, mode='wrap')
-    root = .030
-    w = 1 - np.clip((abs(az) - 1.35) / .75, 0, 1)
-    w = w * w * (3 - 2 * w)
-    shade = np.zeros_like(y)
-    for i in range(n):
-        r0, y0 = J[i]
-        t = np.clip((r0 - rho[:, i]) / (r0 - root), 0, 1)
-        lead = -.40 * (r0 - root)                 # 顎の先は、少し下へ回ってから首へ向かう
-        rise = neck_y - y0
-        curve = y0 + rise * t * t * (3 - 2 * t) + lead * t * (1 - t) ** 2
-        low = (rho[:, i] < r0) & (y[:, i] < y0 + .01)
-        y[:, i] = np.where(low, y[:, i] + (curve - y[:, i]) * w[i], y[:, i])
-        shade[:, i] = np.where(low, np.clip((r0 - rho[:, i] - .002) / .016, 0, 1), 0) * w[i]
-    # 首の中に隠れる、まん中の点。後ろの列も同じ高さに集めて、すき間を作らない
-    t = np.clip((rho - .020) / .025, 0, 1)
-    y += (neck_y - y) * (1 - t * t * (3 - 2 * t)) * (1 - w) * (y < neck_y)
-    # 顎の線の角を、少しだけ丸める
-    soft = ndimage.gaussian_filter(y, (1.0, 1.2), mode='nearest')
-    near = np.exp(-((rho - J[None, :, 0]) / .010) ** 2) * (y < J[None, :, 1] + .012) * w
-    y += (soft - y) * near
-    V = G.reshape(-1, 3)
-    a = np.gradient(G, axis=1).reshape(-1, 3)
-    b = np.gradient(G, axis=0).reshape(-1, 3)
-    M = np.cross(a, b)
-    M /= np.maximum(np.linalg.norm(M, axis=1), 1e-12)[:, None]
-    M = np.where((M * (V - CENTER)).sum(1)[:, None] < 0, -M, M)
-    M[:n] = [0, -1, 0]
-    moved = np.clip(np.linalg.norm(V - P, axis=1) / .0008, 0, 1)
-    moved = ndimage.maximum_filter(moved.reshape(-1, n), 3).ravel()
-    N = N + (M - N) * moved[:, None]
-    # 影の中は向きをそろえて、1 枚の面として落ち着かせる
-    flat = shade.ravel()[:, None] * .92
-    N = N * (1 - flat) + np.array([0, -1, .10]) * flat
-    N /= np.linalg.norm(N, axis=1)[:, None]
-    # 首と同じ暗さの 1 つの影にする。明るさに差があると、もう 1 つの顎に見える
-    return V, N, np.stack([shade.ravel(), 1 - .50 * shade.ravel()], 1)
+# 顎先からの高さ → 顔の半分の幅。目の間隔を 1 とする。正面から見た外形が、元の絵の輪郭と重なるように決めた
+ROUND_BOY = [0, .02, .05, .10, .15, .20, .25, .30, .36, .43, .50], [0, .14, .25, .405, .535, .64, .71, .755, .80, .83, .845]
+ROUND_GIRL = [0, .02, .05, .10, .15, .20, .25, .30, .36, .43, .50], [0, .16, .29, .46, .58, .67, .725, .76, .79, .81, .82]
+
+
+def round_jaw(R, chin, mouth, eyes, table, slope=.30, power=2.2):
+    """頬から顎先・顎の下までを、へこみのない 1 つの丸い形にする。
+    正面から見た幅は元の絵の表に合わせ、奥へ行くほど顎の線を slope の割合で持ち上げる。
+    chin は顎先の高さ、mouth は口の高さ（ここから上の正面は変えない）、eyes は目の間隔"""
+    az, el = (np.arange(NA) + .5) / NA * 2 * np.pi - np.pi, (np.arange(NE) + .5) / NE * np.pi - np.pi / 2
+    A, E = np.meshgrid(az, el)
+    h = np.linspace(0, .5, 201)
+    w = PchipInterpolator(*table)(h)
+    w = np.maximum(w, np.sqrt(.24 * h) * (h < .06))        # 顎先は点にせず、丸くする
+    w = ndimage.gaussian_filter1d(np.r_[-w[:0:-1], w], 5)[200:]
+    # まん中の縦の線。口から下を、新しい顎先まで伸ばす
+    mid = R[:, NA // 2 - 1:NA // 2 + 1].mean(1)
+    y, z = CENTER[1] + mid * np.sin(el), CENTER[2] + mid * np.cos(el)
+    tip = np.argmin(np.where((z > .05) & (el > -1.2), y + 9 * (np.arange(NE) < 8), 9))
+    old = y[tip]
+    k = slice(tip, NE // 2 + 1)
+    yy = np.where(y[k] < mouth, mouth - (mouth - y[k]) * (mouth - chin) / (mouth - old), y[k])
+    zz = z[k]
+    d = np.stack([np.sin(A) * np.cos(E), np.sin(E), np.cos(A) * np.cos(E)])
+
+    def outside(r):
+        x, py, pz = abs(CENTER[0] + d[0] * r), CENTER[1] + d[1] * r, CENTER[2] + d[2] * r
+        far = np.interp(py, yy, zz)
+        t = np.clip((far - pz) / (far - .030), 0, 1)
+        s = .070 - pz
+        up = py - chin - slope * (np.sqrt(s * s + .02 ** 2) + s) / 2
+        full = np.interp(up / eyes, h, w, left=-1) * eyes
+        return (x > full * (1 - (1 - t) ** power) ** (1 / power)) | (pz > far) | (up < 0)
+    a, b = np.full_like(R, .02), np.full_like(R, .20)
+    for _ in range(26):
+        m = (a + b) / 2
+        o = outside(m)
+        a, b = np.where(o, a, m), np.where(o, m, b)
+    S = ndimage.gaussian_filter(a, 1.6, mode=('nearest', 'wrap'))
+    py = CENTER[1] + R * np.sin(E)
+    ease = lambda q: (q := np.clip(q, 0, 1)) * q * (3 - 2 * q)
+    top = mouth - .004 + .022 * ease((abs(A) - .30) / .45)     # 正面は口の下から、横は頬の下から
+    put = ease((top - py) / .016)
+    put *= np.maximum(1 - ease((abs(A) - 1.35) / .45), ease((-E - .85) / .25))
+    return R + (S - R) * put
+
+
+def chin_shade(P, N, mouth):
+    """顎の下の影。下を向いた面ほど濃い。影の中は向きをそろえて、1 枚の面として落ち着かせる。返り値は 法線・（濃さ, 開け具合）"""
+    s = np.clip((-N[:, 1] - .56) / .38, 0, 1) * np.clip((mouth - P[:, 1] + .02) / .01, 0, 1)
+    s = s * s * (3 - 2 * s)
+    f = s[:, None] * .92
+    N = N * (1 - f) + np.array([0, -1, .10]) * f
+    return N / np.linalg.norm(N, axis=1)[:, None], np.stack([s, 1 - .50 * s], 1)
 
 
 def face_uv(P):

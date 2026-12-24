@@ -62,8 +62,9 @@ def main(src, work, only=None):
     print('切り分け', round(time.time() - t0, 1))
 
     out = {}
+    R = head.round_jaw(R, .6805, .7105, .092, head.ROUND_GIRL)
     V, N, U, T = head.mesh(R)
-    V, N, chin = head.under(V, N, 0.712)
+    N, chin = head.chin_shade(V, N, .7105)
     V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))) * np.maximum(smooth(.741, .756, V[:, 1]), smooth(.010, -.006, V[:, 2])))[:, None]
     up = smooth(.800, .835, V[:, 1])           # 帽子の下
     out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[.5 - .42 * chin[:, 0], np.maximum(up, smooth(.0, -.03, V[:, 2])), np.zeros(len(V)), chin[:, 1]]), T)

@@ -330,8 +330,9 @@ def main(src, work, only=None):
     print('切り分け', round(time.time() - t0, 1))
     out = {}
     R = head.borrow_jaw(R)
+    R = head.round_jaw(R, .7205, .752, .094, head.ROUND_BOY)
     V, N, U, T = head.mesh(R)
-    V, N, chin = head.under(V, N, 0.738)
+    N, chin = head.chin_shade(V, N, .752)
     # 耳の所の顔の面は、耳のくぼみより奥へ引っこめる
     V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))) * np.maximum(smooth(.767, .782, V[:, 1]), smooth(.010, -.006, V[:, 2])))[:, None]
     bare = c[(lab == I('head')) & ((h < .004) | ((abs(c[:, 0]) > .066) & (c[:, 2] > .005) & (c[:, 1] < .835)))]
