@@ -26,6 +26,8 @@
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
   中継サーバー（`server/relay/`、Cloudflare）は公開済み。離れた 2 台では未確認。
 - **試練と工房のマス（D-098、`docs/RUN_SYSTEM.md` の末尾）。** 試練は `TrialScreen`（`src/ui/run/`）で 3 回転し、PERFECT の数の報酬（`RunRules.trial_tiers`）を `RunState.record_trial_spin()` が渡す。工房は `RunState.workshop()`。`RunState.Screen` はセーブに番号で残るので、足すときは末尾へ。確認は `tests/trial_look.tscn`。
+- **賭け札・深度・懸ける札と作戦札・ボスの候補と予兆（D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）。** 計算は `RunState`（値は `RunRules`）、画面は `WagerPanel`（戦闘、B）・`DepthPicker`（主人公の選択とロビー）・`BossOmen`（マップの右上）。
+  幕のボスは 2 体の候補からランの始めに決まる（`RunState.boss_id`、`data/encounters.tres`）。借り物のモデルに付ける飾りは `BossRegalia3D`。覚醒の条件は `EquipmentRules.awaken_level`（全 5 部位 +1）。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。
 - **幕の主を倒したあとは大宝物庫（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
 - **マップの見渡しと書き込み（D-073、`docs/RUN_SYSTEM.md` の末尾）。** 線は `MapSketch`（`RunState.sketch`）、重ねて描くのは `MapInk`（`src/ui/run/`）。結果には関わらない。オンラインの行き先は多数決で、同票は自分で手を選ぶじゃんけん（`NetSession.duel`、画面は `RouteDuel`）。
@@ -100,6 +102,9 @@ $GODOT --headless --path . -s tests/test_reelbuild.gd # リール構築のテス
 $GODOT --headless --path . -s tests/test_fate.gd     # 予告・運命干渉・ASSIST_SLOW・運命逆転のテスト（必須・約 2 分）
 $GODOT --headless --path . -s tests/test_release.gd  # 魔力ゲージ・運命解放・目押しのずれのテスト（必須・数秒）
 $GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/snipe_look.tscn -- <出力先>   # 狙い撃ちの確認と静止画（約 4 分）
+$GODOT --headless --path . -s tests/test_stakes.gd   # 賭け札・深度・懸ける札・作戦札・ボスの候補のテスト（必須・数秒）
+$GODOT --headless --path . res://tests/stakes_look.tscn   # 同じ、画面の操作の確認（画面つきで -- <出力先> [wager,reward,select,omen,end] を渡すと静止画）
+$GODOT --path . res://tests/boss_shadow.tscn -- $PWD/assets/art/omens   # マップの予兆に使うボスの影（assets/art/omens/）を撮り直す。その後 --import
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入力の補正・判定の幅・ずれの表示・練習の記録のテスト（必須・数秒）
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）

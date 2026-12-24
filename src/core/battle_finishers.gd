@@ -88,13 +88,14 @@ static func discharge(b: Battle, extra: int, label: String, events: Array[Dictio
 static func _combo(b: Battle, c: TurnComboData, events: Array[Dictionary], n: Array) -> void:
 	if not c.is_finisher() or not _on(b):
 		return
+	var k := 100 + int(b.combo_strike_bonus.get(c.id, 0))   # 作戦札
 	if c.block_strike > 0:
-		_blow(b, b.player_block * c.block_strike / 100 * b.damage_percent() / 100, &"shield", c.label, c.id, events, n)
+		_blow(b, b.player_block * c.block_strike / 100 * k / 100 * b.damage_percent() / 100, &"shield", c.label, c.id, events, n)
 	if c.volt_strike > 0:
-		discharge(b, c.volt_strike, c.label, events, n)
+		discharge(b, c.volt_strike + (b.volt + c.volt_strike) * (k - 100) / 100, c.label, events, n)
 	if c.paid_strike > 0:
 		var from := events.size()
-		_blow(b, b.turn_paid * c.paid_strike / 100 * b.damage_percent() / 100, &"skull", c.label, c.id, events, n)
+		_blow(b, b.turn_paid * c.paid_strike / 100 * k / 100 * b.damage_percent() / 100, &"skull", c.label, c.id, events, n)
 		if c.strike_heal > 0 and not b.fallen:
 			var dealt := 0
 			for i in range(from, events.size()):
@@ -108,7 +109,7 @@ static func _combo(b: Battle, c: TurnComboData, events: Array[Dictionary], n: Ar
 				sum += int(e.amount)
 		if sum > 0 and _on(b):
 			var from := events.size()
-			_wave(b, sum * c.echo_all / 100, c.echo_symbol, events)
+			_wave(b, sum * c.echo_all / 100 * k / 100, c.echo_symbol, events)
 			if c.shock > 0 and _on(b) and b.units[b.target].alive():
 				b.add_enemy_status(b.units[b.target], &"vulnerable", c.shock, b.rules.shock_turns, events)
 			_tag(from, c.label, c.id, events, n)

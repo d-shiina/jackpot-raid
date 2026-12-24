@@ -138,6 +138,7 @@ func sync(hold_player: bool = false) -> void:
 		stage.field.enemies[u.index].slumped = u.broken > 0
 		stage.field.enemies[u.index].set_charge(_charge_of(u))
 		stage.field.enemies[u.index].set_state(_state_of(u))
+		stage.field.enemies[u.index].set_regalia_state(_regalia_of(u))
 		if not active:
 			_match_form(u)
 		if not active and u.hp <= 0 and not _downed[u.index] and units.size() > 1:
@@ -187,6 +188,7 @@ func _line_up() -> void:
 		var e := stage.field.enemies[u.index]
 		e.reset_pose()
 		e.set_model(EnemyRig3D.DISGUISE.get(u.data.model, u.data.model) if u.hp == u.max_hp and game.battle.turn <= 1 else u.data.model)
+		e.set_regalia(u.data.id)
 		e.set_look(u.data.tint, u.data.scale, u.data.glow)
 		_downed.append(not u.alive())
 		e.visible = u.alive()
@@ -211,6 +213,15 @@ func _state_of(u: EnemyUnit) -> Dictionary:
 		&"warden": state["lost"] = u.phase > 0
 		&"countdown": state["tick"] = u.param(&"count", 3) - u.note(&"left")
 	return state
+
+
+## 幕の主の飾りに写す状態（BossRegalia3D.set_state）。
+func _regalia_of(u: EnemyUnit) -> Dictionary:
+	match u.data.trait_id:
+		&"locks": return {"open": u.note(&"open") > 0, "keys": EnemyTraits.keys_open(u) * 3 / maxi(EnemyTraits.locks(game.battle, u), 1)}
+		&"scales": return {"tilt": u.note(&"tilt"), "level": u.note(&"bare") > 0}
+		&"masks": return {"mask": EnemyTraits.ROLES[u.note(&"mask") - 1] if u.note(&"mask") > 0 else &""}
+	return {}
 
 
 ## HP や段階に合った姿か確かめて、違えば替える。替えたら true。
@@ -730,7 +741,9 @@ func _flush_pending() -> void:
 			&"trait_gauge":
 				hud.show_gauge(int(e.value), int(e.max), i)
 				stage.field.enemies[i].set_charge(float(e.value) / maxf(float(e.max), 1.0))
-				_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
+				# 満ちたときは「錠がすべて開いた」がすぐ続くので、文字を重ねない
+				if e.key != &"keys" or int(e.value) < int(e.max):
+					_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
 
 
 ## 振りのないダメージ（波及・跳ね返り・状態異常）。
@@ -800,6 +813,7 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				AudioManager.play(&"battle_smash", -6.0)
 				_look_close(i)
 				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
+				stage.field.enemies[i].set_regalia_state(_regalia_of(game.battle.units[i]))
 				wait = 0.55
 			&"enemy_phase":
 				_show_title("%s の様子が変わった" % stage_name(i), 0.9, Color(1.0, 0.62, 0.52))
@@ -808,6 +822,7 @@ func _play_loud(list: Array[Dictionary], token: int) -> bool:
 				stage.camera.shake(0.6, 0.5)
 				_look_close(i)
 				stage.field.enemies[i].set_state(_state_of(game.battle.units[i]))
+				stage.field.enemies[i].set_regalia_state(_regalia_of(game.battle.units[i]))
 				if _match_form(game.battle.units[i]):
 					stage.field.enemies[i].flash(Color(1.0, 0.42, 0.34), 1.3, 0.5)
 				wait = 0.85

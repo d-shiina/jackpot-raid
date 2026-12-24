@@ -63,6 +63,18 @@ var _pending_edit: Dictionary = {}
 var _remove_bought: int = 0
 ## 戦闘の結果（最後の 1 戦）。
 var last_battle: Dictionary = {}
+## いまの戦闘に張った賭け札（wager_options の kind。空なら張っていない）と、この幕で張れる残り。
+var wager: StringName = &""
+var wagers_left: int = 0
+## このランの深度（0 = ふつう）。start の前に決める。
+var depth: int = 0
+## このランを踏破して新しく開いた深度（無ければ 0）。
+var opened_depth: int = 0
+## この幕の主（編成の先頭の敵の id）。幕の始めに決まり、マップに予兆が出る。
+var boss_id: StringName = &""
+## 強化の「懸ける」{ 強くした役: 代わりに弱くした役 } と、作戦札 { TurnComboData.id: +% }。ランの間ずっと効く。
+var leans: Dictionary = {}
+var tactics: Dictionary = {}
 ## ランの統計（リザルト用）。
 var stats: Dictionary = {}
 
@@ -156,6 +168,11 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 		game.party = Party.create(game, party_size)
 		game.outside_battle = true
 	act = 1
+	depth = clampi(depth, 0, rules.depth_max)
+	opened_depth = 0
+	wager = &""
+	leans = {}
+	tactics = {}
 	sketch.reset()
 	gold = rules.start_gold
 	relic_ids.clear()
@@ -179,10 +196,42 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 		if bi >= 0:
 			loadout.equip(bi, _free_slot(be.slot_kind))
 	max_hp = game.player_max_hp() if game != null else load("res://data/game_rules.tres").player_max_hp
+	if has_law(&"frail"):
+		var cut := max_hp * rules.law_frail_percent / 100
+		if game != null:
+			game.run_max_hp_bonus -= cut
+		max_hp -= cut
 	hp = max_hp
 	_apply_equipment()
 	hp = max_hp
 	_start_act()
+
+
+# ---------------------------------------------------------------- 深度
+
+## その決まりが、いまの深度で効いているか。
+func has_law(id: StringName) -> bool:
+	return rules.depth_laws.has(id) and depth >= int(rules.depth_laws[id])
+
+
+## 深度 d の説明（選ぶ画面と、設定の確認用）。[{ id, at, text }]。d までに加わる決まりを、浅い順に。
+static func depth_laws_text(p_rules: RunRules, d: int) -> Array[Dictionary]:
+	var text := {&"mutation": "変異した敵が増える", &"scar": "幕を越えたときの回復が %d%%" % p_rules.law_scar_percent, &"price": "店の値段 +%d%%" % p_rules.law_price_percent,
+		&"boss_mutation": "幕の主も変異する", &"frail": "最大 HP −%d%%" % p_rules.law_frail_percent}
+	var out: Array[Dictionary] = []
+	for id: StringName in p_rules.depth_laws:
+		if int(p_rules.depth_laws[id]) <= d:
+			out.append({"id": id, "at": int(p_rules.depth_laws[id]), "text": text.get(id, String(id))})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
+	return out
+
+
+func _depth_hp() -> int:
+	return 100 + rules.depth_hp_percent * depth
+
+
+func _depth_attack() -> int:
+	return 100 + rules.depth_attack_percent * depth
 
 
 ## 装備が付いていて、強化できるスロットのうち段階が最も低いもの（並びの先が優先）。無ければ &""。
@@ -214,8 +263,30 @@ func _start_act() -> void:
 	current_id = -1
 	visited.clear()
 	battles_this_act = 0
+	wagers_left = rules.wagers_per_act
+	boss_id = _pick_boss()
 	screen = Screen.MAP
 	changed.emit()
+
+
+## 幕の主を候補から 1 体決める。ランの乱数は進めず、全員同じ種から引く。
+func _pick_boss() -> StringName:
+	var w := {}
+	for e in encounters.pool(act, &"boss", 0):
+		w[e.enemy_ids[0]] = e.weight
+	if w.is_empty():
+		return &""
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([seed_value, act, "boss"])
+	return RunMap._weighted(w, [], r)
+
+
+## マップに出す、この幕の主の予兆 { id, name, omen, trait_name, trait_text, counter_text, weak: [役] }。
+func boss_omen() -> Dictionary:
+	var e := _enemy_by_id(boss_id)
+	if e == null:
+		return {}
+	return {"id": e.id, "name": e.display_name, "omen": e.omen, "trait_name": e.trait_name, "trait_text": e.trait_text, "counter_text": e.counter_text, "weak": e.weak_roles.duplicate(), "data": e}
 
 
 # ---------------------------------------------------------------- マップ
@@ -319,6 +390,54 @@ func choose_node(id: int) -> Dictionary:
 
 # ---------------------------------------------------------------- 戦闘
 
+## ふつうの戦闘で張れる賭け札 [{ kind, value }]。残りが無い・強敵・幕の主・乱入では空。
+func wager_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if screen != Screen.BATTLE or enemy == null or enemy.tier != &"normal" or rare_encounter or wagers_left <= 0:
+		return out
+	for k: StringName in rules.wagers:
+		out.append({"kind": k, "value": int(rules.wagers[k])})
+	return out
+
+
+## いま賭け札を選べるか。敵を見てから決められるように、最初の 1 回転を始めるまで選べる。
+func wager_open() -> bool:
+	if wager_options().is_empty():
+		return false
+	if game == null or game.battle == null or game.battle.units[0].data != enemy:
+		return true   # まだ戦闘を始めていない
+	return game.battle.turn == 1 and int(game.battle_log.get("spins", 0)) == 0 and game.machine.state == SlotMachine.State.IDLE
+
+
+## 張った賭け札のようす。{ kind, value, open, state: &"none" / &"alive" / &"broken", turn, taken }
+func wager_view() -> Dictionary:
+	var v := {"kind": wager, "value": int(rules.wagers.get(wager, 0)), "open": wager_open(), "left": wagers_left, "boosts": 1 + rules.wager_win_boosts, "state": &"none", "turn": 1, "taken": 0}
+	if wager != &"" and game != null and game.battle != null and game.battle.units[0].data == enemy:
+		v.turn = game.battle.turn
+		v.taken = int(game.battle_log.get("taken", 0))
+		v.state = &"alive" if _wager_won(game.battle, game.battle_log) else &"broken"
+	elif wager != &"":
+		v.state = &"alive"
+	return v
+
+
+## 賭け札を張る（&"" で取り消し）。最初の 1 回転を始めるまで。
+func set_wager(kind: StringName) -> bool:
+	if not wager_open():
+		return false
+	if kind != &"" and not wager_options().any(func(o: Dictionary) -> bool: return o.kind == kind):
+		return false
+	wager = kind
+	return true
+
+
+func _wager_won(b: Battle, log: Dictionary) -> bool:
+	match wager:
+		&"swift": return b.turn <= int(rules.wagers[wager])
+		&"clean": return int(log.get("taken", 0)) <= int(rules.wagers[wager])
+	return false
+
+
 func current_enemy() -> EnemyData:
 	return enemy if screen == Screen.BATTLE else null
 
@@ -331,7 +450,9 @@ func current_enemies() -> Array[EnemyData]:
 func _pick_enemy(type: StringName) -> EnemyData:
 	var tier: StringName = &"normal" if type == &"battle" else type
 	var pool := encounters.pool(act, tier, battles_this_act)
-	if pool.size() > 1:
+	if tier == &"boss" and pool.any(func(e: EncounterData) -> bool: return e.enemy_ids[0] == boss_id):
+		pool = pool.filter(func(e: EncounterData) -> bool: return e.enemy_ids[0] == boss_id)
+	elif pool.size() > 1:
 		pool = pool.filter(func(e: EncounterData) -> bool: return e.enemy_ids[0] != _last_enemy_id)
 	rare_encounter = false
 	if type == &"battle":
@@ -341,7 +462,7 @@ func _pick_enemy(type: StringName) -> EnemyData:
 			rares_met += 1
 			_last_enemy_id = id
 			var row: Dictionary = rares.entries[id]
-			enemies = [_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * int(row.hp) / 100, encounters.act_attack(act, id) * int(row.attack) / 100)]
+			enemies = [_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * int(row.hp) / 100 * _depth_hp() / 100, encounters.act_attack(act, id) * int(row.attack) / 100 * _depth_attack() / 100)]
 			for e in enemies:   # 後の幕ではゴールドも増える
 				e.gold_min = e.gold_min * (100 + 40 * (act - int(row.home))) / 100
 				e.gold_max = e.gold_max * (100 + 40 * (act - int(row.home))) / 100
@@ -360,7 +481,7 @@ func _pick_enemy(type: StringName) -> EnemyData:
 	var growth := 100 if tier == &"boss" else 100 + rules.hp_growth_percent_per_battle * battles_this_act
 	enemies = []
 	for id in picked.enemy_ids:
-		enemies.append(_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * picked.hp_percent / 100 * growth / 100, encounters.act_attack(act, id) * picked.attack_percent / 100))
+		enemies.append(_scaled(_enemy_by_id(id), encounters.act_hp(act, id) * picked.hp_percent / 100 * growth / 100 * _depth_hp() / 100, encounters.act_attack(act, id) * picked.attack_percent / 100 * _depth_attack() / 100))
 	_mutate(tier)
 	return enemies[0]
 
@@ -389,12 +510,18 @@ func _roll_rare() -> StringName:
 
 ## 現れた敵に変異を付ける。
 func _mutate(tier: StringName) -> void:
+	if tier == &"boss":
+		if has_law(&"boss_mutation"):
+			EnemyMutations.apply(enemies[0], mutations.roll_boss(_side_rng("mutation"), act))
+		return
 	if act == 1 and battles_this_act < mutations.min_battles:
 		return
 	var r := _side_rng("mutation")
 	var left := mutations.max_per_battle[clampi(act - 1, 0, mutations.max_per_battle.size() - 1)]
+	var more := rules.law_mutation_percent if has_law(&"mutation") else 0
+	left += rules.law_mutation_count if more > 0 else 0
 	for e in enemies:
-		var ids := mutations.roll(r, act, tier, enemies.size())
+		var ids := mutations.roll(r, act, tier, enemies.size(), more)
 		if left > 0 and not ids.is_empty():
 			EnemyMutations.apply(e, ids)
 			left -= 1
@@ -466,6 +593,8 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 	battles_this_act += 1
 	last_battle = {"outcome": b.outcome, "enemy": enemy.display_name, "turns": b.turn, "log": log.duplicate(), "rare": rare_encounter}
 	_record_enemies(b)
+	if wager != &"":
+		wagers_left -= 1
 	if b.outcome != Battle.Outcome.WIN:
 		hp = 0
 		screen = Screen.RUN_LOST
@@ -504,7 +633,15 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				_rewards.append(_relic_reward(rules.rarity_weights))
 			if not slain.is_empty():
 				_add_spoils(enemy.spoils)
-			_rewards.append(_boost_reward())
+			if wager == &"":
+				_rewards.append(_boost_reward())
+			else:
+				var won := _wager_won(b, log)
+				last_battle["wager"] = {"kind": wager, "won": won}
+				var n := 1 + rules.wager_win_boosts if won else 0
+				for i in n:
+					_rewards.append(_boost_reward(i == 0) if i == 0 else {"kind": &"boost", "label": "", "description": "", "choices": [], "taken": false})
+					_rewards[-1].label = "強化を 1 つ選ぶ（%d / %d）" % [i + 1, n]
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
 			_rewards.append(_reel_reward(rules.evolve_elite_percent, rules.elite_reel_weights))
@@ -518,6 +655,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 			_gain_material(sid)
 			_offer_rare(100)
 	last_battle["gold"] = g
+	wager = &""
 	screen = Screen.REWARD
 	changed.emit()
 	return {"ok": true, "outcome": b.outcome, "gold": g, "hp": hp}
@@ -634,10 +772,21 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 				_pending_edit["source"] = &"battle_reward"
 				res["reel_edit"] = _pending_edit.duplicate()
 	r.taken = true
+	_open_next_boost()
 	if _rewards.all(func(x: Dictionary) -> bool: return x.taken) and _pending_edit.is_empty():
 		_after_rewards()
 	changed.emit()
 	return res
+
+
+## 賭けに勝ったあとの 2 回目からの強化は、前の 1 つを受け取ってから中身を決める（いまのリールに合わせるため）。
+func _open_next_boost() -> void:
+	for r: Dictionary in _rewards:
+		if r.kind == &"boost" and not r.taken:
+			if (r.choices as Array).is_empty():
+				r.choices = _boost_reward(false).choices
+				r.description = "選ぶとすぐに効く"
+			return
 
 
 func skip_rewards() -> void:
@@ -658,7 +807,7 @@ func _after_rewards() -> void:
 			_record_run_end()
 			return
 		act += 1
-		hp = mini(hp + (max_hp - hp) * rules.act_heal_percent / 100, max_hp)
+		hp = mini(hp + (max_hp - hp) * rules.act_heal_percent / 100 * (rules.law_scar_percent if has_law(&"scar") else 100) / 100, max_hp)
 		_start_act()
 		return
 	screen = Screen.MAP
@@ -703,9 +852,9 @@ func _relic_choice_reward() -> Dictionary:
 
 
 ## ふつうの戦闘の報酬: 3 つから 1 つ選ぶと、その場で効く。進化が出たときは最後の品と入れ替える。
-func _boost_reward() -> Dictionary:
+func _boost_reward(with_evolve: bool = true) -> Dictionary:
 	var choices := BattleBoost.offers(self, rules.boost_choices)
-	var evolved := _evolve_offers(rules.evolve_normal_percent, "evolve")
+	var evolved := _evolve_offers(rules.evolve_normal_percent if with_evolve else 0, "evolve")
 	for i in evolved.size():
 		choices[choices.size() - evolved.size() + i] = BattleBoost.from_evolve(self, evolved[i])
 	return {"kind": &"boost", "label": "強化を 1 つ選ぶ", "description": "選ぶとすぐに効く", "choices": choices, "taken": false}
@@ -875,7 +1024,7 @@ func _rare_possible(op: StringName, arg: StringName) -> bool:
 func _make_shop() -> void:
 	_shop = []
 	var picked: Array[StringName] = []
-	var pct := 100 + (game.battle_mods.shop_price_percent if game != null else 0)
+	var pct := 100 + (game.battle_mods.shop_price_percent if game != null else 0) + (rules.law_price_percent if has_law(&"price") else 0)
 	for i in rules.shop_relics:
 		var id := relic_catalog.pick(rng, rules.rarity_weights, _relics_out(), picked)
 		if id == &"":
@@ -1455,13 +1604,40 @@ func _apply_equipment() -> Dictionary:
 	if game == null:
 		return changed_aw
 	game.awaken_styles = loadout.awaken_styles()
-	game.set_equipment_effects(loadout.active_effects())
+	game.set_equipment_effects(loadout.active_effects() + _vow_effects())
 	var after := game.player_max_hp()
 	if after > max_hp:
 		hp += after - max_hp
 	max_hp = after
 	hp = clampi(hp, 1, max_hp)
 	return changed_aw
+
+
+## 「懸ける」で下がった効果の合計（%）。
+func lean_cut(role: StringName) -> int:
+	return leans.values().count(role) * rules.lean_cut_percent
+
+
+## 「懸ける」の代償と作戦札を、レリックと同じ形の効果にする。
+func _vow_effects() -> Array[Resource]:
+	var out: Array[Resource] = []
+	if leans.is_empty() and tactics.is_empty():
+		return out
+	var d := BattleRelicData.new()
+	d.id = &"vows"
+	for up: StringName in leans:
+		d.role_power_bonus[leans[up]] = -lean_cut(leans[up])
+	d.combo_strike_bonus = tactics.duplicate()
+	out.append(d)
+	return out
+
+
+## セーブ用に、名前（StringName）をただの文字にする。
+static func _plain(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k: Variant in d:
+		out[String(k)] = String(d[k]) if d[k] is StringName else d[k]
+	return out
 
 
 func _equipment_choice_reward(n: int, weights: Dictionary, prefer_set: StringName) -> Dictionary:
@@ -1507,6 +1683,7 @@ func _record_run_end() -> void:
 	collection.runs += 1
 	if screen == Screen.RUN_WON:
 		collection.clears += 1
+		opened_depth = collection.clear_depth(character_id, depth, rules.depth_max)
 	for it in loadout.items:
 		collection.see(it.id)
 
@@ -1518,6 +1695,13 @@ func relics() -> Array[Dictionary]:
 	for id in relic_ids:
 		var e := relic_catalog.get_entry(id)
 		out.append({"id": id, "label": e.get("label", String(id)), "description": e.get("description", ""), "kind": e.get("kind", &""), "rarity": e.get("rarity", &"common")})
+	if game != null:
+		for up: StringName in leans:
+			out.append({"id": &"lean", "label": "%sに懸ける" % SpinAction.NAMES.get(up, ""), "description": "%sをまとめて強化した。代わりに%sの効果 −%d%%" % [SpinAction.NAMES.get(up, ""), SpinAction.NAMES.get(leans[up], ""), rules.lean_cut_percent], "kind": &"vow", "rarity": &"common"})
+		for id: StringName in tactics:
+			var c := game.stock.rules.combo(id)
+			if c != null:
+				out.append({"id": &"tactic", "label": "作戦「%s」" % c.label, "description": "%s。この一撃が %s" % [c.description, BattleBoost.power_text(int(tactics[id]))], "kind": &"vow", "rarity": &"common"})
 	return out
 
 
@@ -1566,7 +1750,7 @@ func to_dict() -> Dictionary:
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
 		"slot": _slot_dict(), "party_size": party_size, "character": String(character_id), "gear": gear.duplicate(), "loadout": loadout.to_dict(), "no_bring": no_bring,
-		"sketch": sketch.to_array(),
+		"sketch": sketch.to_array(), "depth": depth, "wagers_left": wagers_left, "boss": String(boss_id), "leans": _plain(leans), "tactics": _plain(tactics),
 	}
 
 
@@ -1592,6 +1776,15 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r.current_id = int(d.current_id)
 	r.visited.assign((d.visited as Array).map(func(x: Variant) -> int: return int(x)))
 	r.battles_this_act = int(d.battles_this_act)
+	r.depth = int(d.get("depth", 0))   # 以前のセーブには無い
+	r.wagers_left = int(d.get("wagers_left", r.rules.wagers_per_act))
+	r.boss_id = StringName(str(d.get("boss", "")))
+	for k: Variant in d.get("leans", {}):
+		r.leans[StringName(str(k))] = StringName(str(d.leans[k]))
+	for k: Variant in d.get("tactics", {}):
+		r.tactics[StringName(str(k))] = int(d.tactics[k])
+	if r.boss_id == &"":
+		r.boss_id = r._pick_boss()
 	r._last_enemy_id = StringName(d.last_enemy)
 	r.rare_encounter = bool(d.get("rare_encounter", false))
 	r.rares_met = int(d.get("rares_met", 0))
@@ -1659,7 +1852,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r._awakening_type = r.loadout.awakening().type
 	if p_game != null:
 		p_game.awaken_styles = r.loadout.awaken_styles()
-		p_game.set_equipment_effects(r.loadout.active_effects())
+		p_game.set_equipment_effects(r.loadout.active_effects() + r._vow_effects())
 	r.max_hp = int(d.max_hp)
 	r.hp = int(d.hp)
 	r.screen = int(d.screen) as Screen

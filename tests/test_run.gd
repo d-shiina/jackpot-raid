@@ -715,10 +715,10 @@ func _maxed(lo: Loadout, ids: Array) -> void:
 func _test_awakening() -> void:
 	var lo := Loadout.new()
 	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"thunder_button", &"thunder_button"])
-	_check(lo.awakening().type == &"true" and lo.awakening().main_set == &"thunder_legacy", "同じシリーズ 5 部位・全部最大で真覚醒")
+	_check(lo.awakening().type == &"true" and lo.awakening().main_set == &"thunder_legacy", "同じシリーズ 5 部位・全部強化済みで真覚醒")
 	var with_true := lo.active_effects().size()
-	lo.upgrades[&"button_right"] = 2
-	_check(lo.awakening().type == &"none" and lo.active_effects().size() < with_true, "最大でない部位があれば覚醒しない")
+	lo.upgrades[&"button_right"] = lo.rules.awaken_level - 1
+	_check(lo.awakening().type == &"none" and lo.active_effects().size() < with_true, "強化していない部位があれば覚醒しない")
 	lo = Loadout.new()
 	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"fang_button", &"fang_button"])
 	var aw := lo.awakening()
@@ -752,12 +752,12 @@ func _test_awakening() -> void:
 	run.gold = 100000
 	var last := {}
 	for s in [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]:
-		for k in 3:
+		for k in run.equipment_rules.awaken_level:
 			last = run.buy_upgrade(s)
 	_check(last.has("awakening") and last.awakening.type == &"true", "最後の強化で真覚醒が結果に載る")
-	_check(g.battle_mods.spins_per_turn_add == 2 and run.equipment_view().awakening.type == &"true", "真覚醒の効果（回転権 +1、セット 5 部位と合わせて +2）")
+	_check(g.battle_mods.spins_per_turn_add == 1 and run.equipment_view().awakening.type == &"true", "回転権 +1 はセット 5 部位のぶんだけ（真覚醒では増えない、D-091）")
 	var ok := run.change_series(1, &"blood_pact")
-	_check(ok.ok and run.gold == 100000 - 60 * 5 - 90 * 5 - 130 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
+	_check(ok.ok and run.gold == 100000 - 60 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
 
 
 func _test_lottery_boards() -> void:

@@ -8,6 +8,13 @@
 - 確認済み（クラウド）: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`・`test_characters`・`test_reelbuild`・`test_hunt`、`trial_look`（操作と静止画）・`run_walk`・`run_check`・`treasure_hall_check`・`map_route_check`・`rewards_check`・`cancel_check`・`event_look`・`net_session_check`・`scene_rest_check`・`restart_check`、`online_play.sh 3 2`。踏破率の試算は 240 ラン。
 - 未確認: 人間の試遊（試練の報酬の段階が合うか）、Mac での速さと目押しの感触、オンラインの実機。
 
+## 面白くする 5 案を入れた（2026-12-24、D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）
+
+- 賭け札・深度・覚醒の条件 +1・懸ける札と作戦札・ボスの候補と予兆。通信の版は 8（以前の版とは一緒に遊べない）。
+- 済: ロジックのテスト 21 本（新しい `test_stakes` を含む）。画面の操作の確認 `stakes_look` ほか 12 本。3 人ぶんの自動プレイ（`online_play.sh 3 2`）で全員の計算が一致。賭け札・報酬・深度・予兆・踏破の画面を静止画で目視。
+- 試算（計算上の打ち手で、人間の実測ではない）は `docs/reports/FUN_REVIEW_REPORT.md` の 8 章。
+- 未確認: 人間の試遊、Mac での見え方と速さ、離れた 2 台でのオンライン、ロビーの深度の札の見た目、4 人のときの賭け札の釣り合い。
+
 ## 幕の主を倒したあとを大宝物庫にした（2026-12-24、D-092、`docs/RUN_SYSTEM.md` の末尾）
 
 - 封印の扉が開き、報酬 1 つにつき宝箱 1 つが並ぶ。震えるたびに光の色が上がって開く。報酬の中身は変えていない。

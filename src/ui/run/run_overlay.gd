@@ -76,6 +76,8 @@ var marking: SymbolMarking
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
+var _hud_depth: Label
+var _omen: BossOmen
 var _hud_stats: Label
 var _hud_hint: Label
 var _hud_relics: HFlowContainer
@@ -618,6 +620,9 @@ func _build_map() -> void:
 		_body.add_child(b)
 		_hotkeys.append(b)
 	_hud_area.text = "第 %d 幕　%s" % [run.act, AREA_NAMES[clampi(run.act - 1, 0, AREA_NAMES.size() - 1)]]
+	_hud_depth.get_parent().visible = run.depth > 0
+	_hud_depth.text = "深度 %d" % run.depth
+	_omen.show_omen(run.boss_omen())
 	_hud_stats.text = "♥ %d / %d　　◎ %d" % [run.hp, run.max_hp, run.gold]
 	_clear(_hud_relics)
 	for rl: Dictionary in run.relics():
@@ -703,6 +708,12 @@ func _build_map_hud() -> void:
 	_hud_area = _label("", 38, GOLD_LIGHT)
 	area.add_child(_hud_area)
 	left.add_child(area)
+	var deep := PanelContainer.new()
+	deep.add_theme_stylebox_override("panel", UiSkin.plate(10))
+	deep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hud_depth = _label("", 24, GameTheme.MANA)
+	deep.add_child(_hud_depth)
+	left.add_child(deep)
 	_hud_relics = HFlowContainer.new()
 	_hud_relics.custom_minimum_size.x = 520
 	_hud_relics.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -737,6 +748,8 @@ func _build_map_hud() -> void:
 		b.add_theme_font_size_override("font_size", 30)
 		b.tooltip_text = def[1]
 		icons.add_child(b)
+	_omen = BossOmen.new()
+	right.add_child(_omen)
 	var hint_box := PanelContainer.new()
 	hint_box.add_theme_stylebox_override("panel", UiSkin.plate(12))
 	hint_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -856,18 +869,21 @@ func _build_reward() -> void:
 	if _in_treasure_hall():
 		_build_treasure_hall(list)
 		return
-	var direct := list.size() == 1 and not bool(list[0].get("taken", false)) and not (list[0].get("choices", []) as Array).is_empty()
-	var index := 0 if direct else _open_reward
+	# 残りが「その場で効く強化」だけなら、一覧を挟まずに順に開く（賭けに勝つと 3 回続く）
+	var rest: Array = range(list.size()).filter(func(i: int) -> bool: return not list[i].get("taken", false) and not (list[i].get("choices", []) as Array).is_empty())
+	var direct := not rest.is_empty() and (list.size() == 1 or list.all(func(r: Dictionary) -> bool: return r.kind == &"boost"))
+	var index: int = rest[0] if direct else _open_reward
 	if index >= 0 and index < list.size() and not list[index].get("taken", false):
 		var rw: Dictionary = list[index]
 		var choices: Array = rw.get("choices", [])
 		_encounter("ひとつ選んで受け取る")
-		if direct:
+		var left_now := list.filter(func(r: Dictionary) -> bool: return not r.get("taken", false)).size()
+		if direct and left_now == list.size():
 			_battle_haul()
 		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
 			_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
-		_enter_button = _strip.finish("受け取らずに進む" if direct else "一覧へ戻る",
+		_enter_button = _strip.finish(("受け取らずに進む" if left_now == 1 else "残りを受け取らずに進む") if direct else "一覧へ戻る",
 				_skip_rewards if direct else _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 		return
 	var left := 0
@@ -977,9 +993,22 @@ func _with_picture(c: Dictionary) -> Dictionary:
 	return d
 
 
-## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け。
+## 勝った音を鳴らした戦闘（同じ画面を作り直しても 1 回だけ）。
+var _paid_wager := {}
+
+
+## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け、賭けの結果。
 func _battle_haul() -> void:
 	var b: Dictionary = run.last_battle
+	if b.has("wager"):
+		var card: String = WagerPanel.NAMES.get(b.wager.kind, "")
+		if b.wager.won:
+			_strip.line("賭け札「%s」に勝った　　強化を %d 回選べる" % [card, 1 + run.rules.wager_win_boosts], &"title", GameTheme.HILITE)
+			if _paid_wager != b:
+				_paid_wager = b
+				AudioManager.play(&"win_rare")
+		else:
+			_strip.line("賭け札「%s」に負けた　　この戦いの強化はなし" % card, &"heading", GameTheme.BAD)
 	var kills := PackedStringArray()
 	for k: Dictionary in b.get("overkills", []):
 		kills.append("%s　%s　%d%%" % [k.label, k.name, k.percent])
@@ -1168,7 +1197,11 @@ func _build_end(won: bool) -> void:
 	big.add_theme_font_size_override("font_size", 60)
 	var st: Dictionary = run.stats
 	_strip.line("戦闘 %d 回　　強敵 %d 体　　ボス %d 体　　被ダメージ %d　　レリック %d 個" % [
-		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relics().size()], &"body", GameTheme.TEXT)
+		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relic_ids.size()], &"body", GameTheme.TEXT)
+	if run.depth > 0 or run.opened_depth > 0:
+		_strip.line("深度 %d を踏破" % run.depth if won else "深度 %d" % run.depth, &"heading", GameTheme.HILITE if won else GameTheme.SUB)
+	if run.opened_depth > 0:
+		_strip.line("深度 %d が開いた　　主人公を選ぶ画面で選べる" % run.opened_depth, &"heading", GameTheme.MANA)
 	_strip.record([["総回転数", st.get("spins", 0)], ["総ダメージ", st.get("dealt", 0)],
 		["最大の一撃", st.get("max_hit", 0)], ["RUSH 最大連チャン", st.get("max_chain", 0)], ["獲得ゴールド", st.get("gold_earned", 0)]])
 	_enter_button = _strip.finish("部屋を出てタイトルへ" if online else "新しいランを始める", func() -> void:

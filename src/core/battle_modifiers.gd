@@ -8,6 +8,7 @@ var center_wild: bool = false
 var copy_left_to_right: bool = false
 var diagonal_line_percent: int = 100
 var role_power_bonus: Dictionary = {}
+var combo_strike_bonus: Dictionary = {}
 var gem_bonus_add: int = 0
 var attack_bonus_percent: int = 0
 var perfect_effect_add: int = 0
@@ -41,6 +42,8 @@ func add_relic(r: BattleRelicData) -> void:
 	copy_left_to_right = copy_left_to_right or r.copy_left_to_right
 	if r.diagonal_line_percent > 0:
 		diagonal_line_percent = diagonal_line_percent * r.diagonal_line_percent / 100
+	for k in r.combo_strike_bonus:
+		combo_strike_bonus[k] = int(combo_strike_bonus.get(k, 0)) + int(r.combo_strike_bonus[k])
 	for k in r.role_power_bonus:
 		role_power_bonus[k] = int(role_power_bonus.get(k, 0)) + int(r.role_power_bonus[k])
 	gem_bonus_add += r.gem_bonus_add

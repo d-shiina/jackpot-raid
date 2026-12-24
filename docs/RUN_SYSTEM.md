@@ -248,6 +248,31 @@ class_name EnemyActionData extends Resource
 - 設定の「演出スキップ」では、扉と開封の演出を出さない。
 - 確認: `tests/treasure_hall_check.tscn`。
 
+## 賭け札・深度・懸ける札・ボスの予兆（D-093〜D-097）
+
+値はすべて `RunRules`。確認は `tests/test_stakes.gd`（計算）と `tests/stakes_look.tscn`（画面と操作）。
+
+| | 中身 | 画面 |
+| --- | --- | --- |
+| 賭け札 | 通常戦の最初のレバーの前だけ。速攻（2 ターン以内）か無傷。勝つと強化を 3 回選べる、負けると無し。1 幕 3 枚（`wagers_per_act`、`wager_win_boosts`） | `WagerPanel`。B で切り替え、クリック、Esc で取り消し |
+| 深度 | 0〜10。1 段ごとに敵の HP +8%・攻撃 +5%（`depth_*`）。記録は `Collection.depths` | `DepthPicker`（主人公を選ぶ画面とロビー） |
+| 懸ける札 | 役の 6 コマを +25%、代わりに別の役を −25%（`lean_*`、`RunState.leans`） | 通常戦の報酬 |
+| 作戦札 | 3 スピンの組み合わせ 1 つの効果を 2 倍（`tactic_percent`、`RunState.tactics`） | 通常戦の報酬 |
+| ボスの予兆 | ランの始めに幕ごとの候補から決まる（`RunState.boss_omen()`） | `BossOmen`（マップの右上）。影は `tests/boss_shadow.tscn` で撮った `assets/art/omens/` |
+
+深度の決まり（`RunRules.depth_laws`）は、書いてある段から先でずっと効く。
+
+| 深度 | 決まり |
+| --- | --- |
+| 2 | 変異した敵が増える |
+| 4 | 幕を越えたときの回復が 50% |
+| 6 | 店の値段 +25% |
+| 8 | 幕の主も変異する |
+| 10 | 最大 HP −15% |
+
+- 賭けに勝ったときの 2 つ目からの強化は、前を受け取ってから中身を決める（`_open_next_boost()`）。
+- 懸ける札と作戦札の効果は、保存した一覧から `_vow_effects()` が毎回作る。
+
 ## 試練と工房のマス（D-098）
 
 「出来事が多すぎる」という人間の指摘で、出来事を半分にし、空いた分を 2 種類の新しいマスにした。1 幕の道を 1 本通ったときの平均（測り方は D-086 と同じ）。

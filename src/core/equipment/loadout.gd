@@ -147,7 +147,7 @@ func awakening() -> Dictionary:
 	var none := {"type": &"none", "label": "", "texts": []}
 	var singles: Array[StringName] = []
 	for s in rules.upgradable_slots:
-		if equipped(s) == null or int(upgrades.get(s, 0)) < rules.max_upgrade:
+		if equipped(s) == null or int(upgrades.get(s, 0)) < rules.awaken_level:
 			return none
 		if set_of(int(slots[s])) == &"":
 			singles.append(s)

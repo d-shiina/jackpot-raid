@@ -331,6 +331,7 @@ func _show_model() -> void:
 		EnemyMutations.apply(look, [worn] as Array[StringName])
 	_model.reset_pose()
 	_model.set_model(form if form != &"" else e.model)
+	_model.set_regalia(e.id if on else &"")
 	_model.set_look(e.tint if on else Color(0.03, 0.05, 0.06), look.scale, e.glow if on else Color(0.02, 0.04, 0.05, 1.0))
 	_model.eye_light.visible = on
 	if worn == &"" or not on:

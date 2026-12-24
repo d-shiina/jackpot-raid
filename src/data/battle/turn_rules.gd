@@ -10,6 +10,14 @@ extends Resource
 @export var combo_cap_percent: int = 40
 
 
+## id の組み合わせ。無ければ null。
+func combo(id: StringName) -> TurnComboData:
+	for c in combos:
+		if c.id == id:
+			return c
+	return null
+
+
 ## 成立している組み合わせ。戻り値 [{ "data": TurnComboData, "role": 同じ役の組み合わせのときの役 }]
 func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
 	var count := {}

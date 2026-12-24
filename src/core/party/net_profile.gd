@@ -4,7 +4,7 @@ extends RefCounted
 ## これと毎ターンの行動があれば、ほかの端末でも同じ戦闘を計算できる。
 
 ## SlotGame._push_battle_mods が Battle へ入れる値。
-const MODS: Array[String] = ["gem_bonus_add", "skull_self_add", "role_power_bonus", "counter_percent", "awaken"]
+const MODS: Array[String] = ["gem_bonus_add", "skull_self_add", "role_power_bonus", "combo_strike_bonus", "counter_percent", "awaken"]
 
 
 ## hp: ランから持ち越す HP。
@@ -12,7 +12,7 @@ static func of(game: SlotGame, hp: int) -> Dictionary:
 	var top := game.player_max_hp()
 	return {"max_hp": top, "hp": clampi(hp, 1, top), "start_block": game.battle_mods.start_block,
 		"gem_bonus_add": game.battle_mods.gem_bonus_add, "skull_self_add": game.battle_mods.skull_self_damage_add,
-		"role_power_bonus": game.role_power_total(), "counter_percent": game.synergy_mods.counter_percent, "awaken": game.awaken_pack(),
+		"role_power_bonus": game.role_power_total(), "combo_strike_bonus": game.battle_mods.combo_strike_bonus.duplicate(), "counter_percent": game.synergy_mods.counter_percent, "awaken": game.awaken_pack(),
 		"strips": game.machine.config.strips.map(func(s: ReelStrip) -> Array: return Array(s.symbols))}
 
 

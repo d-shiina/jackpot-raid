@@ -45,6 +45,7 @@ var slumped := false
 var _shake_left := 0.0
 var _stone: Node3D
 var _rig: EnemyRig3D
+var _regalia: BossRegalia3D
 ## 発光の強さに掛ける、目の光の強さ（専用モデルは体の質感を飛ばさないよう弱める）。
 var _light := 1.0
 
@@ -177,6 +178,21 @@ func _measure(node: Node, at: Transform3D) -> AABB:
 	return box
 
 
+## 幕の主の飾り（BossRegalia3D）。飾りの無い敵では外す。set_look より先に呼ぶ。
+func set_regalia(enemy_id: StringName) -> void:
+	if _regalia != null and _regalia.id != enemy_id:
+		_regalia.queue_free()
+		_regalia = null
+	if _regalia == null and BossRegalia3D.exists(enemy_id):
+		_regalia = BossRegalia3D.create(enemy_id)
+		add_child(_regalia)
+
+
+func set_regalia_state(state: Dictionary) -> void:
+	if _regalia != null:
+		_regalia.set_state(state)
+
+
 ## いまの姿（専用のモデルが無い敵では空）。
 func form() -> StringName:
 	return _rig.id if _rig != null else &""
@@ -228,6 +244,8 @@ func set_look(tint: Color, size: float, glow: Color) -> void:
 	var k := clampf(1.0 + (size - 1.0) * 0.5, 0.7, 1.3)
 	look_scale = k
 	_model.scale = Vector3.ONE * height * k
+	if _regalia != null:
+		_regalia.scale = _model.scale
 	eye_light.position = (Vector3(0.0, 0.72, 0.30) if _rig == null else Vector3(0.0, 0.45, 0.80)) * height * k
 	eye_light.light_color = Color(glow.r, glow.g, glow.b) if glow.a > 0.01 else Color(0.4, 1.0, 0.9)
 	if _rig != null:   # 体の色を染めない

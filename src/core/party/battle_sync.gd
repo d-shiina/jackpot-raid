@@ -4,7 +4,7 @@ extends RefCounted
 ## 人は席の番号で並べるので、どの端末で作っても同じ中身になる。
 
 const PLAYER: Array[String] = ["player_max_hp", "player_hp", "player_block", "gem_stacks", "turn", "charge_percent", "reflect_percent",
-	"counter_percent", "gem_bonus_add", "skull_self_add", "role_power_bonus", "fallen", "absent", "last_down", "last_role", "reel_haste", "sealed", "role_boost", "player_poison", "_fresh_status",
+	"counter_percent", "gem_bonus_add", "skull_self_add", "role_power_bonus", "combo_strike_bonus", "fallen", "absent", "last_down", "last_role", "reel_haste", "sealed", "role_boost", "player_poison", "_fresh_status",
 	"resonance_healed", "resonance_gold", "resonance_rage",
 	"volt", "turn_roles", "turn_paid", "bash_percent", "keep_block_percent", "banked_strike", "turn_splash", "awaken", "awaken_gauge", "turn_start_gauge", "awaken_lit", "awaken_bursts", "awaken_prev"]
 
