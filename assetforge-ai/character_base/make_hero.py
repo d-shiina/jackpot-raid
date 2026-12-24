@@ -331,11 +331,12 @@ def main(src, work, only=None):
     out = {}
     R = head.borrow_jaw(R)
     V, N, U, T = head.mesh(R)
+    V, N, chin = head.under(V, N, 0.738)
     # 耳の所の顔の面は、耳のくぼみより奥へ引っこめる
     V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))) * np.maximum(smooth(.767, .782, V[:, 1]), smooth(.010, -.006, V[:, 2])))[:, None]
     bare = c[(lab == I('head')) & ((h < .004) | ((abs(c[:, 0]) > .066) & (c[:, 2] > .005) & (c[:, 1] < .835)))]
     deep = smooth(.004, .022, cKDTree(bare).query(V)[0]) * smooth(.760, .785, V[:, 1])
-    out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[np.full(len(V), .5), deep, np.zeros(len(V)), np.ones(len(V))]), T)
+    out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[.5 - .42 * chin[:, 0], deep, np.zeros(len(V)), chin[:, 1]]), T)
     V, N, U, T = head.tape(R)
     out['plaster'] = dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.tile([.5, 0, 0, 1.], (len(V), 1))), T
 

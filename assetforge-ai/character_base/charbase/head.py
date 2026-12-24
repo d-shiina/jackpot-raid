@@ -194,6 +194,61 @@ def mesh(R, na=132, ne=92):
     return P, N, uv, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
+def under(P, N, neck_y, na=132, ne=92):
+    """顎の下を作り直す。元のモデルの顎の下は、首の跡が残って波打っているので、顎の線から首の付け根まで 1 本の曲線で結ぶ。
+    neck_y は首の付け根の高さ。返り値は 頂点・法線・（影の濃さ, 開け具合）。影は、上を向いたときに顎の線を見せる"""
+    n = na + 1
+    G = P.reshape(ne + 1, n, 3).copy()
+    az = np.pi * ((s := np.linspace(-1, 1, n)) * .45 + s ** 3 * .55)
+    C = np.array([CENTER[0], CENTER[2]])
+    rho = np.linalg.norm(G[:, :, [0, 2]] - C, axis=2)
+    y = G[:, :, 1]
+    slope = np.gradient(y, axis=0) / np.maximum(np.gradient(rho, axis=0), 1e-6)     # 下へ向かって回り込む所の傾き
+    J = np.zeros((n, 2))
+    for i in range(n):
+        k = ne // 2
+        while k > 4 and not (rho[k, i] > .04 and np.gradient(rho[:, i])[k] > 0 and slope[k, i] < 1.0 and y[k, i] < CENTER[1] - .04):
+            k -= 1
+        J[i] = rho[k, i], y[k, i]
+    J = ndimage.gaussian_filter1d(np.r_[J[:-1], J[:1]], 5, axis=0, mode='wrap')
+    root = .030
+    w = 1 - np.clip((abs(az) - 1.35) / .75, 0, 1)
+    w = w * w * (3 - 2 * w)
+    shade = np.zeros_like(y)
+    for i in range(n):
+        r0, y0 = J[i]
+        t = np.clip((r0 - rho[:, i]) / (r0 - root), 0, 1)
+        lead = -.40 * (r0 - root)                 # 顎の先は、少し下へ回ってから首へ向かう
+        rise = neck_y - y0
+        curve = y0 + rise * t * t * (3 - 2 * t) + lead * t * (1 - t) ** 2
+        low = (rho[:, i] < r0) & (y[:, i] < y0 + .01)
+        y[:, i] = np.where(low, y[:, i] + (curve - y[:, i]) * w[i], y[:, i])
+        shade[:, i] = np.where(low, np.clip((r0 - rho[:, i] - .003) / .006, 0, 1), 0) * w[i]
+    # 首の中に隠れる、まん中の点。後ろの列も同じ高さに集めて、すき間を作らない
+    t = np.clip((rho - .020) / .025, 0, 1)
+    y += (neck_y - y) * (1 - t * t * (3 - 2 * t)) * (1 - w) * (y < neck_y)
+    # 顎の線の角を、少しだけ丸める
+    soft = ndimage.gaussian_filter(y, (1.0, 1.2), mode='nearest')
+    near = np.exp(-((rho - J[None, :, 0]) / .010) ** 2) * (y < J[None, :, 1] + .012) * w
+    y += (soft - y) * near
+    V = G.reshape(-1, 3)
+    a = np.gradient(G, axis=1).reshape(-1, 3)
+    b = np.gradient(G, axis=0).reshape(-1, 3)
+    M = np.cross(a, b)
+    M /= np.maximum(np.linalg.norm(M, axis=1), 1e-12)[:, None]
+    M = np.where((M * (V - CENTER)).sum(1)[:, None] < 0, -M, M)
+    M[:n] = [0, -1, 0]
+    moved = np.clip(np.linalg.norm(V - P, axis=1) / .0008, 0, 1)
+    moved = ndimage.maximum_filter(moved.reshape(-1, n), 3).ravel()
+    N = N + (M - N) * moved[:, None]
+    # 影の中は向きをそろえて、1 枚の面として落ち着かせる
+    flat = shade.ravel()[:, None] * .92
+    N = N * (1 - flat) + np.array([0, -1, .10]) * flat
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    # 首と同じ暗さの 1 つの影にする。明るさに差があると、もう 1 つの顎に見える
+    return V, N, np.stack([shade.ravel(), 1 - .50 * shade.ravel()], 1)
+
+
 def face_uv(P):
     """顔の画像の座標（glTF の向き）。横は向き、縦は高さ。顔の外は 0〜1 をはみ出す"""
     return np.stack([np.degrees(np.arctan2(P[:, 0], P[:, 2])) / 130 + .5, 1 - (P[:, 1] - FACE_Y[0]) / FACE_Y[1]], 1)

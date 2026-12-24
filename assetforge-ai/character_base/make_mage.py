@@ -9,6 +9,7 @@ import sys
 import time
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from charbase import body, dress, head, mage, mageface, split
 from charbase.glb import Glb
@@ -62,10 +63,16 @@ def main(src, work, only=None):
 
     out = {}
     V, N, U, T = head.mesh(R)
-    V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))))[:, None]
+    V, N, chin = head.under(V, N, 0.712)
+    V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))) * np.maximum(smooth(.741, .756, V[:, 1]), smooth(.010, -.006, V[:, 2])))[:, None]
     up = smooth(.800, .835, V[:, 1])           # 帽子の下
-    out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[np.full(len(V), .5), np.maximum(up, smooth(.0, -.03, V[:, 2])), np.zeros(len(V)), np.ones(len(V))]), T)
+    out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[.5 - .42 * chin[:, 0], np.maximum(up, smooth(.0, -.03, V[:, 2])), np.zeros(len(V)), chin[:, 1]]), T)
     out.update(crown(Q, F, Nn, c, R, lab == I('hair'), lab == I('head'), brow, WANT))
+    # 耳たぶの下に残った、元の頬と顎の切れはしは、顔の中へ沈める
+    e, T = out['ear']
+    P = e['POSITION']
+    low = (1 - smooth(.003, .009, cKDTree(out['face'][0]['POSITION']).query(P)[0])) * (1 - smooth(.758, .774, P[:, 1]))
+    e['POSITION'] = P - unit(P - head.CENTER) * (.007 * low)[:, None]
     out['hands'] = hands(Q, F, Nn, (lab == I('skin')) & (abs(c[:, 0]) > .15))
     if only == 'head':
         old = pickle.load(open(work + '/dressed.pkl', 'rb'))

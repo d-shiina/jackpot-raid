@@ -197,9 +197,14 @@ def build(work, old, target, weights=weights, regions=regions, tag='', body=BODY
         made = a.pop('MADE', None)
         a.pop('DYE', None)
         if k == 'body':
-            a['COLOR_0'] = np.tile([.5, 0, 0, 1.], (len(P), 1))
-            # あごの下の首は、いつも影の中
-            open_[k] = np.minimum(open_[k], 1 - .62 * rig.step(P[:, 1], rig.NECK[0] - .055, rig.NECK[0] - .010) * (abs(P[:, 0]) < .06))
+            # あごの下の首は、いつも影の中。顎の下の面（head.under）と同じ色と暗さに着いて、つなぎ目を見せない
+            s = rig.step(P[:, 1], rig.NECK[0] - .045, rig.NECK[0] - .005) * (abs(P[:, 0]) < .06)
+            a['COLOR_0'] = np.c_[.5 - .42 * s, np.zeros((len(P), 2)), np.ones(len(P))]
+            neck = (P[:, 1] > rig.NECK[0] - .055) & (abs(P[:, 0]) < .06)
+            open_[k] = np.where(neck, np.maximum(open_[k], .70) * (1 - s) + .62 * s, open_[k])
+        elif k == 'face':
+            s = 2 * (1 - np.asarray(a['COLOR_0'])[:, 3])      # head.under が決めた、顎の下の影
+            open_[k] = open_[k] * (1 - s) + .62 * s
         elif k not in MATERIAL:
             a['COLOR_0'] = np.c_[np.where(made, .5, relief(P, a['NORMAL'], .007)), np.zeros((len(P), 2)), np.ones(len(P))]
         a['COLOR_0'] = np.c_[np.asarray(a['COLOR_0'])[:, :3], open_[k]]
