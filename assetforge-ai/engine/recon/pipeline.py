@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bpy
 import numpy as np
 
-from recon import analyze, arrays, detail, evaluate, io, mesh, relief, render, texture, volume
+from recon import analyze, arrays, detail, evaluate, io, mesh, quality, relief, render, texture, volume
 
 
 def tri_count(o):
@@ -198,7 +198,7 @@ def run(sheet, out, **over):
     lap("奥行きモデル")
     cand = relief.candidates(views, net)
     trial = {n: evaluate.agreement(views, d) for n, (d, _) in cand.items()}
-    used = opt["relief"] if opt["relief"] in cand else min(trial, key=lambda n: trial[n]["color"])
+    used = opt["relief"] if opt["relief"] in cand else min((n for n in trial if not n.endswith("+keep")), key=lambda n: trial[n]["color"] + (net is not None and not n.startswith("net")) * .025)  # 色の一致は粗い目安なので、僅差なら奥行きモデルを優先
     rel, calib = cand[used]
     lap("起伏")
     v, q, depth, rep = solid(views, rel, opt, seg)
@@ -215,6 +215,8 @@ def run(sheet, out, **over):
     glow = col[..., :3] * np.clip(col[..., 5:6], 0, 1) if col[..., 5].max() > .05 else None
     build_material(lo, out, np.clip(col[..., :3], 0, 1), np.clip(orm, 0, 1), np.clip(normal, 0, 1), glow)
     lap("材質")
+    rep["quality"] = quality.measure(lo, views, depth)
+    lap("検査")
     only(lo)
     bpy.ops.export_scene.gltf(filepath=str(out / "asset.glb"), export_format="GLB", use_selection=True, export_animations=False)
     lap("書き出し")

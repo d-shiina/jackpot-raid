@@ -108,10 +108,8 @@ def candidates(views, net=None):
         one = {k: calibrate(views, k, net[k]) for k in views.color}
         out["net"] = ({k: x[0] for k, x in one.items()}, {k: x[1] for k, x in one.items()})
         out["netfit"] = fit(views, {k: net[k] for k in views.color}, rim=1.)
-        mixed = dict(out["net"][0])
-        for k, d in crossview.sections(views).items():
-            mixed[k] = mixed[k] + masked_blur(d - mixed[k], views.mask[k], 30)
-        out["netcross"] = (mixed, out["net"][1])
+        for n in ("net", "netfit"):
+            out[n + "+keep"] = (reconcile(views, out[n][0]), out[n][1])
     return out
 
 
@@ -186,3 +184,37 @@ def fit(views, rels, sigma=9, reach=.35, rim=.6):
         out[name] = (d + c[:, None] * blur(near.astype(np.float32), 3)) * s
         info[name] = dict(scale=round(float(a * span / size), 3), residual=round(float(cost / size), 4))
     return out, info
+
+
+def reconcile(views, depth, keep=("front", "back"), tol=.02, soft=6, amount=1.0, face=.6):
+    """図どうしの矛盾を直す。
+
+    keep の図で見えている面は、必ずそこに物がある。横の図の奥行きがその面を削り取ってしまう所では、
+    横の図の奥行きを、その面が残る所まで外へ戻す。絵の側面が少し斜めから描かれていても、正面の形を壊さない。
+    """
+    from .analyze import PAD, RES
+    from .detail import facing
+    out = dict(depth)
+    for t in ("front", "back", "left", "right"):
+        if t in keep:
+            continue
+        s = 1.0 if t in ("left", "back") else -1.0          # 大きいほどこの図の手前
+        m = views.mask[t]
+        need = np.full(m.shape, -np.inf, np.float32)
+        for k in keep:
+            # 斜めの面と輪郭のきわは奥行きがあいまいなので、正面を向いた面だけを根拠にする
+            zi, hi = np.nonzero(views.mask[k] & (facing(depth[k], views.mask[k], RES) > face) & (edt(views.mask[k]) > 4))
+            lo = views.lo[0] if k in ("front", "back") else views.lo[1]
+            h, z = (hi + .5) / RES + lo, (zi + .5) / RES - PAD
+            u, v = views.grid(t, depth[k][zi, hi], z)
+            u, v = np.rint(u).astype(int), np.rint(v).astype(int)
+            ok = (u >= 0) & (v >= 0) & (u < m.shape[1]) & (v < m.shape[0])
+            np.maximum.at(need, (v[ok], u[ok]), (h[ok] * s).astype(np.float32))
+        lift = np.where(np.isfinite(need) & m, need - depth[t] * s - tol, 0)
+        lift = np.maximum(lift, 0).astype(np.float32)
+        if soft:
+            # 飛び地にならないよう、持ち上げる量を周りへなめらかにつなぐ
+            near = blur((lift > 0).astype(np.float32), soft)
+            lift = np.maximum(blur(lift, soft) / np.maximum(near, 1e-3) * np.clip(near * 2, 0, 1), 0)
+        out[t] = depth[t] + amount * lift * s
+    return out
