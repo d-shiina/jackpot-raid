@@ -94,7 +94,8 @@ func build() -> void:
 	mana_dial.name = "ManaDial"
 	mana_dial.transform = _board.transform
 	add_child(mana_dial)
-	_reels = AltarLib.place(self, "ReelAssembly", "reel_shrine", Vector3(0.0, Cabinet3D.REEL_LIFT, 0.0))
+	_reels = AltarLib.place(self, "ReelAssembly", "reel_shrine")
+	_reels.transform = Cabinet3D.REEL_UNIT
 	circuits = MagicCircuits3D.new()
 	circuits.name = "MagicCircuits"
 	add_child(circuits)
@@ -126,7 +127,7 @@ func build() -> void:
 		buttons.append(b)
 	var aw := Node3D.new()
 	aw.name = "AwakeningParts"
-	aw.position.y = Cabinet3D.REEL_LIFT
+	aw.transform = Cabinet3D.REEL_UNIT
 	add_child(aw)
 	_crown = AltarLib.place(aw, "Crown", "reel_awaken_shrine", CROWN_AT)
 	_runes = AltarLib.place(aw, "Runes", "runes")
@@ -139,7 +140,7 @@ func build() -> void:
 	_halo_mat.set_shader_parameter("fine", 0.006)
 	ascension = AltarAscension3D.new()
 	ascension.name = "Ascension"
-	ascension.position.y = Cabinet3D.REEL_LIFT
+	ascension.transform = Cabinet3D.REEL_UNIT
 	add_child(ascension)
 	ascension.build(CONFIG)
 	_split_layers()

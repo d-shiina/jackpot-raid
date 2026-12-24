@@ -23,7 +23,7 @@ from prop_kit import Prop, export  # noqa: E402
 
 # ---- 寸法（FateEngine3D と共通） ----
 DECK = ((0, .6675, .605), (38.5, 0, 0))   # 操作台の面の中心と傾き
-REEL_R, REEL_W, PITCH, REEL_Y = .4108, .505, .517, 1.2182     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）。ゲームでは窓ごと Cabinet3D.REEL_LIFT だけ上げて置く
+REEL_R, REEL_W, PITCH, REEL_Y = .4108, .505, .517, 1.2182     # REEL_R はリールの手前の面の位置（Cabinet3D.REEL_FRONT）。ゲームでは窓ごと Cabinet3D.REEL_UNIT で縮めて置く
 HALF = 49.2                               # リール窓の上下の端（度）
 CORE_X, BTN_X = -.90, (-.484, 0, .484)
 BOARD_X = 1.60
@@ -463,7 +463,7 @@ def arc_path(x, r, a0, a1, n=26):
 # 液晶の面と、リールの窓（Cabinet3D の LCD_* と合わせること）。
 # 液晶はリールの手前の端より少しだけ前にあり、窓を通して奥の円筒が見える。
 LCD_Z = .432
-WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .5134, .232, .832, 1.672     # 3 コマと、上下に 0.5 コマずつ（Cabinet3D のリールの傾きと合わせて決めた高さ）
+WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .572, .232, .832, 1.672     # 3 コマと、上下に 0.5 コマずつ（Cabinet3D のリールの傾きと合わせて決めた高さ）
 MARK_Y = (WIN_Y0 + WIN_Y1) / 2            # 中段の中心
 HOUSE = .030                              # 3 つの窓をまとめて囲む筐体の枠の幅
 
@@ -482,20 +482,15 @@ def window_path(x, r, seg, hw=WIN_HW, grow=0.0):
 
 @part("reel", 21, ao=.02)
 def reel_frames(p, s, S):
-    """液晶に埋め込んだリールの筐体。3 つの窓を 1 つの枠でまとめ、間は細い金属の仕切りでふさぐ。"""
-    t, c, mt, mc = S["trim"], S["tc"], S["metal"], S["mc"]
+    """液晶に埋め込んだリールの筐体。3 つの窓を 1 つの枠でまとめる。
+    窓の間に仕切りは置かない。そこは液晶の面が続く（battle_lcd_window.gdshader、人間の指示、2026-12-24）。"""
+    t, c = S["trim"], S["tc"]
     seg = 1 if s in ("thunder", "bastion") else 6
     steel = (.20, .21, .23)   # シリーズによらない暗い鋼。3 本を 1 つの筐体に見せる
     for i in range(3):
         # 側壁: 奥のリールまで続く、光の届かない暗い面
         sweep(p, window_path((i - 1) * WIN_X, .012, seg), [(.0, .0), (.0, -.330), (.006, -.330), (.006, .0)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
-    # 仕切り: 隙間をすべてふさぐ金属の板と、中央の細い筋
-    gap = WIN_X - WIN_HW * 2
     h = WIN_Y1 - WIN_Y0
-    for sx in (-1, 1):
-        x = sx * WIN_X / 2
-        p.block((gap + .002, h + .010, .030), (x, MARK_Y, LCD_Z - .011), mat="iron", color=steel, bevel=.007, seg=2, jitter=0)
-        p.block((gap * .30, h - .030, .012), (x, MARK_Y, LCD_Z + .002), mat=mt, color=mul(mc, .82), bevel=.004, seg=2, jitter=0)
     # 3 本に共通の枠: 暗い金属の面と、外側の細い金の縁
     half = WIN_X + WIN_HW
     path = window_path(0, .012, seg, half)
@@ -578,7 +573,7 @@ def reel_awaken(p, s, S):
     """真覚醒で開くリールの冠。原点はリールの上の中央、ここから広がる。"""
     t, c = S["trim"], S["tc"]
     for i in range(3):
-        x = (i - 1) * PITCH
+        x = (i - 1) * WIN_X
         for k in range(5):
             u = (k - 2) / 2
             L = (.150 - .045 * abs(u)) * (1.25 if i == 1 else 1.0)

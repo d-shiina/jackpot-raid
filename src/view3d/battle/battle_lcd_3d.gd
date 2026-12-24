@@ -118,12 +118,13 @@ func _material(shader: Shader) -> ShaderMaterial:
 	return m
 
 
-## リールの手前に液晶の面を張り、3 つの窓を開ける。筐体と一緒に動く。
+## リールの手前に液晶の面を張り、3 本のリールの前を抜く。リールの間には液晶の映像を残す。筐体と一緒に動く。
 func add_window(cabinet: Cabinet3D) -> void:
 	var m := _material(WINDOW_SHADER)
 	var half := Cabinet3D.LCD_WINDOW
-	m.set_shader_parameter("window", Vector4(0.0, Cabinet3D.LCD_Y, half.x, half.y))
+	m.set_shader_parameter("window", Vector4(0.0, Cabinet3D.LCD_Y, Cabinet3D.LCD_PITCH + half.x, half.y))
 	m.set_shader_parameter("pitch", Cabinet3D.LCD_PITCH)
+	m.set_shader_parameter("half_width", half.x)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(Cabinet3D.LCD_PITCH * 2.0 + half.x * 2.0 + 0.1, half.y * 2.0 + 0.1)
 	quad.center_offset = Vector3(0.0, Cabinet3D.LCD_Y, 0.0)

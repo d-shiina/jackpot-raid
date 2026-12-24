@@ -13,7 +13,7 @@
 
 - `battle_lcd.gdshader` … 画面のいちばん奥に、戦場の映像を画面の座標で貼る。
 - `battle_lcd_window.gdshader` … リールの手前の面。同じ映像を出し、窓だけを抜く。黒い縁取りと、ガラスの切り口の屈折と光が付く。
-- 窓は中央 3 コマと上下 0.5 コマ（D-077）。3 本を 1 つの枠にまとめ、石の台から離して上へ置く（`Cabinet3D.REEL_LIFT`、D-080）。検査は `tests/reel_window_check.tscn`。円筒の太さは 17 コマぶん（`Cabinet3D.DRUM_KOMA`、配列は 21 コマのまま）。
+- 窓は中央 3 コマと上下 0.5 コマ（D-077）。3 本を 1 つの枠にまとめ、石の台から離して上へ置く（D-080）。大きさはモデルの 80%（`Cabinet3D.REEL_SCALE`・`REEL_UNIT`、D-106）で、リールの間に仕切りは無く、液晶の映像が続く。寸法は `tools/view/solve_reel_window.py` で求める。検査は `tests/reel_window_check.tscn`。円筒の太さは 17 コマぶん（`Cabinet3D.DRUM_KOMA`、配列は 21 コマのまま）。
 - 窓の寸法は `Cabinet3D.LCD_*` と `tools/blender/build_altar.py` の `LCD_Z`・`WIN_*` を合わせる。
 - 映像らしさ: 走査線、画素の並び、端の色ずれ、下りる光の帯、ざらつき、ガラスの映り込み、合図の瞬間の乱れ。`data/battle_stage.tres` の `lcd_*`（0 で消える）。画素の並び（`lcd_grid`）は 1 マスに赤・緑・青の粒と黒いすき間、`lcd_backlight` は後ろから光る面らしさ（にじみ・鮮やかさ・縁の漏れ光）、`lcd_bezel` は角の丸い外枠（2026-12-24 の指示「液晶感」）。**リールには掛けない。**
   縞（モアレ）を避けるため、走査線の幅は画面の高さから決めた整数の画素。`RenderBudget` が 3D を縮める大きい画面では、縮めた画素で描いて引き伸ばす（実機で未確認）。

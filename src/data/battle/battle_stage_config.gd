@@ -141,7 +141,7 @@ extends Resource
 @export_range(0.0, 0.5) var slot_ally_x: float = 0.17
 @export var slot_camera_x: Vector2 = Vector2(0.4, 4.2)
 @export var slot_follow: float = 9.0   # 敵の顔ぶれが変わったときに構図が移る速さ
-@export var reel_frame: float = 0.035   # リールの窓の上に出ている枠の厚み（メートル）
+@export var reel_frame: float = 0.028   # リールの窓の上に出ている枠の厚み（メートル）
 ## リールと祭壇の後ろを落ち着かせる量（0〜1）。
 @export var slot_shade: float = 0.75
 ## 背景の映像を描き直す間隔（コマ）。

@@ -30,7 +30,7 @@ static func make(kind: StringName, item: EquipmentData) -> Node3D:
 		&"cabinet":
 			AltarLib.place(root, "Body", "reel_%s" % look.series)
 			for i in 3:
-				var drum := PropLib.place(root, &"item_reel", Vector3((i - 1) * Cabinet3D.LCD_PITCH, 0.86, 0.10), 0.0, 0.5)
+				var drum := PropLib.place(root, &"item_reel", Vector3((i - 1) * Cabinet3D.MODEL_LCD_PITCH, 0.86, 0.10), 0.0, 0.5)
 				drum.name = "Drum%d" % i
 		_:
 			root.free()

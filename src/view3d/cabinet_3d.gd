@@ -22,30 +22,41 @@ const LINE_STEPS := 12
 const LINE_REACH := 0.62
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
-## リールの窓を、祭壇のモデルの位置から上へ離す長さ（m）。リールは液晶に浮かぶ独立した部品で、石の台には触れない（D-080）。
-## 変えたら REEL_Y と REEL_TILT も計算し直し、tests/reel_window_check.tscn で確かめる。
-const REEL_LIFT := 0.12
-## リールの配置。祭壇のモデル（tools/blender/build_altar.py）の寸法と合わせること。
+## リールの一式（窓・枠・リール）の大きさ。祭壇のモデル（tools/blender/build_altar.py）の寸法に掛ける（D-106）。
+## REEL_SCALE・LCD_Y・REEL_FRONT のどれかを変えたら、KOMA_H・REEL_Y・REEL_TILT も計算し直す
+## （python3 tools/view/solve_reel_window.py）。結果は tests/reel_window_check.tscn で確かめる。
+const REEL_SCALE := 0.80
+## モデルの中での、液晶の面・窓の中心の高さ・窓の間隔・窓の半分の大きさ（build_altar.py の LCD_Z・MARK_Y・WIN_*）。
+const MODEL_LCD_Y := 1.252
+const MODEL_LCD_PITCH := 0.572
+const MODEL_WINDOW := Vector2(0.232, 0.420)
+## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。
+## リールは液晶に浮かぶ独立した部品で、石の台には触れない（D-080）。窓の下の端の高さは 0.952。
+const LCD_Z := 0.432
+const LCD_Y := 1.288
+const LCD_PITCH := MODEL_LCD_PITCH * REEL_SCALE
+const LCD_WINDOW := MODEL_WINDOW * REEL_SCALE
+## モデルの部品（枠・紋・覚醒の飾り）を、窓の位置と大きさへ合わせる変換。
+const REEL_UNIT := Transform3D(Vector3(REEL_SCALE, 0, 0), Vector3(0, REEL_SCALE, 0), Vector3(0, 0, REEL_SCALE),
+	Vector3(0.0, LCD_Y - MODEL_LCD_Y * REEL_SCALE, LCD_Z * (1.0 - REEL_SCALE)))
 ## リールの円筒 1 周ぶんのコマ数（最初の配列と同じ 21）。コマの高さは変わらない。
 const DRUM_KOMA := 21
-const REEL_R := 0.23464 * DRUM_KOMA / TAU
-## リールの手前の面の位置。円筒の大きさを変えても、ここは動かさない。
-const REEL_FRONT := 0.4108
+## 1 コマの高さ（円筒の面に沿った長さ）。
+const KOMA_H := 0.18990
+const REEL_R := KOMA_H * DRUM_KOMA / TAU
+## リールの手前の面の位置。液晶の面から 0.08 奥へ下げ、窓の中に側壁が見える（D-106）。
+const REEL_FRONT := 0.350
 const REEL_Z := REEL_FRONT - REEL_R
-const REEL_W := 0.505
-const REEL_PITCH := 0.517
+## 奥へ下げたぶん、カメラから見て窓の間隔と重なるように、間隔と幅を約 2.8% 広げてある。
+const REEL_W := 0.415
+const REEL_PITCH := 0.4703
 ## リールの軸の高さと傾き（正面が上を向く角度）。操作の画面のカメラ（PLAYER_SPIN）から見て、中段の中心が窓の中央に、
-## 上下 0.5 コマの端（中心から 2 コマ）が窓の上下の端に、同じ量だけ見える値。求め方は tests/reel_window_check.gd と同じ計算。
-const REEL_Y := 1.3632
-const REEL_TILT := 0.009677
+## 上下 0.5 コマの端（中心から 2 コマ）が窓の上下の端に、同じ量だけ見える値。
+const REEL_Y := 1.26333
+const REEL_TILT := 0.031758
 const WIN_W := REEL_PITCH * 2.0 + REEL_W
 ## 円筒を描く範囲（リールの軸からの、下と上の端の高さ。リールの傾きに沿う）。中心から 2 コマより少し広い。
-const REEL_CLIP := Vector2(-0.47, 0.47)
-## 液晶の面と、リールの前に開いた窓（中心の高さ、間隔、半分の大きさ）。祭壇のモデルの LCD_Z・WIN_* と合わせること。
-const LCD_Z := 0.432
-const LCD_Y := 1.252 + REEL_LIFT
-const LCD_PITCH := 0.5134
-const LCD_WINDOW := Vector2(0.232, 0.420)
+const REEL_CLIP := Vector2(-0.385, 0.385)
 const RECESS := preload("res://shaders/reel_recess.gdshader")
 ## 押せる範囲の半径（m、祭壇の座標）。
 const CORE_HIT := 0.19
@@ -84,7 +95,7 @@ var interior_light: OmniLight3D
 var parts: Dictionary = {}
 ## 祭壇（起動核・停止結晶・欠片・回路）。
 var engine: FateEngine3D
-## たたむ部品と、もとの高さ（set_fold）。
+## たたむ部品 → もとの高さと縦の大きさ（set_fold）。
 var _fold := {}
 
 var _logic_time: int = 0
@@ -176,10 +187,11 @@ func set_fold(v: float) -> void:
 			if n.name.begins_with("Recess") or n.name == &"LcdWindow":
 				nodes.append(n)
 		for n in nodes:
-			_fold[n] = n.position.y
+			_fold[n] = Vector2(n.position.y, n.scale.y)
 	for n: Node3D in _fold:
-		n.scale.y = k
-		n.position.y = LCD_Y + (float(_fold[n]) - LCD_Y) * k
+		var base: Vector2 = _fold[n]
+		n.scale.y = base.y * k
+		n.position.y = LCD_Y + (base.x - LCD_Y) * k
 		n.visible = v < 0.995
 
 
