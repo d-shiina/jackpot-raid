@@ -128,7 +128,8 @@ func _test_formations() -> void:
 		[["SSS", "SSS", "SSS"], {&"sword": &"full_board"}],
 		[["SSS", "SWS", "SSS"], {&"sword": &"full_board"}],
 		[["WSS", "SWS", "SSS"], {&"sword": &"full_board"}],
-		[["WSW", "SWS", "WSW"], {&"sword": &"full_board"}],   # ワイルド混じりも同じ（25 倍 × 5 ラインの抜け道にしない）
+		[["WSS", "SWS", "SSW"], {&"sword": &"full_board"}],   # ワイルドは 9 マスに 3 枚まで（D-112）
+		[["WSW", "SWS", "WSW"], {&"sword": &"cross", &"wild": &"x"}],   # 5 枚では 9 マスそろいにならない
 		[["SBH", "SBD", "SBH"], {}],
 		[["BBB", "BHB", "BDB"], {&"bolt": &"triple"}],
 		[["SSS", "SSS", "SSB"], {&"sword": &"cross"}],

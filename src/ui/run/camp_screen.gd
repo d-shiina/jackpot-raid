@@ -204,7 +204,7 @@ func _select(kind: StringName) -> void:
 			_hp_text.add_theme_color_override("font_color", GameTheme.GOOD if gain > 0 else GameTheme.SUB)
 		&"upgrade":
 			_preview_title.text = "鍛錬"
-			_preview_body.text = "リールのコマを 1 つ選んで鍛える。そのコマの効果 [color=%s][b]+25%%[/b][/color]（1 つのコマにつき 3 段まで）。\n[color=%s]決めたあと、鍛えるコマを選ぶ。[/color]" % [good, sub]
+			_preview_body.text = "コマを 1 つ選ぶと、ほかの 2 本の同じ絵柄も 1 つずつ鍛える。効果 [color=%s][b]+25%%[/b][/color]（1 つのコマにつき 3 段まで）。\n[color=%s]決めたあと、鍛えるコマを選ぶ。[/color]" % [good, sub]
 		&"forge":
 			_preview_title.text = "整備"
 			_preview_body.text = _forge_text(good, hi, sub)

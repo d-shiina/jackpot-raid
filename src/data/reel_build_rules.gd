@@ -2,12 +2,14 @@ class_name ReelBuildRules
 extends Resource
 ## リール構築（デッキ構築にあたる改造）の制限（すべて暫定）。仕様: docs/REEL_BUILD.md
 
-@export var initial_cells: int = 21
-@export var min_cells: int = 15
+@export var initial_cells: int = 16
+@export var min_cells: int = 12
 @export var max_cells: int = 30
 ## 1 本のリールに置ける同じ役の絵柄（元の絵柄で数える。特殊絵柄も含む）の上限。
 @export var max_same_symbol: int = 4
 @export var max_wild: int = 2
+## 絵柄の追加と「コマを強化」を、3 本のリールへ 1 コマずつまとめて施す（D-113）。役は 3 本そろって成立するので、1 本だけでは効き目が薄い。
+@export var spread_ops: bool = true
 ## ボーナス絵柄（BAR・赤 7・虹 7）を通常の改造で触れるか。
 @export var bonus_editable: bool = false
 ## 通常の戦闘報酬で行える改造の回数。

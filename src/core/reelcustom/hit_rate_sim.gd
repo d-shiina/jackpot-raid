@@ -154,7 +154,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	return {"resonance": resonance, "ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
 		"center_wild": judge.has("center_wild"), "copy_left": judge.has("copy_left_to_right"), "role_power": role_power, "role_add": role_add, "line_diag": line_diag, "uniq": uniq, "grades": grades, "grade_of": grade_of, "bonus": bonus, "kind": kind,
 		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "windows": rules.aim_window_mk, "free_windows": rules.aim_window_free_mk, "max_slip": cfg.max_slip,
-		"assist_slip": rules.assist_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol),
+		"assist_slip": rules.assist_slip, "follow_slip": rules.follow_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol),
 		"bolt": ids.find(&"bolt"), "heal_to_block": syn.heal_to_block_percent / 100.0}
 
 
@@ -162,7 +162,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 static func key_of(input: Dictionary, profiles: Array) -> int:
 	var r: Dictionary = input.resonance
 	return hash([r.vert, r.strength, r.adds, r.twin, r.chase, r.max_hp, input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
-		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, profiles])
+		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, input.assist_slip, input.follow_slip, profiles])
 
 
 ## 試算。戻り値:
@@ -249,7 +249,17 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 			var m := t1[reels[0][posmod(i - rows[l * 3], n0)]]
 			if m >= 0 and bonus[m] == 0:
 				live[i] += 1
-	var s0 := _stops(live, PackedInt32Array(), w[0], mix[0], input)
+	# 狙った役の見込み（ReelControl の 3。ボーナスと、狙いなしは引き込まない）
+	var pull: int = aim if aim >= 0 and bonus[aim] == 0 else -1
+	var hot := PackedInt32Array()
+	hot.resize(n0)
+	if pull >= 0:
+		for i in n0:
+			for l in lines:
+				var m := t1[reels[0][posmod(i - rows[l * 3], n0)]]
+				if m == pull or m == wild:
+					hot[i] += ReelControl.ROW_REACH[rows[l * 3 + 1] + 1] * ReelControl.ROW_REACH[rows[l * 3 + 2] + 1]
+	var s0 := _stops(live, PackedInt32Array(), w[0], mix[0], input, hot, false)
 	perfect += s0.perfect
 	var seen := PackedByteArray()
 	seen.resize(k)
@@ -262,12 +272,16 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 			l0.append(reels[0][posmod(a - rows[l * 3], n0)])
 		live = PackedInt32Array()
 		live.resize(n1)
+		hot = PackedInt32Array()
+		hot.resize(n1)
 		for i in n1:
 			for l in lines:
 				var m := t2[l0[l] * k + reels[1][posmod(i - rows[l * 3 + 1], n1)]]
 				if m >= 0 and bonus[m] == 0:
 					live[i] += 1
-		var s1 := _stops(live, PackedInt32Array(), w[1], mix[1], input)
+					if pull >= 0 and (m == pull or m == wild):
+						hot[i] += ReelControl.ROW_REACH[rows[l * 3 + 2] + 1]
+		var s1 := _stops(live, PackedInt32Array(), w[1], mix[1], input, hot, prof.aim != &"")
 		perfect += pa * s1.perfect
 		for b in n1:
 			var pb: float = s1.p[b]
@@ -280,15 +294,18 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 			live.resize(n2)
 			var bad := PackedInt32Array()
 			bad.resize(n2)
+			hot = PackedInt32Array()
+			hot.resize(n2)
 			for i in n2:
 				for l in lines:
 					var m := t3[l01[l] + reels[2][posmod(i - rows[l * 3 + 2], n2)]]
 					if m >= 0:
 						if bonus[m] == 0:
 							live[i] += 1
+							hot[i] += int(m == pull)
 						else:
 							bad[i] += 1
-			var s2 := _stops(live, bad, w[2], mix[2], input)
+			var s2 := _stops(live, bad, w[2], mix[2], input, hot, prof.aim != &"")
 			perfect += pa * pb * s2.perfect
 			for c in n2:
 				var pc: float = s2.p[c]
@@ -297,17 +314,20 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 				var p := pa * pb * pc
 				# 役の判定（レリックの成立条件を含む）
 				var count := 0
+				var counted := 0   # 同時成立の倍率に数えるライン（LineJudge.bonus_lines）
 				var win_l := PackedInt32Array()
 				var win_m := PackedInt32Array()
 				for l in lines:
 					var x := l0[l]
 					var y: int = reels[1][posmod(b - rows[l * 3 + 1], n1)]
+					var wild_n := int(x == wild) + int(y == wild)
 					if center_wild and rows[l * 3 + 1] == 0 and bonus[y] == 0:
 						y = wild
 					var z: int = reels[0][posmod(a - rows[l * 3 + 2], n0)] if copy_left else reels[2][posmod(c - rows[l * 3 + 2], n2)]
 					var m := judge[(x * k + y) * k + z]
 					if m >= 0 and bonus[m] == 0:
 						count += 1
+						counted += int(wild_n + int(z == wild) < 2)
 						win_l.append(l)
 						win_m.append(m)
 				var v := [vert[0][a], vert[1][b], vert[2][c]]
@@ -345,7 +365,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 							for z in u:
 								gp[grade_of[(x * u + y) * u + z]] += pxy * s2.e[c * u + z]
 				seen.fill(0)
-				var lb := line_bonus[count]
+				var lb := line_bonus[maxi(counted, 1) if count > 0 else 0]
 				var bolt_n := maxi(bolts[0][a] + bolts[1][b] + bolts[2][c], 3)
 				if full >= 0:
 					var fe: Dictionary = effects[full]
@@ -454,8 +474,8 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 
 
 ## 1 リールぶんの滑り制御（ReelControl.choose_slip と同じ。フラグなし）。停止位置ごとの確率 p と、
-## 目押しの効果の種類ごとに分けた確率 e [停止位置 * 種類の数 + 種類]。
-static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat32Array, mix: PackedFloat32Array, input: Dictionary) -> Dictionary:
+## 目押しの効果の種類ごとに分けた確率 e [停止位置 * 種類の数 + 種類]。hot: 狙った役の見込み、can_follow: 届かないときフォロー役を拾うか。
+static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat32Array, mix: PackedFloat32Array, input: Dictionary, hot: PackedInt32Array, can_follow: bool) -> Dictionary:
 	var n := live.size()
 	var p := PackedFloat32Array()
 	p.resize(n)
@@ -477,6 +497,13 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 		var best_score := -1
 		var fall := 0
 		var fall_bad := 1 << 30
+		var reach := assist
+		if can_follow:
+			reach = maxi(assist, input.follow_slip)
+			for slip in max_slip + 1:
+				var i := (base + slip) % n
+				if slip <= assist and hot[i] > 0 and not (has_bad and bad[i] > 0):
+					reach = assist
 		for slip in max_slip + 1:
 			var i := (base + slip) % n
 			if has_bad and bad[i] > 0:
@@ -484,7 +511,7 @@ static func _stops(live: PackedInt32Array, bad: PackedInt32Array, w: PackedFloat
 					fall_bad = bad[i]
 					fall = slip
 				continue
-			var score := live[i] if slip <= assist else 0
+			var score := (hot[i] * ReelControl.AIM_WEIGHT if slip <= assist else 0) + (live[i] if slip <= reach else 0)
 			if score > best_score:
 				best_score = score
 				best = slip

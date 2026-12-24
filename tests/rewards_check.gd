@@ -118,8 +118,9 @@ func _run() -> void:
 			await _shot("place_%s" % m)
 			await _key(KEY_ENTER)
 			_check(await _until(func() -> bool: return not d.visible), "Enter 1 回で確定する")
-			before[plan.reel] += 1
-			_check(_lengths() == before and run.screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty(), "%s: %s に 1 コマ増えた" % [m, ReelBuildEditor.REEL_NAMES[plan.reel]])
+			for r in before.size():
+				before[r] += 1
+			_check(_lengths() == before and run.screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty(), "%s: 3 本のリールに 1 コマずつ増えた" % m)
 			if m == AutoPlacer.EVEN:
 				AutoPlaceDialog.remember(AutoPlacer.EVEN)
 		_check(AutoPlaceDialog.last_mode() == AutoPlacer.CLUSTER, "選んだ置き方を覚えている")

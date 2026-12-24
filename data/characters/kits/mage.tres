@@ -38,15 +38,15 @@ description = "魔力 6。詠唱して隕石を落とす。狙った敵に大ダ
 
 [sub_resource type="Resource" id="strip0"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"shield", &"gem", &"bar", &"heart", &"bolt", &"blank", &"sword", &"blank", &"shield", &"rainbow_seven", &"bolt", &"gem", &"wild", &"heart", &"bar", &"shield", &"bolt", &"gem"])
+symbols = Array[StringName]([&"seven", &"bolt", &"shield", &"rainbow_seven", &"sword", &"heart", &"wild", &"bolt", &"gem", &"shield", &"heart", &"gem", &"bar", &"bolt", &"bar", &"gem"])
 
 [sub_resource type="Resource" id="strip1"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"shield", &"bolt", &"blank", &"gem", &"heart", &"bar", &"bolt", &"blank", &"shield", &"blank", &"bolt", &"gem", &"rainbow_seven", &"heart", &"sword", &"wild", &"shield", &"bar", &"gem", &"bolt"])
+symbols = Array[StringName]([&"seven", &"wild", &"bolt", &"rainbow_seven", &"shield", &"gem", &"heart", &"bar", &"gem", &"shield", &"bar", &"bolt", &"sword", &"gem", &"heart", &"bolt"])
 
 [sub_resource type="Resource" id="strip2"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"gem", &"blank", &"bolt", &"shield", &"blank", &"bar", &"heart", &"bolt", &"gem", &"blank", &"rainbow_seven", &"shield", &"bolt", &"wild", &"heart", &"bar", &"gem", &"bolt", &"sword", &"shield"])
+symbols = Array[StringName]([&"seven", &"shield", &"bar", &"bolt", &"gem", &"shield", &"heart", &"bolt", &"rainbow_seven", &"gem", &"bar", &"heart", &"sword", &"wild", &"gem", &"bolt"])
 
 [resource]
 script = ExtResource("1")

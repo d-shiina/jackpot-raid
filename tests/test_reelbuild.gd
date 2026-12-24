@@ -9,6 +9,7 @@ var _count := 0
 func _initialize() -> void:
 	_test_catalog_and_build()
 	_test_editor_ops()
+	_test_spread()
 	_test_limits()
 	_test_commit_validation()
 	_test_same_symbol_cap()
@@ -113,6 +114,38 @@ func _test_editor_ops() -> void:
 	_check(g.build.length(0) == 21 and g.machine.config.strips[0].length() == 21, "ラン開始で初期配列に戻る")
 
 
+## 追加と強化は 3 本まとめて（D-113）。操作としては 1 回ぶんで、1 回で元に戻る。
+func _test_spread() -> void:
+	var b := ReelBuild.from_strips(_config().strips, ReelCatalog.load_default())
+	var ed := _editor(b)
+	ed.spread = true
+	var n := range(3).map(func(r: int) -> int: return int(b.role_counts(r).get(&"skull", 0)))
+	_check(ed.add(0, 5, &"skull").ok and range(3).all(func(r: int) -> bool: return ed.draft.length(r) == 22 and int(ed.draft.role_counts(r).skull) == n[r] + 1), "1 回の追加で 3 本に 1 コマずつ")
+	_check(ed.history.size() == 1, "操作は 1 回ぶん")
+	ed.undo_last()
+	_check(ed.draft.to_dict().reels == b.to_dict().reels, "1 回で元に戻る")
+	# 同じ絵柄の隣へ置くと、ほかの 2 本も隣へ入る
+	var at: int = ed.draft.role_strips()[0].symbols.find(&"skull")
+	ed.add(0, at, &"skull")
+	_check(range(3).all(func(r: int) -> bool:
+		var s: Array[StringName] = ed.draft.role_strips()[r].symbols
+		return range(s.size()).any(func(i: int) -> bool: return s[i] == &"skull" and s[(i + 1) % s.size()] == &"skull")), "隣へ置くと、ほかのリールでも隣どうしになる")
+	# 上限のリールは飛ばす
+	for r in 3:
+		while ed.has_room(r, &"heart") and r > 0:
+			ed.spread = false
+			ed.add(r, 0, &"heart")
+	ed.spread = true
+	var full := ed.draft.length(1)
+	_check(ed.add(0, 0, &"heart").ok and ed.draft.length(1) == full, "もう入らないリールには足さない")
+	var i0: int = ed.draft.role_strips()[0].symbols.find(&"bolt")
+	_check(ed.upgrade(0, i0).ok, "強化")
+	_check(range(3).all(func(r: int) -> bool: return (ed.draft.reels[r] as Array).filter(func(c: ReelCell) -> bool: return c.symbol_id == &"bolt" and c.upgrade_level == 1).size() == 1), "1 回の強化で 3 本の同じ絵柄に 1 段ずつ")
+	var g := _game()
+	g.battle.outcome = Battle.Outcome.WIN
+	_check(g.begin_reel_edit(&"shop").spread and not g.begin_reel_edit(&"debug").spread, "店や報酬ではまとめて、デバッグの編集では 1 コマずつ")
+
+
 func _test_limits() -> void:
 	var cat := ReelCatalog.load_default()
 	var b := ReelBuild.from_strips(_config().strips, cat)
@@ -129,7 +162,7 @@ func _test_limits() -> void:
 			idx += 1
 		if ed.remove(1, idx).ok:
 			removed += 1
-	_check(ed.draft.length(1) == 15 and removed == 6, "最低 15 コマ")
+	_check(ed.draft.length(1) == 12 and removed == 9, "最低 12 コマ")
 	ed.cancel()
 	ed = _editor(b)
 	var swords := int(ed.draft.role_counts(0)[&"sword"])

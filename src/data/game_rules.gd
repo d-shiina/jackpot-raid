@@ -17,6 +17,8 @@ extends Resource
 
 ## 通常の絵柄（剣・盾など）を引き込んでくれる最大コマ数。大きいほど揃いやすい。大当たり絵柄は常に最大滑りまで引き込む。
 @export_range(0, 4) var assist_slip: int = 2
+## フォロー役: 刻印した絵柄がもう揃わないときに、ほかの役を引き込んでくれる最大コマ数（D-111）。assist_slip 以下なら働かない。
+@export_range(0, 4) var follow_slip: int = 4
 ## 内部成立中のボーナス絵柄を引き込む最大コマ数。-1 なら最大滑り（SlotConfig.max_slip）まで。
 ## 検証用（引き込みの影響を分けて測る。tools/sim/aim_sim.gd）。本番は -1。
 @export_range(-1, 4) var bonus_pull_slip: int = -1
