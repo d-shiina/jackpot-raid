@@ -112,6 +112,8 @@ func _material(shader: Shader) -> ShaderMaterial:
 	m.set_shader_parameter("sweep", _config.lcd_sweep)
 	m.set_shader_parameter("grain", _config.lcd_grain)
 	m.set_shader_parameter("glass", _config.lcd_glass)
+	m.set_shader_parameter("backlight", _config.lcd_backlight)
+	m.set_shader_parameter("bezel", _config.lcd_bezel)
 	_mats.append(m)
 	return m
 

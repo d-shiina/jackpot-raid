@@ -148,7 +148,10 @@ extends Resource
 @export var lcd_update_every: int = 2
 ## 映像らしさ。走査線・画素の並び・端の色ずれ・下りる光の帯・ざらつき・ガラスの映り込み・合図の瞬間の乱れ。0 で消える。
 @export_range(0.0, 0.5) var lcd_scanline: float = 0.04
-@export_range(0.0, 0.5) var lcd_grid: float = 0.0
+@export_range(0.0, 0.5) var lcd_grid: float = 0.30
+## 後ろから光る面らしさ（明るい所のにじみ・鮮やかさ・黒の浮き・縁の漏れ光）と、外枠の幅（画面の高さに対する割合）。
+@export_range(0.0, 1.5) var lcd_backlight: float = 1.0
+@export_range(0.0, 0.05) var lcd_bezel: float = 0.012
 @export_range(0.0, 0.01) var lcd_fringe: float = 0.0004
 @export_range(0.0, 0.3) var lcd_sweep: float = 0.03
 @export_range(0.0, 0.2) var lcd_grain: float = 0.006
