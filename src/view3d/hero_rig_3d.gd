@@ -27,6 +27,8 @@ var grasp: Dictionary[String, float] = {}
 var wrist := Quaternion.IDENTITY
 ## 腕を上げたとき、肩が付いていく割合
 @export_range(0.0, 1.0) var shoulder_follow := 0.28
+## 顔が水平より上を向いてよい限り（度）。上を向くと顎の下が正面に出て、輪郭が崩れて見える
+@export_range(0.0, 45.0) var look_up_limit := 3.0
 ## 脚を上げたとき、裾が付いていく割合
 @export_range(0.0, 1.5) var skirt_follow := 1.0
 
@@ -35,6 +37,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	_level_head(sk)
 	for side: String in ["Left", "Right"]:
 		_shoulder(sk, side)
 		if side == "Right" and not grasp.is_empty():
@@ -45,6 +48,22 @@ func _process_modification_with_delta(_delta: float) -> void:
 		else:
 			_hand(sk, side, grip_left if side == "Left" else grip_right)
 	_skirt(sk)
+
+
+## 胸を反らせる動きでも、顔は上を向きすぎないようにする。限りに近づくほどゆっくり止める。
+func _level_head(sk: Skeleton3D) -> void:
+	var b := sk.find_bone("Head")
+	if b < 0:
+		return
+	var pose := sk.get_bone_global_pose(b).basis.orthonormalized()
+	var up := asin(clampf(pose.z.y, -1.0, 1.0))
+	var axis := pose.z.cross(Vector3.UP)
+	if up <= 0.0 or axis.length_squared() < 0.0001:
+		return
+	var limit := maxf(deg_to_rad(look_up_limit), 0.001)
+	var down := up - limit * (1.0 - exp(-up / limit))
+	var parent := sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.orthonormalized()
+	sk.set_bone_pose_rotation(b, (parent.inverse() * Basis(axis.normalized(), -down) * pose).get_rotation_quaternion())
 
 
 ## 握りの中心と、手のひらの向く方向（基本の姿、骨組みの座標）。指のつけ根の並びの、手のひら側。
