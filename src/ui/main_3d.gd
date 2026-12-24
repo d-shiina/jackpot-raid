@@ -1328,11 +1328,23 @@ func _on_announce_cue(c: Dictionary) -> void:
 		else:
 			# 確定告知: 告知ランプ（筐体の宝石）が強く光り、文字で知らせる
 			stage.cabinet.flash_gems(2.2)
-			AudioManager.play(&"announce_strong")
+			if c.get("timing", &"") in [&"lever", &"reel_start"]:
+				_play_sakibare()
+			else:
+				AudioManager.play(&"announce_strong")
 		_show_notice("ボーナス確定！", Color(1.0, 0.86, 0.42), 1.6)
 	elif kind == &"foresight":
 		stage.cabinet.flash_gems(1.2)
 		_show_notice("未来視", Color(0.62, 0.92, 1.0), 0.9)
+
+
+## 先バレ: 回し始めの確定告知だけの音。鳴ったら必ずボーナスが成立している（ほかの場面では鳴らさない）。
+## 起動の音と重ならないよう、BGM を消して一拍おいてから鳴らす。BGM は鳴り終わると自動で戻る。
+func _play_sakibare() -> void:
+	AudioManager.duck_bgm(-60.0, 0.03)
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_interval(ANNOUNCE.sakibare_delay)
+	tw.tween_callback(func() -> void: AudioManager.play(&"sakibare"))
 
 
 ## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。

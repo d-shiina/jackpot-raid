@@ -42,6 +42,7 @@ const SOUND_BUS := {
 	&"rainbow_stop": &"Mechanical",   # 虹 7（tools/audio/rainbow_sfx.py → audio/sfx/）
 	&"rainbow_reach": &"Announcement",
 	&"rainbow_reach_loop": &"Announcement",
+	&"sakibare": &"Announcement",   # 先バレ（tools/audio/sakibare.py → audio/sfx/）
 	&"formation_double": &"Announcement",
 	&"formation_triple": &"Announcement",
 	&"formation_t": &"Announcement",
@@ -120,6 +121,7 @@ const ALIASES := {
 const DUCK := {
 	&"jackpot_confirm": -14.0,
 	&"rush_enter": -60.0,           # RUSH 突入は無音化から始まる（BGM は演出側が 1.5 秒で新しく流す）
+	&"sakibare": -60.0,             # 先バレは BGM を消して、音だけを抜けさせる
 	&"announce_strong": -8.0,
 	&"announce_premium": -12.0,
 	&"second_wind": -16.0,
@@ -203,7 +205,7 @@ func _ready() -> void:
 	add_child(_bgm_layer)
 	# よく使う音は先に用意して、最初の操作で引っかからないようにする。
 	for id: StringName in [&"core_press", &"core_ring", &"stop_crystal", &"shard_load_1", &"shard_load_2", &"shard_load_3", &"shard_spend", &"reel_start", &"reel_spin_3", &"reel_spin_2", &"reel_spin_1",
-			&"reel_stop_1", &"reel_stop_2", &"reel_stop_3", &"reel_stop_3_win", &"button_empty"]:
+			&"reel_stop_1", &"reel_stop_2", &"reel_stop_3", &"reel_stop_3_win", &"button_empty", &"sakibare"]:
 		get_stream(id)
 
 

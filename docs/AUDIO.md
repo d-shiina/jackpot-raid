@@ -151,6 +151,7 @@ $GODOT --path . res://scenes/sound_test.tscn
 | --- | --- | --- |
 | レバー・停止ボタン | `lever_on`、`stop_button`／`button_empty` | `fx_director.gd`（以前の ID のまま振り替え） |
 | 回転と停止 | `start_reel_spin` → 停止ごとに `play_reel_stop(順番)` と `on_reel_stopped(残り)` | `fx_director.gd` |
+| 先バレ（回し始めの確定告知だけ。鳴れば必ず成立） | `sakibare`（0.12 秒後、BGM を消して鳴らす。`tools/audio/sakibare.py`） | `main_3d.gd` |
 | 予告（弱・強・激熱・プレミア） | `announce_normal`／`announce_strong`／`announce_strong`＋鼓動／`announce_premium` | `fate_fx.gd` |
 | 運命干渉 | `fate_enter`、`set_slow_motion`、鼓動と時計のループ、`fate_metal_far` → 成功で `aim_release` | `fate_fx.gd` |
 | 神域干渉 | `announce_premium`＋`fate_metal_far` | `fate_fx.gd` |

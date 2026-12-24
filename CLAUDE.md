@@ -186,6 +186,8 @@ python3 tools/audio/synergy_sfx.py            # リール編集とシナジー�
 python3 tools/audio/rainbow_sfx.py            # 虹 7 の音 3 つを合成して audio/sfx/ へ。その後 --import
 $GODOT --path . --fixed-fps 6 --resolution 1920x1080 res://tests/rainbow_seven_look.tscn -- <出力先> still,spin,mark,grain,reach,win   # 虹 7 の見た目の静止画
 $GODOT --path . --resolution 960x540 --write-movie <出力.avi> --fixed-fps 30 res://tests/rainbow_seven_movie.tscn -- upper   # 虹 7 の回転から成立までの動画
+python3 tools/audio/sakibare.py               # 先バレの音を合成して audio/sfx/ へ（RUSH の節目の候補は build/rush_whirl/ へ）。その後 --import
+$GODOT --headless --path . res://tests/sakibare_check.tscn   # 先バレが回し始めの確定告知だけで鳴るかの確認（約 10 秒）
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 python3 tools/blender/build_altar.py          # 祭壇の部品 108 個を作り直す（要 bpy numpy、数秒）。その後 --import
