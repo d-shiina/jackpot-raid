@@ -44,6 +44,9 @@ extends Resource
 @export var law_frail_percent: int = 15
 
 @export_group("敵")
+## すべての敵の HP と攻撃に掛ける割合（%）。リールや報酬の強さを変えたときに、最初の難しさを合わせる（D-113）。
+@export var enemy_hp_percent: int = 180
+@export var enemy_attack_percent: int = 125
 ## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
 @export var hp_growth_percent_per_battle: int = 4
 
@@ -59,13 +62,13 @@ extends Resource
 ## 強化の種類の重み（upgrade は絵柄を変えて 2 つ以上並ぶことがある）。
 @export var boost_weights: Dictionary = {&"upgrade": 46, &"lean": 18, &"tactic": 16, &"enchant": 14, &"forge": 12, &"material": 3, &"gold": 7}
 ## 「○○に懸ける」: まとめて +1 段階になるコマの数と、代わりに下がる別の役の効果（%。ランの間）、1 つの役が下がる上限。
-@export var lean_cells: int = 6
+@export var lean_cells: int = 9
 @export var lean_cut_percent: int = 25
 @export var lean_cut_max: int = 50
 ## 作戦札: 3 スピンの組み合わせの一撃に足す（%。ランの間）。
 @export var tactic_percent: int = 100
-## 「○○を強化」で +1 段階になるコマの数。強化の少ないリールから 1 つずつ配る。
-@export var boost_upgrade_cells: int = 3
+## 「○○を強化」で +1 段階になるコマの数（1 リール 2 コマずつ）。強化の少ないリールから 1 つずつ配る。
+@export var boost_upgrade_cells: int = 6
 @export var boost_forge_levels: int = 1
 @export var boost_material: int = 1
 @export var boost_gold: int = 45

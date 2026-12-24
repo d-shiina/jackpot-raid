@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-initial_cells = 21
-min_cells = 15
+initial_cells = 16
+min_cells = 12
 max_cells = 30
 max_same_symbol = 4
 max_wild = 2

@@ -51,8 +51,21 @@ static func evaluate(config: SlotConfig, rules: GameRules, indices: PackedInt32A
 			syms.append(symbol_on_line(config, config.paylines[li], r, indices[r]))
 		var m := match_symbol(syms, rules)
 		if m != &"":
-			wins.append({"line": li, "symbol": m})
+			wins.append(_win(li, m, syms.count(rules.wild_symbol)))
 	return wins
+
+
+## 成立したライン 1 本。ワイルドを 2 枚以上使ったラインには "wilds" を付ける。
+static func _win(li: int, symbol: StringName, wilds: int) -> Dictionary:
+	return {"line": li, "symbol": symbol, "wilds": wilds} if wilds >= 2 else {"line": li, "symbol": symbol}
+
+
+## 同時成立の倍率に数えるライン数（D-112）。ワイルドを 2 枚以上使ったラインは、役としては成立するが、本数には数えない。
+## 数えると、ワイルドを隣どうしに置いただけで 4〜5 ラインが必ず成立し、最大の倍率（25 倍）が毎回つく。
+static func bonus_lines(wins: Array[Dictionary]) -> int:
+	if wins.is_empty():
+		return 0
+	return maxi(wins.filter(func(w: Dictionary) -> bool: return not w.has("wilds")).size(), 1)
 
 
 ## レリックで成立条件を変えた判定（BattleModifiers.judge_mods()）。mods が空なら evaluate と同じ。
@@ -67,10 +80,12 @@ static func evaluate_with(config: SlotConfig, rules: GameRules, indices: PackedI
 	for li in config.paylines.size():
 		var line: Payline = config.paylines[li]
 		var syms := []
+		var wilds := 0   # リールに置かれたワイルドだけ（レリックでワイルド扱いになった絵柄は含めない）
 		for r in indices.size():
 			var src_reel := 0 if (r == indices.size() - 1 and mods.get("copy_left_to_right", false)) else r
 			var row := line.rows[r] if r < line.rows.size() else 0
 			var s: StringName = config.strips[src_reel].symbol_at(indices[src_reel] - row)
+			wilds += int(s == rules.wild_symbol)
 			# 中央リールの中段は万能（ボーナス絵柄はそのまま）
 			if mods.get("center_wild", false) and r == 1 and row == 0 and not rules.is_bonus(s):
 				s = rules.wild_symbol
@@ -89,7 +104,7 @@ static func evaluate_with(config: SlotConfig, rules: GameRules, indices: PackedI
 		if m != &"":
 			if by_relic and rules.is_bonus(m):
 				continue
-			var w := {"line": li, "symbol": m}
+			var w := _win(li, m, wilds)
 			if by_relic or syms != _raw_line(config, line, indices):
 				w["relic"] = true
 			wins.append(w)

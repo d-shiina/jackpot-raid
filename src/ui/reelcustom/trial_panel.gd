@@ -242,7 +242,7 @@ func _last_text() -> String:
 	for w: Dictionary in r.wins:
 		out += "[b]%s[/b]　%s\n" % [cat.get_symbol(w.symbol).display_name, trial.machine.config.paylines[w.line].display_name if w.get("line") is int else ""]
 	if (r.wins as Array).size() > 1:
-		out += "%d ライン同時　×%d\n" % [r.wins.size(), trial.machine.config.line_bonus(r.wins.size())]
+		out += "%d ライン同時　×%d\n" % [LineJudge.bonus_lines(r.wins), r.line_bonus]
 	for e: Dictionary in r.player_events:
 		var s := trial.game.synergies.get_synergy(e.synergy) if e.has("synergy") else null
 		var who := "[color=#%s]【%s】[/color]" % [s.color.lightened(0.2).to_html(false), s.display_name] if s != null else ""

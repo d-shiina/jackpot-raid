@@ -30,7 +30,7 @@ FORMATIONS = [
     ("double", "DOUBLE LINE", "同じ絵柄が 2 ライン", 120, {"min_lines": 2}),
 ]
 RULES = {
-    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 6,
+    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 3,
     "mana_turn_cap": 3, "heal_turn_cap_percent": 30, "gold_battle_cap": 40, "rush_stock_battle_cap": 2,
     "full_repeat_percent": "PackedInt32Array(100, 80)",
 }

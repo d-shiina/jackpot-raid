@@ -56,6 +56,7 @@ var PATH_RAND := false
 var BOOST_NONE := false   # boost=none: 通常戦の強化を受け取らない（報酬そのものの重さを測る）
 ## chase を付けると、装備のシリーズと覚醒を最優先で追う打ち手になる（覚醒にどこまで届くかの上限を見る）。
 ## awaken=1〜3 は覚醒に要る強化段階、cells=N は「絵柄を強化」の対象コマ数、
+## ehp=N / eatk=N はすべての敵の HP と攻撃（%）、
 ## depth=N はランの深度、wager=swift / clean は張れるだけその賭け札を張る（wager=swift:2 で条件の値も変える）。
 var CHASE := false
 ## fate=first（魔力がたまりしだい運命解放。必殺技は使わない）/ mix（必殺技の必要量が運命解放以上なら運命解放）で、運命解放を使う打ち手になる。
@@ -99,7 +100,7 @@ func _initialize() -> void:
 	for a in args:
 		if a.begins_with("fate="):
 			FATE = StringName(a.trim_prefix("fate="))
-		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow"]:
+		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow", "ehp", "eatk"]:
 			if a.begins_with(k + "="):
 				OVER[k] = a.trim_prefix(k + "=")
 	BOOST_NONE = args.has("boost=none")
@@ -179,8 +180,10 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 		var out: Array[StringName] = run_rules.relic_excluded.duplicate()
 		out.append_array([&"resonance_stone", &"twin_gears", &"cross_sigil", &"chain_lightning", &"phoenix_plume", &"berserker_mark", &"fate_gear", &"sage_eye"])
 		run_rules.relic_excluded = out
-	if OVER.has("cells") or OVER.has("wager"):
+	if OVER.has("cells") or OVER.has("wager") or OVER.has("ehp") or OVER.has("eatk"):
 		run_rules = run_rules.duplicate()
+		run_rules.enemy_hp_percent = int(OVER.get("ehp", run_rules.enemy_hp_percent))
+		run_rules.enemy_attack_percent = int(OVER.get("eatk", run_rules.enemy_attack_percent))
 		run_rules.boost_upgrade_cells = int(OVER.get("cells", run_rules.boost_upgrade_cells))
 		if OVER.has("wager") and String(OVER.wager).contains(":"):
 			var w: PackedStringArray = String(OVER.wager).split(":")

@@ -3,8 +3,8 @@
 
     python3 tools/data/gen_characters.py
 
-新しいキャラクターの足し方は docs/CHARACTERS.md。リールは 1 本 21 コマ・同じ絵柄は 4 枚まで（D-043）で、
-配列の検査（蹴飛ばし）は tests/test_characters.gd が行う。
+新しいキャラクターの足し方は docs/CHARACTERS.md。リールは 1 本 16 コマ（D-113）・同じ絵柄は 4 枚まで（D-043）で、
+配列は tools/sim/reel_layout_search.py で探す。検査（蹴飛ばし、狙えば必ず揃うか）は tests/test_characters.gd が行う。
 """
 from collections import Counter
 from pathlib import Path
@@ -17,9 +17,9 @@ CHARACTERS = {
     "explorer": {
         "job": "剣士", "difficulty": 1, "max_hp": 60,
         "role_power": {"shield": 10, "bolt": -30},
-        "strips": ["7 剣 ・ 盾 雷 B 心 ・ 宝 剣 髑 盾 R 雷 剣 W 心 B 盾 剣 ・",
-                   "7 盾 剣 ・ 雷 心 B 宝 ・ 剣 髑 剣 雷 R 心 剣 W 盾 B ・ 盾",
-                   "7 雷 ・ 剣 盾 宝 B 心 剣 雷 髑 R 盾 剣 W 心 B ・ ・ 剣 盾"],
+        "strips": ["7 髑 B 盾 雷 心 W 宝 剣 盾 B 剣 R 盾 心 剣",
+                   "7 心 髑 盾 剣 B 雷 剣 盾 R 剣 盾 心 W B 宝",
+                   "7 髑 心 剣 心 R 盾 宝 W 剣 雷 B 盾 B 剣 盾"],
         "favored": ["sword", "shield"],
         "ability": {"id": "chain", "display_name": "連撃",
                     "chain_percent": [0, 10, 20, 25], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
@@ -33,9 +33,9 @@ CHARACTERS = {
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 50,
         "role_power": {"sword": -30},
-        "strips": ["7 雷 ・ 盾 宝 B 心 雷 ・ 剣 ・ 盾 R 雷 宝 W 心 B 盾 雷 宝",
-                   "7 盾 雷 ・ 宝 心 B 雷 ・ 盾 ・ 雷 宝 R 心 剣 W 盾 B 宝 雷",
-                   "7 宝 ・ 雷 盾 ・ B 心 雷 宝 ・ R 盾 雷 W 心 B 宝 雷 剣 盾"],
+        "strips": ["7 雷 盾 R 剣 心 W 雷 宝 盾 心 宝 B 雷 B 宝",
+                   "7 W 雷 R 盾 宝 心 B 宝 盾 B 雷 剣 宝 心 雷",
+                   "7 盾 B 雷 宝 盾 心 雷 R 宝 B 心 剣 W 宝 雷"],
         "favored": ["bolt", "gem"],
         "ability": {"id": "resonance", "display_name": "魔力共鳴",
                     "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
@@ -145,7 +145,7 @@ def main():
         for i, s in enumerate(c["strips"]):
             syms = [SHORT[x] for x in s.split()]
             n = Counter(syms)
-            assert len(syms) == 21, (cid, i, len(syms))
+            assert len(syms) == 16, (cid, i, len(syms))
             assert all(v <= 4 for v in n.values()), (cid, i, n)
             assert n["seven"] == 1 and n["rainbow_seven"] == 1 and n["bar"] == 2 and n["wild"] == 1, (cid, i, n)
             t += ['[sub_resource type="Resource" id="strip%d"]' % i, 'script = ExtResource("4")',

@@ -189,7 +189,7 @@ class_name EnemyActionData extends Resource
 | 整備所（休憩） | 回復・強化・装備・「リールを整える」から 1 つ。整えるときは、コマの入れ替えを何回でも試せる | 全画面の編集 |
 
 - `rewards()` の `kind: &"boost"` が通常戦の強化。`take_reward(i, choice)` の戻り値は `boost`（選んだ品）と `cells`（効いたコマ、`Vector2i(リール, 番号)`）で、`reel_edit` は付かない。計算は `BattleBoost`、値は `RunRules` の `boost_*`。
-- 「絵柄の強化」は 3 コマに 1 段ずつ。強化の少ないリールから配るので、1 本に偏らない。
+- 「絵柄の強化」は 6 コマに 1 段ずつ（D-113。以前は 3 コマ）。それ以外の場面の「足す」「強化する」は、3 本のリールへ 1 コマずつまとめて施す。強化の少ないリールから配るので、1 本に偏らない。
 - `rest(&"arrange")` で整備所の並べ替えが始まる（`op: &"arrange"`、`source: &"workshop"`）。受け付けるのは入れ替えだけ。つながり（`AutoPlacer.bond_count`）が前より増えたぶんだけ、1 つ `ReelBuildRules.workshop_bond_price` ゴールドかかる。減らす・ならすのは無料。
 - 確認: `tests/test_rewards.gd`、`tests/rewards_check.tscn`。
 

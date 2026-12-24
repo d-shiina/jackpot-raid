@@ -8,4 +8,4 @@ id = &"gear_spring"
 title = "歯車の泉"
 text = "泉の底で無数の歯車が回っている。手を入れれば、リールの何かを変えられそうだ。"
 acts = PackedInt32Array()
-options = Array[Dictionary]([{"label": "コマを捨てる", "description": "コマを 1 つ削る。", "effects": {"reel_op": "remove", "text": "泉が不要なコマを飲み込んだ。"}}, {"label": "特殊な絵柄を拾う", "description": "特殊な絵柄を 1 つ足す。", "effects": {"reel_op": "add_special", "text": "歯車の間から、見慣れない絵柄が浮かんできた。"}}])
+options = Array[Dictionary]([{"label": "コマを捨てる", "description": "コマを 1 つ削る。", "effects": {"reel_op": "remove", "text": "泉が不要なコマを飲み込んだ。"}}, {"label": "特殊な絵柄を拾う", "description": "特殊な絵柄を、3 本のリールに 1 つずつ足す。", "effects": {"reel_op": "add_special", "text": "歯車の間から、見慣れない絵柄が浮かんできた。"}}])
