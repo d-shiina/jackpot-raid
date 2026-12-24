@@ -34,7 +34,7 @@
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **主人公と敵の質感は `FigureLook`（`src/view3d/figure_look.gd`、`shaders/figure.gdshader`、D-085）。** GLB の標準の材質を、フィギュアのようなやわらかい陰と控えめなつやへ置き換える（モデルのファイルは変えない）。主役の光はシェーダーの中の撮影用の灯りで、場面を暗くするときは `FigureLook.set_studio()` も下げる。確認は `tests/surface_look.tscn`（末尾に plain で元の材質）。
-- **少年は部品に分かれたモデル（D-088）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
+- **主人公 2 人は部品に分かれたモデル（D-088、D-100）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack（少女は hat・cape・book・tie など。一覧は `HeroLook.PARTS`）で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。形は `assets/models/ruin/<組>.glb`、塗りは `assets/art/ruin/<組>.png`（D-089。`assetforge-ai` ブランチの `engine/` で作り、`export/godot/install_ruin.py` で置く）。部品の一覧は `PropLib.RUIN`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
@@ -217,8 +217,8 @@ $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_lo
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [shrine|thunder|blood|bastion]   # 筐体単体の撮影
 python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化。髪を顔から離し、目とまゆを描く（part_hair.py・draw_face.py、D-065。要 bpy numpy pillow scipy）。その後 --import
-$GODOT --path . res://tests/hero_portrait.tscn -- $PWD/assets/art/portraits/player_explorer.png 0   # HUD の顔をゲームの質感のまま撮る（少年）。魔法使いはまだ下のスクリプト
-python3 tools/blender/render_portrait.py assets/models/player_mage.glb $PWD/assets/art/portraits/player_mage.png 0.815 0.40
+$GODOT --path . res://tests/hero_portrait.tscn -- $PWD/assets/art/portraits/player_explorer.png 0   # HUD の顔をゲームの質感のまま撮る（少年）
+$GODOT --path . res://tests/hero_portrait.tscn -- $PWD/assets/art/portraits/player_mage.png 1 0.825 0.41   # 同じく少女
 $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
 python3 tools/art/build_prop_textures.py && python3 tools/blender/build_props.py   # 小物の質感と部品を作り直す（要 bpy numpy pillow scipy、数秒）。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/prop_look.tscn -- <出力先> [部品名,…]     # 小物の一覧の静止画

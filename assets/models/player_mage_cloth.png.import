@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c37kso5n16yug"
-path="res://.godot/imported/player_mage_basecolor.jpg-35f0ce2d2cc3b8de96978ef8f422e275.ctex"
+uid="uid://b7ge34na5tsnb"
+path="res://.godot/imported/player_mage_cloth.png-e40f9bbbd8c9a7798318a56d7031cd58.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "75b6b805c234953f20a810232aa8ee60"
+"md5": "7fa01d7b32003b0020576b67222d4e92"
 }
 
 [deps]
 
-source_file="res://assets/models/player_mage_basecolor.jpg"
-dest_files=["res://.godot/imported/player_mage_basecolor.jpg-35f0ce2d2cc3b8de96978ef8f422e275.ctex"]
+source_file="res://assets/models/player_mage_cloth.png"
+dest_files=["res://.godot/imported/player_mage_cloth.png-e40f9bbbd8c9a7798318a56d7031cd58.ctex"]
 
 [params]
 

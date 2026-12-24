@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b41t08owgeryt"
-path="res://.godot/imported/player_mage_normal.jpg-152d61627e7b45bcfc8c599bf0136fe9.ctex"
+uid="uid://gjih8khqtng3"
+path="res://.godot/imported/player_mage_cloth_m.png-6bb888dcaa0e39487b3cc3bbbed53499.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "dd468c2dcae5fea8f2b00f49160a2d2d"
+"md5": "904008277a21832e187ef19aae95aca8"
 }
 
 [deps]
 
-source_file="res://assets/models/player_mage_normal.jpg"
-dest_files=["res://.godot/imported/player_mage_normal.jpg-152d61627e7b45bcfc8c599bf0136fe9.ctex"]
+source_file="res://assets/models/player_mage_cloth_m.png"
+dest_files=["res://.godot/imported/player_mage_cloth_m.png-6bb888dcaa0e39487b3cc3bbbed53499.ctex"]
 
 [params]
 
@@ -25,13 +25,13 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=2
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
-roughness/mode=1
+roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
 process/channel_remap/green=1
