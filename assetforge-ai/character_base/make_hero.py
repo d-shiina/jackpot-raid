@@ -244,6 +244,23 @@ def hands(Q, F, Nn, skin, budget=9000):
     return dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .004), np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
 
 
+def lining(cloth, sides=48):
+    """マフラーの内側の底。見下ろしたときに、首とのすき間から上着の切れはしが見えないようにふさぐ"""
+    th = np.arange(sides) / sides * 2 * np.pi
+    V = []
+    for rx, rz, y in ((.029, .026, .7120), (.045, .043, .7035), (.066, .064, .7020), (.092, .090, .7060)):
+        V.append(np.stack([rx * np.sin(th), y - .009 * np.clip(np.cos(th), 0, 1), .010 + rz * np.cos(th)], 1))
+    V = np.concatenate(V)
+    i, j = (x.ravel() for x in np.meshgrid(np.arange(3), np.arange(sides), indexing='ij'))
+    k = lambda x, y: x * sides + y % sides
+    G = np.concatenate([np.stack([k(i, j), k(i + 1, j), k(i + 1, j + 1)], 1), np.stack([k(i, j), k(i + 1, j + 1), k(i, j + 1)], 1)])
+    fn = np.cross(V[G[:, 1]] - V[G[:, 0]], V[G[:, 2]] - V[G[:, 0]])
+    if fn[:, 1].sum() < 0:
+        G, fn = G[:, ::-1], -fn
+    N = unit(np.stack([np.bincount(G.ravel(), np.repeat(fn[:, c], 3), len(V)) for c in range(3)], 1))
+    return join(cloth, V, N, G, dress.S('red'))
+
+
 def sock(cloth, skin, low=.150, high=.232, out=.0035):
     """すねの前には元の布が欠けた所があるので、素体の脚を少しふくらませた筒を、ズボンの下に重ねる"""
     b, G = skin
@@ -315,7 +332,7 @@ def main(src, work, only=None):
     R = head.borrow_jaw(R)
     V, N, U, T = head.mesh(R)
     # 耳の所の顔の面は、耳のくぼみより奥へ引っこめる
-    V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))))[:, None]
+    V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))) * np.maximum(smooth(.767, .782, V[:, 1]), smooth(.010, -.006, V[:, 2])))[:, None]
     bare = c[(lab == I('head')) & ((h < .004) | ((abs(c[:, 0]) > .066) & (c[:, 2] > .005) & (c[:, 1] < .835)))]
     deep = smooth(.004, .022, cKDTree(bare).query(V)[0]) * smooth(.760, .785, V[:, 1])
     out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[np.full(len(V), .5), deep, np.zeros(len(V)), np.ones(len(V))]), T)
@@ -324,8 +341,10 @@ def main(src, work, only=None):
 
     out.update(crown(Q, F, Nn, c, R, lab == I('hair'), lab == I('head'), brow, WANT))
     a, T = out['ear']
-    p = a['POSITION']
-    p[:, 0] -= np.sign(p[:, 0]) * .010 * (1 - smooth(.763, .7725, p[:, 1]))       # 耳たぶの下の端は、頬の中へ沈める
+    e = a['POSITION']
+    # 耳たぶの下の端は頬の中へ沈める。前の下がりぎわを少し先に沈めて、角を丸くする
+    e[:, 0] -= np.sign(e[:, 0]) * .012 * (1 - smooth(.760, .776, e[:, 1] - .30 * np.maximum(e[:, 2] - .030, 0)))
+    e[:, 0] -= np.sign(e[:, 0]) * .006 * smooth(.034, .050, e[:, 2]) * (1 - smooth(.778, .796, e[:, 1]))
     out['ear'] = a, T[a['POSITION'][T].mean(1)[:, 1] > .762]      # 耳たぶの下に残った、元の頬の切れはし
 
     out['hands'] = hands(Q, F, Nn, (lab == I('skin')) & (ax > .19) & (c[:, 1] < .462))
@@ -349,6 +368,7 @@ def main(src, work, only=None):
     for k in heroware.CLOTH:
         out[k] = raw_cloth(Q, F, Nn, lab, Hv, I(k), WANT[k])
     out['legs'] = sock(out['legs'], out['body'])
+    out['scarf'] = lining(out['scarf'])
     for side, low, high, dye in ((1, .139, .152, 'green'), (1, .202, .226, 'green'), (1, .221, .245, 'green'), (-1, .126, .138, 'brown'), (-1, .229, .243, 'brown')):
         out['arms'] = ring(out['arms'], out['hands'][0]['POSITION'], side, low, high, dress.S(dye))
     for k, (a, T) in out.items():

@@ -143,7 +143,13 @@ def borrow_jaw(R, high=.780, low=.752):
     front = np.exp(-(A / .55) ** 4) * .012          # 口のまわりは、もう少し下から
     ear = np.clip((abs(A) - .75) / .5, 0, 1) * .024      # 耳たぶの下は、元の面とのつなぎ目が出ないように下から
     t = np.clip((high - front - ear - y) / (high - low), 0, 1)
-    return R + (J - R) * (t * t * (3 - 2 * t))
+    R = R + (J - R) * (t * t * (3 - 2 * t))
+    # 耳の下から顎の付け根は、段やくぼみが残らないように広くならす
+    side = np.clip((abs(A) - .60) / .40, 0, 1) * np.clip((.792 - y) / .018, 0, 1)
+    side = side * side * (3 - 2 * side) * np.clip((1.75 - abs(A)) / .40, 0, 1)      # 耳の後ろは、髪から肌が出ないように元のまま
+    for _ in range(3):
+        R = R + (ndimage.gaussian_filter(R, (6, 9), mode=('nearest', 'wrap')) - R) * side
+    return R
 
 
 def sample(R, P):

@@ -26,6 +26,7 @@ python hero.py hero.png 0,-40,-90,180
 元の GLB（リポジトリには入れていない）を部品に分け、着せ替えと全身の骨に対応したモデルにします。
 
 ```sh
+python make_jaw.py 少女の作業フォルダ/R.npy         # 少年に使う頬と顎の形（少女から）。形を変えるときだけ
 python make_hero.py 元.glb 作業フォルダ              # 切り分け、頭、素体。服と手は元の面のまま使う
 python dress_hero.py 元.glb 作業フォルダ 2048        # UV を開き直して、色と凹凸を焼く
 python dress_hero.py 元.glb 作業フォルダ 2048 boy 1  # 同じものに、敵と同じ大きな筆むらを掛ける（0〜1）
