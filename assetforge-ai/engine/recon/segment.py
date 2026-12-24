@@ -127,16 +127,17 @@ def polygon(pts, shape):
 
 def prompted(views, groups):
     """groups: {名前: [[x, y] か [x, y, 大きさの段階] か 多角形 [[x, y], …], …]}（元の画像の画素）。{(名前, 図): マスク} と、外れた点を返す。"""
-    seg, out, lost = Segmenter(), {}, []
+    seg, out, lost = None, {}, []       # 囲み線だけなら、学習モデルはいらない
     todo = {}
     for name, pts in groups.items():
         for p in pts:
             if isinstance(p[0], (list, tuple)):         # 囲んだ線（多角形）はそのまま使う
-                at = [a[0] for a in (views.locate(*q) for q in p) if a]
-                if not at:
+                # 角が図の枠をはみ出していてもよい。いちばん広く重なる図のものとする
+                got = {k: polygon([views.locate(*q, view=k)[1:] for q in p], m.shape) & m for k, m in views.mask.items()}
+                k = max(got, key=lambda k: got[k].sum())
+                m = got[k]
+                if not m.any():
                     lost.append([name, p]); continue
-                k = max(set(at), key=at.count)      # 図の枠を少しはみ出した角も、同じ図の点として扱う
-                m = polygon([views.locate(*q, view=k)[1:] for q in p], views.mask[k].shape) & views.mask[k]
                 out[name, k] = out.get((name, k), False) | m
                 continue
             at = views.locate(p[0], p[1])
@@ -144,6 +145,10 @@ def prompted(views, groups):
                 lost.append([name, *p]); continue
             todo.setdefault(at[0], []).append((name, at[1], at[2], p[2] if len(p) > 2 else None))
     for k, rows in todo.items():
+        if seg is None:
+            if not available():
+                raise SystemExit("点から部品を見分けるモデルか onnxruntime がない（囲み線での指定なら、なくても動く）")
+            seg = Segmenter()
         seg.see(views.color[k], views.mask[k])
         for name, x, z, level in rows:
             m = pick(seg, views.mask[k], x, z, level)
@@ -158,8 +163,6 @@ if __name__ == "__main__":      # python -m recon.segment <sheet.png> <parts.jso
     import sys
     from PIL import Image
     from . import analyze
-    if not available():
-        sys.exit("部品を見分けるモデルか onnxruntime がない")
     opt = dict(x.split("=", 1) for x in sys.argv[4:])
     im = np.asarray(Image.open(sys.argv[1]).convert("RGB"), np.float32) / 255
     v = analyze.analyze(im, [s for s in opt.get("order", "").split(",") if s] or None)

@@ -414,7 +414,7 @@ def _strip(views, seg, table, p, k, s, zc, R, opt, px=320):
     return bilinear(maps, uu, vv), bilinear(high, uu, vv), (bilinear(core.astype(np.float32), uu, vv) > .5) & (np.cos(t) > .25)[:, None]
 
 
-def _drum(a0, a1, R, h, stops, around=132, along=18):
+def _drum(a0, a1, R, h, stops, around=96, along=14):
     """軸が x の円筒（中心が原点、手前が −y）。側面は絵の高さで彫り、両端はふたで閉じる。"""
     around = around // stops * stops
     half = (a1 - a0) / 2

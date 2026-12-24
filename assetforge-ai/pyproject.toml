@@ -11,6 +11,8 @@ depth = [
     "onnxruntime>=1.32.0",
 ]
 
+recon = ["numpy>=2.4.6", "bpy>=5.0"]     # Blender 本体を入れずに四面図から作るとき
+
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27"]
 

@@ -434,7 +434,8 @@ def run(sheet, out, **over):
     lap("立体と彫り")
     render.reset()
     render.studio(64)
-    hi, lo = game_mesh(solids, opt["tris"])
+    wheels = sum(2 * len(d[2]) for d in drums)      # 回る部品の分は、全体の面数から先に引く
+    hi, lo = game_mesh(solids, max(opt["tris"] - wheels, opt["tris"] // 2))
     spun = []
     for p, dv, dq, uv, c, h, R in drums:
         o = render.add_mesh(p.name, dv, dq, spin_material(out, p, c, h, R))
@@ -492,7 +493,7 @@ def run(sheet, out, **over):
         lap("確認の描画")
     rep.update(relief_trials=trial, net=why or "使用", calibration=calib, engine="recon/1", options=opt, relief=used, views=views.report, size=[round(s, 3) for s in views.size], high_vertices=len(v),
                triangles=sum(tri_count(o) for o in obs.values()), parts={n: dict(triangles=tri_count(o), parent=o.parent.name if o.parent else "", pivot=[round(x, 3) for x in o.matrix_world.translation]) for n, o in obs.items()}, points_lost=lost, moved_to_touch={k: s for k, s in slips.items() if any(s)}, anchored=moved, glb_bytes=(out / "asset.glb").stat().st_size, texture=tex, seconds=clock,
-               total_seconds=round(sum(clock.values()), 1), peak_memory_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576))
+               total_seconds=round(sum(clock.values()), 1), peak_memory_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)))
     (out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
     print("完了", out, rep["total_seconds"], "秒", rep["triangles"], "面", rep["peak_memory_mb"], "MB", flush=True)
     return rep

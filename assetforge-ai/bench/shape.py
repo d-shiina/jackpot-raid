@@ -34,6 +34,7 @@ used = opt["relief"] if opt["relief"] in cand else P.choose(views, cand, net)[0]
 rel = cand[used][0]
 if plist:
     rel, _ = parts.anchor(views, plist, rel)
+    whole = parts.widen(views, whole, own, rel)
 table = np.zeros((opt["colors"], 3), np.float32)
 cuts = parts.rotors(views, seg, table, [p for p in plist if p.spin], rel, opt)[1] if plist else []
 below = parts.under(whole, own, rel) if plist else rel

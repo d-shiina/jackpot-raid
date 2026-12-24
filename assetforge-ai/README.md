@@ -69,6 +69,7 @@ uv run pytest -m blender
 
 部品（`engine/afengine/components/`）を変えたら、版を上げて `uv run python -m assetforge validate` を実行します。全部品を実際に作って確かめ、結果を `engine/validation.json` に記録します。
 
+- [四面図から部品に分かれたモデルを作る](docs/RECON.md)
 - [設計](docs/ARCHITECTURE.md)
 - [開発計画](docs/PLAN.md)
 - [タスクと未完了の項目](docs/TASKS.md)
