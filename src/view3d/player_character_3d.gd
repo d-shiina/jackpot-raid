@@ -286,6 +286,7 @@ func hold(weapon: Node3D) -> void:
 	if _rig != null:
 		_rig.grip_right = 0.28 if weapon == null else 1.0
 		_rig.grasp.clear()
+		_rig.weapon.clear()
 	if weapon == null:
 		return
 	# 腕を下ろした基本の姿で、刃先が前、刃が下を向く握り
@@ -309,6 +310,9 @@ func hold(weapon: Node3D) -> void:
 	_rig.wrist = Quaternion(to_hand * held, to_hand * tip)
 	var shown := to_hand * Basis(tip.cross(edge), tip, edge)
 	weapon.transform = Transform3D(Basis(_rig.wrist.inverse()) * shown, hand.affine_inverse() * fist.origin)
+	_rig.robed = is_magic()
+	for c: Array in weapon.get_meta(&"core", []):
+		_rig.weapon.append([weapon.transform * (c[0] as Vector3), weapon.transform * (c[1] as Vector3), c[2]])
 	at.add_child(weapon)
 
 
