@@ -126,6 +126,21 @@ extends Resource
 @export var tempo_rates: PackedFloat32Array = [1.0, 1.35, 2.0, 3.2]
 @export var tempo_special_rates: PackedFloat32Array = [1.0, 1.0, 1.5, 3.2]
 
+@export_group("大ダメージの虹色の数字（DamageTally）")
+## このターンに与えたダメージの合計が、敵の最大 HP のこの割合を超えたら出す。ふつうのターンの約 2 倍（docs/reports/RUN_SIM_REPORT.md の平均ターン数から）。
+@export var tally_share: Dictionary = {&"normal": 0.60, &"elite": 0.40, &"boss": 0.28}
+## HP の低い敵でも、これより小さい合計では出さない。
+@export var tally_floor: int = 50
+## 線の何倍で、2 段目・3 段目へ上がるか。
+@export var tally_steps: PackedFloat32Array = [1.8, 3.2]
+## 段階ごとの、数え上げの長さ（秒）と字の大きさ。
+@export var tally_count_time: PackedFloat32Array = [0.55, 0.75, 1.0]
+@export var tally_size: PackedFloat32Array = [0.85, 1.08, 1.35]
+## 数え終えてから消え始めるまで。
+@export var tally_hold: float = 0.8
+## 画面の右下の角から、数字の中心まで。
+@export var tally_offset: Vector2 = Vector2(400.0, 290.0)
+
 @export_group("筐体の画面の背景")
 ## 敵を収める範囲（画面に対する割合）。上の端は、敵の名前と予告の下。複数いるときは頭上の札のぶん下げる。
 @export_range(0.0, 0.5) var slot_top: float = 0.18

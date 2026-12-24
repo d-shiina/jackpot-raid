@@ -46,6 +46,7 @@
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 50・魔力共鳴・メテオと星の障壁）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
+- **大ダメージの虹色の数字は `DamageTally`（`src/ui/battle/`、`shaders/battle/rainbow_text.gdshader`、D-106）。** このターンに見せたダメージの合計を右下に積み上げる。敵の HP の表示を減らす演出を足したら、同じ所で `presenter.tally.add(量)` を呼ぶ。出る線・大きさ・時間は `data/battle_stage.tres` の `tally_*`。
 - **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。文字も記号も入れず、仮面（`ReactionFace`）の表情だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
@@ -117,6 +118,7 @@ $GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 �
 $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・やり直し・勝敗・RUSH の撃破の確認（約 40 秒）
 $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
+$GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/tally_look.tscn -- <出力先> small,turn,seven,rush   # 大ダメージの虹色の数字の確認と連続写真（--headless なら確認だけ、約 1 分）
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/power_look.tscn -- <出力先> full,brief,grand,miss [mage]   # 筐体の力が主人公へ渡るところの連続写真（--headless なら後始末の確認だけ、数秒）
 $GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/reaction_look.tscn -- <出力先> [rules,slot,crowd,rush,field,party] [mage]   # 吹き出しの決まりと見え方（--headless なら確認だけ、約 15 秒）
 python3 tools/data/gen_reactions.py   # 吹き出しの場面と仮面を表から生成

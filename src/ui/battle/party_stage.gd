@@ -389,6 +389,7 @@ func _land(job: Dictionary, unit: int, at: Vector3, color: Color, total: int, bi
 		var enemy := field.enemies[u]
 		p._hp[u] = maxi(p._hp[u] - amount, 0)
 		p.hud.show_enemy_hp(p._hp[u], u)
+		p.tally.add(amount)
 		enemy.play_hit(power if u == unit else 0.35, 1.0 if k % 2 == 0 else -1.0)
 		enemy.flash(color, 0.7, 0.18)
 		if amount > 0:
@@ -474,6 +475,7 @@ func _link(l: Dictionary, events: Array, token: int) -> bool:
 			amount += int(strike[u])
 			p._hp[u] = maxi(p._hp[u] - int(strike[u]), 0)
 			p.hud.show_enemy_hp(p._hp[u], u)
+			p.tally.add(int(strike[u]))
 			field.enemies[u].play_hit(1.0)
 			field.enemies[u].flash(color, 1.0, 0.3)
 			p._number(field.enemy_center(u) + Vector3(0, 0.9, 0), str(strike[u]), 1.9, color.lerp(Color.WHITE, 0.4), 0.6)

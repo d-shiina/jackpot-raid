@@ -62,6 +62,8 @@ var _walls := {}               # 敵ごとの、見せているバリア
 var party: PartyStage
 var ultimate: UltimateStage
 var finishers: FinisherStage
+## 大ダメージのとき、このターンの合計が積み上がる虹色の数字。
+var tally: DamageTally
 ## 筐体の力が主人公へ渡るところ。
 var power: PowerTransfer
 ## キャラクターの吹き出し。
@@ -103,6 +105,9 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	_skip_hint.position += Vector2(-28, -24)
 	_skip_hint.visible = false
 	_layer.add_child(_skip_hint)
+	tally = DamageTally.new(stage.BATTLE_CONFIG)
+	tally.fast = func() -> bool: return fast
+	_layer.add_child(tally)
 	hud.plate_point = _plate_point
 	party = PartyStage.new()
 	ultimate = UltimateStage.new(self)
@@ -170,6 +175,7 @@ func reset() -> void:
 	reactions.clear()
 	barrier.clear()
 	_pending.clear()
+	tally.clear()
 	_line_up()
 	party.line_up()
 	stage.field.reset_ally()
@@ -333,6 +339,7 @@ func _play_player(plan: Dictionary) -> void:
 	active = true
 	_frozen = 0
 	_set_fast(false)
+	tally.begin(game.battle.units)
 	var stock_n := stage.stock_panel.entries.size()
 	stage.cabinet.controls_dim = 1.0
 	var jackpot := _jackpot_symbol(plan)
@@ -385,6 +392,9 @@ func _play_player(plan: Dictionary) -> void:
 		for e: Dictionary in plan.events:
 			if e.type == &"revive":
 				party.revive(e)
+	if not await _wait(minf(tally.remaining(), 0.5) * director.rate, token):   # 積み上がる途中で場面を変えない
+		return
+	tally.close()
 	if game.battle.outcome == Battle.Outcome.WIN:
 		if not await _play_down(token):
 			return
@@ -754,6 +764,7 @@ func _side_damage(i: int, amount: int, color: Color) -> void:
 	var at := stage.field.enemy_center(i)
 	_hp[i] = maxi(_hp[i] - amount, 0)
 	hud.show_enemy_hp(_hp[i], i)
+	tally.add(amount)
 	boss.play_hit(0.35)
 	boss.flash(color, 0.8, 0.2)
 	BattleVfx.star(stage.field.fx_layer, at, 2.4, color, 0.24)
@@ -1132,6 +1143,7 @@ func _land(symbol: StringName, amount: int, power: float, heavy: bool, shake: fl
 		var i := stage.field.focus
 		_hp[i] = maxi(_hp[i] - amount, 0)
 		hud.show_enemy_hp(_hp[i], i)
+		tally.add(amount)
 		var side := stage.camera.global_basis.x * (twist * 0.7 + FxSettings.rng.randf_range(-0.25, 0.25))
 		_number(at + Vector3(0, 0.9, 0) + side, str(amount), 2.4 if big else 0.6 + power + (0.3 if heavy else 0.0), (ROLE_COLOR.get(symbol, Color.WHITE) as Color).lerp(Color.WHITE, 0.35))
 	_flush_pending()
@@ -1423,7 +1435,10 @@ func _play_rush_strike(total: int, rank: int, token: int) -> bool:
 		return false
 	if total > 0:
 		_show_title("RUSH で与えたダメージ", 0.9, color.lerp(Color.WHITE, 0.4))
-		_number(field.enemy_center() + Vector3(0, 0.8, 0), str(total), 2.0 + 0.4 * rank, color.lerp(Color.WHITE, 0.35), 0.7)
+		tally.show_total(total, 1 + rank, "")
+		tally.close()
+		if not await _wait(minf(tally.remaining(), 1.0) * director.rate, token):
+			return false
 	return await _wait(0.75, token)
 
 

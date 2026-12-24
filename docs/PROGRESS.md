@@ -958,3 +958,12 @@ Daiki さんの指示（目標画像 `docs/reference/map_target_2026-12-22.png`�
 - 済: `win_look` の静止画と動画（剣・赤 7・3 ライン同時・マーク中の赤 7）を目視。ロジックのテスト 9 本、`input_check`、`marking_check`、`run_check`。
   `run_check` は `marking_check` と同時に走らせたとき、負ける場面が時間内に終わらず 4 件失敗した。単独では失敗 0。
 - 未: 実機 GPU での見え方と速さ、Compatibility での見え方、大当たりの祝福演出や RUSH と重なった場面、点滅軽減の見え方、照準の濃さの人間の確認。
+
+## 大ダメージの虹色の数字（2026-12-24、人間の要望、D-106）
+
+- `DamageTally`: このターンの合計が大ダメージの線を超えると、右下に虹文字で現れて積み上がる。RUSH の締めの合計も同じ数字。協力では、仲間と連携のダメージも足す。
+
+### 検証状況
+
+- 済: `tally_look`（合計が見せたダメージの和と合う、小さいダメージでは出ない、あとで消える）、Forward+ と Compatibility の静止画の目視、`battle_flow_check`・`party_check`（flow）・`enemies_check`、`test_battle_turn`・`test_party`・`test_net_party`・`test_enemies`・`test_evolution`。
+- 未: 実際のランでどのくらいの頻度で出るか、数え上げの音を耳で聴いた良し悪し、実機での滑らかさ、協力の画面での見え方。
