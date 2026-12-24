@@ -156,7 +156,7 @@ vec3 tile_paper(vec3 c, float u, float s, float k, float dcell, float smear, flo
 	clay += vec3(1.0, 0.98, 0.92) * gloss * tile_level.x * calm * light;
 	// 七宝の仕切り: 絵柄を囲む細い金属の線と、まわりのわずかなくぼみ
 	if (calm > 0.0 && id != rainbow_index) {
-		vec2 local = vec2(q.x, -dcell) / symbol_scale + 0.5;
+		vec2 local = art_uv(vec2(q.x, -dcell), symbol_scale);
 		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
 		vec2 cell = vec2(float(id % atlas_grid.x), float(id / atlas_grid.x));
 		float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * symbol_scale;

@@ -28,7 +28,7 @@ vec4 rb7_tap(float s, float u, float time) {
 		return c;
 	}
 	float size = win_scale(info.g);
-	vec2 local = vec2((u - 0.5) * aspect, 0.5 - fract(s + 0.5)) / size + 0.5;
+	vec2 local = art_uv(vec2((u - 0.5) * aspect, 0.5 - fract(s + 0.5)), size);
 	float depth = texture(rb7_shape, clamp(local, vec2(0.004), vec2(0.996))).r * rb7_shape_range;
 	float inner = smoothstep(rb7_rim.x - 0.008, rb7_rim.x + 0.008, depth);
 	float gain = mix(1.0, rb7_win.x, info.g);
@@ -69,7 +69,7 @@ void rb7_apply(inout vec4 sym, float s, float u, float smear, float marked, floa
 	// 絵柄の下に敷く、白金の細い線と虹の光
 	float size = win_scale(info.g);
 	vec2 q = vec2((u - 0.5) * aspect, 0.5 - fract(s + 0.5));
-	vec2 local = q / size + 0.5;
+	vec2 local = art_uv(q, size);
 	vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
 	vec2 cell = vec2(float(rb7_index % atlas_grid.x), float(rb7_index / atlas_grid.x));
 	float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * size;

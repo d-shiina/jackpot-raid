@@ -1,6 +1,6 @@
 extends Node
 ## リールの窓と刻印の見え方の確認（静止画）。同じ配列・同じ位置・同じ速さで、刻印の見せ方 A・B・C を比べる。
-## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先> [stop,spin,lab,snap,win] [絵柄 ID]
+## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/reel_look.tscn -- <出力先> [sheet,stop,spin,lab,snap,win] [絵柄 ID] [sheet のときだけ: 大きさ,横幅,帯の R,G,B]
 ## 回転中の絵は筐体の時計を止め、決まった位置を直接描く（描画の速さによらず同じ位置になる）。
 
 var out := "/tmp/reel_look"
@@ -27,6 +27,32 @@ func _ready() -> void:
 	if "stop" in want:
 		await shot("stop")
 	cab.set_process(false)
+	if "sheet" in want:   # いまの設定のまま: 停止・回転・すべての絵柄。末尾の引数で「絵柄の大きさ,横幅,帯の R,G,B」を変えて比べる
+		if args.size() > 3:
+			var v := args[3].split_floats(",")
+			cab.fx_config.symbol_scale = v[0]
+			cab.fx_config.symbol_wide = v[1]
+			cab.fx_config.surface_colors[cab.fx_config.surface] = Color(v[2], v[3], v[4])
+			cab.apply_fx_config()
+		await hold(0.0, 0.0, 3)
+		await shot("sheet_stop")
+		await hold(0.3, cab.machine.koma_per_sec(), 3)
+		await shot("sheet_spin")
+		main.marking.clear()
+		main.marking.toggle(symbol)
+		await hold(0.0, 0.0, 5)
+		await shot("sheet_mark")
+		main.marking.clear()
+		put_all_symbols(0)
+		await hold(0.0, 0.0, 5)
+		await shot("sheet_all0")
+		await hold(0.3, cab.machine.koma_per_sec(), 3)
+		await shot("sheet_all0_spin")
+		put_all_symbols(1)
+		await hold(0.0, 0.0, 3)
+		await shot("sheet_all1")
+		get_tree().quit()
+		return
 	main.marking.clear()
 	main.marking.toggle(symbol)
 	for s in 3:
@@ -40,12 +66,8 @@ func _ready() -> void:
 	FxSettings.mark_style = style
 	if "allsym" in want:   # 帯の素材ごとに、すべての絵柄が読めるか
 		main.marking.clear()
-		var kinds: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"seven", &"bar", &"blank", &"rainbow_seven", &"wild", &"sword"]
 		for page in 2:
-			for r in 3:
-				for row in 3:
-					cab.reel_views[r].strip.symbols[cab.strip_index_at(r, 1 - row)] = kinds[mini(page * 9 + row * 3 + r, kinds.size() - 1)]
-				cab.reel_views[r].rebuild_strip()
+			put_all_symbols(page)
 			for f in ReelFxConfig.SURFACE_NAMES.size():
 				cab.fx_config.surface = f as ReelFxConfig.Surface
 				cab.apply_fx_config()
@@ -95,6 +117,15 @@ func _ready() -> void:
 			await frames(3)
 			await shot("win_%d" % i)
 	get_tree().quit()
+
+
+## 見えている 9 コマを、絵柄の一覧に差し替える（page 0 と 1 で全種類）。
+func put_all_symbols(page: int) -> void:
+	var kinds: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"seven", &"bar", &"blank", &"rainbow_seven", &"wild", &"sword"]
+	for r in 3:
+		for row in 3:
+			cab.reel_views[r].strip.symbols[cab.strip_index_at(r, 1 - row)] = kinds[mini(page * 9 + row * 3 + r, kinds.size() - 1)]
+		cab.reel_views[r].rebuild_strip()
 
 
 func hold(offset: float, speed: float, n: int) -> void:

@@ -2,10 +2,12 @@
 
 [ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_tox6b"]
 [ext_resource type="Texture2D" path="res://assets/symbols/sword.png" id="2_q8plb"]
+[ext_resource type="Texture2D" path="res://assets/symbols/reel/sword.png" id="3_reel"]
 
 [resource]
 script = ExtResource("1_tox6b")
 id = &"sword"
 display_name = "剣"
 texture = ExtResource("2_q8plb")
+reel_texture = ExtResource("3_reel")
 glow_color = Color(0.8, 0.9, 1, 1)

@@ -16,6 +16,7 @@ uniform float pos = 0.0;            // いま正面（中段）にあるコマ�
 uniform float velocity = 0.0;       // コマ/秒
 uniform float blur_strength = 0.45; // 0 で無効
 uniform float symbol_scale = 0.95;
+uniform float symbol_wide = 1.0;     // 絵柄の横の引き伸ばし
 uniform float aspect = 2.0;         // リール幅 / コマの高さ
 uniform vec3 paper_color = vec3(0.93, 0.88, 0.76);
 uniform sampler2D paper_tex : repeat_enable, filter_linear_mipmap;
@@ -85,6 +86,11 @@ float win_scale(float g) {
 	return symbol_scale * (1.0 + 0.44 * g * (1.0 - g) + 0.03 * g);
 }
 
+// コマの中心からの位置（コマの高さ = 1、+ が下）を、絵柄の画像の上の位置（0..1）へ直す
+vec2 art_uv(vec2 q, float size) {
+	return q / (size * vec2(symbol_wide, 1.0)) + 0.5;
+}
+
 float mark_flag(float s) {
 	return texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).a;
 }
@@ -97,7 +103,7 @@ vec4 mark_layers(float s, float u) {
 	float sc = s + 0.5;
 	int sym = int(texelFetch(strip_tex, ivec2(int(mod(floor(sc), float(strip_len))), 0), 0).r * 255.0 + 0.5);
 	vec2 q = vec2((u - 0.5) * aspect, 0.5 - fract(sc));   // コマの中心からの位置（コマの高さ = 1、+ が下）
-	vec2 local = q / symbol_scale + 0.5;
+	vec2 local = art_uv(q, symbol_scale);
 	vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
 	vec2 cell = vec2(float(sym % atlas_grid.x), float(sym / atlas_grid.x));
 	float dist = texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range * symbol_scale;
@@ -140,7 +146,7 @@ vec4 sample_strip(float s, float u, float lod, out float glow, out float dim) {
 	dim = info.b;
 	int sym = int(info.r * 255.0 + 0.5);
 	float size = win_scale(info.g);
-	vec2 local = vec2((u - 0.5) * aspect / size + 0.5, (-d) / size + 0.5);
+	vec2 local = art_uv(vec2((u - 0.5) * aspect, -d), size);
 	if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) {
 		return vec4(0.0);
 	}
@@ -354,7 +360,7 @@ void fragment() {
 		vec3 wc = win_colors[min(win_sym, 31)];
 		float size = win_scale(cell_info.g);
 		vec2 q = vec2((UV.x - 0.5) * aspect, -dcell);
-		vec2 local = q / size + 0.5;
+		vec2 local = art_uv(q, size);
 		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
 		vec2 cell = vec2(float(win_sym % atlas_grid.x), float(win_sym / atlas_grid.x));
 		float dist = (texture(mark_sdf, (cell + inside) / vec2(atlas_grid)).r * mark_sdf_range + length(local - inside)) * size;
@@ -401,7 +407,7 @@ void fragment() {
 	}
 	if (snap_t < 1.0 && abs(mod(s - snap_cell + float(strip_len) * 0.5, float(strip_len)) - float(strip_len) * 0.5) < 0.5) {
 		vec2 q = vec2((UV.x - 0.5) * aspect, -dcell);
-		vec2 local = q / symbol_scale + 0.5;
+		vec2 local = art_uv(q, symbol_scale);
 		vec2 inside = clamp(local, vec2(0.01), vec2(0.99));
 		int si = int(texelFetch(strip_tex, ivec2(int(mod(floor(s + 0.5), float(strip_len))), 0), 0).r * 255.0 + 0.5);
 		vec2 cell = vec2(float(si % atlas_grid.x), float(si / atlas_grid.x));

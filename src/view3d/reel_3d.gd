@@ -160,6 +160,7 @@ func set_symbol_upgrade(index: int, level: int, color: Color = Color(0.55, 0.9, 
 
 func apply_fx_config() -> void:
 	_mat.set_shader_parameter("symbol_scale", fx.symbol_scale)
+	_mat.set_shader_parameter("symbol_wide", fx.symbol_wide)
 	_mat.set_shader_parameter("stone", 1.0 if fx.stone_slabs else 0.0)
 	_mat.set_shader_parameter("slab_gap", fx.slab_gap)
 	_mat.set_shader_parameter("slab_bevel", fx.slab_bevel)
