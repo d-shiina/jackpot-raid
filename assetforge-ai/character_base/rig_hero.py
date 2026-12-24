@@ -9,15 +9,14 @@ import struct
 import sys
 
 import numpy as np
-import scipy.sparse as sp
 from PIL import Image
-from scipy.sparse.csgraph import connected_components
 from scipy.spatial.transform import Rotation
 
-from charbase import facepaint, garment, rig, sky
+from charbase import garment, head, rig, sky
+from charbase.body import JOINTS
 from charbase.meshkit import relief
 
-MATERIAL = dict(face='face', plaster='face', hair='hair', ear='skin', body='skin')
+MATERIAL = dict(face='face', plaster='face', hair='hair', ear='skin', body='skin', hands='skin')
 
 
 class Writer:
@@ -90,6 +89,8 @@ def weights(parts, rows):
         P = a['POSITION']
         if k in ('face', 'plaster', 'hair', 'ear'):
             W = skin.rigid(len(P), 'Head')
+        elif k == 'hands':
+            W = skin.digits(P, F)
         elif k == 'scarf':
             W = skin.cloth(P, F, ('Chest', 'Neck', 'Shoulder', 'UpperArm'), 30)
             for s in ('Left', 'Right'):
@@ -120,15 +121,6 @@ def weights(parts, rows):
     return out
 
 
-def crumbs(P, F, least):
-    """離れ小島になった切れはし"""
-    _, w = np.unique(np.round(P, 5), axis=0, return_inverse=True)
-    f = w.ravel()[F]
-    e = np.concatenate([f[:, :2], f[:, 1:]])
-    k = connected_components(sp.coo_matrix((np.ones(len(e)), e.T), (w.max() + 1,) * 2), directed=False)[1][f[:, 0]]
-    return np.bincount(k)[k] < least
-
-
 # 素体の部位: 名前 → それを隠す服。境目は、服の中に十分入った所で切る
 BODY = dict(body_neck=(), body_torso=('top',), body_arms=('top',), body_hands=(), body_legs=('legs',), body_knees=(), body_feet=('boots',), legs_waist=('top',))
 
@@ -149,29 +141,38 @@ def regions(a, F):
     return {k: np.nonzero(out == k)[0] for k in BODY if k.startswith('body')}
 
 
-def build(work, old, target):
+def wrist(parts, over=.007):
+    """素体の手を外す。元の手（hands）と少しだけ重ねて残し、下へ沈める"""
+    a, F = parts['body']
+    P = a['POSITION'].copy()
+    A, B = (np.array(JOINTS[k]) for k in ('lower_arm', 'hand'))
+    u = (B - A) / np.linalg.norm(B - A)
+    way = lambda X: np.where(abs(X[:, 0]) > .12, (abs(X) * [1, 0, 0] + X * [0, 1, 1] - B) @ u, -1)
+    H = parts['hands'][0]['POSITION']
+    start = np.percentile(way(H), 1)
+    t = way(P)
+    P -= a['NORMAL'] * (.0008 * rig.step(t, start - .004, start))[:, None]
+    parts['body'] = {**a, 'POSITION': P}, F[t[F].max(1) < start + over]
+
+
+def build(work, old, target, weights=weights, regions=regions, tag='', body=BODY):
     parts = pickle.load(open(f'{work}/dressed.pkl', 'rb'))
     old = Old(old)
     rows = rig.bones(old.rest)
     names = [r[0] for r in rows]
     W = weights(parts, rows)
-    a, F = parts['belt']
-    F = F[~crumbs(a['POSITION'], F, 700)]
-    # 垂れと帯は、曲げても上着に埋もれないように少し浮かせる
-    P = a['POSITION']
-    out = P * [1, 0, 1] - [0, 0, .020]
-    out = out / np.linalg.norm(out, axis=1)[:, None]
-    parts['belt'] = {**a, 'POSITION': P + out * (.0015 + .0035 * (P[:, 1] < .50))[:, None]}, F
+    if 'hands' in parts:
+        wrist(parts)
     g = Writer()
     d = g.doc
     png = lambda n: g.image(n, open(f'{work}/{n}.png', 'rb').read())
     buf = io.BytesIO()
-    Image.fromarray((facepaint.draw() * 255).astype('uint8')).save(buf, 'PNG')
+    Image.fromarray((head.FACE.draw() * 255).astype('uint8')).save(buf, 'PNG')
     flat = dict(metallicFactor=0, roughnessFactor=.7)
     d['materials'] = [
         dict(name='cloth', doubleSided=True, pbrMetallicRoughness=dict(baseColorTexture=png('cloth'), metallicRoughnessTexture=png('cloth_m')), normalTexture=png('cloth_n')),
-        dict(name='skin', pbrMetallicRoughness=flat), dict(name='face', pbrMetallicRoughness=dict(baseColorTexture=g.image('face', buf.getvalue()), **flat)),
-        dict(name='hair', doubleSided=True, pbrMetallicRoughness=flat),
+        dict(name='skin' + tag, pbrMetallicRoughness=flat), dict(name='face' + tag, pbrMetallicRoughness=dict(baseColorTexture=g.image('face', buf.getvalue()), **flat)),
+        dict(name='hair' + tag, doubleSided=True, pbrMetallicRoughness=flat),
         dict(name='inner', pbrMetallicRoughness=dict(baseColorFactor=[.50, .47, .42, 1.], metallicFactor=0, roughnessFactor=.95))]
     mat = [m['name'] for m in d['materials']]
     # 骨
@@ -197,6 +198,8 @@ def build(work, old, target):
         a.pop('DYE', None)
         if k == 'body':
             a['COLOR_0'] = np.tile([.5, 0, 0, 1.], (len(P), 1))
+            # あごの下の首は、いつも影の中
+            open_[k] = np.minimum(open_[k], 1 - .62 * rig.step(P[:, 1], rig.NECK[0] - .055, rig.NECK[0] - .010) * (abs(P[:, 0]) < .06))
         elif k not in MATERIAL:
             a['COLOR_0'] = np.c_[np.where(made, .5, relief(P, a['NORMAL'], .007)), np.zeros((len(P), 2)), np.ones(len(P))]
         a['COLOR_0'] = np.c_[np.asarray(a['COLOR_0'])[:, :3], open_[k]]
@@ -205,7 +208,7 @@ def build(work, old, target):
         at['JOINTS_0'] = g.put(j.astype('u1'), 'VEC4', 34962)
         at['WEIGHTS_0'] = g.put(np.take_along_axis(W[k], j, 1).astype('f4'), 'VEC4', 34962)
         cut = {n: F[i] for n, i in regions(a, F).items()} if k == 'body' else {k: F}
-        if k == 'legs':
+        if k == 'legs' and 'scarf' in parts:
             # ズボンの腰まわり。上着を着ているときは隠す（深くかがむと裾を突き抜けるため）。脇のすき間から見える所は残す
             c = P[F].mean(1)
             up = (c[:, 1] > .385) & (abs(c[:, 0]) < .082 + (c[:, 1] > .470) * 9)
@@ -214,11 +217,12 @@ def build(work, old, target):
             used = dict(at)
             # 服を脱いでも、胴と脚の上は無地の肌着
             m = 'inner' if name in ('body_torso', 'body_legs') else MATERIAL.get(k, 'cloth')
+            m += tag if m in ('skin', 'face', 'hair') else ''
             if m == 'inner':
                 del used['COLOR_0']
             d['meshes'].append(dict(name=name, primitives=[dict(attributes=used, indices=g.put(np.asarray(f, 'u4').ravel(), 'SCALAR', 34963), material=mat.index(m))]))
             kids.append(len(d['nodes']))
-            d['nodes'].append(dict(name=name, mesh=len(d['meshes']) - 1, skin=0, extras=dict(hidden_by=BODY.get(name, ()))))
+            d['nodes'].append(dict(name=name, mesh=len(d['meshes']) - 1, skin=0, extras=dict(hidden_by=body.get(name, ()))))
     d['nodes'].append(dict(name='Rig', children=kids))
     d['scenes'], d['scene'] = [dict(name='Scene', nodes=[len(d['nodes']) - 1])], 0
     # 動き: 回転と、腰の移動だけ

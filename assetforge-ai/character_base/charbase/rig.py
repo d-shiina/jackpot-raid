@@ -6,8 +6,8 @@ from scipy.spatial import cKDTree
 from .body import JOINTS
 
 SIDES = (('Left', 1), ('Right', -1))
-CORE = [('Root', None, (0, 0, 0)), ('Hips', 'Root', (0, .430, .012)), ('Spine', 'Hips', JOINTS['spine']), ('Chest', 'Spine', JOINTS['chest']),
-        ('Neck', 'Chest', JOINTS['neck']), ('Head', 'Neck', JOINTS['head'])]
+CORE = [('Root', None, None), ('Hips', 'Root', None), ('Spine', 'Hips', 'spine'), ('Chest', 'Spine', 'chest'), ('Neck', 'Chest', 'neck'), ('Head', 'Neck', 'head')]
+HIPS = (0, .430, .012)
 LIMB = [('Shoulder', 'Chest', 'shoulder'), ('UpperArm', 'Shoulder', 'upper_arm'), ('LowerArm', 'UpperArm', 'lower_arm'), ('Hand', 'LowerArm', 'hand'),
         ('UpperLeg', 'Hips', 'upper_leg'), ('LowerLeg', 'UpperLeg', 'lower_leg'), ('Foot', 'LowerLeg', 'foot'), ('Toe', 'Foot', 'toe')]
 # 裾: 名前, 向き（度。左が正）
@@ -19,6 +19,15 @@ DIGITS = {'Thumb': ((.2230, .4390, .0480), (.2125, .4070, .0720)), 'Index': ((.2
           'Middle': ((.2490, .4180, .0300), (.2740, .3760, .0285)), 'Ring': ((.2440, .4140, .0140), (.2525, .3760, .0095)),
           'Little': ((.2360, .4170, .0030), (.2265, .3890, -.0110))}
 CUT = (0., .42, .72)
+PALM = (.249, .418, .030)      # 手の骨の先
+NECK = (.700, .728)            # この高さの間で、首から頭へ乗り換える
+WAIST = dict(top=.468, r=(.070, .058), low=.350, spread=(.125, .100), z=.014, hold=(.485, .385), arm=(.505, .530))   # 裾の骨と、裾へ乗り換える高さ
+
+
+def use(hips, digits, palm, neck, waist):
+    """別のキャラの骨の寸法に切り替える"""
+    global HIPS, DIGITS, PALM, NECK, WAIST
+    HIPS, DIGITS, PALM, NECK, WAIST = hips, digits, palm, neck, waist
 
 
 def unit(v):
@@ -38,11 +47,11 @@ def bones(rest):
     rows = []
     add = lambda n, p, at, R, tail: rows.append((n, p, np.array(at, float), R, np.array(tail, float)))
     ends = {'Hips': JOINTS['spine'], 'Spine': JOINTS['chest'], 'Chest': JOINTS['neck'], 'Neck': JOINTS['head'], 'Head': (0, .95, .012), 'Root': (0, .1, 0)}
-    for n, p, at in CORE:
-        add(n, p, at, rest[n], ends[n])
+    for n, p, j in CORE:
+        add(n, p, JOINTS[j] if j else HIPS if p else (0, 0, 0), rest[n], ends[n])
     for s, m in SIDES:
         flip = np.array([m, 1, 1.])
-        tail = dict(Shoulder='upper_arm', UpperArm='lower_arm', LowerArm='hand', Hand=(.249, .418, .030), UpperLeg='lower_leg', LowerLeg='foot', Foot='toe', Toe='toe_end')
+        tail = dict(Shoulder='upper_arm', UpperArm='lower_arm', LowerArm='hand', Hand=PALM, UpperLeg='lower_leg', LowerLeg='foot', Foot='toe', Toe='toe_end')
         for n, p, j in LIMB:
             t = tail[n]
             t = JOINTS[t] if isinstance(t, str) else t
@@ -57,10 +66,11 @@ def bones(rest):
             for k, c in enumerate(CUT):
                 p0, p1 = a + (b - a) * c, a + (b - a) * (CUT[k + 1] if k < 2 else 1)
                 add(f'{s}{f}{k + 1}', s + 'Hand' if k == 0 else f'{s}{f}{k}', p0 * flip, aim((b - a) * flip, x * np.array([1, m, m])), p1 * flip)
+    w = WAIST
     for n, deg in SKIRT:
         o = np.array([np.sin(np.radians(deg)), 0, np.cos(np.radians(deg))])
-        at = np.array([0, .468, .014]) + o * (.070, 0, .058)
-        tail = np.array([0, .350, .014]) + o * (.125, 0, .100)
+        at = np.array([0, w['top'], w['z']]) + o * (w['r'][0], 0, w['r'][1])
+        tail = np.array([0, w['low'], w['z']]) + o * (w['spread'][0], 0, w['spread'][1])
         add(n, 'Hips', at, aim(tail - at, np.cross(o, (0, 1, 0))), tail)
     return rows
 
@@ -142,7 +152,7 @@ class Skin:
             W[lost] = W[~lost][cKDTree(V[~lost]).query(V[lost])[1]]
         W /= W.sum(1, keepdims=True)
         # 首の上は頭へ
-        h = step(V[:, 1], .700, .728)[:, None] * (np.abs(V[:, 0]) < .06)[:, None]
+        h = step(V[:, 1], *NECK)[:, None] * (np.abs(V[:, 0]) < .06)[:, None]
         W *= 1 - h
         W[:, self.i('Head')] += h[:, 0]
         self.V, self.F, self.W = V, F, W
@@ -184,14 +194,36 @@ class Skin:
         W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         return blur(P, F, W, n)
 
-    def skirt(self, P, W, top=.485, low=.385):
+    def digits(self, P, F):
+        """手の面に、指ごとの重みを付ける"""
+        out = np.zeros((len(P), len(self.names)))
+        _, first, inv = np.unique(np.round(P, 6), axis=0, return_index=True, return_inverse=True)
+        inv = inv.ravel()
+        for s, m in (('Left', 1), ('Right', -1)):
+            mine = P[first][:, 0] * m > 0
+            f = inv[F]
+            f = f[mine[f].all(1)]
+            used, g = np.unique(f, return_inverse=True)
+            rows = [r for r in self.rows if r[0].startswith(s) and any(k in r[0] for k in ('LowerArm', 'Hand', *DIGITS))]
+            W = heat(P[first][used], g.reshape(-1, 3), rows)
+            lost = W.sum(1) < 1e-4
+            if lost.any():
+                W[lost] = W[~lost][cKDTree(P[first][used][~lost]).query(P[first][used][lost])[1]]
+            full = np.zeros((len(first), len(self.names)))
+            full[np.ix_(used, [self.i(r[0]) for r in rows])] = W
+            out += full[inv] * (P[:, 0] * m > 0)[:, None]
+        return norm(blur(P, F, out / np.maximum(out.sum(1, keepdims=True), 1e-9), 1))
+
+    def skirt(self, P, W):
         """腰から下の布を、向きの近い裾の骨 2 本へ"""
+        top, low = WAIST['hold']
+        a0, a1 = WAIST['arm']
         # 裾のすぐ横に手があっても、腕には付けない
         arm = np.array([any(k in n for k in ('Arm', 'Hand', 'Shoulder')) for n in self.names])
-        m = step(-P[:, 1], -.530, -.505) * (W[:, arm].sum(1))
-        W = W * np.where(arm, 1 - step(-P[:, 1], -.530, -.505)[:, None], 1)
+        m = step(-P[:, 1], -a1, -a0) * (W[:, arm].sum(1))
+        W = W * np.where(arm, 1 - step(-P[:, 1], -a1, -a0)[:, None], 1)
         W[:, self.i('Hips')] += m
-        th = np.degrees(np.arctan2(P[:, 0] / 1.15, P[:, 2] - .014)) % 360
+        th = np.degrees(np.arctan2(P[:, 0] / 1.15, P[:, 2] - WAIST['z'])) % 360
         ang = np.array([d % 360 for _, d in SKIRT])
         o = np.argsort(ang)
         a = np.r_[ang[o], ang[o[0]] + 360]

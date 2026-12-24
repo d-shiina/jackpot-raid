@@ -10,9 +10,12 @@ from scipy.spatial import cKDTree
 HEAD = ('face', 'plaster', 'ear', 'hair')
 CORE = ('scarf', 'top', 'belt', 'pack')
 # 部品 → 影を落としてくる相手
-BY = {**{k: HEAD[:1] + HEAD[2:] + ('scarf',) for k in HEAD}, **{k: CORE for k in CORE}, 'arms': ('arms', 'top'), 'legs': ('legs', 'top', 'boots'), 'boots': ('boots', 'legs'),
+BY = {**{k: HEAD[:1] + HEAD[2:] + ('scarf',) for k in HEAD}, **{k: CORE for k in CORE}, 'arms': ('arms', 'top'), 'hands': ('hands',), 'legs': ('legs', 'top', 'boots'), 'boots': ('boots', 'legs'),
       'body': HEAD[:1] + HEAD[2:] + ('scarf', 'arms')}
-REACH = dict(face=.050, plaster=.02, ear=.045, hair=.040, body=.05)
+# 魔法使いの少女
+MAGE = {'hat': ('hat',), 'cape': ('cape', 'hair', 'top'), 'tie': ('hair', 'tie'), 'book': ('book', 'belt', 'top'), 'top': ('top', 'cape', 'belt', 'book'), 'belt': ('belt', 'top', 'book'),
+        **{k: ('face', 'ear', 'hair', 'hat', 'cape') for k in ('face', 'ear', 'hair')}, 'body': ('face', 'hair', 'cape', 'top')}
+REACH = dict(face=.050, plaster=.02, ear=.045, hair=.040, body=.05, hands=.012)
 
 
 def dome(n):
@@ -34,14 +37,15 @@ def scene(meshes):
 def openness(parts, body, rays=96):
     """部品 → 頂点ごとの 0（ふさがれている）〜1（開けている）"""
     P, F = parts['body'][0]['POSITION'], parts['body'][1]
-    bare = np.concatenate([F[body[k]] for k in ('body_neck', 'body_hands', 'body_knees')])
+    bare = np.concatenate([F[body[k]] for k in ('body_neck', 'body_hands', 'body_knees') if k in body])
     solid = {k: (a['POSITION'], f) for k, (a, f) in parts.items() if k != 'body'}
     out, made = {}, {}
+    by = {**BY, **MAGE} if 'hat' in parts else BY
     D = dome(rays)
     for k, (a, f) in parts.items():
-        who = tuple(n for n in BY[k] if n in solid)
+        who = tuple(n for n in by[k] if n in solid)
         if who not in made:
-            made[who] = scene([solid[n] for n in who] + ([(P, bare)] if 'scarf' in who else []))
+            made[who] = scene([solid[n] for n in who] + ([(P, bare)] if 'scarf' in who or 'cape' in who else []))
         n = np.asarray(a['NORMAL'], float)
         x = np.where(abs(n[:, :1]) < .7, [[1., 0, 0]], [[0, 1., 0]])
         u = np.cross(n, x); u /= np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]

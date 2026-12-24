@@ -2,6 +2,8 @@
 
 形は、承認済みの絵を顔の画像の座標へ写し、その上からなぞった点。画面の左の目だけを決め、右は折り返す。
 """
+import sys
+
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -23,6 +25,13 @@ BROW_TOP = [(434, 274), (470, 264), (515, 259), (560, 262), (620, 280), (690, 30
 BROW_LOW = [(881, 425), (845, 417), (800, 402), (740, 378), (680, 353), (620, 330), (560, 306), (505, 288), (465, 279), (434, 274)]
 FOLDS = [([(552, 385), (605, 378), (660, 384), (720, 397), (780, 423), (832, 464)], 6, .50), ([(700, 398), (760, 422), (815, 462)], 5, .25)]
 WHITE, INK, BROW = (.885, .875, .865), (.200, .150, .125), (.325, .235, .180)
+# あごの線の持ち上げ: 高さ, 量
+JAW = [.730, .738, .746, .756, .768], [.64, .75, .855, .945, 1.]      # 高さ, 横幅の割合
+CHIN = [.720, .7375, .7427, .752, .759], [.0030, .0030, .0025, .0012, 0]
+# 白目の陰（上端, 下端, 濃さ）、瞳の色（上 0〜下 1）、ふち、ひとみ、下の明るい溜まり
+SHADE = (428, 500, .78)
+TONES = [(.22, (.225, .155, .115)), (.42, (.36, .225, .125)), (.56, (.56, .36, .13)), (.70, (.76, .54, .19)), (.84, (.87, .68, .33)), (.95, (.82, .60, .25))]
+RIM, PUPIL_INK, POOL = (.215, .145, .115), (.175, .13, .11), (96, 66, 28, (.90, .74, .43))
 # 絆創膏: まん中の x、横の半分の長さ、当て布の半分の幅。上と下の縁は、まん中からの距離 → 高さ
 TAPE_X, TAPE_HALF, PAD_HALF = 1016, 167, 64
 TAPE_TOP = [(0, 634), (30, 636), (60, 645), (100, 663), (137, 682), (167, 698)]
@@ -50,15 +59,16 @@ def smooth(a, b, x):
 class Paint:
     """透明な画像に色を重ねる。rgb は透明度を掛けた色、a は透明度"""
 
-    def __init__(self, h=1024, w=2048):
+    def __init__(self, look, h=1024, w=2048):
+        self.look = look
         self.h, self.w = h, w
         self.rgb, self.a = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32)
         self.y, self.x = np.mgrid[0:self.h, 0:self.w].astype(np.float32) + .5
 
     def area(self, points, flip, soft=.8):
-        p = (np.asarray(points) + O).astype(float)
+        p = (np.asarray(points) + self.look.O).astype(float)
         if flip:
-            p[:, 0] = 2 * MIRROR - p[:, 0]
+            p[:, 0] = 2 * self.look.MIRROR - p[:, 0]
         im = Image.new('L', (self.w * FINE, self.h * FINE))
         ImageDraw.Draw(im).polygon([tuple(q) for q in p * FINE], fill=255)
         a = np.asarray(im.resize((self.w, self.h), Image.BOX), np.float32) / 255
@@ -66,8 +76,8 @@ class Paint:
 
     def oval(self, cx, cy, rx, ry, flip, soft=1.6, power=2.):
         """中から外へ 0→1 の距離と、その内側のマスク"""
-        x = 2 * MIRROR - (cx + O[0]) if flip else cx + O[0]
-        d = (abs((self.x - x) / rx) ** power + abs((self.y - cy - O[1]) / ry) ** power) ** (1 / power)
+        x = 2 * self.look.MIRROR - (cx + self.look.O[0]) if flip else cx + self.look.O[0]
+        d = (abs((self.x - x) / rx) ** power + abs((self.y - cy - self.look.O[1]) / ry) ** power) ** (1 / power)
         return d, 1 - smooth(1 - soft / rx, 1 + soft / rx, d)
 
     def over(self, color, a):
@@ -76,41 +86,40 @@ class Paint:
         self.rgb = self.rgb * (1 - a) + np.asarray(color, np.float32) * a
 
     def eye(self, flip):
-        opening = self.area(curve(EYE + EYE[:1], 160), flip)
+        opening = self.area(curve(self.look.EYE + self.look.EYE[:1], 160), flip)
         self.over((.80, .50, .38), np.clip(ndimage.gaussian_filter(opening, 7) * 1.1 - opening, 0, 1) * .40)
         # 白目。上まぶたの下は影になる
-        t = smooth(428, 500, self.y - O[1])[..., None]
-        white = np.array(WHITE) * (.78 + .22 * t) * (np.array([.97, .97, 1.]) + t * np.array([.03, .03, 0]))
+        t = smooth(self.look.SHADE[0], self.look.SHADE[1], self.y - self.look.O[1])[..., None]
+        white = np.array(self.look.WHITE) * (self.look.SHADE[2] + (1 - self.look.SHADE[2]) * t) * (np.array([.97, .97, 1.]) + t * np.array([.03, .03, 0]))
         self.over(white, opening)
-        cx, cy, rx, ry = IRIS
-        d, a = self.oval(*IRIS, flip, power=2.12)
-        v = np.clip((self.y - O[1] - (cy - ry)) / (2 * ry), 0, 1)
-        stops = np.array([.22, .42, .56, .70, .84, .95])
-        cols = np.array([(.225, .155, .115), (.36, .225, .125), (.56, .36, .13), (.76, .54, .19), (.87, .68, .33), (.82, .60, .25)])
+        cx, cy, rx, ry = self.look.IRIS
+        d, a = self.oval(*self.look.IRIS, flip, power=2.12)
+        v = np.clip((self.y - self.look.O[1] - (cy - ry)) / (2 * ry), 0, 1)
+        stops, cols = np.array([k[0] for k in self.look.TONES]), np.array([k[1] for k in self.look.TONES])
         c = np.stack([np.interp(v, stops, cols[:, k]) for k in range(3)], -1)
         rim = smooth(.83, .93, d)[..., None]
-        c = c * (1 - rim * .82) + np.array([.215, .145, .115]) * rim * .82
+        c = c * (1 - rim * .82) + np.array(self.look.RIM) * rim * .82
         self.over(c, a * opening)
         # 下のほうの明るい溜まり
-        g, _ = self.oval(cx, cy + 96, 66, 28, flip)
-        self.over((.90, .74, .43), (1 - smooth(.2, 1.1, g)) * .6 * a * opening)
-        _, a2 = self.oval(*PUPIL, flip, soft=3)
-        self.over((.175, .13, .11), a2 * opening)
-        for x, y, w, h, s, e in LIGHTS:
+        g, _ = self.oval(cx, cy + self.look.POOL[0], *self.look.POOL[1:3], flip)
+        self.over(self.look.POOL[3], (1 - smooth(.2, 1.1, g)) * .6 * a * opening)
+        _, a2 = self.oval(*self.look.PUPIL, flip, soft=3)
+        self.over(self.look.PUPIL_INK, a2 * opening)
+        for x, y, w, h, s, e in getattr(self.look, 'LIGHTS_RIGHT', self.look.LIGHTS) if flip else self.look.LIGHTS:
             _, k = self.oval(x, y, w, h, flip, soft=e)
             self.over((.97, .96, .95), k * s * opening)
-        lash = self.area(np.concatenate([curve(LASH_TOP), curve(LASH_LOW), LASH_OUT]), flip)
-        for q in SPIKES:
+        lash = self.area(np.concatenate([curve(self.look.LASH_TOP), curve(self.look.LASH_LOW), self.look.LASH_OUT]), flip)
+        for q in self.look.SPIKES:
             lash = np.maximum(lash, self.area(q, flip))
-        self.over(INK, lash)
-        for pts, w, s in FOLDS:
+        self.over(self.look.INK, lash)
+        for pts, w, s in self.look.FOLDS:
             p = curve(pts)
             n = np.gradient(p, axis=0)
             n = np.stack([-n[:, 1], n[:, 0]], 1) / np.linalg.norm(n, axis=1)[:, None]
             k = np.sin(np.linspace(0, np.pi, len(p)))[:, None] * w / 2 + .3
             self.over((.52, .32, .23), self.area(np.concatenate([p + n * k, (p - n * k)[::-1]]), flip, 1.6) * s)
-        b = self.area(np.concatenate([curve(BROW_TOP), curve(BROW_LOW)]), flip, 1.6)
-        self.over(BROW, b)
+        b = self.area(np.concatenate([curve(self.look.BROW_TOP), curve(self.look.BROW_LOW)]), flip, 1.6)
+        self.over(self.look.BROW, b)
 
 
 def tape(p):
@@ -131,7 +140,7 @@ def tape(p):
 
 def draw():
     """目・まゆ・口だけの層（h, w, 4 の 0〜1）。肌の色と赤みと陰はシェーダーが受け持つ"""
-    p = Paint()
+    p = Paint(sys.modules[__name__])
     for flip in (False, True):
         p.eye(flip)
     tape(p)
@@ -150,6 +159,10 @@ def draw():
     p.over((.80, .52, .39), np.clip(p.area(line + [0, 8], False, 9) * 1.6, 0, 1) * .30)
     p.over((.745, .455, .335), p.area(line, False, 2.2) * .95)
     p.over((.60, .34, .24), p.area(line, False, 1.5) * smooth(110, 158, abs(p.x - 1020)) * .7)
+    return finish(p)
+
+
+def finish(p):
     out = np.zeros((p.h, p.w, 4), np.float32) + [.80, .50, .38, 0]
     k = p.a > 1e-3
     out[k, :3] = p.rgb[k] / p.a[k, None]

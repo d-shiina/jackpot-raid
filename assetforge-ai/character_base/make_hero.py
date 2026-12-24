@@ -13,12 +13,12 @@ import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from charbase import body, dress, fill, garment, head, split, thin
+from charbase import body, dress, garment, head, heroware, split, thin
 from charbase.glb import Glb
 from charbase.meshkit import WHORL, Part, mix, near, relief, smooth, streaks, strands, true_normals, unit, weld
 
 I = split.PARTS.index
-WANT = dict(hair=40000, scarf=16000, top=18000, belt=8000, arms=11000, legs=11000, boots=15000, pack=18000, ear=5000)
+WANT = dict(hair=40000, scarf=14000, top=30000, belt=9000, arms=13000, legs=12000, boots=20000, pack=22000, ear=5000)
 
 
 def even(lab, F, n, rounds=8):
@@ -61,24 +61,6 @@ def paint_hair(P, N, F):
     up = smooth(.02, .15, np.linalg.norm(P - WHORL, axis=1))
     return dict(POSITION=P, NORMAL=M, TANGENT=np.c_[t, np.ones(len(t))],
                 COLOR_0=np.c_[relief(P, n, .006), streaks(P, M, t), up, np.ones(len(P))])
-
-
-def spot(p, tex, rm, col, target):
-    """模様のない、ねらいの色の所の UV を 1 か所選ぶ"""
-    k = np.argsort(np.linalg.norm(col - target, axis=1))[:3000:10]
-    at = p.a['TEXCOORD_0'][p.F[k]].mean(1)
-    n = len(tex)
-    o = np.arange(-8, 9, 2)
-    q = np.clip((at * n).astype(int), 8, n - 9)
-    v = tex[q[:, 1, None, None] + o[:, None], q[:, 0, None, None] + o] / 255.
-    m = rm[q[:, 1, None, None] + o[:, None], q[:, 0, None, None] + o] / 255.
-    return at[np.argmin(abs(v - target).max((1, 2, 3)) + m[..., 2].max((1, 2)) + np.maximum(.8 - m[..., 1].min((1, 2)), 0))]
-
-
-def tiny(P, uv):
-    """1 か所の色を使う面の UV。向きが決まるよう、ごく小さく広げる"""
-    q = np.stack([np.arctan2(P[:, 0], P[:, 2]) * .1, P[:, 1]], 1)
-    return uv + (q - q.mean(0)) * .003
 
 
 def largest(pick, F, n, least):
@@ -124,20 +106,151 @@ def clip(P, N, F, g):
     return P2[first], N2[first], F2
 
 
-def grid(P, n, m):
-    i = np.arange(n * m).reshape(n, m)
-    q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
-    F = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-    f = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
-    return P, unit(np.stack([np.bincount(F.ravel(), np.repeat(f[:, k], 3), len(P)) for k in range(3)], 1)), F
+def crown(Q, F, Nn, c, R, hairy, bare, brow, want):
+    """髪と耳。hairy・bare は、髪と顔の肌の面の印"""
+    out = {}
+    # 髪: 肌から離れた所を高さで、肌にはりついた所を元の色で切り出す。ふちは肌の面の下へ少しもぐらせ、交わる線を生えぎわにする
+    r, q = head.sample(R, Q)
+    hv, dv = q - r, unit(Q - head.CENTER)
+    zone, zq = head.ear_zone(c), head.ear_zone(Q)
+    skin_ = bare | hairy
+    hair_ = hairy
+    s = soften(hair_, F, len(Q), 14) - .5
+    flush = s - smooth(1.08, 1.3, zq)          # 色で決めるのは耳のすぐまわりだけ。ほかは色の境目が荒れているので高さで決める
+    far = cKDTree(c[hair_][::2]).query(c, distance_upper_bound=.030, workers=-1)[0]
+    reach = soften((far < .022) & skin_ & ~brow, F, len(Q), 2) > .5
+    high = np.where(reach & (zq > 1.0), np.clip((hv - .0002) / .004, -.5, .5), -.5)
+    front = Q[:, 2] > -.02
+    m = grow(hair_, F, len(Q), 5) & skin_
+    g = np.where(front, np.maximum(high, flush), soften(m, F, len(Q), 2) - .5)
+    edge = cKDTree(c[bare][::5]).query(Q)[0] < .012
+    sink = (.0022 * (1 - smooth(.0004, .0045, hv)) + np.maximum(-hv, 0)) * (hv < .0045) * edge
+    tall = np.maximum(hv - .0050 * (1 - smooth(.002, .010, hv)), np.minimum(.0080 * smooth(-.1, .3, flush) - .0045, .0014))
+    S = Q + dv * np.where(front, (tall - hv) * smooth(1.0, 1.3, zq), -sink)[:, None]
+    m = (far < .024) & skin_ & ~brow
+    a = clip(S, Nn, F[m], g)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], want['hair'])
+    out['hair'] = paint_hair(a[0], a[1], a[3]), a[3]
+    # 耳: まわりの肌ごと取り、外へ行くほど顔の面の下へもぐらせる
+    m = skin_ & (zone < 1.35)
+    b = smooth(1.0, 1.2, zq)[:, None]
+    n_ = smooth(.86, 1.06, zq)[:, None]
+    e = 2e-3
+    ax_ = [np.eye(3)[k] * e for k in range(3)]
+    slope = np.stack([(head.sample(R, Q + d_)[1] - head.sample(R, Q + d_)[0]) - (head.sample(R, Q - d_)[1] - head.sample(R, Q - d_)[0]) for d_ in ax_], 1)
+    q = Q * (1 - b) + (Q - dv * (hv + .0010)[:, None]) * b - dv * (.0007 * smooth(-.15, .0, s))[:, None]
+    a = clip(q, unit(Nn * (1 - n_) + unit(slope) * n_), F[m], .06 - s)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], want['ear'])
+    k = smooth(.80, 1.0, head.ear_zone(a[0]))
+    out['ear'] = dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .006) * (1 - k) + .5 * k, np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
+    return out
 
 
-def join(*ps):
-    out, at = [], 0
-    for P, N, U, F in ps:
-        out.append((P, N, U, F + at))
-        at += len(P)
-    return tuple(np.concatenate(x) for x in zip(*out))
+def even_edge(P, F, rounds=14, most=.0035):
+    """布の端のギザギザを、端の線に沿ってならす"""
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    e, count = np.unique(e, axis=0, return_counts=True)
+    e = e[count == 1]
+    e = np.concatenate([e, e[:, ::-1]])
+    k = np.bincount(e[:, 0], minlength=len(P))
+    out = P.copy()
+    m = k == 2
+    for r in range(rounds):
+        mean = np.stack([np.bincount(e[:, 0], out[e[:, 1], i], len(P)) for i in range(3)], 1) / np.maximum(k, 1)[:, None]
+        out[m] += (mean[m] - out[m]) * (.55 if r % 2 == 0 else -.50)      # 縮まないように、行って戻る
+    d = out - P
+    size = np.linalg.norm(d, axis=1)[:, None]
+    return P + d * np.minimum(1, most / np.maximum(size, 1e-9))
+
+
+def ring(cloth, arm, side, t0, t1, dye, out=.0012, sides=56):
+    """腕の布の端に重ねる、細い帯。元の布は端が欠けているので、これで切り口をそろえる。
+    arm: 帯が埋もれてはいけない、手や腕の点"""
+    a, F = cloth
+    P = np.concatenate([a['POSITION'], arm])
+    A, B = (np.array(x) * [side, 1, 1] for x in garment.SLEEVE)
+    u = unit((B - A)[None])[0]
+    q = P[(P[:, 0] * side > 0)]
+    t = (q - A) @ u
+    q = q[(t > t0 - .006) & (t < t1 + .006)]
+    o = np.median(q, 0)
+    e1 = unit(np.cross(u, [0, 0, 1.])[None])[0]
+    e2 = np.cross(u, e1)
+    d = q - o
+    deg, r = np.arctan2(d @ e2, d @ e1), np.hypot(d @ e1, d @ e2)
+    th = np.linspace(-np.pi, np.pi, sides, endpoint=False)
+    R = np.array([np.percentile(r[abs((deg - x + np.pi) % (2 * np.pi) - np.pi) < .35], 88) if (abs((deg - x + np.pi) % (2 * np.pi) - np.pi) < .35).sum() > 4 else np.nan for x in th])
+    ok = np.isfinite(R)
+    R = np.interp(th, th[ok], R[ok], period=2 * np.pi)
+    w = np.exp(-.5 * (((np.arange(sides) + sides // 2) % sides - sides // 2) / 2.5) ** 2)
+    R = np.real(np.fft.ifft(np.fft.fft(R) * np.fft.fft(w / w.sum())))
+    mid, half = (t0 + t1) / 2, (t1 - t0) / 2
+    f = np.linspace(-1, 1, 9)
+    # 断面: 両はしが内へ丸まる帯
+    prof = [(-.94, -.0060), *((x, out - .0022 * abs(x) ** 6) for x in f), (.94, -.0060)]
+    base = o - u * ((o - A) @ u - mid)
+    V = np.concatenate([base + u * x * half + ((R + y)[:, None] * (np.cos(th)[:, None] * e1 + np.sin(th)[:, None] * e2)) for x, y in prof])
+    i, j = np.meshgrid(np.arange(len(prof) - 1), np.arange(sides), indexing='ij')
+    i, j = i.ravel(), j.ravel()
+    k = lambda x, y: x * sides + y % sides
+    G = np.concatenate([np.stack([k(i, j), k(i, j + 1), k(i + 1, j)], 1), np.stack([k(i, j + 1), k(i + 1, j + 1), k(i + 1, j)], 1)])
+    fn = np.cross(V[G[:, 1]] - V[G[:, 0]], V[G[:, 2]] - V[G[:, 0]])
+    if (fn * (V[G].mean(1) - base)).sum() < 0:
+        G, fn = G[:, ::-1], -fn
+    N = unit(np.stack([np.bincount(G.ravel(), np.repeat(fn[:, c], 3), len(V)) for c in range(3)], 1))
+    return join(cloth, V, N, G, dye)
+
+
+def join(cloth, V, N, G, dye):
+    """作った面を布の部品に足す。dye: 素材の番号"""
+    a, F = cloth
+    m = len(V)
+    new = dict(POSITION=V, NORMAL=N, TEXCOORD_0=np.zeros((m, 2)), MADE=np.ones(m, bool), DYE=np.full(m, dye))
+    return {n: np.concatenate([a[n], new[n]]) for n in a}, np.concatenate([F, G + len(a['POSITION'])])
+
+
+def raw_cloth(Q, F, Nn, lab, Hv, i, budget, least=300, rounds=6):
+    """元の面のままの布。となりの部位と同じ線で切るので、着ている間はすき間が無い"""
+    m = largest(lab == i, F, len(Q), least)
+    g = Hv[:, i] - np.delete(Hv, i, 1).max(1) + .04
+    a = clip(Q, Nn, F[grow(m, F, len(Q), rounds)], g)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), least)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], budget)
+    a = (even_edge(a[0], a[3]), *a[1:])
+    n = unit(mix(*near(a[0], a[1], .0015), a[1]))
+    return dict(POSITION=a[0], NORMAL=n, TEXCOORD_0=a[2], MADE=np.zeros(len(n), bool), DYE=np.full(len(n), -1)), a[3]
+
+
+def share(lab, F, n, kinds, rounds=8):
+    """点ごとの、部位の割合。面の上でならすので、切り口がギザギザにならない"""
+    f = np.repeat(np.arange(len(F)), 3)
+    B = sp.coo_matrix((np.ones(F.size, np.float32), (F.ravel(), f)), (n, len(F))).tocsr()
+    A = sp.diags((1 / np.maximum(np.asarray(B.sum(1)).ravel(), 1)).astype(np.float32)) @ B
+    v = A @ np.eye(kinds, dtype=np.float32)[lab]
+    for _ in range(rounds):
+        v = A @ v[F].mean(1)
+    return v
+
+
+def hands(Q, F, Nn, skin, budget=9000):
+    """元のモデルの手を、面を整えるだけでそのまま使う。skin: 手の肌の面の印"""
+    m = largest(skin, F, len(Q), 3000)
+    g = soften(m, F, len(Q), 3) - .5
+    a = clip(Q, Nn, F[grow(m, F, len(Q), 2)], g)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], budget)
+    return dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .004), np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
+
+
+def sock(cloth, skin, low=.150, high=.232, out=.0035):
+    """すねの前には元の布が欠けた所があるので、素体の脚を少しふくらませた筒を、ズボンの下に重ねる"""
+    b, G = skin
+    y = b['POSITION'][G].mean(1)[:, 1]
+    G = G[(y > low) & (y < high)]
+    k, G = np.unique(G, return_inverse=True)
+    return join(cloth, b['POSITION'][k] + b['NORMAL'][k] * out, b['NORMAL'][k], G.reshape(-1, 3), dress.S('brown'))
 
 
 def main(src, work, only=None):
@@ -208,44 +321,10 @@ def main(src, work, only=None):
     V, N, U, T = head.tape(R)
     out['plaster'] = dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.tile([.5, 0, 0, 1.], (len(V), 1))), T
 
-    # 髪: 肌から離れた所を高さで、肌にはりついた所を元の色で切り出す。ふちは肌の面の下へ少しもぐらせ、交わる線を生えぎわにする
-    r, q = head.sample(R, Q)
-    hv, dv = q - r, unit(Q - head.CENTER)
-    zone, zq = head.ear_zone(c), head.ear_zone(Q)
-    skin_ = (lab == I('head')) | (lab == I('hair'))
-    hair_ = lab == I('hair')
-    s = soften(hair_, F, len(Q), 14) - .5
-    flush = s - smooth(1.08, 1.3, zq)          # 色で決めるのは耳のすぐまわりだけ。ほかは色の境目が荒れているので高さで決める
-    far = cKDTree(c[hair_][::2]).query(c, distance_upper_bound=.030, workers=-1)[0]
-    reach = soften((far < .022) & skin_ & ~brow, F, len(Q), 2) > .5
-    high = np.where(reach & (zq > 1.0), np.clip((hv - .0002) / .004, -.5, .5), -.5)
-    front = Q[:, 2] > -.02
-    m = grow(hair_, F, len(Q), 5) & skin_
-    g = np.where(front, np.maximum(high, flush), soften(m, F, len(Q), 2) - .5)
-    edge = cKDTree(c[lab == I('head')][::5]).query(Q)[0] < .012
-    sink = (.0022 * (1 - smooth(.0004, .0045, hv)) + np.maximum(-hv, 0)) * (hv < .0045) * edge
-    tall = np.maximum(hv - .0050 * (1 - smooth(.002, .010, hv)), np.minimum(.0080 * smooth(-.1, .3, flush) - .0045, .0014))
-    S = Q + dv * np.where(front, (tall - hv) * smooth(1.0, 1.3, zq), -sink)[:, None]
-    m = (far < .024) & skin_ & ~brow
-    a = clip(S, Nn, F[m], g)
-    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
-    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT['hair'])
-    out['hair'] = paint_hair(a[0], a[1], a[3]), a[3]
-    # 耳: まわりの肌ごと取り、外へ行くほど顔の面の下へもぐらせる
-    m = skin_ & (zone < 1.35)
-    b = smooth(1.0, 1.2, zq)[:, None]
-    n_ = smooth(.86, 1.06, zq)[:, None]
-    e = 2e-3
-    ax_ = [np.eye(3)[k] * e for k in range(3)]
-    slope = np.stack([(head.sample(R, Q + d_)[1] - head.sample(R, Q + d_)[0]) - (head.sample(R, Q - d_)[1] - head.sample(R, Q - d_)[0]) for d_ in ax_], 1)
-    q = Q * (1 - b) + (Q - dv * (hv + .0010)[:, None]) * b - dv * (.0007 * smooth(-.15, .0, s))[:, None]
-    a = clip(q, unit(Nn * (1 - n_) + unit(slope) * n_), F[m], .06 - s)
-    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
-    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT['ear'])
-    k = smooth(.80, 1.0, head.ear_zone(a[0]))
-    out['ear'] = dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .006) * (1 - k) + .5 * k, np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
+    out.update(crown(Q, F, Nn, c, R, lab == I('hair'), lab == I('head'), brow, WANT))
 
-    if only == 'head':      # 頭だけ作り直す
+    out['hands'] = hands(Q, F, Nn, (lab == I('skin')) & (ax > .19) & (c[:, 1] < .462))
+    if only == 'head':      # 頭と手だけ作り直す
         old = pickle.load(open(work + '/dressed.pkl', 'rb'))
         pickle.dump({**old, **out}, open(work + '/dressed.pkl', 'wb'))
         return print('頭', round(time.time() - t0, 1))
@@ -255,80 +334,22 @@ def main(src, work, only=None):
     V, T, N = body.light(*body.surface((X[m], fn[m])))
     out['body'] = dict(POSITION=V, NORMAL=N), T
     print('素体', round(time.time() - t0, 1))
-
-    # 肌より内側に入った布は、肌のすぐ外へ出す
-    dist, k = cKDTree(V).query(Q)
-    under = ((Q - V[k]) * N[k]).sum(1)
-    Q2 = Q + N[k] * (np.maximum(.003 - under, 0) * (dist < .015))[:, None]
-    for i, k in enumerate(split.PARTS[1:], 1):
-        lab[(lab == i) & ~largest(lab == i, F, len(Q), 400)] = -1
-
-    # 布の、隠れていた面
-    col = f.c
-    white, green, red, leather = np.array([.80, .75, .64]), np.array([.13, .22, .15]), np.array([.62, .20, .16]), np.array([.36, .30, .16])
-    y, x, z = V[:, 1], abs(V[:, 0]), V[:, 2]
-    hand = x > .16
-    def wear(k):
-        m = lab == I(k)
-        g = Hv[:, I(k)] - np.delete(Hv, I(k), 1).max(1) + .04
-        if k == 'belt':
-            g = np.minimum(g, np.where((Q2[:, 2] < 0) | (abs(Q2[:, 0]) > .085), .549, .563) - Q2[:, 1])       # 荷物のひもの切れはしは入れない
-        if k == 'scarf':
-            # 背中側は作り直す。肩の上の端は、作り直した巻きの下からはみ出さないように切る
-            tail = np.where(abs(Q2[:, 0]) > .075, Q2[:, 1] - np.interp(Q2[:, 2], [-.004, .012, .040], [.694, .688, .640]), 9)
-            g = np.minimum(np.minimum(g, Q2[:, 2] + .004), tail)
-        touch = grow(m, F, len(Q), 2) & (lab != I('hair')) & (lab != I('head'))
-        a = clip(Q2, Nn, F[touch], g)
-        a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 400)]
-        return thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT[k])
-    cloth = {k: [wear(k)] for k in ('scarf', 'belt', 'arms', 'legs', 'boots', 'pack')}
-
-    made, dye = {}, []
-
-    def add(k, P_, N_, F_, colours):
-        near_c = c[lab == I(k)]
-        which = col[lab == I(k)][cKDTree(near_c).query(P_)[1]]
-        pick = np.argmin([np.linalg.norm(which - np.asarray(t), axis=1) for t in colours], 0)
-        us = np.array([spot(p, tex, rm, col, t) for t in colours])
-        one = np.sort(pick[F_], 1)[:, 1]                 # 面ごとに 1 色
-        i, inv = np.unique(F_ + one[:, None] * len(P_), return_inverse=True)
-        cloth[k].append((P_[i % len(P_)], N_[i % len(P_)], tiny(P_[i % len(P_)], us[i // len(P_)]), inv.reshape(-1, 3)))
-        made[k] = made.get(k, 0) + len(i)
-    # 上着は、体に沿った面で作り直す
-    m = lab == I('top')
-    hems = dress.Hems(c[m], fn[m])
-    cloth['top'] = []
-    for P_, N_, F_, name in garment.top((V, T, N), (Q, F[m]), c[m], fn[m], col[m], c[lab == I('belt')][::3], hems.low, c[(lab == I('scarf')) & (c[:, 2] > .05) & (fn[:, 2] > .2)]):
-        if name == 'scarf':
-            add('scarf', P_, N_, F_, (red,))
-            continue
-        cloth['top'].append((P_, N_, np.zeros((len(P_), 2)), F_))
-        dye.append(np.full(len(P_), -1 if name is None else 100 + dress.S('green') if name == 'cape' else dress.S(name)))
-    # ズボンの腰
-    region = (y > .315) & (y < .478) & ~hand
-    hh, kn = fill.shell(V, T, N, region, (Q, F[lab == I('legs')]), .010)
-    add('legs', *fill.patch(V, T, N, hh, kn, region, top=.468), (green,))
-    # 荷物の、背中に当たる側と、巻いた布の内側
-    s = np.linspace(-1, 1, 15)
-    A, B = np.meshgrid(s, s)
-    b = np.maximum(abs(A), abs(B))
-    bag = np.stack([A * .097, .585 + B * .062, -.074 - .016 * smooth(.75, 1., b)], -1).reshape(-1, 3)
-    add('pack', *grid(bag, 15, 15), (leather,))
-    A, B = np.meshgrid(np.linspace(-.135, .135, 12), np.linspace(-1.9, 1.9, 25))
-    roll = np.stack([A, .689 + .0465 * np.sin(B), -.081 + .0465 * np.cos(B)], -1).reshape(-1, 3)
-    add('pack', *grid(roll, 25, 12), (leather, white))
-    for k, v in cloth.items():
-        a = join(*v)
-        if k != 'top':
-            a = a[0], unit(mix(*near(a[0], a[1], .0040 if k == 'scarf' else .0015), a[1])), a[2], a[3]
-        new_ = np.arange(len(a[0])) >= len(a[0]) - made.get(k, 0)
-        if k == 'top':
-            new_ = np.concatenate(dye) == dress.S('gold')          # 留め具は作り直したので、元の凹凸を写さない
-        out[k] = dict(POSITION=a[0], NORMAL=a[1], TEXCOORD_0=a[2], MADE=new_, DYE=np.concatenate(dye) if k == 'top' else np.full(len(a[0]), -1)), a[3]
+    # 服は元の面のまま使う。どこにも入らなかった切れはしは、いちばん近い部位へ
+    lab = f.grow(lab)
+    leaf = (hue > 85) & (hue < 185) & (sat > .2)
+    lab[(lab == I('belt')) & leaf & (c[:, 0] > 0) & (c[:, 1] > .47)] = I('top')      # 帯にかかる肩かけの先
+    lab[np.isin(lab, [I('skin'), I('head')]) & (c[:, 1] < .30)] = I('legs')
+    lab = f.tidy(lab)
+    Hv = share(lab, F, len(Q), len(split.PARTS))
+    for k in heroware.CLOTH:
+        out[k] = raw_cloth(Q, F, Nn, lab, Hv, I(k), WANT[k])
+    out['legs'] = sock(out['legs'], out['body'])
+    for side, low, high, dye in ((1, .139, .152, 'green'), (1, .202, .226, 'green'), (1, .221, .245, 'green'), (-1, .126, .138, 'brown'), (-1, .229, .243, 'brown')):
+        out['arms'] = ring(out['arms'], out['hands'][0]['POSITION'], side, low, high, dress.S(dye))
     for k, (a, T) in out.items():
         print(k, len(T), len(a['POSITION']))
     np.save(work + '/R.npy', R)
-    np.savez(work + '/raw.npz', c=c, n=fn, col=col, lab=lab, F=F, Q=Q, metal=rm[tuple(np.clip((uv[p.F].mean(1) * len(rm)).astype(int), 0, len(rm) - 1).T[::-1])][:, 2] / 255.)
+    np.savez(work + '/raw.npz', c=c, n=fn, col=f.c, lab=lab, F=F, Q=Q, metal=rm[tuple(np.clip((uv[p.F].mean(1) * len(rm)).astype(int), 0, len(rm) - 1).T[::-1])][:, 2] / 255.)
     pickle.dump(out, open(work + '/parts.pkl', 'wb'))
     print(round(time.time() - t0, 1))
 

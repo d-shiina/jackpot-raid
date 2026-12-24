@@ -3,6 +3,8 @@
 素材の境目は面の上でならしてから引くので、にじみやギザギザが残らない。
 縁の柄（下の線と、かぎ形の線）は、縁からの距離と、縁に沿った長さで式から描く。
 """
+import sys
+
 import numba as nb
 import numpy as np
 import scipy.sparse as sp
@@ -10,14 +12,15 @@ from scipy import ndimage
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from . import garment
+from . import brush, garment
 from .split import PARTS, hsv
 
 # 素材: 色（sRGB）, 粗さ, 金属
 STUFF = dict(
     canvas=((219, 208, 192), .85, 0), green=((70, 84, 70), .85, 0), trim=((180, 151, 104), .60, .35), red=((174, 81, 72), .88, 0),
     brown=((84, 68, 60), .80, 0), gold=((132, 104, 64), .38, 1), dim=((88, 68, 45), .50, .8), gem=((48, 176, 172), .12, 0),
-    leather=((134, 104, 66), .70, 0), cuff=((120, 100, 74), .80, 0), sole=((78, 63, 55), .85, 0))
+    leather=((134, 104, 66), .70, 0), cuff=((120, 100, 74), .80, 0), sole=((78, 63, 55), .85, 0),
+    tights=((66, 58, 56), .80, 0), stitch=((206, 128, 76), .85, 0))
 NAMES = list(STUFF)
 S = NAMES.index
 
@@ -194,7 +197,7 @@ class Hems:
             w, ph, rr, out = self.along(P, N, side)
             m = (P[:, 0] * side > .082) & (P[:, 1] > .5) & (rr < .10) & out
             if side == 1:
-                m &= ~cape
+                m &= ~cape | ((rr < .064) & (abs(self.end[side] - w) < .034))      # 肩かけの下から出た袖口
             e = self.end[side] - w
             # 腕の前側から測った長さ
             a = np.radians(np.mod(ph + 46, 360)) * .047 + .004
@@ -345,62 +348,121 @@ def tidy(prob, c, n, r, rounds=2):
     return prob
 
 
-def paint(parts, raw, source, size=4096):
+def sort(im, seen, kinds, thin=(), keep=None, wide=None):
+    """元の色の画像を、素材ごとの割合の画像にする。
+
+    seen: 色の見本と素材。境目のにじみは、少しぼかして多い方に決め直すことで消す。
+    thin: 境目のにじみが細い線に見えやすい素材（keep のそばを除いて、細い所を となりへ入れる）。
+    返り値の終わりの 2 枚は、素材 wide が近くにある度合いと、境目からの遠さ"""
+    small = np.stack([ndimage.gaussian_filter(im[..., k].astype(np.float32), .8) for k in range(3)], -1)
+    best = np.full(im.shape[:2], 1e9, np.float32)
+    kind = np.zeros(im.shape[:2], np.uint8)
+    for c, name in seen:
+        d = (small - np.array(c, np.float32)) ** 2 @ np.array([1., 1., 1.3], np.float32)
+        m = d < best
+        best[m], kind[m] = d[m], kinds.index(name)
+    blur = lambda m, s: ndimage.gaussian_filter(m.astype(np.float32), s)
+    top, win = np.zeros(kind.shape, np.float32), kind
+    for k in range(len(kinds)):
+        v = blur(kind == k, 2.6)
+        win, top = np.where(v > top, k, win).astype(np.uint8), np.maximum(top, v)
+    kind = win
+    if thin:
+        ball = np.hypot(*np.mgrid[-3:4, -3:4]) <= 4
+        lost = np.zeros(kind.shape, bool)
+        for name in thin:
+            m = kind == kinds.index(name)
+            lost |= m & ~ndimage.binary_opening(m, ball)
+        if keep:
+            lost &= blur(kind == kinds.index(keep), 6) < .15
+        kind = kind[tuple(ndimage.distance_transform_edt(lost, return_distances=False, return_indices=True))]
+    sure = np.zeros(kind.shape, np.float32)
+    out = []
+    for k in range(len(kinds)):
+        m = kind == k
+        sure = np.maximum(sure, blur(m, 4.))
+        out.append(np.uint8(np.round(blur(m, .9) * 255)))
+    out.append(np.uint8(blur(kind == kinds.index(wide), 12) * 255) if wide else out[0])
+    return np.stack(out + [np.uint8(sure * 255)], -1)
+
+
+def grain(part, x, lum, base, seen):
+    """元の絵の明暗をどれだけ重ねるか"""
+    plain = 1 - x[:, S('trim')] - x[:, S('gem')]
+    if part == 'top':
+        plain = plain * np.where((lum > base * 1.12) & (x[:, S('green')] > .3), 0, 1)   # 古い柄は写さない
+    return plain * (.45 if part == 'top' else .8)
+
+
+RADIUS = dict(arms=.0030, pack=.0036, boots=.0038)      # 素材の境目をならす半径
+
+
+def paint(parts, raw, source, size=4096, wear=None, touch=0.):
     """parts: 部品 → dict(POSITION, NORMAL, TANGENT, TEXCOORD_0) と面。
-    返り値は 色 と（粗さ・金属・宝石）と 細かい凹凸 の画像"""
+    touch: 大きな筆むらの強さ 0〜1。
+    wear: 色と柄の決まりを持つモジュール（省くと少年）。返り値は 色 と（粗さ・金属・宝石）と 細かい凹凸 の画像"""
+    own = wear is None
+    wear = wear or sys.modules[__name__]
     C, M, B = (np.zeros((size, size, 3), np.uint8) for _ in range(3))
     done = np.zeros((size, size), bool)
-    tone = (np.array([v[0] for v in STUFF.values()], np.float32) / 255) ** 2.2
-    look = np.array([(v[1], v[2], k == 'gem') for k, v in STUFF.items()], np.float32)
+    tone = (np.array([v[0] for v in wear.STUFF.values()], np.float32) / 255) ** 2.2
+    look = np.array([(v[1], v[2], k == 'gem') for k, v in wear.STUFF.items()], np.float32)
     for part, (a, F) in parts.items():
-        m = raw['lab'] == PARTS.index(part)
+        m = raw['lab'] == wear.PARTS.index(part)
         c, n = raw['c'][m], raw['n'][m]
         F0 = raw['F'][m]
-        if part == 'top':
+        if own and part == 'top':
             # 隠れていた所との境目では、元の凹凸をだんだん消す
             whole = np.clip((cKDTree(raw['c'][~m]).query(raw['c'], workers=-1)[0] - .003) / .009, 0, 1)
         else:
             whole = np.ones(len(m))
-        k = read(part, c, n, raw['col'][m], raw['metal'][m])
         gems = None
-        if part in ('arms', 'pack'):
-            q = raw['Q'][F0]
-            gems = Gems(part, c, n, k, np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2)
-            k[k == S('gem')] = S('gold')
-        prob = spread(specks(k, F0), F0, 0, 6)
-        prob = tidy(prob, c, n, dict(arms=.0030, pack=.0036, boots=.0038).get(part, .0032), 3)
-        hems = Hems(c, n) if part == 'top' else None
+        if own:
+            k = read(part, c, n, raw['col'][m], raw['metal'][m])
+            if part in ('arms', 'pack'):
+                q = raw['Q'][F0]
+                gems = Gems(part, c, n, k, np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2)
+                k[k == S('gem')] = S('gold')
+            prob = spread(specks(k, F0), F0, 0, 6)
+            prob = tidy(prob, c, n, RADIUS.get(part, .0032), 3)
+        hems = (Hems(c, n) if part == 'top' else None) if own else wear.hems(part, c, n)
         tri, bary = raster(a['TEXCOORD_0'].astype(np.float64), F, size)
         done |= tri >= 0
         J, I = np.nonzero(tri >= 0)
         tree = cKDTree(np.c_[c, n * .010])
+        told = [[] for _ in range(5)]
         for q in range(0, len(J), 600000):
             j, i = J[q:q + 600000], I[q:q + 600000]
             f, b = F[tri[j, i]], bary[j, i]
             w = np.c_[1 - b.sum(1), b].astype(np.float64)
             P, N, T = (np.einsum('nk,nkc->nc', w, a[x][f][..., :3]) for x in ('POSITION', 'NORMAL', 'TANGENT'))
             N /= np.linalg.norm(N, axis=1)[:, None]
-            e, kk = tree.query(np.c_[P, N * .010], 8, workers=-1)
-            g = np.exp(-(e / np.maximum(e[:, 3:4], .0012)) ** 2) + 1e-9
-            pr = (prob[kk] * g[..., None]).sum(1) / g.sum(1)[:, None]
-            dye = a['DYE'][f].max(1)
-            cape, dye = dye >= 100, np.where(dye >= 100, dye - 100, dye)      # 100 以上は肩かけ
-            pr[dye >= 0] = np.eye(len(NAMES), dtype=pr.dtype)[dye[dye >= 0]]
-            x, trimmed = colour(part, P, N, pr, hems, gems, .00055, cape)
+            if own:
+                e, kk = tree.query(np.c_[P, N * .010], 8, workers=-1)
+                g = np.exp(-(e / np.maximum(e[:, 3:4], .0012)) ** 2) + 1e-9
+                pr = (prob[kk] * g[..., None]).sum(1) / g.sum(1)[:, None]
+                dye = a['DYE'][f].max(1)
+                cape, dye = dye >= 100, np.where(dye >= 100, dye - 100, dye)      # 100 以上は肩かけ
+                pr[dye >= 0] = np.eye(len(NAMES), dtype=pr.dtype)[dye[dye >= 0]]
+                x, trimmed = colour(part, P, N, pr, hems, gems, .00055, cape)
             c1, rm, n1, dist, src = source.sample(P, N)
+            if not own:
+                x, trimmed = wear.stuff(part, P, N, source.seen, hems, .00055)
+                dye = a['DYE'][f].max(1)
+                x[dye >= 0] = np.eye(len(NAMES), dtype=x.dtype)[dye[dye >= 0]]
             # 作り足した面には、元の凹凸が無い。ほかの部位の面からも写さない
             hit = np.clip(2 - dist / .003, 0, 1) * (1 - trimmed) * (1 - (w * a['MADE'][f]).sum(1)) * m[src] * whole[src]
             hit = hit[:, None]
             # 素材の色に、元の絵の明暗（縫い目・くぼみ）だけを重ねる
             flat = (x @ tone)
             lum = c1 @ np.array([.3, .59, .11], np.float32)
-            base = (x * MEAN).sum(1)
+            base = (x * wear.MEAN).sum(1)
             line = np.clip((lum / np.maximum(base, .05)) ** 1.0, .55, 1.12)
-            plain = 1 - x[:, S('trim')] - x[:, S('gem')]
-            if part == 'top':
-                plain = plain * np.where((lum > base * 1.12) & (x[:, S('green')] > .3), 0, 1)   # 古い柄は写さない
-            line = 1 + (line - 1) * plain * hit[:, 0] * (.45 if part == 'top' else .8)
-            C[j, i] = np.round(np.clip(flat * line[:, None] ** 2.2, 0, 1) ** (1 / 2.2) * 255)
+            line = 1 + (line - 1) * wear.grain(part, x, lum, base, source.seen) * hit[:, 0]
+            col = np.clip(flat * line[:, None] ** 2.2, 0, 1) ** (1 / 2.2)
+            C[j, i] = np.round(col * 255)
+            for t, v in zip(told, (P, N, col, line, x.argmax(1))):
+                t.append(v.astype(np.float32))
             M[j, i] = np.round((x @ look) * 255)
             n1 = n1 * hit + N * (1 - hit)
             T -= (T * N).sum(1)[:, None] * N
@@ -409,10 +471,18 @@ def paint(parts, raw, source, size=4096):
             v = np.stack([(n1 * T).sum(1), (n1 * bit).sum(1), np.maximum((n1 * N).sum(1), .1)], 1)
             v /= np.linalg.norm(v, axis=1)[:, None]
             B[j, i] = np.round((v * .5 + .5) * 255)
+        if not own and touch:
+            # 敵と背景にそろえて、大きな筆の跡にまとめる。元の細かい明暗は少しだけ残す
+            P, N, col, line, kind = (np.concatenate(t) for t in told)
+            kind = kind.astype(int)
+            k = brush.tone(P, N, c, n, line, kind) - 1
+            k *= touch * wear.BRUSH[kind][:, None]
+            col = col / line[:, None] * (1 + (line[:, None] - 1) * (1 - .5 * touch)) * (1 + k)
+            C[J, I] = np.round(np.clip(col, 0, 1) * 255)
         print('色', part, len(J))
     k = tuple(ndimage.distance_transform_edt(~done, return_distances=False, return_indices=True))
     return C[k], M[k], B[k]
 
 
 # 元の絵での、素材ごとのふつうの明るさ
-MEAN = np.array([dict(canvas=.82, green=.31, trim=.60, red=.40, brown=.235, gold=.42, dim=.28, gem=.72, leather=.42, cuff=.36, sole=.22)[k] for k in NAMES], np.float32)
+MEAN = np.array([dict(canvas=.82, green=.31, trim=.60, red=.40, brown=.235, gold=.42, dim=.28, gem=.72, leather=.42, cuff=.36, sole=.22, tights=.19, stitch=.50)[k] for k in NAMES], np.float32)

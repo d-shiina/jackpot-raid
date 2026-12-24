@@ -11,8 +11,17 @@ from scipy.sparse.linalg import spsolve
 from . import facepaint
 
 CENTER = np.array([0., .835, -.004])
+EYES = (.047, .806, .036, .028)      # 目の まん中（横, 高さ）と、外す範囲の半径
+EARS = (.066, .014, .796, .026, .040)  # 耳の箱: 横の下限, 奥行きと高さのまん中, その半分の大きさ
+FACE = facepaint
 NA, NE = 256, 160            # 横（向き）と縦（高さの角度）
 FACE_Y = (.738, .134)        # 顔の画像の下端の高さと、縦の長さ
+
+
+def use(face, center, face_y, eyes, ears):
+    """別のキャラの頭に切り替える。face は顔の絵の寸法を持つモジュール"""
+    global FACE, CENTER, FACE_Y, EYES, EARS
+    FACE, CENTER, FACE_Y, EYES, EARS = face, np.array(center, float), face_y, eyes, ears
 
 
 def angles(P):
@@ -27,16 +36,17 @@ def index(az, el):
 
 def ear_zone(P):
     """耳を囲む箱の中心からの遠さ。1 より小さい所が耳"""
-    return np.where(abs(P[:, 0]) > .060, np.maximum(abs(P[:, 2] - .014) / .026, abs(P[:, 1] - .796) / .040), 9.)
+    x, z, y, rz, ry = EARS
+    return np.where(abs(P[:, 0]) > x - .006, np.maximum(abs(P[:, 2] - z) / rz, abs(P[:, 1] - y) / ry), 9.)
 
 
 def brows(P, wide=26):
     """盛り上がったまゆと、そのふち"""
     u = face_uv(P) * [2048, 1024]
-    a, b = np.array(facepaint.BROW_TOP), np.array(facepaint.BROW_LOW[::-1])
+    a, b = np.array(FACE.BROW_TOP), np.array(FACE.BROW_LOW[::-1])
     out = np.zeros(len(P), bool)
-    for x in (u[:, 0], 2 * facepaint.MIRROR - u[:, 0]):
-        x = x - facepaint.O[0]
+    for x in (u[:, 0], 2 * FACE.MIRROR - u[:, 0]):
+        x = x - FACE.O[0]
         out |= (x > a[0, 0] - wide) & (x < a[-1, 0] + wide) & (u[:, 1] > np.interp(x, *a.T) - wide) & (u[:, 1] < np.interp(x, *b.T) + wide)
     return out & (P[:, 2] > .02)
 
@@ -44,22 +54,24 @@ def brows(P, wide=26):
 def usable(P):
     """元の形をそのまま使ってよい肌。目・まゆ・絆創膏・耳のまわりは外す"""
     x, y, z = abs(P[:, 0]), P[:, 1], P[:, 2]
-    eye = ((x - .047) / .036) ** 2 + ((y - .806) / .028) ** 2 < 1
+    eye = ((x - EYES[0]) / EYES[2]) ** 2 + ((y - EYES[1]) / EYES[3]) ** 2 < 1
     brow = brows(P)
-    ear = (x > .066) & (ear_zone(P) < .88)
+    ear = (x > EARS[0]) & (ear_zone(P) < .88)
     return ~((eye | brow) & (z > .04)) & ~ear & ~rim(P)
 
 
 def taped(P):
     """絆創膏の、まん中の線からの近さ。(横の位置 -1〜1, 縦の位置 -1〜1)"""
     u = face_uv(P) * [2048, 1024]
-    t = (u[:, 0] - facepaint.TAPE_X) / facepaint.TAPE_HALF
-    top, low = facepaint.tape_edges(t)
+    t = (u[:, 0] - FACE.TAPE_X) / FACE.TAPE_HALF
+    top, low = FACE.tape_edges(t)
     return t, (2 * u[:, 1] - top - low) / (low - top)
 
 
 def rim(P):
     """元のモデルの、絆創膏のふち。段になっているので使わない"""
+    if not hasattr(FACE, 'TAPE_X'):
+        return np.zeros(len(P), bool)
     t, v = taped(P)
     out = (abs(t) < 1.10) & (abs(v) < 1.30)
     return out & ~((abs(t) < .84) & (abs(v) < .66)) & (P[:, 2] > .04)
@@ -67,6 +79,8 @@ def rim(P):
 
 def peel(P, thick=.0014):
     """元のモデルの絆創膏の面を、下の肌の高さへ下げる"""
+    if not hasattr(FACE, 'TAPE_X'):
+        return P
     t, v = taped(P)
     on = (abs(t) < .84) & (abs(v) < .66) & (P[:, 2] > .04)
     d = P - CENTER
@@ -144,7 +158,16 @@ def mesh(R, na=132, ne=92):
     N[pole] = [0, 1, 0] * np.sign(E.ravel()[pole])[:, None]
     I = np.arange(len(P)).reshape(ne + 1, na + 1)
     q = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4)
-    return P, N, face_uv(P), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    uv = face_uv(P)
+    # あごの線を、絵の輪郭まで持ち上げる
+    front = np.clip((P[:, 2] + .01) / .04, 0, 1)
+    P[:, 0] *= 1 - (1 - np.interp(P[:, 1], *FACE.JAW)) * front
+    P[:, 1] += np.interp(P[:, 1], *FACE.CHIN) * front
+    # あごの下へ回る面の向きを起こす。丸い玉のような濃い陰の帯を作らない
+    low = np.clip(-N[:, 1] / .8, 0, 1) * front
+    N = N + np.stack([0 * low, low * .55, low * .12], 1)
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    return P, N, uv, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
 def face_uv(P):
@@ -171,14 +194,14 @@ def tape(R, thick=.0013, na=48, nb=22):
     a, b = A.ravel(), B.ravel()
     corner = np.clip((abs(b) - .22) / .78, 0, 1)
     t = a * (1 - .24 * (1 - np.sqrt(1 - corner ** 2)))
-    top, low = facepaint.tape_edges(t)
-    u = np.stack([facepaint.TAPE_X + t * facepaint.TAPE_HALF, (top + low) / 2 + b * (low - top) / 2], 1)
+    top, low = FACE.tape_edges(t)
+    u = np.stack([FACE.TAPE_X + t * FACE.TAPE_HALF, (top + low) / 2 + b * (low - top) / 2], 1)
     P = on_face(R, u)
     gx, gy = np.array([2., 0]), np.array([0, 2.])
     N = np.cross(on_face(R, u + gx) - on_face(R, u - gx), on_face(R, u - gy) - on_face(R, u + gy))
     N /= np.linalg.norm(N, axis=1)[:, None]
     edge = np.maximum(abs(a) ** 8, abs(b) ** 5)
-    pad = 1 / (1 + np.exp((abs(u[:, 0] - facepaint.TAPE_X) - facepaint.PAD_HALF) / 3))
+    pad = 1 / (1 + np.exp((abs(u[:, 0] - FACE.TAPE_X) - FACE.PAD_HALF) / 3))
     P = P + N * (thick * (1.25 * np.sqrt(np.maximum(1 - edge, 0)) - .25) + .0003 * pad)[:, None]
     I = np.arange(na * nb).reshape(nb, na)
     q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4)
@@ -188,4 +211,4 @@ def tape(R, thick=.0013, na=48, nb=22):
     n /= np.maximum(np.linalg.norm(n, axis=1), 1e-15)[:, None]
     if (n * N).sum() < 0:
         n, F = -n, F[:, ::-1]
-    return P, n, (u - facepaint.TAPE_MOVE)[:, ::-1] / [2048, 1024], F
+    return P, n, (u - FACE.TAPE_MOVE)[:, ::-1] / [2048, 1024], F

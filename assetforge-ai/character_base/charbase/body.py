@@ -28,6 +28,18 @@ TUBES = [
 ]
 
 
+# 手の形を写し取る箱（左手）
+HAND_BOX = (.195, .325, -.035), (.298, .50, .11)
+
+
+def use(joints, trunk, tubes, hand_box):
+    """別のキャラの体つきに切り替える"""
+    global TRUNK, TUBES, HAND_BOX
+    JOINTS.clear()
+    JOINTS.update(joints)
+    TRUNK, TUBES, HAND_BOX = np.array(trunk), tubes, hand_box
+
+
 def capsule(P, a, b, r0, r1, flat):
     s = np.array([1, 1, 1 / flat], np.float32)
     q, d = (P - a) * s, (b - a) * s
@@ -106,7 +118,7 @@ def surface(hand=None, step=.0016):
     if hand is not None:
         a, b = np.array(JOINTS['lower_arm']), np.array(JOINTS['hand'])
         axis = (b - a) / np.linalg.norm(b - a)
-        box = (np.array([.195, .325, -.035]), np.array([.298, .50, .11]))
+        box = HAND_BOX
         s = [slice(*np.searchsorted(ax[k], [box[0][k], box[1][k]])) for k in range(3)]
         P = np.stack(np.meshgrid(*[ax[k][s[k]] for k in range(3)], indexing='ij'), -1).reshape(-1, 3)
         h = hand_field(P, *hand)

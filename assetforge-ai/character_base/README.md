@@ -26,16 +26,22 @@ python hero.py hero.png 0,-40,-90,180
 元の GLB（リポジトリには入れていない）を部品に分け、着せ替えと全身の骨に対応したモデルにします。
 
 ```sh
-python make_hero.py 元.glb 作業フォルダ              # 切り分け、素体、上着・留め具・マフラーの作り直し
+python make_hero.py 元.glb 作業フォルダ              # 切り分け、頭、素体。服と手は元の面のまま使う
 python dress_hero.py 元.glb 作業フォルダ 2048        # UV を開き直して、色と凹凸を焼く
+python dress_hero.py 元.glb 作業フォルダ 2048 boy 1  # 同じものに、敵と同じ大きな筆むらを掛ける（0〜1）
 python rig_hero.py 作業フォルダ いまの主人公.glb 出力.glb   # 骨と重み、動きの引き継ぎ
 ```
+
+魔法使いの少女は `make_mage.py`、`dress_hero.py … 2048 mage 1`、`rig_mage.py` を同じ順に使います。
 
 | ファイル | 役割 |
 |---|---|
 | `charbase/split.py` `head.py` `body.py` `fill.py` `thin.py` | 切り分け、頭、素体、隠れた面、軽量化 |
 | `charbase/garment.py` | 上着・胸の留め具・マフラーの背中側を、式で決めた縁で張り直す |
 | `charbase/dress.py` `project.py` | 素材と柄の描き直し、元の細かい凹凸の写し |
+| `charbase/heroware.py` `mageware.py` | 少年と少女の服の色、元の画像からの素材の読み取り、柄 |
+| `charbase/brush.py` | 服と荷物を大きな筆の跡にまとめる（敵の `engine/repaint.py` と同じ画風） |
+| `charbase/facepaint.py` `mageface.py` `mage.py` | 少年と少女の顔の絵、少女の寸法 |
 | `charbase/rig.py` | 肩・指・つま先・裾の骨と重み |
 | `godot/hero_*.gdshader` `hero_light.gdshaderinc` | 髪・肌・服の質感。灯りは `figure.gdshader` と同じ |
 | `godot/hero_rig.gd` `hero_look.gd` | 足した骨の動き（握る手・裾）、材質の割り当てと部品の出し入れ |

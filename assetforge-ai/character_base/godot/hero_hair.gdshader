@@ -32,7 +32,7 @@ void fragment() {
 	c *= mix(1.16, 0.90, smoothstep(0.1, 1.0, mark.b)) * tint.rgb;
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 key = soft_key(up, VIEW);
-	vec3 light = mix(vec3(0.36, 0.31, 0.30) * mix(0.85, 1.1, dot(NORMAL, up) * 0.5 + 0.5), key_color, smoothstep(-0.35, 1.0, dot(NORMAL, key)));
+	vec3 light = mix(vec3(0.36, 0.31, 0.30) * mix(0.85, 1.1, dot(NORMAL, up) * 0.5 + 0.5), key_color, steps(dot(NORMAL, key), -0.35, 1.0));
 	vec3 col = c * light * nook(mark.a, 1.6, vec3(0.16, 0.12, 0.10));
 	// 流れに直角な、帯のつや
 	vec3 t = normalize(flow + NORMAL * (shine_shift + (mark.g - 0.5) * 0.16));

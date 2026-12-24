@@ -77,7 +77,7 @@ class Source:
         self.c = x.mean(1)
         n = np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0])
         self.fn = n / np.maximum(np.linalg.norm(n, axis=1), 1e-20)[:, None]
-        self.colour, self.rm, self.normal = colour, rm, normal
+        self.colour, self.rm, self.normal, self.bank = colour, rm, normal, None
         self.tree = cKDTree(np.c_[self.c, self.fn * .003])
 
     def sample(self, P, N):
@@ -96,4 +96,5 @@ class Source:
         m = bilinear(self.normal, uv) / 127.5 - 1
         out = tan * m[:, :1] + bit * m[:, 1:2] + n * np.maximum(m[:, 2:], .05)
         out /= np.linalg.norm(out, axis=1)[:, None]
+        self.seen = None if self.bank is None else bilinear(self.bank, uv) / 255      # 素材の割合の画像も同じ所から読む
         return bilinear(self.colour, uv) / 255, bilinear(self.rm, uv)[:, 1:3] / 255, out, d, f
