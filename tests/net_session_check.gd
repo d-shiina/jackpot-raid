@@ -131,18 +131,24 @@ func _check_run() -> void:
 		r[i].set_ready(true)
 	await until(func() -> bool: return r[0].can_start())
 	var seeds := {}
+	var depths := {}
 	var nodes := {}
 	var battles := {}
 	var plays := []
 	var commits := {}
 	for s in r:
-		s.started.connect(func(v: int) -> void: seeds[s] = v)
+		s.started.connect(func(v: int, d: int) -> void:
+			seeds[s] = v
+			depths[s] = d)
 		s.decided.connect(func(v: int) -> void: nodes[s] = v)
 		s.battle_ready.connect(func(no: int, m: Dictionary) -> void: battles[s] = [no, m.keys(), m[1].profile])
 		s.play_received.connect(func(seat: int, m: Dictionary) -> void: plays.append([s.my_seat, seat, m.k]))
 		s.commit_received.connect(func(c: Dictionary) -> void: commits[s] = c)
+	r[1].set_depth(9)
+	r[0].set_depth(3)
+	ok(await until(func() -> bool: return r[2].depth == 3), "主の決めた深度が全員に見える")
 	r[0].start_run()
-	ok(await until(func() -> bool: return seeds.size() == 3) and seeds[r[0]] == seeds[r[2]], "同じ種で始まる")
+	ok(await until(func() -> bool: return seeds.size() == 3) and seeds[r[0]] == seeds[r[2]] and depths.values() == [3, 3, 3], "同じ種と深度で始まる")
 	r[0].vote(4)
 	r[1].vote(7)
 	ok(await until(func() -> bool: return r[2].votes.size() == 2), "ほかの人の票が見える")

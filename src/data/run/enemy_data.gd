@@ -53,6 +53,8 @@ extends Resource
 @export var material_percent: int = 0
 ## 倒したときの特別な報酬（レア敵）。{ relic / relic_choice / equipment: 数, heal: % }
 @export var spoils: Dictionary = {}
+## 幕の主だけ: マップの予兆に添える、筐体の短いひとこと。
+@export_multiline var omen: String = ""
 ## 図鑑の読み物。
 @export_multiline var lore: String = ""
 

@@ -33,8 +33,8 @@ ENCHANT_AWAKEN = ("全部位が目覚める: 敵へのダメージ +10%、最大
 # 倍率は控えめにし、戦い方の違いは STYLES（覚醒ゲージ・一撃・代償）で出す。
 SET_AWAKEN = {
     "thunder_legacy": (
-        ("雷神の最終形態: 雷と PERFECT で電光をため、満ちると敵全体へ「神鳴」。得るブロック -30%。雷 +40%、1 ターンの回転権 +1",
-         [("B", {"spins_per_turn_add": 1, "role_power_bonus": {"bolt": 40}})]),
+        ("雷神の最終形態: 雷と PERFECT で電光をため、満ちると敵全体へ「神鳴」。得るブロック -30%。雷 +40%",
+         [("B", {"role_power_bonus": {"bolt": 40}})]),
         ("雷が主: 電光をためて「神鳴」（威力 6 割）。得るブロック -30%。雷 +30%", [("B", {"role_power_bonus": {"bolt": 30}})]),
         ("雷が副: 一撃のたびに電力 +3。PERFECT のリール +10%", [("B", {"perfect_effect_add": 10})]),
     ),
@@ -60,8 +60,8 @@ SET_AWAKEN = {
 
 # 覚醒の戦い方（src/data/equipment/awaken_style_data.gd）
 STYLES = {
-    "thunder_legacy": dict(display_name="雷神", burst_name="神鳴", color=(1.0, .86, .30), cap=9,
-        gain={"bolt": 3, "perfect": 1, "rush": 1}, burst={"power_all": 45, "shock": 1},
+    "thunder_legacy": dict(display_name="雷神", burst_name="神鳴", color=(1.0, .86, .30), cap=11,
+        gain={"bolt": 3, "perfect": 1, "rush": 1}, burst={"power_all": 36, "shock": 1},
         passive={"block_percent": 70, "rush_burst_percent": 150}, affinity="mage", affinity_cap=2, sub_flavor={"volt": 3}),
     "blood_pact": dict(display_name="血族", burst_name="血の饗宴", color=(1.0, .22, .30), cap=14,
         gain={"paid": 1, "rush": 2}, burst={"power_one": 55, "lifesteal": 40, "lifesteal_cap": 16},

@@ -20,6 +20,29 @@ var gear_choice: Dictionary = {}
 ## ランの記録。
 var runs: int = 0
 var clears: int = 0
+## 踏破した深度 { キャラクター: いちばん深い段階 }（踏破していなければ無い）。
+var depths: Dictionary = {}
+
+
+## 選べるいちばん深い深度（誰かが踏破した段階の 1 つ先まで）。
+func open_depth(top: int) -> int:
+	var best := -1
+	for k in depths:
+		best = maxi(best, int(depths[k]))
+	return clampi(best + 1, 0, top)
+
+
+## そのキャラクターが踏破したいちばん深い段階（無ければ -1）。
+func best_depth(hero: StringName) -> int:
+	return int(depths.get(String(hero), -1))
+
+
+## 深度 d を踏破した。新しく開いた深度（無ければ 0）を返す。
+func clear_depth(hero: StringName, d: int, top: int) -> int:
+	var was := open_depth(top)
+	depths[String(hero)] = maxi(best_depth(hero), d)
+	var now := open_depth(top)
+	return now if now > was else 0
 
 
 func add_material(id: StringName, n: int) -> void:
@@ -98,7 +121,7 @@ func to_dict() -> Dictionary:
 			"mutations": r.mutations.keys().map(func(x: StringName) -> String: return String(x)), "parts": r.parts.keys().map(func(x: StringName) -> String: return String(x))}
 	return {"version": 1, "bestiary": b, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
 		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears,
-		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true)}
+		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true), "depths": depths.duplicate()}
 
 
 ## まだ持っていない設計図のうち、素材 material を使う最初の装備（ID 順）。無ければ &""。
@@ -135,4 +158,8 @@ static func from_dict(d: Dictionary) -> Collection:
 		c.bestiary[StringName(k)] = rec
 	c.runs = int(d.get("runs", 0))
 	c.clears = int(d.get("clears", 0))
+	for k in d.get("depths", {}):
+		c.depths[String(k)] = int(d.depths[k])
+	if not d.has("depths") and c.clears > 0:   # 深度ができる前に踏破していた人は、深度 1 から選べる
+		c.depths[""] = 0
 	return c

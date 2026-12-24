@@ -36,7 +36,7 @@ const INK := UiSkin.INK
 const INK_DIM := UiSkin.INK_DIM
 const GOOD := UiSkin.GOOD
 const BAD := UiSkin.BAD
-const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "遺跡の出来事", "踏破", "力尽きた"]
+const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "遺跡の出来事", "踏破", "力尽きた", "目押しの試練", "古代機関の工房"]
 
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
 var run: RunState
@@ -60,8 +60,12 @@ var _map: RunMap3D
 var _shop: ShopView3D
 var _diorama: Diorama3D
 var _camp: CampScreen
+## 目押しの試練の画面。
+var trial_screen: TrialScreen
 const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
+## 幕の主を倒したあとの大宝物庫（D-092）。報酬の画面にいる間だけある。
+var _hall: TreasureHall3D
 ## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
 var reel_screen: ReelEditScreen
 ## 手に入れた絵柄の置き方を 1 回で決める窓。
@@ -72,6 +76,8 @@ var marking: SymbolMarking
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
+var _hud_depth: Label
+var _omen: BossOmen
 var _hud_stats: Label
 var _hud_hint: Label
 var _hud_relics: HFlowContainer
@@ -137,6 +143,13 @@ func _ready() -> void:
 		_message.text = ""
 		run.leave())
 	add_child(_camp)
+	trial_screen = TrialScreen.new()
+	trial_screen.visible = false
+	trial_screen.blocked = func() -> bool: return input_blocked
+	trial_screen.spinning.connect(func(on: bool) -> void: _diorama.hold(on))
+	trial_screen.leave_requested.connect(func() -> void: run.leave())
+	trial_screen.settings_requested.connect(func() -> void: settings_requested.emit())
+	add_child(trial_screen)
 	character_screen = CharacterSelectScreen.new()
 	character_screen.chosen.connect(_on_character_chosen)
 	character_screen.canceled.connect(func() -> void: show_title(_can_continue))
@@ -218,7 +231,12 @@ func refresh() -> void:
 		return
 	_drop_strip()
 	var screen: int = run.screen
+	if _hall != null and (screen != RunState.Screen.REWARD or _title_shown or _prep):
+		_hall.queue_free()
+		_hall = null
 	visible = screen != RunState.Screen.BATTLE
+	if screen != RunState.Screen.TRIAL or _title_shown or _prep:
+		trial_screen.close()
 	if not visible:
 		_last_screen = screen
 		if reel_screen.visible:
@@ -276,6 +294,7 @@ func refresh() -> void:
 		reel_screen.close()
 	_title.text = SCREEN_TITLES[screen]
 	_scene({RunState.Screen.REWARD: &"vault", RunState.Screen.REST: &"camp", RunState.Screen.EVENT: &"altar",
+		RunState.Screen.WORKSHOP: &"forge", RunState.Screen.TRIAL: &"gate",
 		RunState.Screen.RUN_WON: &"gate", RunState.Screen.RUN_LOST: &"gate"}.get(screen, &""))
 	match screen:
 		RunState.Screen.MAP: _build_map()
@@ -283,6 +302,10 @@ func refresh() -> void:
 		RunState.Screen.SHOP: _build_shop()
 		RunState.Screen.REST: _build_rest()
 		RunState.Screen.EVENT: _build_event()
+		RunState.Screen.TRIAL:
+			_panel.visible = false
+			trial_screen.open(run, game)
+		RunState.Screen.WORKSHOP: _build_workshop()
 		RunState.Screen.RUN_WON: _build_end(true)
 		RunState.Screen.RUN_LOST: _build_end(false)
 
@@ -302,6 +325,8 @@ func _scene(theme: StringName) -> void:
 
 ## 数字キーの n 番目（0 始まり）を押す。押せたら true。テストからも使う。
 func press_hotkey(n: int) -> bool:
+	if _skip_hall_fx():
+		return true
 	if not visible or n < 0 or n >= _hotkeys.size() or _hotkeys[n].disabled:
 		return false
 	_hotkeys[n].pressed.emit()
@@ -314,6 +339,8 @@ func press_enter() -> bool:
 		return title_screen.activate()
 	if visible and _map != null and _map.visible:
 		return _map.confirm()
+	if _skip_hall_fx():
+		return true
 	if not visible or _enter_button == null or _enter_button.disabled:
 		return false
 	_enter_button.pressed.emit()
@@ -350,7 +377,14 @@ func press_cancel() -> bool:
 
 ## 「メニュー」のボタンを出してよい画面か（タイトル・主人公の選択・石板・手前の窓の間は隠す）。
 func shows_menu_button() -> bool:
-	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible)
+	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible
+			or (_hall != null and _hall.busy))
+
+
+## クリック: 宝物庫の演出を飛ばす（部品の無い所のクリックは、この画面そのものに届く）。
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not input_blocked and _skip_hall_fx():
+		accept_event()
 
 
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
@@ -399,6 +433,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif code == KEY_ESCAPE:
 		if not press_cancel():
 			settings_requested.emit()
+		handled = true
+	elif code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and _skip_hall_fx():
 		handled = true
 	elif code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)
@@ -584,6 +620,9 @@ func _build_map() -> void:
 		_body.add_child(b)
 		_hotkeys.append(b)
 	_hud_area.text = "第 %d 幕　%s" % [run.act, AREA_NAMES[clampi(run.act - 1, 0, AREA_NAMES.size() - 1)]]
+	_hud_depth.get_parent().visible = run.depth > 0
+	_hud_depth.text = "深度 %d" % run.depth
+	_omen.show_omen(run.boss_omen())
 	_hud_stats.text = "♥ %d / %d　　◎ %d" % [run.hp, run.max_hp, run.gold]
 	_clear(_hud_relics)
 	for rl: Dictionary in run.relics():
@@ -669,6 +708,12 @@ func _build_map_hud() -> void:
 	_hud_area = _label("", 38, GOLD_LIGHT)
 	area.add_child(_hud_area)
 	left.add_child(area)
+	var deep := PanelContainer.new()
+	deep.add_theme_stylebox_override("panel", UiSkin.plate(10))
+	deep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hud_depth = _label("", 24, GameTheme.MANA)
+	deep.add_child(_hud_depth)
+	left.add_child(deep)
 	_hud_relics = HFlowContainer.new()
 	_hud_relics.custom_minimum_size.x = 520
 	_hud_relics.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -703,6 +748,8 @@ func _build_map_hud() -> void:
 		b.add_theme_font_size_override("font_size", 30)
 		b.tooltip_text = def[1]
 		icons.add_child(b)
+	_omen = BossOmen.new()
+	right.add_child(_omen)
 	var hint_box := PanelContainer.new()
 	hint_box.add_theme_stylebox_override("panel", UiSkin.plate(12))
 	hint_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -819,18 +866,24 @@ func _show_choices(index: int) -> void:
 
 func _build_reward() -> void:
 	var list: Array = run.rewards()
-	var direct := list.size() == 1 and not bool(list[0].get("taken", false)) and not (list[0].get("choices", []) as Array).is_empty()
-	var index := 0 if direct else _open_reward
+	if _in_treasure_hall():
+		_build_treasure_hall(list)
+		return
+	# 残りが「その場で効く強化」だけなら、一覧を挟まずに順に開く（賭けに勝つと 3 回続く）
+	var rest: Array = range(list.size()).filter(func(i: int) -> bool: return not list[i].get("taken", false) and not (list[i].get("choices", []) as Array).is_empty())
+	var direct := not rest.is_empty() and (list.size() == 1 or list.all(func(r: Dictionary) -> bool: return r.kind == &"boost"))
+	var index: int = rest[0] if direct else _open_reward
 	if index >= 0 and index < list.size() and not list[index].get("taken", false):
 		var rw: Dictionary = list[index]
 		var choices: Array = rw.get("choices", [])
 		_encounter("ひとつ選んで受け取る")
-		if direct:
+		var left_now := list.filter(func(r: Dictionary) -> bool: return not r.get("taken", false)).size()
+		if direct and left_now == list.size():
 			_battle_haul()
 		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
 			_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
-		_enter_button = _strip.finish("受け取らずに進む" if direct else "一覧へ戻る",
+		_enter_button = _strip.finish(("受け取らずに進む" if left_now == 1 else "残りを受け取らずに進む") if direct else "一覧へ戻る",
 				_skip_rewards if direct else _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 		return
 	var left := 0
@@ -851,6 +904,84 @@ func _build_reward() -> void:
 			"← →　選択　　　Enter　決定" if left else "")
 
 
+## 幕の主を倒したあとの報酬か。
+func _in_treasure_hall() -> bool:
+	return run.current_id >= 0 and run.map.node(run.current_id).get("type", &"") == &"boss" and not run.rewards().is_empty()
+
+
+## 大宝物庫: 報酬 1 つにつき宝箱 1 つ。箱を開けると、中身の選択肢が出る（中身と受け取り方はほかの報酬と同じ）。
+func _build_treasure_hall(list: Array) -> void:
+	_title.text = "大宝物庫"
+	_scene(&"")
+	_panel.visible = false
+	var fresh := _hall == null
+	if fresh:
+		_hall = TreasureHall3D.new()
+		add_child(_hall)
+		move_child(_hall, _diorama.get_index() + 1)
+		_hall.setup(list, run.act)
+		_hall.intro_finished.connect(refresh)
+		_hall.opened.connect(_show_choices)
+		if not map_instant and not FxSettings.skip_long_fx:
+			_hall.play_intro()
+	_hall.visible = true
+	for i in list.size():
+		if list[i].get("taken", false):
+			_hall.set_taken(i)
+	if _hall.busy:
+		return
+	if _open_reward >= 0 and _open_reward < list.size() and not list[_open_reward].get("taken", false):
+		_build_chest_choices(list[_open_reward])
+		return
+	if not fresh:
+		_hall.focus(-1, map_instant)
+	var left := list.filter(func(rw: Dictionary) -> bool: return not rw.get("taken", false)).size()
+	_encounter("宝箱　残り %d" % left if left else "すべて受け取りました")
+	_battle_haul()
+	var spots: Array[Button] = []
+	for i in list.size():
+		var spot := ChestSpot.make(_hall, i, str(list[i].kind), not list[i].get("taken", false))
+		spot.pressed.connect(_open_chest.bind(i))
+		_strip.add_child(spot)
+		_hotkeys.append(spot)
+		if not spot.disabled:
+			spots.append(spot)
+	_enter_button = _strip.finish("残りを置いて進む" if left else "先へ進む", _skip_rewards, "← →　選択　　　Enter　開ける" if left else "")
+	for k in spots.size():
+		spots[k].focus_neighbor_left = spots[k].get_path_to(spots[maxi(k - 1, 0)])
+		spots[k].focus_neighbor_right = spots[k].get_path_to(spots[mini(k + 1, spots.size() - 1)])
+		spots[k].focus_neighbor_bottom = spots[k].get_path_to(_enter_button)
+	if not spots.is_empty():
+		_enter_button.focus_neighbor_top = _enter_button.get_path_to(spots[0])
+		GameTheme.focus_later(spots[0])
+
+
+func _build_chest_choices(rw: Dictionary) -> void:
+	_hall.focus(_open_reward, map_instant)
+	var choices: Array = rw.get("choices", [])
+	_encounter("ひとつ選んで受け取る" if choices.size() > 1 else "受け取る")
+	_strip.line(str(rw.label), &"title", GameTheme.HILITE)
+	if choices.is_empty():
+		_hotkeys.append(_strip.choice(rw, str(rw.kind), 1, true, _take.bind(_open_reward, -1), 1))
+	for c in choices.size():
+		_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(_open_reward, c), choices.size()))
+	_enter_button = _strip.finish("ほかの箱を見る", _show_choices.bind(-1), "← →　選択　　　Enter　決定")
+
+
+## 宝箱を開ける。開く演出の間は選択肢を消し、終わると _show_choices が呼ばれる。
+func _open_chest(i: int) -> void:
+	_message.text = ""
+	_drop_strip()
+	_hotkeys.clear()
+	_enter_button = null
+	_hall.open(i, map_instant or FxSettings.skip_long_fx)
+
+
+## 扉や宝箱の演出の途中なら、終わりまで飛ばす。
+func _skip_hall_fx() -> bool:
+	return visible and _hall != null and _hall.visible and _hall.skip()
+
+
 ## 絵柄に関わる品へ、その絵柄の画像を添える。
 func _with_picture(c: Dictionary) -> Dictionary:
 	var d := c.duplicate()
@@ -862,9 +993,22 @@ func _with_picture(c: Dictionary) -> Dictionary:
 	return d
 
 
-## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け。
+## 勝った音を鳴らした戦闘（同じ画面を作り直しても 1 回だけ）。
+var _paid_wager := {}
+
+
+## いまの戦闘で手に入った、受け取りの要らないもの（素材・設計図）と、撃破の格付け、賭けの結果。
 func _battle_haul() -> void:
 	var b: Dictionary = run.last_battle
+	if b.has("wager"):
+		var card: String = WagerPanel.NAMES.get(b.wager.kind, "")
+		if b.wager.won:
+			_strip.line("賭け札「%s」に勝った　　強化を %d 回選べる" % [card, 1 + run.rules.wager_win_boosts], &"title", GameTheme.HILITE)
+			if _paid_wager != b:
+				_paid_wager = b
+				AudioManager.play(&"win_rare")
+		else:
+			_strip.line("賭け札「%s」に負けた　　この戦いの強化はなし" % card, &"heading", GameTheme.BAD)
 	var kills := PackedStringArray()
 	for k: Dictionary in b.get("overkills", []):
 		kills.append("%s　%s　%d%%" % [k.label, k.name, k.percent])
@@ -1022,6 +1166,28 @@ func _event(index: int) -> void:
 	refresh()
 
 
+# ---- 工房 ----
+
+func _build_workshop() -> void:
+	_diorama.show_theme(&"forge", true)
+	_encounter("リールの改造を 1 つ、代金なしで")
+	_strip.line("炉の火はまだ生きている。どう手を入れる？", &"body", GameTheme.TEXT)
+	var opts: Array[Dictionary] = run.workshop_options()
+	for i in opts.size():
+		var o := opts[i]
+		_hotkeys.append(_strip.choice(o, "workshop", i + 1, o.enabled, _workshop.bind(o.kind), opts.size()))
+	_strip.finish("", Callable(), "← →　選択　　　Enter　決定")
+
+
+func _workshop(kind: StringName) -> void:
+	var r: Dictionary = run.workshop(kind)
+	if r.ok:
+		AudioManager.play(&"ui_select")
+	else:
+		_say(str(r.error), false)
+		refresh()
+
+
 # ---- ランの終わり ----
 
 func _build_end(won: bool) -> void:
@@ -1031,7 +1197,11 @@ func _build_end(won: bool) -> void:
 	big.add_theme_font_size_override("font_size", 60)
 	var st: Dictionary = run.stats
 	_strip.line("戦闘 %d 回　　強敵 %d 体　　ボス %d 体　　被ダメージ %d　　レリック %d 個" % [
-		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relics().size()], &"body", GameTheme.TEXT)
+		st.get("battles", 0), st.get("elites", 0), st.get("bosses", 0), st.get("taken", 0), run.relic_ids.size()], &"body", GameTheme.TEXT)
+	if run.depth > 0 or run.opened_depth > 0:
+		_strip.line("深度 %d を踏破" % run.depth if won else "深度 %d" % run.depth, &"heading", GameTheme.HILITE if won else GameTheme.SUB)
+	if run.opened_depth > 0:
+		_strip.line("深度 %d が開いた　　主人公を選ぶ画面で選べる" % run.opened_depth, &"heading", GameTheme.MANA)
 	_strip.record([["総回転数", st.get("spins", 0)], ["総ダメージ", st.get("dealt", 0)],
 		["最大の一撃", st.get("max_hit", 0)], ["RUSH 最大連チャン", st.get("max_chain", 0)], ["獲得ゴールド", st.get("gold_earned", 0)]])
 	_enter_button = _strip.finish("部屋を出てタイトルへ" if online else "新しいランを始める", func() -> void:
@@ -1047,6 +1217,8 @@ func _build_end(won: bool) -> void:
 
 func _show_reel_screen(offer: Dictionary) -> void:
 	_panel.visible = false
+	if _hall != null:
+		_hall.visible = false
 	# 絵柄を足すときは、まず自動の置き方を選ぶ窓。手動を選んだときだけリールの画面を開く
 	if StringName(offer.get("op", &"")) == &"add" and not _place_by_hand:
 		_scene(&"forge")

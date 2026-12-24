@@ -11,6 +11,7 @@ const TURN_WARN := 45.0
 const EMOTES: Array[String] = ["ナイス！", "たすけて！", "ちょっと待って", "いける！"]
 const WHERE := {RunState.Screen.MAP: "道を選んでいる", RunState.Screen.BATTLE: "戦闘中", RunState.Screen.REWARD: "報酬を選んでいる",
 	RunState.Screen.SHOP: "買い物をしている", RunState.Screen.REST: "休憩している", RunState.Screen.EVENT: "出来事に向き合っている",
+	RunState.Screen.TRIAL: "目押しの試練に挑んでいる", RunState.Screen.WORKSHOP: "工房にいる",
 	RunState.Screen.RUN_WON: "冒険の記録を見ている", RunState.Screen.RUN_LOST: "冒険の記録を見ている"}
 
 var session: NetSession
@@ -74,18 +75,19 @@ func _name(seat: int) -> String:
 ## タイトルから部屋の画面を開く。
 func open_lobby(message: String = "") -> void:
 	main.run_overlay.input_blocked = true
+	lobby.top_depth = main.run.collection.open_depth(main.run.rules.depth_max) if main.run.collection != null else 0
 	lobby.open(message)
 
 
 # ---------------------------------------------------------------- ランの始まりと終わり
 
-func _on_started(seed_value: int) -> void:
+func _on_started(seed_value: int, depth: int) -> void:
 	lobby.close()
 	party = null
 	# 部屋で選んだ主人公を、自分の見た目にする
 	PlayerCharacter3D.selected = maxi(LobbyScreen.CHARACTERS.find(str(session.roster.get(session.my_seat, {}).get("character", ""))), 0)
 	get_tree().set_group(PlayerCharacter3D.GROUP, &"data", load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]))
-	main.start_online_run(seed_value, session.my_seat)
+	main.start_online_run(seed_value, session.my_seat, depth)
 
 
 ## 自分から部屋を出る。

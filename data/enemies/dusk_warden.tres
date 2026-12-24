@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="EnemyData" format=3]
 
 [ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
@@ -50,9 +50,20 @@ tier = &"boss"
 acts = PackedInt32Array(1)
 max_hp = 378
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4"), SubResource("a5")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
 start_random = false
 gold_min = 60
 gold_max = 75
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"skull"])
+break_max = 52
+trait_id = &""
+trait_params = {}
+trait_name = "宵の刻"
+trait_text = "三連の杖のあとに構えて力を溜め、宵の鉄槌を落とす。戦いが長引くほど攻撃力が上がる。"
+counter_text = "溜めを見たら、次のターンは盾を集めるか、ブレイクで鉄槌を消す。"
+parts = Array[Dictionary]([])
 tint = Color(1, 1, 1, 1)
 scale = 1.3
 glow = Color(0.9, 0.5, 1, 0.7)
@@ -60,3 +71,8 @@ description = "第 1 幕の主。連撃と大技を織り交ぜる。"
 material = &"blood_crystal"
 material_percent = 100
 lore = "宵の刻だけ目を覚ます回廊の主。杖の音が三つ続いたら、次の一撃に備えよと言い伝えられている。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+omen = "杖の音が、三つ聞こえた。次に備えろ。"
+spoils = {}

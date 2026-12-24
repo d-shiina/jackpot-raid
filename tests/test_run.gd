@@ -247,7 +247,8 @@ func _test_map() -> void:
 	_check(ok_types, "最初は戦闘・最後は休憩・序盤に強敵なし・行き止まりなし")
 	_check(ok_rows, "道は 1 段ずつ上へ、開始は 2 か所以上")
 	_check(longest <= int(rules.max_streak[&"battle"]), "どの道でも、戦闘と強敵が続くのは %d 回まで（最長 %d）" % [rules.max_streak[&"battle"], longest])
-	_check(int(kinds[&"event"]) * 100 >= int(kinds[&"battle"]) * 80, "出来事は戦闘と同じくらいある（戦闘 %d・出来事 %d）" % [kinds[&"battle"], kinds[&"event"]])
+	_check(int(kinds[&"battle"]) > int(kinds[&"event"]) and int(kinds[&"event"]) > int(kinds[&"trial"]) and int(kinds[&"trial"]) > 30 and int(kinds[&"workshop"]) > 30,
+		"戦闘 > 出来事 > 試練・工房の順に多く、試練と工房はどの地図にも平均 1 つ以上（%s）" % [kinds])
 
 
 ## この先の道で、戦闘と強敵がいちばん長く続く数。
@@ -349,7 +350,7 @@ func _advance_any(run: RunState, g: SlotGame) -> void:
 			_win_battle(run, g)
 		RunState.Screen.REWARD:
 			run.skip_rewards()
-		RunState.Screen.SHOP, RunState.Screen.EVENT:
+		RunState.Screen.SHOP, RunState.Screen.EVENT, RunState.Screen.TRIAL, RunState.Screen.WORKSHOP:
 			run.leave()
 		RunState.Screen.REST:
 			run.rest(&"heal")
@@ -406,9 +407,90 @@ func _test_shop_rest_event() -> void:
 					printerr("  ", e.id, " ", oi, " ", ap)
 	_check(ok, "イベントの全選択肢（リール改造を含む）")
 	_test_event_pages()
+	_test_workshop()
+	_test_trial()
 
 
 ## 続きの場面: マスの抽選には出ず、選び終わるまで結果が出ない。手に入れた品の名前が結果に出る。
+## 次のマスの種類を差し替えて入る。
+func _enter(run: RunState, type: StringName) -> void:
+	run.screen = RunState.Screen.MAP
+	var n: Dictionary = run.next_nodes()[0]
+	run.map.node(n.id).type = type
+	run.choose_node(n.id)
+
+
+func _test_workshop() -> void:
+	for kind: StringName in [&"upgrade", &"remove", &"duplicate"]:
+		var g := _game(61)
+		var run := RunState.new()
+		run.start(9, g)
+		_enter(run, &"workshop")
+		var gold := run.gold
+		_check(run.screen == RunState.Screen.WORKSHOP and run.workshop(kind).ok and not run.workshop(kind).ok, "工房: %s を選べるのは 1 回だけ" % kind)
+		var times := 0
+		var sizes := 0
+		while not run.pending_reel_edit().is_empty() and times < 5:
+			times += 1
+			var before := g.build.length(1)
+			var ed := g.begin_reel_edit(run.pending_reel_edit().source)
+			var at := _plain_index(g, 1)
+			var ok: bool = {&"upgrade": func() -> bool: return ed.upgrade(1, at).ok, &"remove": func() -> bool: return ed.remove(1, at).ok,
+				&"duplicate": func() -> bool: return ed.duplicate_cell(1, at, 1, at + 1).ok}[kind].call()
+			var res := run.commit_reel_editor(g, ed)
+			_check(ok and res.ok, "工房: %s を確定できる %s" % [kind, res])
+			sizes += g.build.length(1) - before
+			if times == 1 and kind == &"upgrade":
+				var g2 := _game(61)
+				var r2 := RunState.from_dict(run.to_dict(), g2)
+				_check(int(r2.pending_reel_edit().get("repeat", 0)) == 1, "工房: 強化の途中でセーブしても、残り 1 つが続く")
+		_check(times == (run.rules.workshop_upgrades if kind == &"upgrade" else 1) and sizes == {&"upgrade": 0, &"remove": -1, &"duplicate": 1}[kind] and run.gold == gold, "工房: %s は %d 回、コマ数 %+d、代金なし" % [kind, times, sizes])
+		_check(run.screen == RunState.Screen.MAP, "工房のあとはマップ")
+	var g3 := _game(62)
+	var r3 := RunState.new()
+	r3.start(9, g3)
+	_enter(r3, &"workshop")
+	r3.workshop(&"upgrade")
+	r3.cancel_reel_edit()
+	_check(r3.pending_reel_edit().is_empty() and r3.screen == RunState.Screen.MAP, "工房: 途中でやめられる")
+
+
+func _test_trial() -> void:
+	var rules: RunRules = load("res://data/run_rules.tres")
+	var needs := rules.trial_tiers.map(func(t: Dictionary) -> int: return t.need)
+	var sorted := needs.duplicate()
+	sorted.sort()
+	_check(needs == sorted and needs[0] == 0 and needs[-1] <= rules.trial_spins * 3, "試練の段階は 0 から始まり、小さい順で、届く範囲")
+	for perfects in rules.trial_spins * 3 + 1:
+		var g := _game(63)
+		var run := RunState.new()
+		run.start(9, g)
+		_enter(run, &"trial")
+		var v := run.trial_view()
+		var gold := run.gold
+		var relics := run.relic_ids.size()
+		var left := perfects
+		for spin in rules.trial_spins:
+			var roles := range(3).all(func(r: int) -> bool: return int(g.build.role_counts(r).get(run.trial_view().symbol, 0)) > 0)
+			if perfects == 0:
+				_check(roles, "試練: 狙う絵柄が 3 本すべてにある（%s）" % run.trial_view().symbol)
+			var grades := []
+			for r in 3:
+				grades.append(0 if left > 0 else 3)
+				left -= 1
+			if spin == 1:   # 途中でセーブして読み直しても続きから
+				var g2 := _game(63)
+				run = RunState.from_dict(run.to_dict(), g2)
+				_check(run.trial_view().spin == 1 and run.trial_view().symbol != &"" and run.trial_view().perfects == mini(perfects, 3), "試練: セーブの続き")
+			run.record_trial_spin(grades)
+		var tier: Dictionary = rules.trial_tiers.filter(func(t: Dictionary) -> bool: return perfects >= int(t.need))[-1]
+		_check(run.trial_view().done and run.gold == gold + int(tier.gold) and run.relic_ids.size() == relics + int(tier.has("relic")) and str(run.trial_view().result_text) != "",
+			"試練: PERFECT %d で %s" % [perfects, RunState.trial_tier_text(tier)])
+		_check(not run.record_trial_spin([0, 0, 0]).ok, "試練: 終わったあとは数えない")
+		run.leave()
+		_check(run.screen == RunState.Screen.MAP and v.spins == rules.trial_spins, "試練のあとはマップ")
+
+
 func _test_event_pages() -> void:
 	var run := RunState.new()
 	run.start(5, _game(77))
@@ -633,10 +715,10 @@ func _maxed(lo: Loadout, ids: Array) -> void:
 func _test_awakening() -> void:
 	var lo := Loadout.new()
 	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"thunder_button", &"thunder_button"])
-	_check(lo.awakening().type == &"true" and lo.awakening().main_set == &"thunder_legacy", "同じシリーズ 5 部位・全部最大で真覚醒")
+	_check(lo.awakening().type == &"true" and lo.awakening().main_set == &"thunder_legacy", "同じシリーズ 5 部位・全部強化済みで真覚醒")
 	var with_true := lo.active_effects().size()
-	lo.upgrades[&"button_right"] = 2
-	_check(lo.awakening().type == &"none" and lo.active_effects().size() < with_true, "最大でない部位があれば覚醒しない")
+	lo.upgrades[&"button_right"] = lo.rules.awaken_level - 1
+	_check(lo.awakening().type == &"none" and lo.active_effects().size() < with_true, "強化していない部位があれば覚醒しない")
 	lo = Loadout.new()
 	_maxed(lo, [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"fang_button", &"fang_button"])
 	var aw := lo.awakening()
@@ -670,12 +752,12 @@ func _test_awakening() -> void:
 	run.gold = 100000
 	var last := {}
 	for s in [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]:
-		for k in 3:
+		for k in run.equipment_rules.awaken_level:
 			last = run.buy_upgrade(s)
 	_check(last.has("awakening") and last.awakening.type == &"true", "最後の強化で真覚醒が結果に載る")
-	_check(g.battle_mods.spins_per_turn_add == 2 and run.equipment_view().awakening.type == &"true", "真覚醒の効果（回転権 +1、セット 5 部位と合わせて +2）")
+	_check(g.battle_mods.spins_per_turn_add == 1 and run.equipment_view().awakening.type == &"true", "回転権 +1 はセット 5 部位のぶんだけ（真覚醒では増えない、D-091）")
 	var ok := run.change_series(1, &"blood_pact")
-	_check(ok.ok and run.gold == 100000 - 60 * 5 - 90 * 5 - 130 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
+	_check(ok.ok and run.gold == 100000 - 60 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
 
 
 func _test_lottery_boards() -> void:

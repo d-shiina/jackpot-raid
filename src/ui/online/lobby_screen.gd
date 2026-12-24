@@ -9,6 +9,8 @@ const PATH := "user://online.cfg"
 const CHARACTERS: Array[String] = ["explorer", "mage"]
 
 var session: NetSession
+## 部屋の主として選べる深度の上限（自分の到達段階）。
+var top_depth := 0
 
 var _body: VBoxContainer
 var _name: LineEdit
@@ -234,6 +236,15 @@ func _build_room() -> void:
 	for s in NetSession.MAX_SEATS:
 		seats.add_child(_seat(s))
 	_characters()
+	if session.is_host() and top_depth > 0:
+		var pick := DepthPicker.create(top_depth, session.depth)
+		pick.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pick.changed.connect(session.set_depth)
+		_body.add_child(pick)
+	elif session.depth > 0:
+		var shown := DepthPicker.create(session.depth, session.depth, false)
+		shown.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_body.add_child(shown)
 	var foot := _row()
 	foot.add_child(FantasyButton.make("部屋を出る", _cancel))
 	if session.is_host():

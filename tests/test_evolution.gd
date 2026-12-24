@@ -282,10 +282,10 @@ func _awakened(set_id: String, hero: StringName = &"") -> SlotGame:
 
 
 func _test_awaken() -> void:
-	# 雷神: 雷 3 回で神鳴。ブロックは 7 割
-	var g := _awakened("thunder_legacy")
+	# 雷神: 相性のよい魔法使いなら、雷 3 回で神鳴。ブロックは 7 割
+	var g := _awakened("thunder_legacy", &"mage")
 	var plan := _resolve(g, [_action(g, &"bolt"), _action(g, &"bolt"), _action(g, &"bolt")])
-	_check(_sum(plan.events, &"awaken_thunder_legacy") >= 45 and g.battle.awaken_gauge == 0 and g.battle.awaken_bursts == 1, "雷 3 回で神鳴（%d）" % _sum(plan.events, &"awaken_thunder_legacy"))
+	_check(_sum(plan.events, &"awaken_thunder_legacy") >= 36 and g.battle.awaken_gauge == 0 and g.battle.awaken_bursts == 1, "雷 3 回で神鳴（%d）" % _sum(plan.events, &"awaken_thunder_legacy"))
 	g = _awakened("thunder_legacy")
 	_resolve(g, [_action(g, &"shield")])
 	_check(g.battle.player_block == 4, "代償: ブロック 7 割（%d）" % g.battle.player_block)

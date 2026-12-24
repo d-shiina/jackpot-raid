@@ -52,7 +52,7 @@ func _run(main: Node) -> void:
 	var visits := {}
 	var battles := 0
 	var acts_seen := {}
-	var want: Array[StringName] = [&"event", &"shop", &"treasure", &"rest", &"elite", &"battle", &"boss"]
+	var want: Array[StringName] = [&"trial", &"workshop", &"event", &"shop", &"treasure", &"rest", &"elite", &"battle", &"boss"]
 	for step in 600:
 		if run.screen == RunState.Screen.RUN_WON or run.screen == RunState.Screen.RUN_LOST:
 			break
@@ -126,6 +126,15 @@ func _run(main: Node) -> void:
 				await _shot("rest")
 				if not ov.press_hotkey(int(visits.get("rest", 0)) % 2) and not ov.press_hotkey(0):
 					ov.press_enter()
+			RunState.Screen.TRIAL:
+				await _shot("trial")
+				while not run.trial_view().done:
+					run.record_trial_spin([0, 1, 0])
+				ov.trial_screen.press_main()
+			RunState.Screen.WORKSHOP:
+				await _shot("workshop")
+				if not ov.press_hotkey(int(visits.get("workshop", 0)) % 3):
+					ov.press_hotkey(0)
 			RunState.Screen.EVENT:
 				var ev: Dictionary = run.event_view()
 				if str(ev.get("result_text", "")) != "":

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyData" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="EnemyData" format=3]
 
 [ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
@@ -6,46 +6,69 @@
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
 kind = &"attack"
-value = 10
+value = 14
 hits = 1
+label = "錠前打ち"
 
 [sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 7
+hits = 2
+label = "金貨の雨"
+
+[sub_resource type="Resource" id="a2"]
 script = ExtResource("2")
 kind = &"charge"
 value = 0
 hits = 1
 
-[sub_resource type="Resource" id="a2"]
+[sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
 kind = &"attack"
-value = 25
+value = 32
 hits = 1
 label = "金庫落とし"
 
-[sub_resource type="Resource" id="a3"]
-script = ExtResource("2")
-kind = &"guard"
-value = 12
-hits = 1
-
 [sub_resource type="Resource" id="a4"]
 script = ExtResource("2")
-kind = &"attack"
-value = 12
+kind = &"guard"
+value = 16
 hits = 1
+label = "扉を閉ざす"
 
 [resource]
 script = ExtResource("1")
 id = &"vault_colossus"
 display_name = "金庫番の巨像"
-tier = &"elite"
+tier = &"boss"
 acts = PackedInt32Array(1)
-max_hp = 149
+max_hp = 420
 actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
 start_random = false
-gold_min = 25
-gold_max = 35
-tint = Color(0.85, 0.75, 0.45, 1)
-scale = 1.15
-glow = Color(1, 0.85, 0.3, 0.6)
-description = "大技の前に力を溜める。溜めを見たら防御回転。"
+gold_min = 60
+gold_max = 75
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 56
+trait_id = &"locks"
+trait_params = {&"locks": 3, &"guard_percent": 30, &"open_percent": 150, &"open_turns": 2}
+trait_name = "三つの錠"
+trait_text = "錠が閉じている間は被ダメージ −30%。違う種類の役が成立するたびに 1 つ開き、全部開くと 2 ターンの間 150% になる。"
+counter_text = "剣・盾・雷のように、違う役を散らしてそろえる。ブレイクさせると一度に全部開く。"
+parts = Array[Dictionary]([])
+model = &"scrap_golem"
+tint = Color(1, 0.86, 0.5, 1)
+scale = 1.35
+glow = Color(1, 0.85, 0.3, 0.7)
+description = "第 1 幕の主。三つの錠で身を守る、歩く金庫。"
+material = &"blood_crystal"
+material_percent = 100
+lore = "賭場の売り上げを守るために作られた金庫。守る金が無くなった今も、三つの錠だけは律儀に掛け直す。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+omen = "同じ鍵では、開かない扉だ。"
+spoils = {}

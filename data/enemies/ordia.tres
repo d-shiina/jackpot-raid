@@ -71,4 +71,5 @@ lore = "三つの核で世界の偶然を量っていた守護者。核のひと
 rare = false
 flee_turns = 0
 mutations = Array[StringName]([])
+omen = "三つの光が、順に瞬いている。"
 spoils = {}

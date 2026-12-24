@@ -432,6 +432,8 @@ func _test_run_is_shared() -> void:
 				x.skip_rewards()
 		elif runs[0].screen == RunState.Screen.EVENT:
 			_check(runs.all(func(x: RunState) -> bool: return x.event_view().id == runs[0].event_view().id), "出来事が同じ")
+		elif runs[0].screen == RunState.Screen.TRIAL:
+			_check(runs.all(func(x: RunState) -> bool: return not x.trial_view().is_empty()), "試練に全員が入る")
 		for x in runs:
 			x.screen = RunState.Screen.MAP
 	_check(rewards.size() > 2, "報酬は席ごとに違う")

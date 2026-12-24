@@ -6,7 +6,8 @@ extends Control
 ## 席ごとの線の色（青白い石の上で見分けられる色）。
 const INKS: Array[Color] = [Color("FF6E4E"), Color("5AB4FF"), Color("FFC542"), Color("7BEB86")]
 const TYPE_TINTS := {&"battle": Color("DCE6E8"), &"elite": Color("FF9A7A"), &"boss": Color("FF7A7A"), &"shop": Color("FFD98A"),
-	&"rest": Color("FFB46A"), &"event": Color("D6A8FF"), &"treasure": Color("FFE27A")}
+	&"rest": Color("FFB46A"), &"event": Color("D6A8FF"), &"treasure": Color("FFE27A"),
+	&"trial": Color("6FF0DC"), &"workshop": Color("FFA36B")}
 
 var map: RunMap3D
 ## 書いている途中で、まだ線へ足していない点。

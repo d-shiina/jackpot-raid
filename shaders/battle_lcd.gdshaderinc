@@ -19,6 +19,8 @@ uniform float fringe = 0.0022;      // 端の色ずれ（画面の幅に対す�
 uniform float sweep = 0.07;         // ゆっくり下りる光の帯
 uniform float grain = 0.035;        // ざらつき
 uniform float glass = 0.055;        // ガラスの映り込み
+uniform float backlight = 0.0;      // 後ろから光る面らしさ（明るい所のにじみ・鮮やかさ・黒の浮き・縁から漏れる光）
+uniform float bezel = 0.0;          // 画面の外枠の幅（画面の高さに対する割合）
 uniform float glitch = 0.0;         // 映像の乱れ（合図の瞬間だけ）
 uniform float clock = 0.0;
 
@@ -52,6 +54,28 @@ vec3 glass_light(vec2 uv, float aspect) {
 	return (panes + slits + top) * vec3(0.62, 0.88, 0.92) + lip * vec3(0.9, 1.25, 1.25);
 }
 
+// 画素の並び。1 マスに赤・緑・青の縦の粒と、黒いすき間。平均の明るさは変えない。
+// マスの幅は画面の高さから決めた整数の画素なので、縞（モアレ）が出ない
+vec3 lcd_pixels(vec2 px, float height, float amount) {
+	float n = max(3.0, floor(height / 270.0 + 0.5));
+	vec2 q = mod(floor(px), n);
+	float w = max(1.0, floor(n / 3.0));
+	vec3 lit = vec3(q.x < w ? 1.0 : 0.0, q.x >= w && q.x < w * 2.0 ? 1.0 : 0.0, q.x >= w * 2.0 && q.x < w * 3.0 ? 1.0 : 0.0);
+	vec3 cell = lit * (q.y < 1.0 ? 0.0 : 1.0) * (n / w) * (n / (n - 1.0));
+	return mix(vec3(1.0), cell, amount);
+}
+
+// 明るい所から、まわりの画素へ漏れる光
+vec3 lcd_bleed(vec2 at, float aspect) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7854 + 0.39;
+		float d = (i % 2 == 0) ? 0.007 : 0.016;
+		sum += max(texture(screen, at + vec2(cos(a) / aspect, sin(a)) * d).rgb - 0.42, 0.0);
+	}
+	return sum / 8.0;
+}
+
 vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	vec2 p = uv * 2.0 - 1.0;
 	// 乱れ: 横の帯ごとに左右へずれる
@@ -62,6 +86,7 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	// 色ずれ: 中央は合っていて、端ほど赤と青が離れる
 	vec2 off = vec2(p.x * abs(p.x) * fringe + torn * 0.012 * glitch, p.y * fringe * 0.35) * video;
 	vec3 c = vec3(texture(screen, at + off).r, texture(screen, at).g, texture(screen, at - off).b) * tint;
+	c += lcd_bleed(at, aspect) * tint * backlight * 0.55 * video;
 	if (inside_amount > 0.0) {
 		c = c * (1.0 - inside_cover) + texture(inside, at).rgb;
 	}
@@ -76,9 +101,14 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	float n = max(3.0, floor(view.y / 360.0 + 0.5));
 	float row = mod(floor(px.y), n);
 	c *= 1.0 - scanline * video * (row < floor(n / 3.0 + 0.01) ? 1.0 : 0.0);
-	float col = mod(floor(px.x / max(1.0, floor(n / 3.0))), 3.0);
-	vec3 sub = vec3(col < 0.5 ? 1.0 : 0.0, col > 0.5 && col < 1.5 ? 1.0 : 0.0, col > 1.5 ? 1.0 : 0.0);
-	c *= 1.0 + grid * video * (sub * 3.0 - 1.0) * 0.5;
+	// 後ろから光る面: 色が鮮やかで、暗い所も少し光っている。縁ほど光が漏れる
+	float back = backlight * video;
+	float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	c = max(mix(vec3(grey), c, 1.0 + 0.22 * back), 0.0) * (1.0 + 0.06 * back);
+	vec2 near = min(uv, 1.0 - uv) * vec2(aspect, 1.0);
+	float leak = exp(-near.x * 16.0) * 0.7 + exp(-uv.y * 16.0);
+	c += vec3(0.002, 0.005, 0.007) * back * (1.0 + 5.0 * leak);
+	c *= lcd_pixels(px, view.y, grid * video);
 	// 液晶の発光で、暗い所がわずかに青緑に浮く。走査線で落ちた明るさもここで戻す
 	c = c * (1.0 + scanline * 0.45 * video) + vec3(0.0025, 0.0065, 0.0075) * video;
 	float beam = fract(uv.y * 0.8 - clock * 0.11);
@@ -86,6 +116,17 @@ vec3 lcd_color(vec2 uv, vec2 px, vec2 view) {
 	c *= 1.0 + grain * video * (lcd_hash(floor(px / 2.0) + floor(clock * 20.0) * 17.0) - 0.5) * 2.0;
 	c *= 1.0 - 0.30 * video * smoothstep(0.80, 1.35, length(p));
 	c += glass * video * glass_light(uv, aspect);
+	// 外枠: 角の丸い黒い縁と、ガラスとの段差に回り込む画面の光
+	if (bezel * video > 0.0) {
+		vec2 half_size = vec2(aspect, 1.0) * 0.5;
+		vec2 q = abs((uv - 0.5) * vec2(aspect, 1.0)) - half_size + bezel + 0.022;
+		float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.022;
+		float rim = smoothstep(-0.0008, 0.0008, d);
+		vec3 frame = vec3(0.004, 0.007, 0.008) + (vec3(0.03, 0.07, 0.075) + c * 0.35) * smoothstep(bezel * 0.55, 0.0, d);
+		c *= 1.0 - 0.55 * video * smoothstep(-0.020, 0.0, d);          // 奥まった画面に落ちる枠の影
+		c = mix(c, frame, rim * video);
+		c += vec3(0.16, 0.30, 0.30) * smoothstep(0.0014, 0.0, abs(d - bezel * 0.62)) * video;   // 枠の角の細い光
+	}
 	c += pulse * pulse_color * (0.03 + 0.25 * smoothstep(0.6, 1.3, length(p)));
 	return c;
 }
