@@ -366,12 +366,23 @@ def merchant_arm(ctx):
     prof = [(.17, 0), (.205, .18), (.25, .45), (.30, .68)]
     band(ctx, "hem", prof, .55, .66, .02, "dye", 20)
     band(ctx, "hem2", prof, .50, .54, .018, "gold", 20)
-    G.tube(ctx, "wrist", [(0, 0, .48), (0, 0, .78), (0, 0, .90)], .092, "leather", 10)
-    G.lathe(ctx, "palm", [(.06, .84), (.115, .90), (.13, .98), (.105, 1.06), (.0004, 1.08)], "leather", 14, None or T(), (1, .68, 1))
-    for i in range(4):
-        x = -.085 + .057 * i
-        G.tube(ctx, f"fg{i}", P.spline([(x, 0, 1.02), (x * 1.25, -.015, 1.13), (x * 1.3, -.055, 1.215)], 3), lambda t: .038 - .008 * t, "leather", 8)
-    G.tube(ctx, "th", P.spline([(.09, -.02, .94), (.18, -.05, 1.0), (.205, -.08, 1.09)], 3), lambda t: .042 - .010 * t, "leather", 8)
+    # 手袋。手のひらと指を 1 つにつなぎ、付け根をなめらかにする
+    obs = [G.lathe(ctx, "hand", [(.085, .48), (.082, .78), (.10, .85), (.142, .94), (.150, 1.01), (.125, 1.07), (.0004, 1.10)], "glove", 20, None, (1, .60, 1))]
+    tip = lambda r: (lambda t: r * (1 - .16 * t) * sqrt(max(.02, 1 - max(0, (t - .80) / .20) ** 2)))
+    for x, lean, L, r in ((.105, .055, .205, .040), (.036, .018, .245, .042), (-.034, -.020, .228, .040), (-.099, -.055, .172, .035)):
+        pts = [(x * .8, 0, .98), (x, -.004, 1.05), (x + lean * .55, -.016, 1.05 + L * .55), (x + lean, -.050, 1.05 + L)]
+        obs.append(G.tube(ctx, f"f{x}", P.spline(pts, 5), tip(r), "glove", 12))
+    th = [(.04, -.01, .88), (.11, -.025, .925), (.185, -.045, .985), (.222, -.065, 1.075)]
+    obs.append(G.tube(ctx, "th", P.spline(th, 5), tip(.047), "glove", 12))
+    hand = G.weld(ctx, obs)
+    m = hand.modifiers.new("AF Remesh", "REMESH")
+    m.mode, m.voxel_size, m.use_smooth_shade = "VOXEL", .011, True
+    m = hand.modifiers.new("AF Smooth", "SMOOTH")
+    m.factor, m.iterations = .5, 5
+    m = hand.modifiers.new("AF Decimate", "DECIMATE")
+    m.ratio = .30
+    cuff = [(.10, .74), (.118, .79), (.112, .85), (.09, .87)]
+    G.lathe(ctx, "cuff", cuff, "leather", 20, None, (1, .74, 1))
 
 
 # ---- 商品 ----

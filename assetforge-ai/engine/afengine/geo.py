@@ -163,6 +163,19 @@ def _frames(points, closed):
     return out
 
 
+def weld(ctx, obs):
+    """重なった形を 1 つのメッシュに集める。ボクセルのリメッシュを掛けると、つなぎ目が消える。"""
+    bm = bmesh.new()
+    for ob in obs:
+        bm.from_mesh(ob.data)
+    bm.to_mesh(obs[0].data)
+    bm.free()
+    for ob in obs[1:]:
+        ctx.objects.remove(ob)
+        bpy.data.objects.remove(ob, do_unlink=True)
+    return obs[0]
+
+
 def tube(ctx, name, points, radius, slot, seg=8, closed=False, flat=1.0, M=None, cap=True):
     """点の列に沿う管。radius は数か、0〜1 を受け取る関数（先細り用）。flat は法線方向のつぶし。"""
     frames = _frames(points, closed)
