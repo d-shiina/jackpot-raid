@@ -80,7 +80,7 @@ static func damage_percent(b: Battle, u: EnemyUnit, sym: StringName = &"") -> in
 				return u.param(&"bare_percent", 150)
 		&"masks":
 			if u.broken == 0 and sym != &"" and u.note(&"mask") == ROLES.find(sym) + 1:
-				return 100 - u.param(&"mask_percent", 60)
+				return 100 - u.param(&"mask_percent", 50)
 		&"shell":
 			if u.note(&"shell") > 0:
 				return 100 - u.param(&"guard_percent", 80)
@@ -488,7 +488,7 @@ static func _choose_mask(u: EnemyUnit, events: Array[Dictionary]) -> void:
 	if best < 0 or best + 1 == u.note(&"mask"):
 		return
 	u.memo[&"mask"] = best + 1
-	_tell(events, u, &"mask", "%sの仮面をかぶった　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[best], ""), SpinAction.NAMES.get(ROLES[best], ""), u.param(&"mask_percent", 60)], false)
+	_tell(events, u, &"mask", "%sの仮面をかぶった　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[best], ""), SpinAction.NAMES.get(ROLES[best], ""), u.param(&"mask_percent", 50)], false)
 
 
 static func _forget_hurt(u: EnemyUnit) -> void:
@@ -538,7 +538,7 @@ static func stance(b: Battle, u: EnemyUnit) -> String:
 				return "天秤が釣り合った　被ダメージ %d%%" % u.param(&"bare_percent", 150)
 		&"masks":
 			if u.note(&"mask") > 0:
-				return "%sの仮面　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), u.param(&"mask_percent", 60)]
+				return "%sの仮面　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), u.param(&"mask_percent", 50)]
 			return "素顔"
 		&"shell":
 			if u.note(&"shell") > 0:
