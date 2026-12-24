@@ -31,6 +31,8 @@ const BODY := [
 	["RightLowerLeg", Vector3.ZERO, Vector3(0.0, 0.16, 0.0), 0.055],
 	["LeftUpperLeg", Vector3.ZERO, Vector3(0.0, 0.18, 0.0), 0.070],
 	["LeftLowerLeg", Vector3.ZERO, Vector3(0.0, 0.16, 0.0), 0.055],
+	["RightFoot", Vector3.ZERO, Vector3(0.0, 0.10, 0.0), 0.055],
+	["LeftFoot", Vector3.ZERO, Vector3(0.0, 0.10, 0.0), 0.055],
 	["LeftLowerArm", Vector3.ZERO, Vector3(0.0, 0.14, 0.0), 0.040],
 ]
 ## 長い衣と、つばの広い帽子のぶん（魔法使い）
