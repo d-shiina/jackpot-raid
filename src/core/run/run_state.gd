@@ -400,7 +400,7 @@ func wager_open() -> bool:
 
 ## 張った賭け札のようす。{ kind, value, open, state: &"none" / &"alive" / &"broken", turn, taken }
 func wager_view() -> Dictionary:
-	var v := {"kind": wager, "value": int(rules.wagers.get(wager, 0)), "open": wager_open(), "left": wagers_left, "state": &"none", "turn": 1, "taken": 0}
+	var v := {"kind": wager, "value": int(rules.wagers.get(wager, 0)), "open": wager_open(), "left": wagers_left, "boosts": 1 + rules.wager_win_boosts, "state": &"none", "turn": 1, "taken": 0}
 	if wager != &"" and game != null and game.battle != null and game.battle.units[0].data == enemy:
 		v.turn = game.battle.turn
 		v.taken = int(game.battle_log.get("taken", 0))
@@ -1580,7 +1580,7 @@ func relics() -> Array[Dictionary]:
 		for id: StringName in tactics:
 			var c := game.stock.rules.combo(id)
 			if c != null:
-				out.append({"id": &"tactic", "label": "作戦「%s」" % c.label, "description": "%s。この一撃が +%d%%" % [c.description, int(tactics[id])], "kind": &"vow", "rarity": &"common"})
+				out.append({"id": &"tactic", "label": "作戦「%s」" % c.label, "description": "%s。この一撃が %s" % [c.description, BattleBoost.power_text(int(tactics[id]))], "kind": &"vow", "rarity": &"common"})
 	return out
 
 

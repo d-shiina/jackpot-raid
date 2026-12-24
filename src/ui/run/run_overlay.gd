@@ -72,6 +72,7 @@ var marking: SymbolMarking
 var _panel: PanelContainer
 var _map_hud: Control
 var _hud_area: Label
+var _hud_depth: Label
 var _omen: BossOmen
 var _hud_stats: Label
 var _hud_hint: Label
@@ -584,7 +585,9 @@ func _build_map() -> void:
 		b.pressed.connect(_map.go_index.bind(i))
 		_body.add_child(b)
 		_hotkeys.append(b)
-	_hud_area.text = "第 %d 幕　%s" % [run.act, AREA_NAMES[clampi(run.act - 1, 0, AREA_NAMES.size() - 1)]] + ("　　深度 %d" % run.depth if run.depth > 0 else "")
+	_hud_area.text = "第 %d 幕　%s" % [run.act, AREA_NAMES[clampi(run.act - 1, 0, AREA_NAMES.size() - 1)]]
+	_hud_depth.get_parent().visible = run.depth > 0
+	_hud_depth.text = "深度 %d" % run.depth
 	_omen.show_omen(run.boss_omen())
 	_hud_stats.text = "♥ %d / %d　　◎ %d" % [run.hp, run.max_hp, run.gold]
 	_clear(_hud_relics)
@@ -671,6 +674,12 @@ func _build_map_hud() -> void:
 	_hud_area = _label("", 38, GOLD_LIGHT)
 	area.add_child(_hud_area)
 	left.add_child(area)
+	var deep := PanelContainer.new()
+	deep.add_theme_stylebox_override("panel", UiSkin.plate(10))
+	deep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hud_depth = _label("", 24, GameTheme.MANA)
+	deep.add_child(_hud_depth)
+	left.add_child(deep)
 	_hud_relics = HFlowContainer.new()
 	_hud_relics.custom_minimum_size.x = 520
 	_hud_relics.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -831,12 +840,13 @@ func _build_reward() -> void:
 		var rw: Dictionary = list[index]
 		var choices: Array = rw.get("choices", [])
 		_encounter("ひとつ選んで受け取る")
-		if direct and rest.size() == list.size():
+		var left_now := list.filter(func(r: Dictionary) -> bool: return not r.get("taken", false)).size()
+		if direct and left_now == list.size():
 			_battle_haul()
 		_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 		for c in choices.size():
 			_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(index, c), choices.size()))
-		_enter_button = _strip.finish(("受け取らずに進む" if rest.size() == 1 else "残りを受け取らずに進む") if direct else "一覧へ戻る",
+		_enter_button = _strip.finish(("受け取らずに進む" if left_now == 1 else "残りを受け取らずに進む") if direct else "一覧へ戻る",
 				_skip_rewards if direct else _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 		return
 	var left := 0

@@ -62,7 +62,7 @@ static func _offer(run: RunState, kind: StringName, seen: Dictionary) -> Diction
 				return {}
 			var id: StringName = RunMap._weighted(plans, [], run.rng)
 			var t := g.stock.rules.combo(id)
-			return _make(kind, id, &"", "作戦「%s」" % t.label, "%s。このランの間、この一撃が +%d%%" % [t.description, rules.tactic_percent])
+			return _make(kind, id, &"", "作戦「%s」" % t.label, "%s。このランの間、この一撃が %s" % [t.description, power_text(rules.tactic_percent)])
 		&"enchant":
 			var ens: Array = g.catalog.enchants.keys() if g != null else []
 			if ens.is_empty():
@@ -144,6 +144,11 @@ static func apply(run: RunState, o: Dictionary) -> Dictionary:
 		run.leans[role] = StringName(o.arg)
 		run._apply_equipment()
 	return {"ok": true, "cells": cells} if done.ok else done
+
+
+## +100% は「2 倍」と書く。
+static func power_text(percent: int) -> String:
+	return "%d 倍" % (1 + percent / 100) if percent % 100 == 0 else "+%d%%" % percent
 
 
 ## いまのリールで、その組み合わせを起こせるか（役の名前で指定された絵柄がすべてある）。

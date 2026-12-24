@@ -110,8 +110,10 @@ func _draw() -> void:
 		for i in options.size():
 			_draw_card(_card_rect(i), options[i], view.kind == options[i].kind, i == _hover)
 		var y := r.end.y - 28.0
-		OrnateDraw.text(self, sans, Vector2(12, y), "勝てば強化 3 回、負ければなし", OrnateDraw.fit(sans, "勝てば強化 3 回、負ければなし", 16, WIDTH - 22.0), GameTheme.TEXT)
-		OrnateDraw.text(self, sans, Vector2(12, y + 20.0), "B で選ぶ　この幕の残り %d 枚" % view.left, OrnateDraw.fit(sans, "B で選ぶ　この幕の残り %d 枚" % view.left, 16, WIDTH - 22.0), GameTheme.SUB)
+		OrnateDraw.text(self, sans, Vector2(12, y - 4.0), "勝ち：強化 %d 回" % view.boosts, 16, GREEN)
+		OrnateDraw.text_right(self, sans, Vector2(WIDTH - 12.0, y - 4.0), "負け：なし", 16, GameTheme.BAD)
+		OrnateDraw.text(self, sans, Vector2(12, y + 18.0), "B で選ぶ", 16, GameTheme.SUB)
+		OrnateDraw.text_right(self, sans, Vector2(WIDTH - 12.0, y + 18.0), "残り %d 枚" % view.left, 16, GameTheme.SUB)
 		return
 	# 張ったあと
 	var broken: bool = view.state == &"broken"
@@ -120,7 +122,7 @@ func _draw() -> void:
 	OrnateDraw.text(self, GameTheme.serif(), Vector2(60, 34), "賭け札「%s」" % NAMES.get(view.kind, ""), OrnateDraw.fit(GameTheme.serif(), "賭け札「無傷」", 22, WIDTH - 72.0), ink)
 	var rule := rule_text(view.kind, view.value)
 	OrnateDraw.text(self, sans, Vector2(60, 57), rule, OrnateDraw.fit(sans, rule, 16, WIDTH - 72.0), GameTheme.SUB)
-	var now := "破れた　この戦いの強化なし" if broken else _now_text()
+	var now := "破れた　強化なし" if broken else _now_text()
 	OrnateDraw.text(self, sans, Vector2(14, 88), now, OrnateDraw.fit(sans, now, 18, WIDTH - 26.0), GameTheme.BAD if broken else GREEN)
 	if _pulse > 0.0:
 		draw_rect(r.grow(3.0 + 5.0 * _pulse), Color(GameTheme.BAD if broken else GameTheme.HILITE, 0.8 * _pulse), false, 3.0)
