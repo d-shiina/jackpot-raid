@@ -34,6 +34,7 @@
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **主人公と敵の質感は `FigureLook`（`src/view3d/figure_look.gd`、`shaders/figure.gdshader`、D-085）。** GLB の標準の材質を、フィギュアのようなやわらかい陰と控えめなつやへ置き換える（モデルのファイルは変えない）。主役の光はシェーダーの中の撮影用の灯りで、場面を暗くするときは `FigureLook.set_studio()` も下げる。確認は `tests/surface_look.tscn`（末尾に plain で元の材質）。
+- **敵の質感は `FigureLook.make_paint`（`shaders/af_figure.gdshader`、D-101）。** 主人公（`hero_light.gdshaderinc`）と灯り・陰の境目・縁の光をそろえてある。片方だけ変えない。
 - **主人公 2 人は部品に分かれたモデル（D-088、D-100）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack（少女は hat・cape・book・tie など。一覧は `HeroLook.PARTS`）で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。形は `assets/models/ruin/<組>.glb`、塗りは `assets/art/ruin/<組>.png`（D-089。`assetforge-ai` ブランチの `engine/` で作り、`export/godot/install_ruin.py` で置く）。部品の一覧は `PropLib.RUIN`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。

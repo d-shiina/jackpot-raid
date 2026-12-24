@@ -4,7 +4,7 @@
 global uniform float figure_studio;    // 必殺技などで場面を暗くするときに下げる
 
 uniform vec3 key_color = vec3(0.80, 0.765, 0.71);
-uniform float band = 0.6;              // 陰の境目の、はっきりした度合い（0 = やわらかい）。敵と背景の塗りに合わせる
+uniform float band = 0.9;              // 陰の境目の、はっきりした度合い（0 = やわらかい）。敵と背景の塗りに合わせる
 uniform float lamp = 0.36;             // 場面の点光源の効き
 
 vec3 studio_key(vec3 up) {
@@ -28,6 +28,13 @@ vec3 studio(vec3 n, vec3 up, vec3 shade, float from, float to) {
 // 顔と髪は、正面にも回り込む大きな灯りで照らす。陰は輪郭の近くへやわらかく落ちる
 vec3 soft_key(vec3 up, vec3 view) {
 	return normalize(studio_key(up) + view * 0.9);
+}
+
+// 輪郭の内側の、冷たい縁の光。敵（af_figure.gdshader）と同じ形と色
+vec3 rim_light(vec3 c, vec3 n, vec3 view, vec3 up, float power) {
+	float sky = dot(n, up) * 0.5 + 0.5;
+	float edge = smoothstep(0.64, 0.74, 1.0 - clamp(dot(n, view), 0.0, 1.0)) * mix(0.3, 1.0, sky);
+	return (c + 0.08) * vec3(0.55, 0.62, 0.60) * edge * power;
 }
 
 // 重なりの影（頂点の a = 開け具合）。黒ではなく、tone の色へ沈む

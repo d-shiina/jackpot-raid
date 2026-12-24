@@ -46,8 +46,8 @@ var _shake_left := 0.0
 var _stone: Node3D
 var _rig: EnemyRig3D
 var _regalia: BossRegalia3D
-## 発光の強さに掛ける、目の光の強さ（専用モデルは体の質感を飛ばさないよう弱める）。
-var _light := 1.0
+## 発光の強さに掛ける、目の光の強さ。体の塗りを染めないよう弱める。
+var _light := 0.45
 
 
 func _ready() -> void:
@@ -62,7 +62,7 @@ func _ready() -> void:
 	_stone = model
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(i, FigureLook.make(mi.mesh.surface_get_material(i)))
+			mi.set_surface_override_material(i, FigureLook.make_paint(mi.mesh.surface_get_material(i)))
 	body = model.find_child("Body", true, false)
 	arm_l = model.find_child("Arm_L", true, false)
 	arm_r = model.find_child("Arm_R", true, false)
@@ -125,7 +125,7 @@ func set_model(id: StringName) -> void:
 	_swap_rig(id)
 	_stone.visible = _rig == null
 	_model = _rig if _rig != null else _stone
-	_light = 0.45 if _rig != null else 1.0
+	_light = 0.45
 
 
 func _swap_rig(id: StringName) -> void:
