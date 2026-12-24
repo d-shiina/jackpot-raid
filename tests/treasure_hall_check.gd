@@ -1,5 +1,5 @@
 extends Node
-## 幕の主を倒したあとの大宝物庫（D-089）の確認。幕の主に勝ったことにして、扉 → 箱を開ける → 受け取る → 次の幕、を画面の操作で通す。
+## 幕の主を倒したあとの大宝物庫（D-092）の確認。幕の主に勝ったことにして、扉 → 箱を開ける → 受け取る → 次の幕、を画面の操作で通す。
 ## 実行: godot --headless --path . res://tests/treasure_hall_check.tscn
 ## 静止画も撮る: godot --path . --resolution 1920x1080 res://tests/treasure_hall_check.tscn -- <出力先> [幕]
 ## 動画: godot --path . --resolution 1280x720 --write-movie <出力>.avi --fixed-fps 24 res://tests/treasure_hall_check.tscn -- movie [幕]

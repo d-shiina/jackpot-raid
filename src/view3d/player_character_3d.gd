@@ -202,9 +202,12 @@ func play_action(action: StringName) -> void:
 
 
 ## 戦闘の動き（BattleMoves の名前）。振り始めを遅らせないよう、つなぎは短い。
+## 終わったら武器の構えへ戻る（踏み込みの走りへ戻ると、敵の前でその場走りになる）。
 func play_battle(move: StringName, blend: float = 0.03) -> void:
 	if _anim == null:
 		return
+	_base = _stance()
+	_base_rate = 1.0
 	_action = StringName("battle/" + move)
 	_anim.stop(true)
 	_anim.play(_action, blend)
@@ -212,7 +215,11 @@ func play_battle(move: StringName, blend: float = 0.03) -> void:
 
 ## 武器を構えた待機（剣か杖か）。戦闘の間はこれが基本の姿。
 func play_stance() -> void:
-	_set_base(&"battle/staff" if is_magic() else &"battle/stance", 1.0)
+	_set_base(_stance(), 1.0)
+
+
+func _stance() -> StringName:
+	return &"battle/staff" if is_magic() else &"battle/stance"
 
 
 ## 通常攻撃が、その場から撃つ魔法か（CharacterData.attack_style）。

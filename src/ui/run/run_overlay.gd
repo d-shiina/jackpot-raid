@@ -62,7 +62,7 @@ var _diorama: Diorama3D
 var _camp: CampScreen
 const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
-## 幕の主を倒したあとの大宝物庫（D-089）。報酬の画面にいる間だけある。
+## 幕の主を倒したあとの大宝物庫（D-092）。報酬の画面にいる間だけある。
 var _hall: TreasureHall3D
 ## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
 var reel_screen: ReelEditScreen

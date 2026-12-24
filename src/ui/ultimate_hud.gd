@@ -5,7 +5,7 @@ extends Control
 
 signal pressed
 
-const SIZE := Vector2(400, 118)
+const SIZE := Vector2(332, 118)
 
 var snap: Dictionary = {}
 ## いま操作を受け付けられるか。
@@ -42,9 +42,9 @@ func _ready() -> void:
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_ability = _label(&"note", Vector2(16, 6), Vector2(250, 26))
-	_name = _label(&"body", Vector2(98, 42), Vector2(290, 34))
-	_note = _label(&"note", Vector2(98, 76), Vector2(290, 28))
+	_ability = _label(&"note", Vector2(16, 6), Vector2(222, 26))
+	_name = _label(&"body", Vector2(98, 42), Vector2(226, 34))
+	_note = _label(&"note", Vector2(98, 76), Vector2(226, 28))
 	visible = false
 
 
@@ -88,7 +88,7 @@ func _refresh() -> void:
 	if not visible:
 		return
 	if int(snap.chain_max) > 0:
-		_ability.text = "%s　攻撃力 +%d%%" % [snap.ability, snap.chain_percent] if int(snap.chain_percent) > 0 else str(snap.ability)
+		_ability.text = "%s　攻撃力 +%d%%" % [snap.ability, snap.chain_percent] if _gained == 0 and int(snap.chain_percent) > 0 else str(snap.ability)
 	else:
 		_ability.text = "%s　%d / %d" % [snap.ability, snap.resonance, snap.resonance_max]
 	if _gained > 0:
@@ -97,7 +97,7 @@ func _refresh() -> void:
 	_name.text = str(snap.name)
 	var lack: int = int(snap.cost) - mana
 	if snap.reserved:
-		_note.text = "予約中（戦闘の最後）　V：取消"
+		_note.text = "予約中　V：取消"
 	elif snap.ready:
 		_note.text = "V：発動　魔力 %d" % snap.cost
 	else:
@@ -129,13 +129,13 @@ func _draw() -> void:
 	var ready: bool = snap.ready
 	var reserved: bool = snap.reserved
 	var breathe := 0.5 + 0.5 * sin(_time * (1.2 if FxSettings.reduce_flashing else 2.6))
-	draw_rect(Rect2(8, 4, SIZE.x - 14, 30), Color(0.03, 0.09, 0.11, 0.78))
+	draw_rect(Rect2(8, 4, SIZE.x - 14, 30), Color(0.02, 0.065, 0.08, 0.90))
 	# 段階の粒（右上）
 	var chain := int(snap.chain_max) > 0
 	var n := int(snap.chain_max if chain else snap.resonance_max)
 	var on := int(snap.chain if chain else snap.resonance)
 	for i in n:
-		var at := Vector2(376 - (n - 1 - i) * 24.0, 19)
+		var at := Vector2(SIZE.x - 24 - (n - 1 - i) * 24.0, 19)
 		var r := 8.0 + (3.0 * _pulse if i == on - 1 else 0.0)
 		var pts := PackedVector2Array([at + Vector2(0, -r * 1.25), at + Vector2(r * 0.8, 0), at + Vector2(0, r * 1.25), at + Vector2(-r * 0.8, 0)])
 		draw_colored_polygon(pts, color.lerp(Color.WHITE, 0.6 * _pulse) if i < on else Color(0.07, 0.15, 0.17, 0.92))
@@ -145,7 +145,7 @@ func _draw() -> void:
 	var box := Rect2(0, 36, SIZE.x, 76)
 	var body := PackedVector2Array([box.position + Vector2(38, 0), box.position + Vector2(box.size.x - 14, 0), Vector2(box.end.x, box.position.y + 14),
 		Vector2(box.end.x, box.end.y - 14), box.end - Vector2(14, 0), Vector2(box.position.x + 38, box.end.y), Vector2(box.position.x, box.get_center().y)])
-	draw_colored_polygon(body, Color(0.03, 0.09, 0.11, 0.84).lerp(color.darkened(0.62), 0.55 if reserved else (0.25 * breathe if ready else 0.0)))
+	draw_colored_polygon(body, Color(0.02, 0.065, 0.08, 0.92).lerp(color.darkened(0.62), 0.55 if reserved else (0.25 * breathe if ready else 0.0)))
 	body.append(body[0])
 	if ready or reserved:
 		draw_polyline(body, Color(color, 0.25 + 0.25 * breathe), 8.0, true)

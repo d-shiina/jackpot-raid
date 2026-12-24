@@ -1,6 +1,6 @@
 class_name TreasureHall3D
 extends SceneView3D
-## 幕の主を倒したあとの大宝物庫（D-089）。報酬 1 つにつき宝箱 1 つを並べる。見た目だけで、報酬の中身は RunState が決める。
+## 幕の主を倒したあとの大宝物庫（D-092）。報酬 1 つにつき宝箱 1 つを並べる。見た目だけで、報酬の中身は RunState が決める。
 ##   setup(rewards, act) → play_intro()（封印の扉が転がり、奥へ進む）→ open(i, 演出する)→ opened → focus(-1) で全体へ戻る。
 ## 箱の光は、開くまで中身を明かさない。震えるたびに色が上がり、最後の色が中身のいちばん高いレア度になる。
 
@@ -15,14 +15,14 @@ const GLOW := 0.8       # 開いた箱の光の筋の強さ
 const INTRO_TIME := 3.6
 const HOME_POS := Vector3(0, 3.5, 11.4)
 const HOME_LOOK := Vector3(0, 1.05, 0)
-## 箱の塗りと金具の色（報酬の種類ごと）と、選択画面の名前。
+## 箱の色（報酬の種類ごと）と、選択画面の名前。
 const KINDS := {
-	&"relic_choice": {"name": "秘宝の箱", "tint": Vector3(1.0, 1.0, 1.0), "metal": Vector3(1.0, 0.86, 0.72)},
-	&"relic": {"name": "秘宝の箱", "tint": Vector3(1.0, 1.0, 1.0), "metal": Vector3(1.0, 0.86, 0.72)},
-	&"equipment": {"name": "武具の箱", "tint": Vector3(1.9, 0.55, 1.6), "metal": Vector3(0.70, 0.95, 2.5)},
-	&"reel": {"name": "機関の箱", "tint": Vector3(0.8, 0.9, 2.4), "metal": Vector3(0.98, 0.62, 0.56)},
+	&"relic_choice": {"name": "秘宝の箱", "tint": Vector3.ONE},
+	&"relic": {"name": "秘宝の箱", "tint": Vector3.ONE},
+	&"equipment": {"name": "武具の箱", "tint": Vector3(0.70, 0.95, 2.5)},
+	&"reel": {"name": "機関の箱", "tint": Vector3(0.98, 0.62, 0.56)},
 }
-const DEFAULT_KIND := {"name": "宝箱", "tint": Vector3(1.3, 1.1, 0.7), "metal": Vector3(1.0, 0.86, 0.72)}
+const DEFAULT_KIND := {"name": "宝箱", "tint": Vector3.ONE}
 
 var busy := false   # 扉か箱の演出中
 var in_intro := false
@@ -278,8 +278,7 @@ func _build_chest(i: int, rewards: Array) -> void:
 	var base := PropLib.place(body, &"chest_base", Vector3.ZERO)
 	var lid := PropLib.place(body, &"chest_lid", Vector3(0, 0.80, -0.5))
 	for part in [base, lid]:
-		PropLib.own_material(part, "paint").set_shader_parameter("tint", kind.tint)
-		PropLib.own_material(part, "gold").set_shader_parameter("tint", kind.metal)
+		_recolor(part, kind.tint)
 	# ふたの隙間から漏れる光
 	var seam_mat := StandardMaterial3D.new()
 	seam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -305,6 +304,16 @@ func _build_chest(i: int, rewards: Array) -> void:
 	if reward.get("taken", false):
 		_set_open(i, true)
 		set_taken(i)
+
+
+## この箱の塗りだけに色を掛ける（材質は部品どうしで共有しているので、写してから変える）。
+static func _recolor(part: MeshInstance3D, tint: Vector3) -> void:
+	for i in part.mesh.get_surface_count():
+		var m := part.mesh.surface_get_material(i) as ShaderMaterial
+		if m != null and m.shader == PropLib.PAINT:
+			m = m.duplicate()
+			m.set_shader_parameter("tint", tint)
+			part.set_surface_override_material(i, m)
 
 
 ## 開いた姿にする（演出なし）。
