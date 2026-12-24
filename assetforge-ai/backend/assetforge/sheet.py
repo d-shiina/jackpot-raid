@@ -8,6 +8,26 @@ from pathlib import Path
 from . import blender, config
 
 
+def promote(out):
+    """Keep the original on marginal gains, lost material slots or view regressions."""
+    stage = out / "candidate"
+    base = json.loads((out / "quality.json").read_text())
+    trial = json.loads((stage / "quality.json").read_text())
+    before, after = base["silhouette_iou"], trial["silhouette_iou"]
+    gain = [after[n]-before[n] for n in ("front","left","back","right")]
+    accept = (sum(gain)/4 > .001 and min(gain) >= -.002
+              and base["materials"] == trial["materials"]
+              and base["triangles"] == trial["triangles"])
+    if accept:
+        for name in ("asset.glb", "game_front.png", "game_left.png", "game_back.png",
+                     "game_right.png", "game_hero.png"):
+            shutil.copyfile(stage/name, out/name)
+    data = trial if accept else base
+    data["fit"] = dict(before=before, candidate=after, accepted=accept)
+    (out / "quality.json").write_text(json.dumps(data,indent=2))
+    return data
+
+
 def build(source, profile, out, godot=None):
     info = blender.locate()
     if not info or not info.supported:
@@ -18,18 +38,22 @@ def build(source, profile, out, godot=None):
     out.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(source, out / "sheet.png")
 
-    def run(script, load=False, *flags):
+    def run(script, load=False, *flags, location=out):
         cmd, env, _ = blender.command(info.path, out)
         i = cmd.index("--python")
         cmd[i:] = [*([str(out / blend)] if load else []),
                    "--python", str(config.ENGINE / "sheet" / (script + ".py")),
-                   "--", str(out), *flags]
+                   "--", str(location), *flags]
         subprocess.run(cmd, cwd=out, env=env, check=True, timeout=3600)
 
     run("cut_sheet")
     run(sculpt + "_from_sheet", False, "--mesh-only")
     run("game_asset", True)
     run("check_views")
+    run("refine")
+    run("check_views", location=out / "candidate")
+    promote(out)
+    run("clay")
     report = out / "quality.json"
     data = json.loads(report.read_text())
     if godot:

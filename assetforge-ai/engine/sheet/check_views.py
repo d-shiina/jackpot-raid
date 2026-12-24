@@ -25,7 +25,9 @@ bpy.ops.object.camera_add()
 cam=bpy.context.object
 sc.camera=cam
 cam.data.type="ORTHO"
-views=[(.07,2.245),(0,2.245),(-.05,2.22),(-.30,2.22)] if report["profile"]=="mol" else [(.05,2.195),(.52,2.195),(-.05,2.12),(-.17,2.12)]
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from afengine.fit import calibration
+views=calibration(report["profile"])
 def pixels(path):
     im=bpy.data.images.load(str(path))
     return np.array(im.pixels[:],np.float32).reshape(im.size[1],im.size[0],4)

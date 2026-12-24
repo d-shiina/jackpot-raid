@@ -6,6 +6,8 @@ from pathlib import Path
 from mathutils import Vector, Matrix
 
 out = Path(sys.argv[sys.argv.index("--")+1]).resolve()
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from afengine.carving import carve
 scene = bpy.context.scene
 profile = "mol" if scene.objects.get("reel1") else "moss"
 limit = 80000 if profile=="mol" else 55000
@@ -25,7 +27,7 @@ def select(objects):
 
 def simplify(objects, budget):
     # Reserve small parts before distributing the remaining budget.
-    weights = [count(o)**.75 for o in objects]
+    weights = [count(o)**.75*(1.35 if o.name in cuts else 1) for o in objects]
     for o,w in zip(objects, weights):
         n=count(o)
         target=max(32,int((budget-32*len(objects))*w/sum(weights)))
@@ -98,6 +100,8 @@ def bake_projection(parts,px):
 
 
 before=sum(map(count,source))
+cuts=carve(source,profile)
+print("Carved",cuts,flush=True)
 simplify(source,int(limit*.95))
 print("Reduced",before,sum(map(count,source)),flush=True)
 bake_projection([o for o in source if o.active_material.name in ("proj","mossp")],2048)
@@ -211,7 +215,7 @@ required=["Shoulder.L","Shoulder.R","reel1","reel2","reel3"] if profile=="mol" e
 for name in required:
     if not scene.objects.get(name):
         raise ValueError(name)
-report=dict(profile=profile,source_triangles=before,triangles=actual,bytes=path.stat().st_size,
+report=dict(profile=profile,carving=cuts,source_triangles=before,triangles=actual,bytes=path.stat().st_size,
             materials=len(bpy.data.materials),nodes=required)
 (out/"quality.json").write_text(json.dumps(report,indent=2))
 print(report,flush=True)
