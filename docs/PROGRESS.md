@@ -5,7 +5,7 @@
 ## 試練と工房のマスを足し、出来事を減らした（2026-12-24、D-098、`docs/RUN_SYSTEM.md` の末尾）
 
 - 1 幕の道での出来事を約 3.8 回から約 2 回にし、「目押しの試練」と「工房」を約 1.2 回ずつ足した。戦闘は約 3.7 回のまま。
-- 確認済み（クラウド）: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`・`test_characters`・`test_reelbuild`・`test_hunt`、`trial_look`（操作と静止画）・`run_walk`・`run_check`・`treasure_hall_check`・`map_route_check`・`rewards_check`・`cancel_check`・`event_look`・`net_session_check`・`scene_rest_check`・`restart_check`、`online_play.sh 3 2`。踏破率の試算は 240 ラン。
+- 確認済み（クラウド）: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`・`test_characters`・`test_reelbuild`・`test_hunt`、`trial_look`（操作と静止画）・`run_walk`・`run_check`・`treasure_hall_check`・`map_route_check`・`rewards_check`・`cancel_check`・`event_look`・`net_session_check`・`scene_rest_check`・`restart_check`、`online_play.sh 3 2`。D-093〜D-097 を取り込んだあとに、`test_stakes`・`test_enemies`・`stakes_look` を足し、`test_reelbuild`・`run_walk`・`run_check`・`scene_rest_check` を除いてもう一度通した。踏破率の試算は剣士 57%→49%（各 240 ラン、±3）・魔法使い 37%→39%（各 120 ラン、±4）。
 - 未確認: 人間の試遊（試練の報酬の段階が合うか）、Mac での速さと目押しの感触、オンラインの実機。
 
 ## 面白くする 5 案を入れた（2026-12-24、D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）
