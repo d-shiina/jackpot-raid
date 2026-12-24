@@ -65,6 +65,7 @@ var _base: StringName = &"idle"
 var _base_rate := 1.0
 var _action: StringName = &""
 var _glow_tween: Tween
+var _rig: HeroRig3D
 
 
 ## いま選ばれているキャラクターを作る。
@@ -99,6 +100,7 @@ func _build() -> void:
 	_model = null
 	_anim = null
 	_skeleton = null
+	_rig = null
 	_materials.clear()
 	_sockets.clear()
 	_action = &""
@@ -110,9 +112,20 @@ func _build() -> void:
 	_apply_scale()
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false).front()
 	_anim = _model.find_children("*", "AnimationPlayer", true, false).front()
+	var parts := HeroLook.fits(_skeleton)
+	if parts:
+		HeroLook.wear(_model)
+		_rig = HeroRig3D.new()
+		_skeleton.add_child(_rig)
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			if parts:
+				var own := HeroLook.make(mat, tint)
+				mi.set_surface_override_material(i, own)
+				if mat.resource_name == "cloth":
+					_materials.append(own)
+				continue
 			if mat.resource_name == "face" and mat.albedo_texture != null and data.id in [&"mage", &"explorer"]:
 				var face := ShaderMaterial.new()
 				face.shader = FigureLook.FACE if FigureLook.enabled else preload("res://shaders/hero_face.gdshader")
@@ -263,6 +276,8 @@ func hold(weapon: Node3D) -> void:
 	for c in at.get_children():
 		at.remove_child(c)
 		c.queue_free()
+	if _rig != null:
+		_rig.grip_right = 0.28 if weapon == null else 1.0
 	if weapon == null:
 		return
 	# 腕を下ろした基本の姿で、刃先が前、刃が下を向く握り

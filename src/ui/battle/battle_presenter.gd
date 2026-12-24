@@ -64,6 +64,8 @@ var ultimate: UltimateStage
 var finishers: FinisherStage
 ## 筐体の力が主人公へ渡るところ。
 var power: PowerTransfer
+## キャラクターの吹き出し。
+var reactions: ReactionBubbles
 var _player_hp := 0
 var _block := 0
 
@@ -108,6 +110,9 @@ func setup(p_game: SlotGame, p_stage: SlotStage3D, p_hud: BattleHud, p_barrier: 
 	power = PowerTransfer.new()
 	add_child(power)
 	power.setup(self)
+	reactions = ReactionBubbles.new()
+	add_child(reactions)
+	reactions.setup(self)
 	add_child(party)
 	party.setup(self)
 	attack_fx.target = Vector3.ZERO
@@ -161,6 +166,7 @@ func reset() -> void:
 	_apply_rate()
 	energy.clear()
 	power.reset()
+	reactions.clear()
 	barrier.clear()
 	_pending.clear()
 	_line_up()
@@ -343,6 +349,7 @@ func _play_player(plan: Dictionary) -> void:
 		if not await power.receive(token, _combo_text(combos[0]) if not combos.is_empty() else ""):
 			return
 		if power.full:
+			reactions.say(&"power")
 			combos = combos.slice(1)   # 1 つめの名前は、力が宿る瞬間に出した
 	elif not await _wait(0.12, token):
 		return
@@ -1315,6 +1322,7 @@ func _play_down(token: int) -> bool:
 	stage.field.show_all_mates = party.on()
 	director.shot(&"PARTY_WIN" if party.on() else &"VICTORY", 0.0)
 	stage.field.ally.play_victory()
+	reactions.on_victory()
 	party.victory()
 	if party.on():   # この戦いの貢献。早送りできる
 		party.show_board()
@@ -1450,6 +1458,7 @@ func _play_enemy(events: Array) -> void:
 			return
 		_reset_ally()
 		party.reset()
+		reactions.on_return(game.battle.player_hp, game.battle.player_max_hp)
 	active = false
 	_set_fast(false)
 	sync()
@@ -1686,6 +1695,7 @@ func _take_hit(e: Dictionary, heavy: bool = false) -> void:
 	_player_hp = maxi(_player_hp - amount, 0)
 	hud.show_player(_player_hp, _block)
 	fx.take_hit(amount, blocked, heavy)
+	reactions.on_hit(0, amount, blocked, _player_hp, game.battle.player_max_hp, heavy)
 	_freeze(0.09 if heavy else 0.055)
 	stage.camera.shake(clampf(0.35 + amount / 28.0, 0.35, 1.0), 0.3)
 	if amount > 0:
@@ -1745,6 +1755,8 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 	else:
 		_show_title("・".join(names), 1.3)
 	director.shot(&"WIDE", 1.5)
+	if rare:
+		reactions.say(&"rare", 0, 0.7)
 	if not await _wait(2.3 if rare else 1.6, token):
 		return
 	director.leave()
@@ -1796,6 +1808,7 @@ func _play_boss_intro(token: int) -> bool:
 		return false
 	stage.field.set_dim(0.0, 0.7)
 	director.shot(&"WIDE", 1.0)
+	reactions.say(&"boss", 0, 0.25)
 	return await _wait(1.0, token)
 
 

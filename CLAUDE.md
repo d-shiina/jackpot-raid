@@ -30,6 +30,7 @@
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **主人公と敵の質感は `FigureLook`（`src/view3d/figure_look.gd`、`shaders/figure.gdshader`、D-085）。** GLB の標準の材質を、フィギュアのようなやわらかい陰と控えめなつやへ置き換える（モデルのファイルは変えない）。主役の光はシェーダーの中の撮影用の灯りで、場面を暗くするときは `FigureLook.set_studio()` も下げる。確認は `tests/surface_look.tscn`（末尾に plain で元の材質）。
+- **少年は部品に分かれたモデル（D-088）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
@@ -39,6 +40,7 @@
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
 - **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
+- **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。文字も記号も入れず、仮面（`ReactionFace`）の表情だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
@@ -66,6 +68,7 @@
   支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **報酬と自動配置（D-081、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 通常戦は `BattleBoost`（`src/core/run/`）の強化を 1 つ選ぶだけで、配置画面は開かない。絵柄を足すときは `AutoPlacer`（均等・連続、`src/core/reelcustom/`）と `AutoPlaceDialog`。整備所の並べ替えは、つながりを増やすぶんだけ有料。試算は `docs/reports/REWARD_BALANCE_REPORT.md`。
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
+  帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
@@ -105,6 +108,9 @@ $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・�
 $GODOT --path . --fixed-fps 30 --resolution 1920x1080 res://tests/battle_turn_look.tscn -- <出力先> 60 5   # 1 ターンの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> sword,bolt,seven,rush2 [mage]   # 攻撃ごとの連続写真
 $GODOT --path . --fixed-fps 12 --resolution 960x540 res://tests/power_look.tscn -- <出力先> full,brief,grand,miss [mage]   # 筐体の力が主人公へ渡るところの連続写真（--headless なら後始末の確認だけ、数秒）
+$GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/reaction_look.tscn -- <出力先> [rules,slot,crowd,rush,field,party] [mage]   # 吹き出しの決まりと見え方（--headless なら確認だけ、約 15 秒）
+python3 tools/data/gen_reactions.py   # 吹き出しの場面と仮面を表から生成
+python3 tools/art/build_reaction_icons.py   # 吹き出しの仮面の絵を作り直す（要 numpy pillow scipy）。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/menu_look.tscn -- <出力.jpg>   # 設定メニューが画面に収まるかの確認
 $GODOT --path . --fixed-fps 20 --resolution 960x540 res://tests/slot_view_look.tscn -- <出力先> mosslim/gear_rat,gear_rat,lamp_wisp   # 筐体の画面で敵がリールに隠れないか（敵の組を / で区切る。省くと全部。はみ出しがあれば失敗）
 $GODOT --path . --resolution 1920x1080 res://tests/battle_field_look.tscn -- <出力先> WIDE ENEMY   # 戦場の構図
@@ -202,7 +208,8 @@ $GODOT --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_lo
 python3 tools/blender/lighten_glb.py <入力.glb> <出力.glb> 0.06 2048   # 受け取った GLB の軽量化（ポリゴン比率・テクスチャ幅）
 $GODOT --path . --resolution 1920x1080 res://tests/model_view.tscn -- <出力先> [shrine|thunder|blood|bastion]   # 筐体単体の撮影
 python3 tools/blender/build_character.py <Tripo の GLB> assets/models/player_<名前>.glb <explorer|mage>   # 人型の GLB に骨と動きを付けて軽量化。髪を顔から離し、目とまゆを描く（part_hair.py・draw_face.py、D-065。要 bpy numpy pillow scipy）。その後 --import
-python3 tools/blender/render_portrait.py assets/models/player_explorer.glb $PWD/assets/art/portraits/player_explorer.png 0.845 0.34   # HUD の顔を 3D モデルから撮る（魔法使いは 0.815 0.40）
+$GODOT --path . res://tests/hero_portrait.tscn -- $PWD/assets/art/portraits/player_explorer.png 0   # HUD の顔をゲームの質感のまま撮る（少年）。魔法使いはまだ下のスクリプト
+python3 tools/blender/render_portrait.py assets/models/player_mage.glb $PWD/assets/art/portraits/player_mage.png 0.815 0.40
 $GODOT --path . --resolution 1920x1080 res://tests/character_look.tscn -- <出力先> [lineup|game]   # プレイヤーキャラの確認（動きの一覧、マップと野営地）
 python3 tools/art/build_prop_textures.py && python3 tools/blender/build_props.py   # 小物の質感と部品を作り直す（要 bpy numpy pillow scipy、数秒）。その後 --import
 $GODOT --path . --resolution 1920x1080 res://tests/prop_look.tscn -- <出力先> [部品名,…]     # 小物の一覧の静止画
@@ -281,6 +288,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/ENEMIES.md` | 敵の一覧・固有能力・ブレイク・状態異常・複数の敵・狙う相手と、その画面 |
 | `docs/BATTLE_UPDATE.md` | 大規模アップデートのまとめ（資料の場所・回帰テスト・必要な素材・未実装・既知の問題） |
 | `docs/CHARACTERS.md` | キャラクターの性能・必殺技・選ぶ画面・増やし方 |
+| `docs/REACTIONS.md` | キャラクターの吹き出し（場面・記号・出す場所・決まり） |
 | `docs/DEBUG_ROOM.md` | デバッグルームの使い方 |
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |

@@ -10,9 +10,13 @@ def _knee(x, y, z):   # 盾の裏にある左ひざは、盾に含めない
     return (x < .205) & (y > -.10) & (z < .45)
 
 
+def _front(h, z):   # 肩当ては、盾のすぐ後ろに重なっている。盾と一緒に切り取ると、肩に穴があく
+    return h > np.where(z > .66, -.040, -.065)
+
+
 def _outer(m):
     h, d = m.around(SHIELD, FACE)
-    return ~_knee(m.x, m.y, m.z) & (np.abs(h) < .09) & (d < .33) & (d > .165) & (m.x > .14) & ((d < .272) | (np.abs(h) < .065) & (m.z < .74) | (m.x > .265)) & (m.y < .19)
+    return _front(h, m.z) & ~_knee(m.x, m.y, m.z) & (np.abs(h) < .09) & (d < .33) & (d > .165) & (m.x > .14) & ((d < .272) | (np.abs(h) < .065) & (m.z < .74) | (m.x > .265)) & (m.y < .19)
 
 
 def _inner(m):
@@ -25,7 +29,7 @@ def weights(P):
     n = np.array(FACE) / np.linalg.norm(FACE)
     d = P - np.array(SHIELD)
     h = d @ n
-    disc = (np.abs(h) < .10) * (np.linalg.norm(d - h[:, None] * n, axis=1) < .28) * (x > .14) * ~_knee(x, y, z)
+    disc = (np.abs(h) < .10) * (np.linalg.norm(d - h[:, None] * n, axis=1) < .28) * (x > .14) * ~_knee(x, y, z) * _front(h, z)
     re = line(z, [.42, .6, .7, .8, .9], [-.17, -.16, -.13, -.10, -.10])
     right = (1 - smooth(re - .02, re + .02, x)) * (y < .095) * (z > .40) * (1 - smooth(.86, .90, z))
     key = (x < np.where(z > .36, -.18, -.2)) * (z < .53) * (y < line(z, [.10, .42, .46], [-.14, -.01, .05]))
@@ -69,7 +73,7 @@ def clips():
 
 
 SPECS = {"fate_warden": {
-    "tris": 34000, "shift": -.02, "size": 1.0, "metal": .28, "rough": .45, "lift": .60, "glow": None,
+    "tris": 90000, "shift": -.02, "size": 1.0, "metal": .28, "rough": .45, "lift": .60, "glow": None,
     "weights": weights, "clips": clips, "rigid": [("ShieldOuter", _outer), ("ShieldInner", _inner)],
     "bones": {"Root": ((.02, 0, 0), None), "Hips": ((.02, .02, .46), "Root"), "Torso": ((.02, .02, .54), "Hips"), "Head": ((.02, -.01, .85), "Torso"),
               "LeftArm": ((.14, .04, .80), "Torso"), "Shield": ((.20, .03, .58), "LeftArm"), "ShieldOuter": (SHIELD, "Shield"), "ShieldInner": (SHIELD, "Shield"),

@@ -63,8 +63,8 @@ HP とブレイクは表の基本の値。幕と戦った回数で強くなる�
 
 `assets/models/enemies/<id>.glb`。`EnemyData.model` に id を書くと `Boss3D.set_model()` が `EnemyRig3D` で読み込む。ファイルが無ければ石の番人になる。
 
-- 作り方: Tripo Studio の GLB を `tools/blender/build_enemy.py <GLB> <id>` に通す。骨・ウェイト・動きは `tools/blender/enemy_rigs/<id>.py` に書く（部品は `kit.py`。最初の 3 体だけは `build_enemy.py` の中）。`gen_enemies.py` の `OWN_MODEL` にも id を足す。取り込んだあと、`.glb.import` の `meshes/generate_lods` を false にする。
-- 決まり: +Z が前、足元が原点、全高 1.0、雑魚は 3 万三角形前後まで（ボスは 6〜7 万）。動きは `idle, attack, heavy, guard, hit, broken, down`。当たる瞬間は 0.5 秒と 0.8 秒。
+- 作り方: Tripo Studio の GLB を `tools/blender/build_enemy.py <GLB> <id>` に通す。骨・ウェイト・動きは `tools/blender/enemy_rigs/<id>.py` に書く（部品は `kit.py`。最初の 3 体だけは `build_enemy.py` の中）。`gen_enemies.py` の `OWN_MODEL` にも id を足す。色は元データのまま使う（`lift` は光る所を選ぶときだけに使う）。取り込んだあと、`.glb.import` の `meshes/generate_lods` は true（小さく映るときだけ面が減る）。影は `EnemyRig3D._cast_rough` が粗い形の写しから落とす。
+- 決まり: +Z が前、足元が原点、全高 1.0、雑魚は 5〜8 万三角形、ボスは 8〜11 万（元データは約 97 万。3 万まで減らすと飾りが欠ける）。動きは `idle, attack, heavy, guard, hit, broken, down`。当たる瞬間は 0.5 秒と 0.8 秒。
 - `Charge` という骨は、固有ゲージ（蓄積・満腹度）に合わせてゲーム側が大きさを変える（`EnemyRig3D.CHARGE_SIZE`）。発光の強さは `GLOW`。
 - 回る部品（歯車・輪・時計の針・リール）は、書き出すときに `rigid` で体から切り離し、`EnemyRig3D.SPIN` の速さで回す。溜まるほど速く、攻撃の溜めでさらに速く、崩れるとほぼ止まる。漂う部品は `DRIFT`、蒸気は `STEAM`。
 - 口や腹のリールは `EnemyReels3D`（絵柄が流れる曲面を重ねる）。抽選とは関係しない。

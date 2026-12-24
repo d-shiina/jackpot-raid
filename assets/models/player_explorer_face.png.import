@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbuko731nlqlj"
-path="res://.godot/imported/player_explorer_face.jpg-96f98f9b37919f2f5f3f96272e06db6a.ctex"
+uid="uid://dgxexnsry8x85"
+path="res://.godot/imported/player_explorer_face.png-4a394debcae196b29100862b2f174b01.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "b46b2b163b27a4735c43a03ea5bb6b54"
+"md5": "d81c8918afa019f9a84810b6c52cec8e"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_face.jpg"
-dest_files=["res://.godot/imported/player_explorer_face.jpg-96f98f9b37919f2f5f3f96272e06db6a.ctex"]
+source_file="res://assets/models/player_explorer_face.png"
+dest_files=["res://.godot/imported/player_explorer_face.png-4a394debcae196b29100862b2f174b01.ctex"]
 
 [params]
 

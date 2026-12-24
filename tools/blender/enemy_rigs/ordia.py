@@ -105,12 +105,12 @@ def _last(P):
 
 SPECS = {
     "ordia": {
-        "tris": 60000, "shift": 0.0, "up": .08, "size": 1.0, "metal": .3, "rough": .48, "lift": .86, "glow": None, "weights": _first, "clips": clips,
+        "tris": 100000, "shift": 0.0, "up": .08, "size": 1.0, "metal": .3, "rough": .48, "lift": .86, "glow": None, "weights": _first, "clips": clips,
         "rigid": [("RingA", lambda m: m.near(-.1, -.2, .36)), ("RingB", lambda m: m.near(.2, .05, .27)), ("Halo", lambda m: m.near(-.2, .28, .72)), ("Debris", _debris)],
         "bones": {**BONES, "Head": ((0, .05, .64), "Body"), "RingA": ((0, -.03, .505), "Body"), "RingB": ((-.01, .04, .345), "Body"), "Halo": ((0, .25, .725), "Body"), "Debris": ((0, .10, .45), "Root")},
     },
     "ordia_final": {
-        "tris": 70000, "shift": 0.0, "up": .08, "size": 1.08, "metal": .3, "rough": .45, "lift": .84, "glow": ("warm", (.20, .42, -.06, .13)), "weights": _last, "clips": clips, "fix": fix,
+        "tris": 110000, "shift": 0.0, "up": .08, "size": 1.08, "metal": .3, "rough": .45, "lift": .84, "glow": ("warm", (.20, .42, -.06, .13)), "weights": _last, "clips": clips, "fix": fix,
         "rigid": [("Reel1", lambda m: m.mark == 1), ("Reel2", lambda m: m.mark == 2), ("Reel3", lambda m: m.mark == 3), ("Core", _core), (HANDS, _hand_faces)],
         "bones": {**BONES, "Head": ((0, 0, .65), "Body"), "Core": ((0, -.14, .315), "Body"), "LeftShell": ((.38, .02, .62), "Root"), "RightShell": ((-.38, .02, .62), "Root"),
                   **{"Reel%d" % (i + 1): ((REELS[i][0], REELS[i][1], MID), "Body") for i in range(3)}},

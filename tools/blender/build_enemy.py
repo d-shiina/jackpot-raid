@@ -214,7 +214,7 @@ def mol_clips():
 
 ENEMIES = {
     "mosslim": {
-        "tris": 20000, "shift": 0.0, "size": 1.0, "metal": 0.0, "rough": .70, "lift": .88, "glow": None,
+        "tris": 50000, "shift": 0.0, "size": 1.0, "metal": 0.0, "rough": .70, "lift": .88, "glow": None,
         "weights": mosslim_weights, "clips": mosslim_clips,
         "bones": {"Root": ((0, 0, 0), None), "Body": ((0, 0, .10), "Root"), "Head": ((0, 0, .44), "Body"),
                   "LeftArm": ((.24, -.02, .40), "Body"), "RightArm": ((-.24, -.02, .40), "Body"),
@@ -223,7 +223,7 @@ ENEMIES = {
                   "SmallLeaf": ((.07, 0, .74), "Charge"), "SmallLeafTip": ((.20, 0, .83), "SmallLeaf")},
     },
     "mimic": {
-        "tris": 20000, "shift": .065, "size": 1.0, "metal": .22, "rough": .42, "lift": .84, "glow": ("screen", (.47, .64, -.02)),
+        "tris": 60000, "shift": .065, "size": 1.0, "metal": .22, "rough": .42, "lift": .84, "glow": ("screen", (.47, .64, -.02)),
         "weights": mimic_weights, "clips": mimic_clips,
         "bones": {"Root": ((-.065, 0, 0), None), "Body": ((-.065, .03, .19), "Root"), "Lid": ((-.065, .26, .70), "Body"),
                   "Tongue": ((-.15, -.19, .45), "Body"), "TongueTip": ((-.18, -.31, .46), "Tongue"),
@@ -232,7 +232,7 @@ ENEMIES = {
                   "LeftFoot": ((.21, .03, .10), "LeftLeg"), "RightFoot": ((-.33, .03, .10), "RightLeg")},
     },
     "mol": {
-        "tris": 60000, "shift": 0.0, "size": 1 / .79533, "metal": .35, "rough": .60, "lift": .76, "glow": ("warm", (.17, .38, -.20)),
+        "tris": 100000, "shift": 0.0, "size": 1 / .79533, "metal": .35, "rough": .60, "lift": .76, "glow": ("warm", (.17, .38, -.20)),
         "weights": mol_weights, "clips": mol_clips,
         "bones": {"Root": ((0, 0, 0), None), "Body": ((0, .04, .12), "Root"), "Chest": ((0, .04, .38), "Body"), "Head": ((0, -.16, .55), "Chest"),
                   "Charge": ((0, -.12, .27), "Body"), "Belly": ((0, -.12, .27), "Charge"),
@@ -347,10 +347,9 @@ def build_material(o, eid, c, tmp, tex=2048):
     for im in by.values():
         im.scale(tex, tex)
     base, rm = pixels(by["basecolor"]), pixels(by["rm"])
-    if c.get("lift"):   # 暗い広間で形がつぶれないよう、暗い所だけ持ち上げる
+    # 色は受け取ったまま使う（明るさは FigureLook の光が受け持つ）。lift は、発光させる所を選ぶときだけ使う
+    if c.get("lift"):
         base[..., :3] = np.clip(base[..., :3], 0, 1) ** c["lift"]
-        by["basecolor"].pixels.foreach_set(base.ravel())
-        by["basecolor"].update()
     orm = np.ones_like(rm)
     orm[..., 1] = np.clip(rm[..., 1], c["rough"], 1.0)
     orm[..., 2] = np.clip(rm[..., 2], 0, c["metal"])

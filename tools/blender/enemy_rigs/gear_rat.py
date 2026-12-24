@@ -59,7 +59,7 @@ def clips():
 
 
 SPECS = {"gear_rat": {
-    "tris": 24000, "shift": 0.0, "size": 1.12, "metal": .45, "rough": .42, "lift": .88, "glow": None,
+    "tris": 60000, "shift": 0.0, "size": 1.12, "metal": .45, "rough": .42, "lift": .88, "glow": None,
     "weights": weights, "clips": clips, "fix": fix, "rigid": [("Wheel", lambda m: m.mark == 1)],
     "bones": {"Root": ((0, 0, 0), None), "Body": ((0, .02, .25), "Root"), "Head": ((0, -.23, .29), "Body"), "Wheel": (HUB, "Body"),
               "Tail": ((0, .22, .32), "Body"), "TailTip": ((0, .31, .45), "Tail"), **pair("Ear", .12, -.26, .35, "Head"),

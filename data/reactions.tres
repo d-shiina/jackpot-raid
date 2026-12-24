@@ -1,0 +1,239 @@
+[gd_resource type="Resource" script_class="ReactionTable" format=3]
+
+[ext_resource type="Script" path="res://src/data/reaction/reaction_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/reaction/reaction_cue.gd" id="2"]
+
+[sub_resource type="Resource" id="aim"]
+script = ExtResource("2")
+id = &"aim"
+shape = 1
+hot = false
+priority = 3
+hold = 1.1
+cooldown = 0.0
+face = &"fight"
+then = &""
+
+[sub_resource type="Resource" id="omen_weak"]
+script = ExtResource("2")
+id = &"omen_weak"
+shape = 0
+hot = false
+priority = 1
+hold = 0.9
+cooldown = 0.0
+face = &"glance"
+then = &""
+
+[sub_resource type="Resource" id="omen_strong"]
+script = ExtResource("2")
+id = &"omen_strong"
+shape = 1
+hot = false
+priority = 2
+hold = 1.0
+cooldown = 0.0
+face = &"gasp"
+then = &""
+
+[sub_resource type="Resource" id="confirm"]
+script = ExtResource("2")
+id = &"confirm"
+shape = 1
+hot = true
+priority = 4
+hold = 1.3
+cooldown = 0.0
+face = &"star"
+then = &""
+
+[sub_resource type="Resource" id="reach"]
+script = ExtResource("2")
+id = &"reach"
+shape = 1
+hot = false
+priority = 3
+hold = 1.4
+cooldown = 0.0
+face = &"gasp"
+then = &""
+
+[sub_resource type="Resource" id="blunder"]
+script = ExtResource("2")
+id = &"blunder"
+shape = 2
+hot = false
+priority = 3
+hold = 2.0
+cooldown = 5.0
+face = &"flat"
+then = &"aside"
+
+[sub_resource type="Resource" id="near_miss"]
+script = ExtResource("2")
+id = &"near_miss"
+shape = 2
+hot = false
+priority = 2
+hold = 1.2
+cooldown = 0.0
+face = &"sad"
+then = &""
+
+[sub_resource type="Resource" id="perfect"]
+script = ExtResource("2")
+id = &"perfect"
+shape = 0
+hot = false
+priority = 2
+hold = 1.1
+cooldown = 6.0
+face = &"smile"
+then = &""
+
+[sub_resource type="Resource" id="big"]
+script = ExtResource("2")
+id = &"big"
+shape = 0
+hot = false
+priority = 1
+hold = 1.0
+cooldown = 8.0
+face = &"joy"
+then = &""
+
+[sub_resource type="Resource" id="jackpot"]
+script = ExtResource("2")
+id = &"jackpot"
+shape = 1
+hot = true
+priority = 5
+hold = 1.8
+cooldown = 0.0
+face = &"star"
+then = &""
+
+[sub_resource type="Resource" id="miss"]
+script = ExtResource("2")
+id = &"miss"
+shape = 2
+hot = false
+priority = 1
+hold = 1.1
+cooldown = 0.0
+face = &"aside"
+then = &""
+
+[sub_resource type="Resource" id="danger"]
+script = ExtResource("2")
+id = &"danger"
+shape = 2
+hot = false
+priority = 2
+hold = 1.3
+cooldown = 0.0
+face = &"worry"
+then = &""
+
+[sub_resource type="Resource" id="power"]
+script = ExtResource("2")
+id = &"power"
+shape = 1
+hot = false
+priority = 2
+hold = 0.9
+cooldown = 0.0
+face = &"fight"
+then = &""
+
+[sub_resource type="Resource" id="guard"]
+script = ExtResource("2")
+id = &"guard"
+shape = 0
+hot = false
+priority = 1
+hold = 0.9
+cooldown = 4.0
+face = &"smile"
+then = &""
+
+[sub_resource type="Resource" id="hurt"]
+script = ExtResource("2")
+id = &"hurt"
+shape = 1
+hot = false
+priority = 3
+hold = 0.8
+cooldown = 1.5
+face = &"pain"
+then = &""
+
+[sub_resource type="Resource" id="ally_down"]
+script = ExtResource("2")
+id = &"ally_down"
+shape = 1
+hot = false
+priority = 3
+hold = 1.0
+cooldown = 0.0
+face = &"shock"
+then = &""
+
+[sub_resource type="Resource" id="rescued"]
+script = ExtResource("2")
+id = &"rescued"
+shape = 0
+hot = false
+priority = 3
+hold = 1.1
+cooldown = 0.0
+face = &"joy"
+then = &""
+
+[sub_resource type="Resource" id="victory"]
+script = ExtResource("2")
+id = &"victory"
+shape = 1
+hot = false
+priority = 4
+hold = 1.6
+cooldown = 0.0
+face = &"joy"
+then = &""
+
+[sub_resource type="Resource" id="boss"]
+script = ExtResource("2")
+id = &"boss"
+shape = 1
+hot = false
+priority = 3
+hold = 1.1
+cooldown = 0.0
+face = &"worry"
+then = &""
+
+[sub_resource type="Resource" id="rare"]
+script = ExtResource("2")
+id = &"rare"
+shape = 1
+hot = false
+priority = 3
+hold = 1.1
+cooldown = 0.0
+face = &"shock"
+then = &""
+
+[sub_resource type="Resource" id="foe_shock"]
+script = ExtResource("2")
+id = &"foe_shock"
+shape = 1
+hot = false
+priority = 3
+hold = 1.4
+cooldown = 0.0
+face = &"shock"
+then = &""
+
+[resource]
+script = ExtResource("1")
+cues = Array[ExtResource("2")]([SubResource("aim"), SubResource("omen_weak"), SubResource("omen_strong"), SubResource("confirm"), SubResource("reach"), SubResource("blunder"), SubResource("near_miss"), SubResource("perfect"), SubResource("big"), SubResource("jackpot"), SubResource("miss"), SubResource("danger"), SubResource("power"), SubResource("guard"), SubResource("hurt"), SubResource("ally_down"), SubResource("rescued"), SubResource("victory"), SubResource("boss"), SubResource("rare"), SubResource("foe_shock")])

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://o0mx4emtsd6f"
-path="res://.godot/imported/player_explorer_basecolor.jpg-2f276189f23d8f0475cafa3d227ac3e9.ctex"
+uid="uid://px4cyuel1o6l"
+path="res://.godot/imported/joy.png-4ab456bdab39e447eb9560126fc89334.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "7c81f953922313b11e0d7b8519639855"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_basecolor.jpg"
-dest_files=["res://.godot/imported/player_explorer_basecolor.jpg-2f276189f23d8f0475cafa3d227ac3e9.ctex"]
+source_file="res://assets/art/reactions/joy.png"
+dest_files=["res://.godot/imported/joy.png-4ab456bdab39e447eb9560126fc89334.ctex"]
 
 [params]
 

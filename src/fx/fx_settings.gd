@@ -57,6 +57,11 @@ var boss_intro: bool = true:
 	set(v):
 		boss_intro = v
 		changed.emit()
+## キャラクターの吹き出し（ReactionBubbles）を出すか。
+var reactions: bool = true:
+	set(v):
+		reactions = v
+		changed.emit()
 ## 背景のぼかし（被写界深度）を使うか。
 var dof_enabled: bool = true:
 	set(v):

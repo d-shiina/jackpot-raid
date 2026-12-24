@@ -4,6 +4,8 @@ extends Node3D
 ## 動きの再生・溜まり具合・発光だけを受け持つ。いつ何を見せるかは Boss3D が決める。
 
 const DIR := "res://assets/models/enemies/%s.glb"
+## 影を落とす形の粗さ。小さいほど粗い（1 で見えている体と同じ）。
+const SHADOW_LOD := 0.2
 const LOOPS: Array[StringName] = [&"idle", &"broken"]
 ## 当たる瞬間（秒）。build_enemy.py のキーと合わせる。
 const IMPACT := {&"attack": 0.5, &"heavy": 0.8}
@@ -104,10 +106,25 @@ static func create(enemy_id: StringName) -> EnemyRig3D:
 			var mat := FigureLook.make(mi.mesh.surface_get_material(i))
 			mi.set_surface_override_material(i, mat)
 			rig._mats.append(mat)
+		rig._cast_rough(mi)
 	rig.reels = EnemyReels3D.attach(rig._skeleton, enemy_id)   # 上の発光の対象に入れないよう、あとで付ける
 	rig.player.play(&"idle")
 	rig.advance(0.0, 1.0)
 	return rig
+
+
+## 影だけを、粗い形の写しから落とす。影は 1 コマに何度も描き直され、描く面の半分以上を占めるため。見えている体の細かさは変わらない。
+func _cast_rough(mi: MeshInstance3D) -> void:
+	var caster := MeshInstance3D.new()
+	caster.name = "%sShadow" % mi.name
+	caster.mesh = mi.mesh
+	caster.skin = mi.skin
+	caster.transform = mi.transform
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	caster.lod_bias = SHADOW_LOD
+	mi.add_sibling(caster)
+	caster.skeleton = caster.get_path_to(_skeleton)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## 動きを始める。blend は前の姿からつなぐ秒数。

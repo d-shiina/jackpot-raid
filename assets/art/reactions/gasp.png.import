@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yru48hei0nfm"
-path="res://.godot/imported/player_explorer_skin_under_hair.jpg-93470d222c99dc516d1ee0a0f21bf9a8.ctex"
+uid="uid://cxy3yjptq4fgc"
+path="res://.godot/imported/gasp.png-50c30ef597897e974cf1431e92f6acd9.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "d6c848e9f0c1f98c7b7ceea17f8db320"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_skin_under_hair.jpg"
-dest_files=["res://.godot/imported/player_explorer_skin_under_hair.jpg-93470d222c99dc516d1ee0a0f21bf9a8.ctex"]
+source_file="res://assets/art/reactions/gasp.png"
+dest_files=["res://.godot/imported/gasp.png-50c30ef597897e974cf1431e92f6acd9.ctex"]
 
 [params]
 

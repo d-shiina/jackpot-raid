@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo4l2ehjd520s"
-path="res://.godot/imported/player_explorer_orm.jpg-0afb5d218e08c003f83137204dd81304.ctex"
+uid="uid://e5ljiq4qt8iw"
+path="res://.godot/imported/glance.png-85020351d76bff8a803be51c6b092415.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ca59f329e373638d7bd5001c215de808"
 }
 
 [deps]
 
-source_file="res://assets/models/player_explorer_orm.jpg"
-dest_files=["res://.godot/imported/player_explorer_orm.jpg-0afb5d218e08c003f83137204dd81304.ctex"]
+source_file="res://assets/art/reactions/glance.png"
+dest_files=["res://.godot/imported/glance.png-85020351d76bff8a803be51c6b092415.ctex"]
 
 [params]
 
