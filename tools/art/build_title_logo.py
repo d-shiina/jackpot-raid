@@ -13,8 +13,9 @@ from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = os.path.join(HERE, "fonts/CinzelDecorative-Black.ttf")
 OUT = os.path.join(HERE, "../../assets/art/ui/title_logo.png")
-W, H = 1640, 1000
+W, H = 1800, 1000
 BASE1, BASE2 = 452, 838     # 2 行の下端
+MID = 900                   # 飾り罫の中央
 
 
 def text(d, s, x, base, size, gap=0.0):
@@ -37,19 +38,20 @@ def gradient(y, stops):
 def main():
     mask = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(mask)
-    end1, _ = text(d, "Slot", 60, BASE1, 400, -8)
-    text(d, "Spire", 190, BASE2, 400, -10)
+    end1, _ = text(d, "Slot", 180, BASE1, 400, -8)
+    end2, _ = text(d, "Spire", 120, BASE2, 400, -10)
+    text(d, "ii", end2 + 78, BASE2, 400, -26)     # 続編の番号。大文字の I は飾りが付いて T に見えるので、小文字の字形を使う
     small = Image.new("L", (W, H), 0)
     ds = ImageDraw.Draw(small)
     text(ds, "the", end1 + 26, BASE1 - 4, 128, 6)
     # 飾り罫（下）
     cy = 930
-    for x0, x1 in ((190, 700), (840, 1350)):
-        tip = x0 if x0 < 500 else x1
-        fat = x1 if x0 < 500 else x0
+    for x0, x1 in ((MID - 640, MID - 70), (MID + 70, MID + 640)):
+        tip = x0 if x0 < MID else x1
+        fat = x1 if x0 < MID else x0
         ds.polygon([(tip, cy), (fat, cy - 4), (fat, cy + 4)], fill=255)
-    ds.polygon([(770, cy - 30), (800, cy), (770, cy + 30), (740, cy)], fill=255)
-    for x in (718, 822):
+    ds.polygon([(MID, cy - 30), (MID + 30, cy), (MID, cy + 30), (MID - 30, cy)], fill=255)
+    for x in (MID - 52, MID + 52):
         ds.polygon([(x, cy - 11), (x + 11, cy), (x, cy + 11), (x - 11, cy)], fill=255)
 
     m = np.asarray(mask, np.float32) / 255
@@ -75,8 +77,8 @@ def main():
     edge = np.clip(1 - np.abs(dist - 1.4) / 1.3, 0, 1) * (light > -.15)
     col = col * (1 - .35 * edge[..., None]) + np.array([255, 250, 222]) * .35 * edge[..., None]
     # 罫の中央の宝石
-    gem = (np.abs(xx - 770) + np.abs(yy - cy)) < 19
-    k = np.clip(1.1 - (yy - cy + 19) / 46, .4, 1.1) + .35 * ((xx - 770) < 0)
+    gem = (np.abs(xx - MID) + np.abs(yy - cy)) < 19
+    k = np.clip(1.1 - (yy - cy + 19) / 46, .4, 1.1) + .35 * ((xx - MID) < 0)
     col[gem] = (np.array([70, 226, 206]) * k[..., None])[gem]
 
     # 下敷き: 濃い縁取り → 青緑のにじみ → 落ち影

@@ -229,7 +229,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if get_window() and get_window().theme and get_window().theme.default_font:
 		font = get_window().theme.default_font
-	var title := "Slot the Spire"
+	var title := "Slot the Spire Ⅱ"
 	var fs := 50
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	draw_string_outline(font, Vector2(-tw * 0.5, -316.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.05, 0.02, 0.02))

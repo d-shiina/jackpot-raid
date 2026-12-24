@@ -1,4 +1,4 @@
-# Slot the Spire（仮）
+# Slot the Spire Ⅱ（仮）
 
 パチスロの目押しと演出の気持ちよさ × ローグライクデッキ構築。地獄のカジノで、
 呪われたスロットマシンを改造しながら悪魔を倒していく買い切りゲーム（開発中）。
@@ -22,7 +22,7 @@ Godot を使ったことがない場合の詳しい手順:
 ### Windows 版を友達に渡す
 
 1. `project.godot` の `config/version` を上げて `develop` へ push する（例: 0.3.0 → 0.3.1）。
-2. GitHub の Actions が 10 分ほどでビルドし、Releases に `SlotTheSpire-v…-windows.zip` を置く。
+2. GitHub の Actions が 10 分ほどでビルドし、Releases に `SlotTheSpire2-v…-windows.zip` を置く。
 3. zip をダウンロードして友達に送る。遊び方は zip の中の「あそびかた.txt」（元は `dist/windows/`）。
 
 ### 操作
