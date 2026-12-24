@@ -105,7 +105,7 @@ func open(p_trial: TrialPlay, real_marking: SymbolMarking, placed: Dictionary) -
 	if marking.is_empty() and not placed.is_empty():
 		marking.toggle(placed.role)
 	marking.changed.connect(_on_mark)
-	trial.game.reel_graded.connect(_reels.on_graded)
+	trial.game.reel_aimed.connect(_reels.on_aimed)
 	trial.game.turn_resolved.connect(_on_result)
 	_reels.setup(trial, marking)
 	_estimate = {}

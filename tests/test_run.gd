@@ -460,8 +460,11 @@ func _test_trial() -> void:
 	var needs := rules.trial_tiers.map(func(t: Dictionary) -> int: return t.need)
 	var sorted := needs.duplicate()
 	sorted.sort()
-	_check(needs == sorted and needs[0] == 0 and needs[-1] <= rules.trial_spins * 3, "試練の段階は 0 から始まり、小さい順で、届く範囲")
-	for perfects in rules.trial_spins * 3 + 1:
+	_check(needs == sorted and needs[0] == 0 and needs[-1] <= rules.trial_spins * 3 * rules.trial_points[0], "試練の段階は 0 から始まり、小さい順で、届く範囲")
+	# 停止 9 回ぶんの評価（0 = PERFECT … 3 = MISS）。[評価の並び, 期待する点]
+	for d: Array in [[[], 0], [[2, 1, 2], 3], [[0, 0], 4], [[1, 1, 2, 2, 1, 1, 2, 2], 8], [[0, 0, 0, 0], 8], [[0, 1, 0, 2, 1, 1, 2, 2, 1], 11], [[0, 0, 0, 0, 0, 0], 12],
+			[[0, 0, 0, 0, 0, 0, 0, 1], 15], [[0, 0, 0, 0, 0, 0, 0, 1, 2], 16], [[0, 0, 0, 0, 0, 0, 0, 0, 0], 18]]:
+		var stops: Array = d[0]
 		var g := _game(63)
 		var run := RunState.new()
 		run.start(9, g)
@@ -469,23 +472,21 @@ func _test_trial() -> void:
 		var v := run.trial_view()
 		var gold := run.gold
 		var relics := run.relic_ids.size()
-		var left := perfects
 		for spin in rules.trial_spins:
 			var roles := range(3).all(func(r: int) -> bool: return int(g.build.role_counts(r).get(run.trial_view().symbol, 0)) > 0)
-			if perfects == 0:
+			if stops.is_empty():
 				_check(roles, "試練: 狙う絵柄が 3 本すべてにある（%s）" % run.trial_view().symbol)
 			var grades := []
 			for r in 3:
-				grades.append(0 if left > 0 else 3)
-				left -= 1
+				grades.append(stops[spin * 3 + r] if spin * 3 + r < stops.size() else 3)
 			if spin == 1:   # 途中でセーブして読み直しても続きから
 				var g2 := _game(63)
 				run = RunState.from_dict(run.to_dict(), g2)
-				_check(run.trial_view().spin == 1 and run.trial_view().symbol != &"" and run.trial_view().perfects == mini(perfects, 3), "試練: セーブの続き")
+				_check(run.trial_view().spin == 1 and run.trial_view().symbol != &"" and run.trial_view().perfects == stops.slice(0, 3).count(0), "試練: セーブの続き")
 			run.record_trial_spin(grades)
-		var tier: Dictionary = rules.trial_tiers.filter(func(t: Dictionary) -> bool: return perfects >= int(t.need))[-1]
-		_check(run.trial_view().done and run.gold == gold + int(tier.gold) and run.relic_ids.size() == relics + int(tier.has("relic")) and str(run.trial_view().result_text) != "",
-			"試練: PERFECT %d で %s" % [perfects, RunState.trial_tier_text(tier)])
+		var tier: Dictionary = rules.trial_tiers.filter(func(t: Dictionary) -> bool: return int(d[1]) >= int(t.need))[-1]
+		_check(run.trial_view().done and run.trial_view().points == d[1] and run.gold == gold + int(tier.gold) and run.relic_ids.size() == relics + int(tier.has("relic")) and str(run.trial_view().result_text) != "",
+			"試練: %d 点で %s" % [d[1], RunState.trial_tier_text(tier)])
 		_check(not run.record_trial_spin([0, 0, 0]).ok, "試練: 終わったあとは数えない")
 		run.leave()
 		_check(run.screen == RunState.Screen.MAP and v.spins == rules.trial_spins, "試練のあとはマップ")
