@@ -26,6 +26,7 @@
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
   中継サーバー（`server/relay/`、Cloudflare）は公開済み。離れた 2 台では未確認。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。
+- **幕の主を倒したあとは大宝物庫（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
 - **マップの見渡しと書き込み（D-073、`docs/RUN_SYSTEM.md` の末尾）。** 線は `MapSketch`（`RunState.sketch`）、重ねて描くのは `MapInk`（`src/ui/run/`）。結果には関わらない。オンラインの行き先は多数決で、同票は自分で手を選ぶじゃんけん（`NetSession.duel`、画面は `RouteDuel`）。
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
