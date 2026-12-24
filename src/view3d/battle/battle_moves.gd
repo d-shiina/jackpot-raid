@@ -57,19 +57,19 @@ static func moves() -> Dictionary:
 	var stab := _p({"Hips": [18, 0, 30], "Spine": [12, 0, 16], "Chest": [8, 0, 28], "Head": [-28, 0, -58],
 		"RightUpperArm": [-92, 6, 0], "RightLowerArm": [-2, 0, 0], "RightHand": [70, 0, 0], "LeftUpperArm": [60, 40, 0], "LeftLowerArm": [-20, 0, 0],
 		"LeftUpperLeg": [-76, 4, 0], "LeftLowerLeg": [66, 0, 0], "LeftFoot": [6, 0, 0], "RightUpperLeg": [48, -6, 0], "RightLowerLeg": [6, 0, 0], "RightFoot": [28, 0, 0]})
-	# 唱える: 剣を天へ掲げる → 敵へ振り下ろして指す
+	# 唱える: 武器を体の横へ立ててため、天へ掲げる → 敵へ振り下ろして指す
 	var gather := _p({"Hips": [8, 0, -8], "Spine": [12, 0, -6], "Chest": [10, 0, -8], "Head": [-4, 0, 10],
-		"RightUpperArm": [-46, 22, 0], "RightLowerArm": [-96, 0, 0], "RightHand": [-20, 0, 0], "LeftUpperArm": [-50, -20, 0], "LeftLowerArm": [-88, 0, 0],
+		"RightUpperArm": [-14, -30, 0], "RightLowerArm": [-84, 0, 0], "RightHand": [4, 0, 0], "LeftUpperArm": [-50, -20, 0], "LeftLowerArm": [-88, 0, 0],
 		"LeftUpperLeg": [-26, 6, 0], "LeftLowerLeg": [40, 0, 0], "RightUpperLeg": [4, -8, 0], "RightLowerLeg": [34, 0, 0], "RightFoot": [-20, 0, 0]})
 	var raise := _p({"Hips": [-6, 0, -10], "Spine": [-10, 0, -6], "Chest": [-14, 0, -10], "Head": [-14, 0, 10],
 		"RightUpperArm": [-176, -14, 0], "RightLowerArm": [-6, 0, 0], "RightHand": [64, 0, 0], "LeftUpperArm": [16, 44, 0], "LeftLowerArm": [-28, 0, 0],
 		"LeftUpperLeg": [-18, 8, 0], "LeftLowerLeg": [16, 0, 0], "RightUpperLeg": [12, -10, 0], "RightLowerLeg": [10, 0, 0], "RightFoot": [-8, 0, 0]})
 	var call_down := _with(cut_a, {"RightUpperArm": [-94, 10, 0], "RightHand": [70, 0, 0], "RightLowerArm": [-4, 0, 0]})
-	# 居合: 沈んでためる → 駆け抜けざまに斬り上げる
-	var iai := _p({"Hips": [26, 0, 44], "Spine": [18, 0, 20], "Chest": [14, 0, 36], "Head": [-44, 0, -88],
-		"RightUpperArm": [-26, 58, 0], "RightLowerArm": [-92, 0, 0], "RightHand": [30, 0, 0], "LeftUpperArm": [6, 14, 0], "LeftLowerArm": [-96, 0, 0],
+	# 沈んで、剣を体の前へ構えてためる（刃が体を横切って見えないように） → 駆け抜けざまに斬り上げる
+	var iai := _p({"Hips": [26, 0, 20], "Spine": [14, 0, 10], "Chest": [10, 0, 18], "Head": [-40, 0, -46],
+		"RightUpperArm": [-72, 20, 0], "RightLowerArm": [-34, 0, 0], "RightHand": [20, 0, 0], "LeftUpperArm": [30, 26, 0], "LeftLowerArm": [-50, 0, 0],
 		"LeftUpperLeg": [-88, 2, 0], "LeftLowerLeg": [92, 0, 0], "LeftFoot": [-4, 0, 0], "RightUpperLeg": [34, -8, 0], "RightLowerLeg": [64, 0, 0], "RightFoot": [14, 0, 0]})
-	var iai_low := _with(iai, {"Spine": [23, 0, 22], "Chest": [18, 0, 39]})
+	var iai_low := _with(iai, {"Spine": [19, 0, 12], "Chest": [14, 0, 21]})
 	var sweep := _p({"Hips": [4, 0, -42], "Spine": [-6, 0, -26], "Chest": [-16, 0, -50], "Head": [2, 0, 80],
 		"RightUpperArm": [-138, -64, 0], "RightLowerArm": [-4, 0, 0], "RightHand": [40, 0, 0], "LeftUpperArm": [30, 56, 0], "LeftLowerArm": [-24, 0, 0],
 		"LeftUpperLeg": [-66, 10, 0], "LeftLowerLeg": [62, 0, 0], "RightUpperLeg": [40, -16, 0], "RightLowerLeg": [14, 0, 0], "RightFoot": [22, 0, 0]})
@@ -78,7 +78,7 @@ static func moves() -> Dictionary:
 		"RightUpperArm": [-72, 26, 0], "RightLowerArm": [-74, 0, 0], "RightHand": [-10, 0, 0], "LeftUpperArm": [-74, -22, 0], "LeftLowerArm": [-70, 0, 0],
 		"LeftUpperLeg": [-52, 8, 0], "LeftLowerLeg": [70, 0, 0], "RightUpperLeg": [8, -10, 0], "RightLowerLeg": [48, 0, 0], "RightFoot": [-24, 0, 0]})
 	var blown := _p({"Hips": [-12, 0, 8], "Spine": [-9, 0, 6], "Chest": [-10, 0, 16], "Head": [26, 0, -20],
-		"RightUpperArm": [-52, -46, 0], "RightLowerArm": [-40, 0, 0], "LeftUpperArm": [-62, 44, 0], "LeftLowerArm": [-46, 0, 0],
+		"RightUpperArm": [16, -34, 0], "RightLowerArm": [-34, 0, 0], "RightHand": [30, 0, 0], "LeftUpperArm": [-62, 44, 0], "LeftLowerArm": [-46, 0, 0],
 		"LeftUpperLeg": [-40, 6, 0], "LeftLowerLeg": [28, 0, 0], "RightUpperLeg": [6, -10, 0], "RightLowerLeg": [58, 0, 0], "RightFoot": [-20, 0, 0]})
 	# 杖: 立てて構える → 突き出す / 払う。詠唱は天へ掲げたまま、落とす瞬間に振り下ろす
 	var staff := _p({"Hips": [0, 0, -16], "Spine": [3, 0, -6], "Chest": [2, 0, -10], "Head": [-3, 0, 28],
@@ -86,6 +86,8 @@ static func moves() -> Dictionary:
 		"LeftUpperLeg": [-12, 5, 0], "LeftLowerLeg": [14, 0, 0], "RightUpperLeg": [8, -7, 0], "RightLowerLeg": [10, 0, 0], "RightFoot": [-8, 0, 0]})
 	var staff_in := _with(staff, {"Spine": [6, 0, -6], "Chest": [-1, 0, -9], "RightUpperArm": [1, -21, 0], "LeftUpperArm": [-11, 19, 0]})
 	var shoot := _with(stab, {"Hips": [10, 0, 24], "RightHand": [76, 0, 0], "LeftUpperLeg": [-48, 4, 0], "LeftLowerLeg": [44, 0, 0], "RightUpperLeg": [30, -6, 0], "RightLowerLeg": [8, 0, 0], "RightFoot": [18, 0, 0]})
+	# 払う前のため。杖は長いので、体の前で立てておく
+	var wind_staff := _with(wind_b, {"RightUpperArm": [-66, 30, 0], "RightLowerArm": [-52, 0, 0], "RightHand": [-10, 0, 0]})
 	var chant := _with(raise, {"Head": [10, 0, 8], "LeftUpperArm": [-128, 34, 0], "LeftLowerArm": [-30, 0, 0], "RightHand": [84, 0, 0]})
 	# 空中: 跳び上がって、脚をたたんだまま斬る
 	var tuck := {"LeftUpperLeg": [-62, 4, 0], "LeftLowerLeg": [98, 0, 0], "LeftFoot": [24, 0, 0], "RightUpperLeg": [6, -6, 0], "RightLowerLeg": [88, 0, 0], "RightFoot": [28, 0, 0]}
@@ -94,7 +96,7 @@ static func moves() -> Dictionary:
 		&"staff": {"hit": 0.0, "loop": true, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [1.1, staff_in, Vector3(0, -0.014, 0), "soft"], [2.2, staff, Vector3(0, -0.006, 0), "soft"]]},
 		&"spell_a": {"hit": 0.22, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.13, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.02, -0.05), "out"], [0.17, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.022, -0.055), "hold"],
 			[0.22, shoot, Vector3(0, -0.05, 0.10), "in"], [0.38, shoot, Vector3(0, -0.05, 0.10), "hold"], [0.66, staff, Vector3(0, -0.006, 0), "soft"]]},
-		&"spell_b": {"hit": 0.24, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.14, wind_b, Vector3(0, -0.04, 0.0), "out"], [0.18, wind_b, Vector3(0, -0.045, -0.01), "hold"],
+		&"spell_b": {"hit": 0.24, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.14, wind_staff, Vector3(0, -0.04, 0.0), "out"], [0.18, wind_staff, Vector3(0, -0.045, -0.01), "hold"],
 			[0.24, cut_b, Vector3(0, -0.03, 0.08), "in"], [0.40, through_b, Vector3(0, -0.03, 0.09), "out"], [0.70, staff, Vector3(0, -0.006, 0), "soft"]]},
 		&"chant": {"hit": 0.0, "stay": true, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.16, gather, Vector3(0, -0.05, 0), "out"], [0.42, chant, Vector3(0, 0.02, 0), "out"], [1.2, _with(chant, {"Chest": [-20, 0, -8]}), Vector3(0, 0.045, 0), "soft"], [2.4, chant, Vector3(0, 0.03, 0), "soft"]]},
 		&"call_star": {"hit": 0.14, "stay": true, "keys": [[0.0, chant, Vector3(0, 0.03, 0), ""], [0.07, _with(chant, {"Chest": [-18, 0, -10], "Spine": [-12, 0, -6]}), Vector3(0, 0.05, -0.02), "out"], [0.14, call_down, Vector3(0, -0.07, 0.10), "in"], [1.2, call_down, Vector3(0, -0.075, 0.10), "soft"]]},
