@@ -28,6 +28,7 @@
 - **賭け札・深度・懸ける札と作戦札・ボスの候補と予兆（D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）。** 計算は `RunState`（値は `RunRules`）、画面は `WagerPanel`（戦闘、B）・`DepthPicker`（主人公の選択とロビー）・`BossOmen`（マップの右上）。
   幕のボスは 2 体の候補からランの始めに決まる（`RunState.boss_id`、`data/encounters.tres`）。借り物のモデルに付ける飾りは `BossRegalia3D`。覚醒の条件は `EquipmentRules.awaken_level`（全 5 部位 +1）。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。
+- **幕の主を倒したあとは大宝物庫（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
 - **マップの見渡しと書き込み（D-073、`docs/RUN_SYSTEM.md` の末尾）。** 線は `MapSketch`（`RunState.sketch`）、重ねて描くのは `MapInk`（`src/ui/run/`）。結果には関わらない。オンラインの行き先は多数決で、同票は自分で手を選ぶじゃんけん（`NetSession.duel`、画面は `RouteDuel`）。
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
