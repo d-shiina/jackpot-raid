@@ -73,10 +73,24 @@ extends Resource
 ## 背景の絵に掛ける色（筐体の画面と戦場の空）。
 @export var backdrop_tint: Color = Color(0.10, 0.17, 0.21)
 @export var fog_color: Color = Color(0.030, 0.085, 0.105)
+## 戦場だけの、影の側の明るさ（筐体の ambient_energy に掛ける割合）。低いほど光源の当たる所と影の差が開く。
+@export_range(0.0, 1.0) var field_ambient: float = 0.6
+## 戦場の奥の空気の色。
+@export var haze_color: Color = Color(0.022, 0.070, 0.088)
+## 天井の穴から、敵の後ろ上を通って広場へ落ちる月の光。敵の縁を光らせ、影を手前へ伸ばす。
+@export var beam_color: Color = Color(0.74, 0.80, 1.0)
+@export var beam_energy: float = 2.6
+@export var beam_from: Vector3 = Vector3(6.0, 14.0, -12.5)
+@export var beam_to: Vector3 = Vector3(-0.5, 0.0, -0.4)
+@export var beam_angle: float = 23.0
+## 月の光の筋（目に見える帯）。
+@export var beam_shaft_color: Color = Color(0.60, 0.76, 0.95, 0.26)
+## 大歯車の後ろから壁を照らす光（歯車を影絵にする）。
+@export var gear_back_energy: float = 2.6
 ## 灯火の色と明るさ。位置は戦場の座標。
 @export var lamp_color: Color = Color(1.0, 0.66, 0.34)
-@export var lamp_energy: float = 3.2
-@export var lamp_range: float = 8.5
+@export var lamp_energy: float = 3.0
+@export var lamp_range: float = 6.2
 @export var lamp_positions: Array[Vector3] = [Vector3(-4.3, 0.0, -5.6), Vector3(5.3, 0.0, -5.2), Vector3(-5.6, 0.0, 3.4), Vector3(7.4, 0.0, 4.6)]
 ## 結晶の照り返し。
 @export var crystal_color: Color = Color(0.30, 0.95, 0.85)

@@ -3,6 +3,9 @@ extends RefCounted
 ## 暗い遺跡の広間の壁（見た目だけ）。戦場は円い広間でまわりを囲み、筐体の画面は背後の弧だけを同じ部品で作る。
 ## アーチの奥は暗がり。灯火・結晶・天井の穴からの光だけが形を浮かび上がらせる（2026-12-22 の指示「戦闘シーンも暗い遺跡内」）。
 
+## 戦場の壁と床の描画の層。筐体と共通の平行光はこの層を照らさない（SlotStage3D）。どこも同じ明るさにならず、月の光と灯火の当たる所だけが浮かぶ。
+const LAYER := 1 << 9
+
 
 ## 円弧に沿ってアーチを 2 段並べ、間に太い柱と旗を立てる。center: 弧の中心、angle: 度（-90 が奥の正面）。
 static func arcade(parent: Node3D, center: Vector3, radius: float, from_deg: float, to_deg: float, count: int, tiers: int = 2, banners: bool = true) -> void:
@@ -41,7 +44,8 @@ static func shell(parent: Node3D, radius: float, height: float) -> void:
 			var a := TAU * (i + k) / sides
 			p.append(Vector3(cos(a), 0, sin(a)) * radius)
 		var up := Vector3(0, height, 0)
-		for v: Vector3 in [p[0], p[0] + up, p[1] + up, p[0], p[1] + up, p[1]]:
+		var low := Vector3(0, -4.0, 0)   # 床の縁との間から外が見えないように、床より下まで伸ばす
+		for v: Vector3 in [p[0] + low, p[0] + up, p[1] + up, p[0] + low, p[1] + up, p[1] + low]:
 			st.set_normal(-Vector3(v.x, 0, v.z).normalized())
 			st.add_vertex(v)
 	var mat := RuinProps.stone(Color(0.34, 0.44, 0.46), 0.22)

@@ -41,16 +41,19 @@ var _ambient := 0.0
 var _gear: Node3D
 var _motes: GPUParticles3D
 var _lamps: Array[OmniLight3D] = []
+var _beam: SpotLight3D
 
 
 func setup(p_config: BattleStageConfig, base_env: Environment) -> void:
 	config = p_config
 	environment = base_env.duplicate()
+	environment.ambient_light_energy *= config.field_ambient
 	_ambient = environment.ambient_light_energy
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = config.fog_color
-	environment.fog_depth_begin = 11.0
+	environment.background_color = config.haze_color
+	environment.fog_light_color = config.haze_color
+	environment.fog_depth_begin = 12.0
 	environment.fog_depth_end = 34.0
 	environment.fog_density = 0.82
 	_build_ground()
@@ -266,6 +269,7 @@ func set_dim(amount: float, seconds: float) -> void:
 	_dim_tween.tween_method(func(v: float) -> void:
 		_dim = v
 		environment.ambient_light_energy = _ambient * (1.0 - v)
+		_beam.light_energy = config.beam_energy * (1.0 - v)
 		FigureLook.set_studio(1.0 - v), _dim, amount, maxf(seconds, 0.01))
 
 
@@ -296,7 +300,8 @@ func _build_ground() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND
 	mat.set_shader_parameter("glyphs", load("res://assets/art/textures/glyph_sheet.png"))
-	RuinProps.add(self, disc, mat, Vector3(0, -2.5, 0)).name = "Ground"
+	var ground := RuinProps.add(self, disc, mat, Vector3(0, -2.5, 0))
+	ground.name = "Ground"
 	# 味方側の低い段（奥行きを出す）
 	for i in 14:
 		var a := deg_to_rad(200.0 + i * 11.0)
@@ -307,6 +312,8 @@ func _build_ground() -> void:
 func _build_ruins() -> void:
 	RuinHall.shell(self, 18.6, 26.0)
 	RuinHall.arcade(self, Vector3.ZERO, 15.2, -90.0, 270.0, 18)
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):   # ここまでに置いた床・段・壁
+		mi.layers = RuinHall.LAYER
 	var tilt := Node3D.new()
 	tilt.position = Vector3(-3.6, 5.2, -13.4)
 	tilt.rotation_degrees = Vector3(-4.0, 12.0, 0.0)
@@ -359,9 +366,33 @@ func _build_lights() -> void:
 		_lamps.append(PropLib.omni(self, config.lamp_color, config.lamp_energy, at + Vector3(0, 2.1, 0), config.lamp_range))
 	for at: Vector3 in [Vector3(-4.4, 3.0, -5.8), Vector3(5.4, 2.8, -6.4)]:
 		PropLib.omni(self, config.crystal_color, config.crystal_energy, at, 6.0)
+	_build_beam()
 	# 大歯車の裏と、銀杏に落ちる光
-	PropLib.omni(self, config.crystal_color, config.crystal_energy * 1.4, Vector3(-3.6, 5.6, -14.6), 7.0)
+	PropLib.omni(self, config.crystal_color, config.gear_back_energy, Vector3(-3.6, 5.4, -14.2), 9.0)
 	PropLib.omni(self, config.moon_color, 1.6, Vector3(8.0, 6.0, -8.4), 7.0)
+
+
+## 広場の中央へ落ちる月の光と、その筋。
+func _build_beam() -> void:
+	_beam = SpotLight3D.new()
+	_beam.light_color = config.beam_color
+	_beam.light_energy = config.beam_energy
+	_beam.spot_range = 34.0
+	_beam.spot_attenuation = 0.0
+	_beam.spot_angle = config.beam_angle
+	_beam.spot_angle_attenuation = 1.6
+	_beam.shadow_enabled = true
+	_beam.shadow_blur = 0.8
+	add_child(_beam)
+	_beam.transform = Transform3D(Basis.looking_at(config.beam_to - config.beam_from), config.beam_from)
+	var mid := config.beam_from.lerp(config.beam_to, 0.52)
+	var dir := config.beam_from - config.beam_to
+	var tilt := -rad_to_deg(atan2(dir.x, dir.y))
+	for e: Array in [[-1.5, 2.2, 0.8], [0.5, 3.4, 1.0], [2.4, 1.3, 0.7]]:
+		var c := config.beam_shaft_color
+		c.a *= e[2]
+		var shaft := PropLib.sun_shaft(self, mid + Vector3(e[0], 0.0, -1.5), Vector2(e[1], dir.length()), tilt, c)
+		(shaft.material_override as ShaderMaterial).set_shader_parameter("fade", 0.35)
 
 
 func _build_motes() -> void:

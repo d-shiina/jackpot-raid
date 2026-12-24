@@ -63,7 +63,7 @@ func setup(field: BattleField3D, config: BattleStageConfig) -> void:
 	_view = SubViewport.new()
 	_view.name = "FieldView"
 	SceneView3D.apply_quality(_view)   # 敵は小さく映るので、輪郭と模様のざらつきが目立つ
-	_view.positional_shadow_atlas_size = 0
+	_view.positional_shadow_atlas_size = 2048   # 広場へ落ちる月の光の影
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_view)
 	_cam = Camera3D.new()
