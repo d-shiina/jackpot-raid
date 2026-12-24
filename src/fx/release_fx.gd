@@ -72,10 +72,7 @@ func burst_from(world_position: Vector3) -> void:
 
 func on_started(_snap: Dictionary) -> void:
 	_set_active(true)
-	AudioManager.play(&"release_start")
-	stage.cabinet.flash_gems(2.0)
-	stage.flash.flash(Color(0.55, 1.0, 0.92), FxSettings.flash_amount(0.35), 0.45)
-	stage.camera.shake(0.35, 0.25)
+	AudioManager.play(&"release_start")   # 0.5 秒の一撃に合わせた光と揺れは AltarTriggerFx（レバー）
 
 
 func on_ended() -> void:

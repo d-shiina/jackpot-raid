@@ -12,6 +12,7 @@
   人間の指示（2026-12-21「見た目はあとで整えるとして遊べるところまで」）で 1B〜1D の骨組みを先に入れた。数値はすべて暫定（`data/game_rules.tres`）。
 - **筐体は「運命機関の祭壇」（D-048、`docs/FATE_ENGINE.md`）。** 画面全体が戦闘を映す液晶（`BattleLcd3D`）で、リールはその窓の奥にある。レバーは「起動核」、残り回転数は「運命の欠片」（`FateEngine3D`、`src/view3d/altar/`）。
   数えるのは `SlotGame` だけで、欠片は写すだけ。モデルは `tools/blender/build_altar.py`、見た目の割り当ては `data/altar_skins.tres`、時間は `data/altar_fx.tres`。内部の部位名 `lever` は変えない。
+- **運命解放は筐体の右のレバー（F）、必殺技は封印ボタン（V）（D-106、`docs/FATE_ENGINE.md` 3.5 章）。** `FateLever3D`・`UltimateSeal3D`（`src/view3d/altar/`）、演出は `AltarTriggerFx`。見せるだけで、発動の条件は `SlotGame` が持つ。確認は `tests/trigger_look.tscn`（--headless なら操作だけ、数秒）。
 - 戦闘と筐体の背景は「暗い遺跡の屋内」（D-047。以前は明るい屋外、D-018）。背景・ディーラー・絵柄・質感は受け取った画像（`assets/art/`）。
   以前の筐体（Tripo の石の祠・雷神など）のモデルは `assets/models/` に残してあるが、使っていない。
 - 最初の 2D 版は `scenes/main.tscn` と `phase-1a-2d` ブランチ（D-012）。

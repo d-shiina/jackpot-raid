@@ -28,6 +28,7 @@
 | 祭壇の本体、リールの窓、装填部 | `FateEngine3D`・`FateShardRack3D` | `cabinet` |
 | 魔導基板と回路 | `MagicCircuits3D` | `core_board` |
 | 起動核（以前のレバー） | `ActivationCore3D` | `lever`（内部の名前はセーブのため変えない） |
+| 必殺技の封印ボタン・運命解放のレバー（右の台、D-106） | `UltimateSeal3D`・`FateLever3D` | `cabinet` |
 | 停止結晶 3 つ | `StopCrystal3D` | `button_left` / `button_center` / `button_right` |
 
 - モデルは自作（`python3 tools/blender/build_altar.py` → `assets/models/altar/altar.glb`、108 部品）。部品名は `<部品>_<shrine|thunder|blood|bastion|maw|orrery>`。maw = 暴食の顎（モル。牙と琥珀）、orrery = 天球の機構（オルディア。軌道の輪と赤・青・緑の核）。この 2 つの起動核の重ね音は、血・雷神のものを流用している。
@@ -40,6 +41,17 @@ SPACE・クリック・ゲームパッドの受付は以前のレバーと同じ
 0 秒 沈む → 0.04 光が集まる → 0.08 リング → 0.12 欠片の魔力 → 0.16 回路 → 0.22 リールのまわり → 0.35 戻る。
 
 **「押せ！」**: `set_push_prompt(true)` でせり上がり、`try_push()` で一度だけ `pushed` を出す。通常の回転とは別の状態。抽選にも進行にもまだつないでいない。
+
+## 3.5 運命解放のレバーと、必殺技の封印ボタン（D-106）
+
+右の台に載る、専用の 2 つの仕掛け。クリックでもキー（F・V）でもゲームパッドでも同じ。発動の条件は `SlotGame` のまま変えていない。
+
+- **運命解放のレバー**（`FateLever3D`）: 魔力が必要量に届くと玉が灯って震える。倒すと 3 段の歯を噛みながら下がり、ひと呼吸おいて 0.5 秒で叩きつけ、祭壇全体が目を覚ます。倒れた角度が残りの回転数で、1 回転ごとに 1 段戻る。
+- **必殺技の封印ボタン**（`UltimateSeal3D`）: 魔力が必要量に届くと 6 枚の蓋が開き、主人公の色の結晶がせり上がる。押すと沈んだまま灯り、光の帯が液晶の中の主人公へ飛んで武器に力が宿る。もう一度押すと取り消し。放ったあとは蓋が閉じる。
+- 足りないときに押すと、揺れて鈍い音がするだけ。魔力のたまり具合は、玉の明るさと蓋の石の数で分かる。
+- 演出は `AltarTriggerFx`（`src/fx/`）。何も待たせず、演出の途中でも起動核を押せる。回転中は脈や震えを止める。
+- 状態は `main_3d.gd` の `_sync_triggers()` が毎コマ写す。戦闘の画面だけに出し、練習・試練・情景の筐体には出さない（`FateEngine3D.show_triggers`）。
+- モデルは `tools/blender/build_altar_triggers.py` → `altar_triggers.glb`（6 シリーズ）、音は `tools/audio/trigger_sfx.py`、時間は `data/altar_fx.tres`（`fate_slam_at` は音 `release_start` と合わせる）。確認は `tests/trigger_look.tscn`。
 
 ## 4. 運命の欠片
 

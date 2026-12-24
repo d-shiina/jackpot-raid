@@ -8,6 +8,7 @@ extends Node3D
 ##   ├ ActivationCore             起動核（CoreBase / OuterRing / InnerRing / CoreCrystal / CoreEmission）
 ##   ├ FateShardRack              運命の欠片（Socket01〜03 / ExtraCounter）
 ##   ├ StopButtons/Left・Center・Right
+##   ├ UltimateSeal / FateLever   必殺技の封印ボタンと、運命解放のレバー（戦闘の画面だけ。show_triggers）
 ##   ├ MagicCircuits              魔力の回路
 ##   ├ AwakeningParts             真覚醒で出る冠・古代文字・大魔法陣
 ##   └ Ascension                  上位 RUSH の変形（石の質感・羽根の刃・冠・歯車の輪）
@@ -29,6 +30,8 @@ const CROWN_AT := Vector3(0.0, 1.656, 0.428)
 var core: ActivationCore3D
 var rack: FateShardRack3D
 var buttons: Array[StopCrystal3D] = []
+var fate_lever: FateLever3D
+var seal: UltimateSeal3D
 var circuits: MagicCircuits3D
 var ascension: AltarAscension3D
 ## 右の円盤にはめた魔力の計器。
@@ -56,6 +59,8 @@ var dim := 0.0:
 		circuits.level = 1.0 - v
 		for b in buttons:
 			b.dim = v
+		fate_lever.dim = v
+		seal.dim = v
 
 var _body: MeshInstance3D
 var _board: MeshInstance3D
@@ -124,6 +129,18 @@ func build() -> void:
 		b.transform = AltarLib.deck_transform(AltarLib.BUTTON_X[i])
 		b.build(CONFIG, ["J", "K", "L"][i], i)
 		buttons.append(b)
+	seal = UltimateSeal3D.new()
+	seal.name = "UltimateSeal"
+	seal.position = AltarLib.SEAL
+	fate_lever = FateLever3D.new()
+	fate_lever.name = "FateLever"
+	fate_lever.position = AltarLib.LEVER
+	for n: Node3D in [seal, fate_lever]:
+		n.scale = Vector3.ONE * AltarLib.TRIGGER_SIZE
+		n.visible = false
+		add_child(n)
+	seal.build(CONFIG)
+	fate_lever.build(CONFIG)
 	var aw := Node3D.new()
 	aw.name = "AwakeningParts"
 	aw.position.y = Cabinet3D.REEL_LIFT
@@ -166,6 +183,8 @@ func apply_looks(p_looks: Dictionary, p_board: StringName) -> void:
 	circuits.set_look(skin, SKINS.boards.get(board_id, SKINS.boards[&""]))
 	for i in 3:
 		buttons[i].set_look(looks[BUTTON_SLOTS[i]], skin_of(BUTTON_SLOTS[i]))
+	seal.set_look(looks[&"cabinet"], skin)
+	fate_lever.set_look(looks[&"cabinet"], skin)
 	_gem_mats.clear()
 	for mi: MeshInstance3D in [_body, _board, _reels, _crown]:
 		var m := AltarLib.own(mi, "gem")
@@ -266,6 +285,19 @@ func press_core(accepted: bool) -> void:
 		_reel_glow = 1.0
 		for i in 3:
 			circuits.pulse(StringName("reel_%d" % i), 1.2))
+
+
+## 右の台の仕掛けを出す（戦闘の画面だけ。練習や試練、情景の筐体には無い）。
+func show_triggers(ultimate: bool, release: bool) -> void:
+	seal.visible = ultimate
+	fate_lever.visible = release
+
+
+## 祭壇じゅうの回路に、いちどに光を走らせる。
+func wake_circuits(strength: float) -> void:
+	for g: StringName in MagicCircuits3D.GROUPS:
+		circuits.pulse(g, strength, 0.0)
+	_reel_glow = 1.0
 
 
 ## 停止結晶を押した。

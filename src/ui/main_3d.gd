@@ -60,6 +60,7 @@ var ultimate_hud: UltimateHud
 var wager_panel: WagerPanel
 var awaken_hud: AwakenHud
 var release_fx: ReleaseFx
+var trigger_fx: AltarTriggerFx       # 運命解放のレバーと、必殺技の封印ボタン
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
 var sigil: PerfectSigil
 var sigil_demo: SigilDemo
@@ -181,6 +182,9 @@ func _ready() -> void:
 	presenter = BattlePresenter.new()
 	add_child(presenter)
 	presenter.setup(game, stage, hud, barrier, attack_fx)
+	trigger_fx = AltarTriggerFx.new()
+	add_child(trigger_fx)
+	trigger_fx.setup(stage, presenter)
 	presenter.element_source = func() -> StringName: return equip_vfx.element
 	hud.slot_only_changed.connect(func(on: bool) -> void:
 		gauge_hud.visible = on
@@ -308,6 +312,7 @@ func _process(_delta: float) -> void:
 	ultimate_hud.usable = _can_operate() and not presenter.active and (game.can_use_ultimate() or game.stock.pending != null)
 	ultimate_hud.mana = game.gauge.mana
 	_sync_wager()
+	_sync_triggers()
 	gauge_hud.usable = game.can_release_fate() and _can_operate()
 	presenter.party.panel.can_aid = _can_aid()
 	if _flag_label.visible:
@@ -818,6 +823,7 @@ func _begin_run_battle() -> void:
 	time_director.reset()
 	rush_fx.reset()
 	release_fx.reset()
+	trigger_fx.reset()
 	run.begin_battle(game)
 	resonance_fx.begin_battle()
 	_shard_count = -1
@@ -1088,11 +1094,13 @@ func _setup_release(layer: CanvasLayer) -> void:
 	fx_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(fx_root)
 	release_fx.setup(stage, gauge_hud, fx_root)
+	stage.cabinet.fate_lever_clicked.connect(release_fate)
+	stage.cabinet.seal_clicked.connect(toggle_ultimate)
 	game.mana_changed.connect(release_fx.on_changed)
 	game.mana_gained.connect(release_fx.on_gained)
 	game.release_started.connect(func(snap: Dictionary) -> void:
 		release_fx.on_started(snap)
-		_show_notice("運命解放", GameTheme.HILITE, 1.2))
+		trigger_fx.release(_show_notice.bind("運命解放　通常役 %d%%" % snap.power_percent, GameTheme.HILITE, 1.2)))
 	game.release_ended.connect(release_fx.on_ended)
 	gauge_hud.apply(game.gauge.snapshot())
 	marking.changed.connect(_sync_aim_target)
@@ -1101,23 +1109,54 @@ func _setup_release(layer: CanvasLayer) -> void:
 	_sync_guide()
 
 
-## 運命解放を発動する（F・ゲームパッド・ゲージのクリック）。自分のターンのレバーオン前だけ。
+## 右の台の仕掛けに、いまの状態を写す。魔力は、粒が計器へ届いてから増える。
+func _sync_triggers() -> void:
+	var engine := stage.cabinet.engine
+	var gauge := game.gauge
+	var s := game.character_snapshot()
+	var mana := gauge_hud.arrived_mana()
+	engine.show_triggers(s.id != &"" and str(s.get("name", "")) != "", true)
+	var usable := _can_operate() and not presenter.active and game.can_play()
+	engine.fate_lever.usable = usable
+	engine.seal.usable = usable
+	engine.fate_lever.fill = float(mana) / gauge.cost()
+	engine.fate_lever.active = gauge.is_active()
+	engine.fate_lever.left = gauge.release_left
+	engine.fate_lever.total = gauge.rules.spins()
+	# 回転中も起きたまま・開いたまま（回すたびに動かさない）
+	engine.fate_lever.ready_on = not gauge.is_active() and mana >= gauge.cost()
+	if engine.seal.visible:
+		engine.seal.fill = 1.0 if s.reserved else float(mana) / maxi(int(s.cost), 1)
+		engine.seal.reserved = s.reserved
+		engine.seal.ready_on = not s.reserved and mana >= int(s.cost)
+
+
+## 運命解放を発動する（F・ゲームパッド・右の台のレバーか計器のクリック）。自分のターンのレバーオン前だけ。
 func release_fate() -> bool:
-	return _can_operate() and game.release_fate()
+	if not _can_operate():
+		return false
+	if game.release_fate():
+		return true
+	if game.can_play() and not presenter.active and not game.gauge.is_active():
+		stage.cabinet.engine.fate_lever.refuse()
+		AudioManager.play(&"seal_refuse", -6.0)
+	return false
 
 
-## 必殺技を予約する。予約してあれば取り消す（V・ゲームパッドの L ボタン・札のクリック）。放つのは戦闘の最後。
+## 必殺技を予約する。予約してあれば取り消す（V・ゲームパッドの L ボタン・右の台のボタンか札のクリック）。放つのは戦闘の最後。
 func toggle_ultimate() -> bool:
 	if not _can_operate() or presenter.active:
 		return false
 	if game.cancel_ultimate():
-		AudioManager.play(&"mark_clear")
+		trigger_fx.disarm()
 		gauge_hud.absorb()   # 戻った魔力は、待たずに見せる
 		return true
 	if not game.use_ultimate():
+		if game.can_play():
+			stage.cabinet.engine.seal.refuse()
+			AudioManager.play(&"seal_refuse", -6.0)
 		return false
-	AudioManager.play(&"battle_charge", -4.0)
-	stage.camera.shake(0.12, 0.2)
+	trigger_fx.arm(ultimate_hud.color)
 	return true
 
 
@@ -1129,6 +1168,7 @@ func _on_character_changed(s: Dictionary) -> void:
 			var d: CharacterData = load(path)
 			if d.id == kit.id:
 				ultimate_hud.color = d.color
+		stage.cabinet.engine.seal.set_hero(ultimate_hud.color, ultimate_hud.style)
 	ultimate_hud.mana = game.gauge.mana
 	ultimate_hud.apply(s)
 
@@ -1197,6 +1237,7 @@ func _restart() -> void:
 	time_director.reset()
 	rush_fx.reset()
 	release_fx.reset()
+	trigger_fx.reset()
 	game.start_run()   # やり直し = 新しいラン（設定・フラグ・RUSH を初期化）
 	if _seq:
 		_seq.kill()

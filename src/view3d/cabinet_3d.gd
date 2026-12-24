@@ -16,6 +16,9 @@ signal stop_feedback(reel: int, accepted: bool)
 signal start_fx_requested(fx_name: StringName, duration: float)
 ## 装備で部品が差し替わった（部品に重ねた光を付け直す合図）。
 signal model_changed
+## 右の台の仕掛けをクリックした（必殺技の封印ボタン / 運命解放のレバー）。発動できるかは聞いた側が決める。
+signal seal_clicked
+signal fate_lever_clicked
 
 const LINE_STEPS := 12
 ## 役のラインの光を、リールの外の液晶へ伸ばす長さ（m）。
@@ -50,6 +53,8 @@ const RECESS := preload("res://shaders/reel_recess.gdshader")
 ## 押せる範囲の半径（m、祭壇の座標）。
 const CORE_HIT := 0.19
 const BUTTON_HIT := 0.115
+const SEAL_HIT := 0.145
+const FATE_HIT := 0.185
 
 @export var config: SlotConfig = preload("res://data/slot_config.tres")
 @export var fx_config: ReelFxConfig = preload("res://data/reel_fx_config.tres")
@@ -324,6 +329,10 @@ func _click(screen_pos: Vector2) -> bool:
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			best = i
+	for trigger: Array in [[engine.seal, SEAL_HIT, seal_clicked], [engine.fate_lever, FATE_HIT, fate_lever_clicked]]:
+		if trigger[0].visible and _ray_sphere(from, dir, trigger[0].hit_point(), trigger[1] * k) >= 0.0:
+			(trigger[2] as Signal).emit()
+			return true
 	var t_core := _ray_sphere(from, dir, lever_world_position(), CORE_HIT * k)
 	if t_core >= 0.0 and t_core < best_t:
 		pull_lever()

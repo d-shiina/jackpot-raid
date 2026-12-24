@@ -58,6 +58,14 @@ const SOUND_BUS := {
 	&"mana_full": &"Announcement",
 	&"release_start": &"Announcement",
 	&"release_end": &"Battle",
+	&"fate_pull": &"Mechanical",   # 運命解放のレバーと必殺技のボタン（tools/audio/trigger_sfx.py → audio/sfx/）
+	&"fate_notch": &"Mechanical",
+	&"fate_back": &"Mechanical",
+	&"seal_open": &"Mechanical",
+	&"seal_close": &"Mechanical",
+	&"seal_press": &"Mechanical",
+	&"seal_cancel": &"Mechanical",
+	&"seal_refuse": &"UI",
 	&"reel_set": &"UI",         # リールカスタマイズ（tools/audio/synergy_sfx.py → audio/sfx/）
 	&"synergy_tick_1": &"UI",
 	&"synergy_tick_2": &"UI",

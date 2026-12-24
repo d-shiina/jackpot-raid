@@ -41,6 +41,10 @@ extends Resource
 @export var awaken_time: float = 1.9
 @export var petal_open_deg: float = 62.0
 
+@export_group("運命解放のレバーと必殺技のボタン")
+@export var fate_slam_at: float = 0.50      ## レバーを倒しはじめてから叩きつけるまで（音 release_start の時刻と合わせる）
+@export var seal_open_deg: float = 118.0    ## 必殺技の蓋の開く角度
+
 @export_group("上位 RUSH の変形")
 @export var ascend_time: float = 1.7        ## 開ききるまで
 @export var ascend_fold_time: float = 0.7   ## たたむまで
