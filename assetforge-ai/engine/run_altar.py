@@ -18,7 +18,7 @@ import numpy as np  # noqa: E402
 from afengine import bake, core, paint, render  # noqa: E402
 from afengine.components import altar, ruin  # noqa: E402
 
-GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow", "crystal", "crystal_v", "rune_v", "ember", "glow_w", "link", "floor", "leaf_gold", "leaf_green", "leaf_grass"}   # 塗りを焼かず、ゲームが光らせる材質
+GAME = {"gem", "shell", "emblem", "mark", "rune", "circuit", "glow", "flow", "crystal", "crystal_v", "rune_v", "ember", "glow_w", "link", "floor", "leaf_gold", "leaf_green", "leaf_grass", "flame", "pupil", "amber", "spark", "rouge"}   # 塗りを焼かず、ゲームが光らせる材質
 
 
 def main(spec_path, part, out, px):
@@ -41,7 +41,7 @@ def main(spec_path, part, out, px):
         slot = ob["af_slot"]
         me.materials.clear()
         if slot in GAME:
-            key = {"mark": "gem", "glow": "af_glow", "flow": "af_flow", "rune_v": "af_glow", "ember": "af_glow", "link": "map_link", "floor": "af_floor", "glow_w": "af_glow", "crystal": "af_crystal", "crystal_v": "af_crystal", "leaf_gold": "af_foliage", "leaf_green": "af_foliage", "leaf_grass": "af_foliage"}.get(slot, slot)
+            key = {"mark": "gem", "glow": "af_glow", "flow": "af_flow", "rune_v": "af_glow", "ember": "af_glow", "link": "map_link", "floor": "af_floor", "glow_w": "af_glow", "crystal": "af_crystal", "crystal_v": "af_crystal", "leaf_gold": "af_foliage", "leaf_green": "af_foliage", "leaf_grass": "af_foliage", "flame": "af_flame", "pupil": "af_glow", "amber": "af_glow", "spark": "af_glow", "rouge": "af_glow"}.get(slot, slot)
             me.materials.append(bpy.data.materials.get(key) or bpy.data.materials.new(key))
             col = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
             c = spec["colors"].get("glow" if slot == "flow" else slot, (1, 1, 1))
@@ -51,6 +51,12 @@ def main(spec_path, part, out, px):
                     k = ctx.rng.uniform(.72, 1.25)
                     for li in p.loop_indices:
                         col.data[li].color = (*(min(1, x * k) for x in c), 1)
+            elif key == "af_flame":                            # 熱さ・揺れ・ずれは、形を作るときに頂点へ入れてある
+                shade = me.color_attributes["Shade"]
+                for li, lo in enumerate(me.loops):
+                    col.data[li].color = shade.data[lo.vertex_index].color
+                me.color_attributes.remove(shade)
+                col = me.color_attributes["Color"]
             elif key == "af_foliage":                         # 葉 1 枚ごとの明るさ（Shade）で、陰の色から日なたの色へ
                 dark, mid, lit = (np.array(paint.srgb(q)) for q in spec["foliage"][slot])
                 shade = me.color_attributes["Shade"]

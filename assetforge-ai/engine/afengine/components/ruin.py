@@ -23,8 +23,8 @@ GROUPS = {
 
 
 def build(ctx, style, part):
-    from . import ruin_goods, ruin_guard, ruin_merchant, ruin_site   # これらも、このファイルの形を使う
-    for mod in (sys.modules[__name__], ruin_goods, ruin_site, ruin_guard, ruin_merchant):
+    from . import ruin_goods, ruin_guard, ruin_merchant, ruin_site, ruin_wisp   # これらも、このファイルの形を使う
+    for mod in (sys.modules[__name__], ruin_goods, ruin_site, ruin_guard, ruin_merchant, ruin_wisp):
         for name in mod.GROUPS.get(part, ()):
             ctx.begin_part(name)
             ctx.node(name)

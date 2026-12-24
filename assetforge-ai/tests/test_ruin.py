@@ -43,6 +43,7 @@ PROPS = {
         -0.60, 0.46, 500), "fallen_leaves": (1.20, -0.26, 0.43, 500), "rock_a": (1.32, -0.33, 1.42, 2000), "rock_b": (1.16, -0.36, 2.00, 1500), "pebbles": (0.74,
         -0.26, 0.43, 4000), "crystal_purple": (0.73, -0.32, 1.49, 3000), "crystal_shard": (0.25, -0.49, 0.65, 500)},
     # 石の番人（敵の見本）。5m で作り、ゲームで 1/5 にする
+    "wisp": {"wisp_lamp": (2.0, .7, 4.5, 13000), "wisp_flame": (2.0, -.6, 6.6, 14000), "wisp_face": (1.0, 1.7, 2.6, 2500), "wisp_hand_l": (2.0, 1.2, 2.2, 1600), "wisp_hand_r": (2.0, 1.2, 2.2, 1600), "wisp_orb": (.3, -.5, .6, 2100)},
     "guard": {"guard_body": (1.6, -.1, 5.4, 22000), "guard_arm_l": (1.9, -3.2, 1.3, 15000), "guard_arm_r": (1.9, -3.2, 1.3, 15000), "guard_halo": (2.2, -2.2, 2.2, 5000)},
 }
 KNOWN = {"af_stone", "af_metal", "af_leaf", "af_cloth", "af_glow", "af_crystal", "af_foliage", "af_enamel", "af_floor", "map_link"}
