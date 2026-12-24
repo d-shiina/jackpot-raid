@@ -6,7 +6,7 @@
 
 - 少年は顔・服・手・塗りを作り直し、少女も部品に分かれたモデルになった。選択画面と HUD の顔の絵も撮り直した。
 - 確認済み（クラウド）: `test_characters`・`test_battle_turn`・`test_run`、`battle_flow_check`・`restart_check`・`party_check`（flow）・`ultimate_check`（2 人とも）、主人公選びと戦場の静止画を目視。
-- `character_select_look` は画面なしでは全部通過。画面あり（960×540）では「魔法使いの説明が枠に収まる」だけ失敗し、静止画でも魔法使いの説明の枠が下のボタンに少し重なる。モデルではなく説明文の長さによるもの（未対応）。
+- 選択画面で魔法使いの説明の枠が下のボタンに重なっていたのを、入りきらない分だけ行の間を詰めて直した（`CharacterSelectScreen._fit_lines`）。`character_select_look` は画面あり・なしとも通過。
 - 未確認: Mac での速さと見え方。
 
 ## 魔法使いを強くした（2026-12-24、D-099）
