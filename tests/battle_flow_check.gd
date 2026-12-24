@@ -59,6 +59,20 @@ func _three() -> void:
 		await _spin()
 
 
+## 勝利まで見て、主人公が立ち位置を離れて止まっているのに、走りの動きが流れているコマを数える。
+func _ran_in_place() -> int:
+	var ally: PlayerCharacter3D = main.stage.field.ally
+	var count := 0
+	var last := Vector3.INF
+	var t := Time.get_ticks_msec()
+	while game.phase != SlotGame.Phase.VICTORY and Time.get_ticks_msec() - t < 25000:
+		await get_tree().process_frame
+		if ally.position.is_equal_approx(last) and not ally.position.is_equal_approx(main.stage.field.ally_markers[0].position) and ally._anim.current_animation == "run":
+			count += 1
+		last = ally.position
+	return count
+
+
 func _slot_view() -> bool:
 	return main.presenter.director.view == BattleCameraDirector.View.SLOT and main.stage.cabinet.visible and main.stage.battle_camera.is_player_view() and is_equal_approx(Engine.time_scale, 1.0) and main.stage.camera.environment == null
 
@@ -91,6 +105,9 @@ func _run() -> void:
 	var enemy := [0]
 	game.enemy_turn_resolved.connect(func(_e: Array) -> void: enemy[0] += 1)
 	await _three()
+	await _phase(SlotGame.Phase.PLAYER_BATTLE)
+	var ran := await _ran_in_place()
+	_check(ran == 0, "とどめのあと、敵の前でその場走りをしない（%d コマ）" % ran)
 	_check(await _phase(SlotGame.Phase.VICTORY) and enemy[0] == 0, "敵を倒すと勝利になり、敵は行動しない")
 	await _shot("win")
 	_check(not main.stage.cabinet.pull_lever(), "勝利のあとはレバーが通らない")
