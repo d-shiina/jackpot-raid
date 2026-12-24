@@ -313,6 +313,9 @@ func _process(_delta: float) -> void:
 	_place_role_list()
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
 		_need_release = false
+	# オンライン協力: 食い違って自分だけ戦闘に残されたら、仲間と同じ決着で終える
+	if _in_battle and not presenter.active and game.adopt_party_outcome():
+		presenter.sync()
 	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
 	if game.phase == SlotGame.Phase.PARTY_WAIT and not presenter.active and not pause_menu.visible and presenter.party.panel.all_ready():
 		game.finish_party_wait()

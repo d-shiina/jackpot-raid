@@ -505,6 +505,20 @@ func finish_party_wait() -> void:
 		_resolve_player_battle()
 
 
+## オンライン協力: 戦闘が食い違い、仲間の端末ではもう決着していた。同じ決着にして終える（ふつうは起きない）。
+## リールが回っている間や結果を見せている間は待つ。終えたら true。
+func adopt_party_outcome() -> bool:
+	if party == null or not party.online or battle.outcome != Battle.Outcome.ONGOING or not phase in [Phase.PLAYER_READY, Phase.PARTY_WAIT]:
+		return false
+	var settled := (party as NetParty).settled_elsewhere()
+	if settled == Battle.Outcome.ONGOING:
+		return false
+	battle.settle(settled)
+	stock.clear()
+	_set_phase(Phase.VICTORY if settled == Battle.Outcome.WIN else Phase.DEFEAT)
+	return true
+
+
 ## 全スピンが終わった: 貯めた成立役を戦闘へまとめて反映する（ここで 1 回だけ。演出を飛ばしても結果は同じ）。
 func _start_player_battle() -> void:
 	_commit_ultimate()

@@ -6,8 +6,9 @@ extends Party
 ## - 抽選とリールは、回した本人の端末で決める（往復を待たないので、目押しに遅れが出ない）。
 ## - 戦闘への反映は、全員の行動を部屋の主が 1 つにまとめた「確定」が届いてから、どの端末でも席の順に同じ計算をする。
 ## - ターンの始めに状態の合計（sum）を比べ、ずれていたら部屋の主の状態に合わせ直してから計算する。
+## - 決着したら知らせる（over）。戦闘が食い違って、ほかの人だけ先のターンへ進んでいたら、その人も同じ決着で終える。
 
-## 送るもの。{ k: "play" / "submit", b: 戦闘の番号, t: ターン, … }
+## 送るもの。{ k: "lever" / "stop" / "spin" / "done" / "submit" / "over", b: 戦闘の番号, t: ターン, … }
 signal outgoing(message: Dictionary)
 
 var battle_no: int = 0
@@ -24,6 +25,8 @@ var _commit: Dictionary = {}
 var _early: Array = []   # 先のターンの途中経過（こちらの演出が終わる前に届いたもの）
 var _sum: int = 0
 var _submitted: bool = false
+## 仲間の端末で付いた決着 { t: ターン, outcome }。まだなら {}。
+var _over: Dictionary = {}
 
 
 static func open(lead: SlotGame, p_battle_no: int, p_my_seat: int, p_members: Dictionary, base: PartyRules = null) -> NetParty:
@@ -135,6 +138,10 @@ func on_play(s: int, m: Dictionary) -> void:
 	if a == null or int(m.get("b", -1)) != battle_no:
 		return
 	var t := int(m.get("t", 0))
+	if m.get("k", "") == "over":
+		if _over.is_empty() and int(m.get("outcome", 0)) in [Battle.Outcome.WIN, Battle.Outcome.LOSE]:
+			_over = {"t": t, "outcome": int(m.outcome)}
+		return
 	if t > _turn:
 		_early.append([s, m])
 	elif t == _turn:
@@ -151,6 +158,12 @@ func on_commit(c: Dictionary) -> void:
 
 func can_resolve() -> bool:
 	return not _commit.is_empty()
+
+
+## 仲間の戦闘が、もう終わったターンで決着していたら、その決着（Battle.Outcome）。ふつうは ONGOING。
+## 決着した人は次の行動を送らないので、そのまま待っても戦闘は進まない。
+func settled_elsewhere() -> Battle.Outcome:
+	return _over.outcome if not _over.is_empty() and int(_over.t) < _turn else Battle.Outcome.ONGOING
 
 
 func _sides(lead: SlotGame) -> Array[Dictionary]:
@@ -214,9 +227,12 @@ func _on_spin(result: Dictionary) -> void:
 
 
 func _on_phase(p: SlotGame.Phase) -> void:
+	var lead: SlotGame = _lead.get_ref()
+	if p == SlotGame.Phase.VICTORY or p == SlotGame.Phase.DEFEAT:
+		_send({"k": "over", "outcome": lead.battle.outcome})
+		return
 	if p != SlotGame.Phase.PARTY_WAIT or _submitted:
 		return
 	_submitted = true
-	var lead: SlotGame = _lead.get_ref()
 	_send({"k": "done"})
 	_send({"k": "submit", "actions": ActionCodec.encode_all(lead.stock.actions), "target": lead.battle.target, "aid": lead.battle.aid, "sum": _sum})

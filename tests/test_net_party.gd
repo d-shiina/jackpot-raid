@@ -36,6 +36,8 @@ func _initialize() -> void:
 	_test_early_messages()
 	_test_solo_seat_untouched()
 	_test_run_is_shared()
+	_test_past_run_is_forgotten()
+	_test_settled_elsewhere()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -437,3 +439,49 @@ func _test_run_is_shared() -> void:
 		for x in runs:
 			x.screen = RunState.Screen.MAP
 	_check(rewards.size() > 2, "報酬は席ごとに違う")
+
+
+## 前のランで最後に戦った敵が違う端末どうしでも、次のオンラインのランでは同じ敵が出る。
+func _test_past_run_is_forgotten() -> void:
+	var olds: Array[StringName] = [&"", &"mosslim", &"gear_rat", &"moss_crab"]
+	for sd in 12:
+		var met := {}
+		for s in olds.size():
+			var run := RunState.new()
+			run._last_enemy_id = olds[s]
+			run.shared = true
+			run.seat = s
+			run.start(9000 + sd, _slot(sd * 10 + s))
+			var fights := run.next_nodes().filter(func(n: Dictionary) -> bool: return n.type == &"battle")
+			if fights.is_empty():
+				continue
+			run.choose_node(fights[0].id)
+			met[str(run.enemies.map(func(e: EnemyData) -> Array: return [e.id, e.max_hp]))] = true
+		_check(met.size() <= 1, "種 %d: 前のランに関係なく同じ敵 %s" % [sd, met.keys()])
+
+
+## 戦闘が食い違って片方だけ決着しても、もう片方は同じ決着で終わる（待ち続けない）。
+func _test_settled_elsewhere() -> void:
+	for result: Battle.Outcome in [Battle.Outcome.WIN, Battle.Outcome.LOSE]:
+		var r := _room(2, ["fate_warden"], 87)
+		var a: SlotGame = r.peers[0].game
+		var b: SlotGame = r.peers[1].game
+		_turn(r)
+		while a.can_play():
+			_spin(r, 0)
+		while b.can_play():
+			_spin(r, 1)
+		_deliver(r)
+		_check(not b.adopt_party_outcome(), "食い違っていなければ何も起きない")
+		a.finish_party_wait()
+		a.battle.settle(result)   # 部屋の主の端末だけ、このターンで決着した
+		a.finish_player_battle()
+		_deliver(r)
+		_check(not b.adopt_party_outcome() and b.battle.outcome == Battle.Outcome.ONGOING, "同じターンを見せ終わるまでは待つ")
+		b.finish_party_wait()
+		b.finish_player_battle()
+		b.finish_enemy_turn()
+		_check(b.phase == P.PLAYER_READY and b.battle.turn == a.battle.turn + 1, "もう片方だけ次のターンへ進んでいる")
+		var won := result == Battle.Outcome.WIN
+		_check(b.adopt_party_outcome() and b.battle.outcome == result and b.phase == (P.VICTORY if won else P.DEFEAT), "取り残された端末も同じ決着で終わる")
+		_check(b.battle.units.any(func(u: EnemyUnit) -> bool: return u.alive()) != won, "勝ちなら敵は残らない")

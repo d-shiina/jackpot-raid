@@ -24,7 +24,7 @@ signal left(seat: int, display_name: String)
 signal ended(reason: String)
 
 ## 中身のやりとりの版。変えたら必ず増やす（違う版どうしは入れない）。
-const PROTOCOL := 10   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん、6: 狙い撃ち、7: マップの配分と出来事の追加、8: 深度・賭け札・懸ける札と作戦札・ボスの候補、9: 試練と工房のマス、10: 魔法使いの星の障壁
+const PROTOCOL := 11   # 2: キャラクターの性能と必殺技、3: 縦役と複合役、4: 図柄の進化・締めの一撃・支援の宛先・キャラクターの武器と心得、5: マップの書き込みと行き先のじゃんけん、6: 狙い撃ち、7: マップの配分と出来事の追加、8: 深度・賭け札・懸ける札と作戦札・ボスの候補、9: 試練と工房のマス、10: 魔法使いの星の障壁、11: 戦闘の決着の知らせ
 const MAX_SEATS := 4
 const PING_EVERY := 5.0
 const SILENCE_LIMIT := 30.0
@@ -58,6 +58,7 @@ var _character := "explorer"
 var _loop: Array[Dictionary] = []   # 自分の端末の中の知らせ { up: 主へ, m }
 var _step := 0
 var _battle_no := 0
+var _where := ""                   # 最後に知らせた、自分のいる場所
 # 部屋の主だけが使うもの
 var _seat_of: Dictionary = {}       # 線の番号 → 席
 var _heard: Dictionary = {}         # 線の番号 → 最後に聞いてからの秒
@@ -159,6 +160,7 @@ func leave() -> void:
 	_profiles.clear()
 	_step = 0
 	_battle_no = 0
+	_where = ""
 	_silence = 0.0
 
 
@@ -213,7 +215,8 @@ func start_run() -> bool:
 
 ## いまいる場所（待っている人に見せるだけ）。
 func set_where(text: String) -> void:
-	if state == State.RUN and roster.has(my_seat) and roster[my_seat].where != text:
+	if state == State.RUN and roster.has(my_seat) and _where != text:   # roster は往復のぶん古いので、比べる相手にしない
+		_where = text
 		_up({"m": "where", "w": text})
 
 

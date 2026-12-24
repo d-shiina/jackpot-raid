@@ -1159,6 +1159,19 @@ func _hit_player(amount: int, self_inflicted: bool) -> Dictionary:
 	return out
 
 
+## オンライン協力で戦闘が食い違ったとき、仲間の端末で付いた決着をそのまま取り込む。勝ちなら残っていた敵は倒れたことにする。
+func settle(result: Outcome) -> void:
+	if result == Outcome.WIN:
+		for u in units:
+			if u.alive():
+				u.hp = 0
+		_check_outcome([] as Array[Dictionary])
+	elif result == Outcome.LOSE:
+		for b in everyone():
+			b.player_hp = 0
+			b.outcome = Outcome.LOSE
+
+
 ## 勝敗を調べる。true なら、この人の行動はもう続かない（勝敗が付いた、またはこの人が倒れた）。
 ## 協力では、全員が倒れたときだけ負け。勝ったとき、倒れていた人は少しの HP で起き上がる。
 func _check_outcome(events: Array[Dictionary]) -> bool:

@@ -179,6 +179,7 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	_remove_bought = 0
 	rares_met = 0
 	rare_encounter = false
+	_last_enemy_id = &""   # 前のランの記録を残すと、オンラインで端末ごとに違う敵が出る
 	_seen_events.clear()
 	_pending_edit = {}
 	stats = {"battles": 0, "elites": 0, "bosses": 0, "dealt": 0, "taken": 0, "gold_earned": 0, "max_chain": 0, "max_hit": 0, "spins": 0}
