@@ -86,7 +86,7 @@ static func moves() -> Dictionary:
 		"LeftUpperLeg": [-12, 5, 0], "LeftLowerLeg": [14, 0, 0], "RightUpperLeg": [8, -7, 0], "RightLowerLeg": [10, 0, 0], "RightFoot": [-8, 0, 0]})
 	var staff_in := _with(staff, {"Spine": [6, 0, -6], "Chest": [-1, 0, -9], "RightUpperArm": [1, -21, 0], "LeftUpperArm": [-11, 19, 0]})
 	var shoot := _with(stab, {"Hips": [10, 0, 24], "RightHand": [76, 0, 0], "LeftUpperLeg": [-48, 4, 0], "LeftLowerLeg": [44, 0, 0], "RightUpperLeg": [30, -6, 0], "RightLowerLeg": [8, 0, 0], "RightFoot": [18, 0, 0]})
-	var chant := _with(raise, {"Head": [-22, 0, 8], "LeftUpperArm": [-128, 34, 0], "LeftLowerArm": [-30, 0, 0], "RightHand": [84, 0, 0]})
+	var chant := _with(raise, {"Head": [10, 0, 8], "LeftUpperArm": [-128, 34, 0], "LeftLowerArm": [-30, 0, 0], "RightHand": [84, 0, 0]})
 	# 空中: 跳び上がって、脚をたたんだまま斬る
 	var tuck := {"LeftUpperLeg": [-62, 4, 0], "LeftLowerLeg": [98, 0, 0], "LeftFoot": [24, 0, 0], "RightUpperLeg": [6, -6, 0], "RightLowerLeg": [88, 0, 0], "RightFoot": [28, 0, 0]}
 	var soar := _with(sweep, {"Head": [16, 0, 60], "LeftUpperLeg": [-20, 4, 0], "LeftLowerLeg": [48, 0, 0], "RightUpperLeg": [16, -4, 0], "RightLowerLeg": [30, 0, 0], "RightFoot": [30, 0, 0]})

@@ -15,6 +15,11 @@ uniform float blush_amount = 0.17;
 
 varying vec4 mark;
 
+// 顎の下と首の上は、光がどこから来ても 1 つの影にする（首だけ明るいと、もう 1 つの顎に見える）
+float chin_shadow(float r) {
+	return smoothstep(0.22, 0.40, 0.5 - r);
+}
+
 void vertex() {
 	mark = COLOR;
 }
@@ -36,12 +41,14 @@ void fragment() {
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	// 肌は光が少し通るので、陰と影のふちが赤みへ寄る
 	float lit = smoothstep(-0.35, 0.85, dot(NORMAL, soft_key(up, VIEW)));
+	float chin = chin_shadow(mark.r);
 	vec3 light = mix(vec3(0.50, 0.385, 0.33) * mix(0.85, 1.1, dot(NORMAL, up) * 0.5 + 0.5), key_color, lit);
 	light += vec3(0.05, 0.012, 0.0) * lit * (1.0 - lit) * 2.0;
+	light = mix(light, vec3(0.80, 0.68, 0.62), chin);
 	light *= nook(mark.a, 1.35, vec3(0.36, 0.22, 0.15));
 	vec3 col = c * mix(light, key_color, ink * 0.35);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	col += shadow.rgb * edge * 0.05 * (1.0 - mark.g) * (1.0 - ink);
+	col += shadow.rgb * edge * 0.05 * (1.0 - chin) * (1.0 - mark.g) * (1.0 - ink);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -49,5 +56,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(-0.60, 1.0, dot(NORMAL, LIGHT)) * lamp / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(-0.60, 1.0, dot(NORMAL, LIGHT)) * lamp / PI * (1.0 - 0.8 * chin_shadow(mark.r));
 }
