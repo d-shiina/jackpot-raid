@@ -47,6 +47,11 @@ func bind(p: Party) -> void:
 	begin_turn()
 
 
+## 筐体の画面で、仲間の列の下端（画面の上から）。仲間がいなければ 0。
+func column_bottom() -> float:
+	return 308.0 + party.allies.size() * (ROW + GAP) + 28.0 if party != null else 0.0   # 下に「支援を渡す相手」の 1 行が入る
+
+
 ## HP とブロックを、いまの戦闘の状態へ合わせる。
 func sync() -> void:
 	hp.clear()

@@ -19,6 +19,9 @@ const ANNOUNCE := preload("res://data/announce_config.tres")
 
 @onready var stage: SlotStage3D = $SlotStage
 
+## 役の一覧の上端（レリックの札の下）。
+const ROLE_LIST_TOP := 352.0
+
 ## 乱数の種。0 なら起動のたびに変わる。
 @export var seed_value: int = 0
 ## 戦闘開始の登場演出を見せるか（入力の自動テストでは切る）。
@@ -100,6 +103,10 @@ var _flag_label: Label
 var _notice: Label
 var _relic_line: Button
 var relic_list: RelicList
+## 役の一覧（そろえたときの効果）。左の列に出しておく小さな表と、Y で開くくわしい表。
+var role_list: RoleListPanel
+var role_sheet: RoleSheet
+var _roles_dirty := false
 ## 敵の図鑑。
 var bestiary: BestiaryScreen
 var _notice_tween: Tween
@@ -244,6 +251,9 @@ func _ready() -> void:
 		online.setup(self, top)
 	relic_list = RelicList.new()
 	top.add_child(relic_list)
+	role_sheet = RoleSheet.new()
+	role_sheet.setup(stage.cabinet.symbol_atlas, stage.cabinet.symbol_set)
+	top.add_child(role_sheet)
 	bestiary = BestiaryScreen.new()
 	top.add_child(bestiary)
 	bestiary.closed.connect(func() -> void: run_overlay.input_blocked = false)
@@ -300,6 +310,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_sync_menu_button()
+	_place_role_list()
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
 		_need_release = false
 	# 協力: 自分のスピンが終わり、仲間の様子も見せ終わったら戦闘へ
@@ -467,6 +478,7 @@ func _pick_target(i: int) -> bool:
 	AudioManager.play(&"mark_select")
 	hud.sync(game.battle)
 	presenter.sync()
+	_refresh_role_list()
 	return true
 
 
@@ -611,6 +623,7 @@ func _update_turn_ui() -> void:
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
 	_sync_combo_guide()
 	awaken_hud.apply(game.battle, ultimate_hud.shown)
+	_refresh_role_list()
 	_sync_shards()
 	_on_character_changed(game.character_snapshot())
 	var over := game.battle.outcome != Battle.Outcome.ONGOING
@@ -628,6 +641,52 @@ func _sync_combo_guide() -> void:
 	stage.stock_panel.set_guide(list)
 	if marking_bar != null:
 		marking_bar.set_hints(stage.stock_panel.hinted_roles())
+
+
+## ---- 役の一覧 ----
+
+## 次の回転でそろえたときの数字へ直す印を付ける。続けて呼ばれても、計算（約 5ms）は 1 コマに 1 回だけ。
+func _refresh_role_list() -> void:
+	_roles_dirty = true
+
+
+## 計算するのは自分の番の間だけで、回転中は動かさない。
+func _update_role_list() -> void:
+	if not _roles_dirty or game.phase != SlotGame.Phase.PLAYER_READY or game.battle.outcome != Battle.Outcome.ONGOING or (run != null and not _in_battle):
+		return
+	_roles_dirty = false
+	role_list.show_rows(RoleTable.lines(game))
+	if role_sheet != null and role_sheet.is_open():
+		role_sheet.show_table(game)
+
+
+## 左の列の空いている所に置く。RUSH の表示や仲間の列があればその下、入りきらなければ見出しだけにする。
+func _place_role_list() -> void:
+	_update_role_list()
+	role_list.visible = ultimate_hud.shown and not _intro_playing and not role_list.is_empty() \
+		and (run == null or _in_battle) and game.battle.outcome == Battle.Outcome.ONGOING
+	if not role_list.visible:
+		return
+	var y := maxf(ROLE_LIST_TOP, stage.stock_panel.position.y + stage.stock_panel.size.y + 8.0)
+	y = maxf(y, rush_fx.left_bottom() + 8.0)
+	y = maxf(y, presenter.party.panel.column_bottom())
+	var limit := hud.size.y - PlayerPanel.RISE
+	for c: Control in [ultimate_hud, awaken_hud]:
+		if c.visible:
+			limit = minf(limit, c.position.y)
+	role_list.position.y = y
+	role_list.fit(limit - 6.0 - y)
+
+
+## くわしい表を開閉する（Y か、左の一覧を押す）。リールの回転中と演出の間は開かない。
+func toggle_role_sheet() -> void:
+	if role_sheet.is_open():
+		role_sheet.close()
+	elif (run == null or _in_battle) and _can_operate() and not presenter.active and not relic_list.is_open() and not reel_editor.visible \
+			and stage.cabinet.machine.state == SlotMachine.State.IDLE and game.battle.outcome == Battle.Outcome.ONGOING:
+		AudioManager.play(&"ui_open")
+		role_sheet.show_table(game)
+		role_sheet.open()
 
 
 ## 運命の欠片を、残りの回転数に合わせる。数えるのは SlotGame だけで、ここは写すだけ。
@@ -926,7 +985,13 @@ func _input(event: InputEvent) -> void:
 		return
 	var code := (event as InputEventKey).physical_keycode
 	if code == KEY_TAB and run != null and not pause_menu.visible:
+		role_sheet.close()
 		toggle_relic_list()
+		get_viewport().set_input_as_handled()
+	elif code == KEY_Y and not _debug.visible:   # デバッグ表示中の Y は予告の確認
+		toggle_role_sheet()
+	elif code == KEY_ESCAPE and role_sheet != null and role_sheet.is_open():
+		role_sheet.close()
 		get_viewport().set_input_as_handled()
 	elif code == KEY_ESCAPE and relic_list != null and relic_list.is_open():
 		relic_list.close()
@@ -1079,6 +1144,12 @@ func _setup_release(layer: CanvasLayer) -> void:
 	awaken_hud = AwakenHud.new()
 	hud.add_child(awaken_hud)
 	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
+	role_list = RoleListPanel.new()
+	role_list.atlas = stage.cabinet.symbol_atlas
+	role_list.symbol_set = stage.cabinet.symbol_set
+	role_list.position = Vector2(28.0, ROLE_LIST_TOP)
+	hud.add_child(role_list)
+	role_list.pressed.connect(toggle_role_sheet)
 	game.character_changed.connect(_on_character_changed)
 	game.ability_triggered.connect(_on_ability)
 	release_fx = ReleaseFx.new()
@@ -1092,6 +1163,7 @@ func _setup_release(layer: CanvasLayer) -> void:
 	game.mana_gained.connect(release_fx.on_gained)
 	game.release_started.connect(func(snap: Dictionary) -> void:
 		release_fx.on_started(snap)
+		_refresh_role_list()   # 解放中の回転は、通常役が強くなる
 		_show_notice("運命解放", GameTheme.HILITE, 1.2))
 	game.release_ended.connect(release_fx.on_ended)
 	gauge_hud.apply(game.gauge.snapshot())
@@ -1175,6 +1247,7 @@ func _on_reel_aimed(info: Dictionary) -> void:
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
 	monitor_fx.finish()
+	role_sheet.close()
 	# 目押しが始まる。順番に見せていた演出は打ち切り、カメラはすぐ操作の構図へ。
 	if _seq:
 		_seq.kill()

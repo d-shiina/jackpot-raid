@@ -1079,6 +1079,16 @@ func _judge_resonance(action: SpinAction, line_mods: Array) -> Dictionary:
 
 ## 共鳴 1 つに付く、レリック・キャラクター・黄金のコマの効果。戦闘はここで確定した値だけを使う（ほかの端末でも同じ結果になる）。
 func _resonance_extras(v: Dictionary, index: int) -> void:
+	resonance_perks(v)
+	var golden := 0
+	for d in [-1, 0, 1]:
+		golden += build_rules.golden_gold if build.cell_at(v.reel, index + d).golden else 0
+	if golden > 0:
+		v["gold"] = golden
+
+
+## そのうち、止まった位置によらないもの（レリックとキャラクター）。役の一覧（RoleTable）も同じものを使う。
+func resonance_perks(v: Dictionary) -> void:
 	var chase := battle_mods.bolt_resonance_chase if v.symbol == &"bolt" else 0
 	if hero.kit != null and hero.kit.ability != null:
 		var a := hero.kit.ability
@@ -1091,11 +1101,16 @@ func _resonance_extras(v: Dictionary, index: int) -> void:
 		v["overflow"] = battle_mods.heart_overflow_block
 	if v.symbol == &"skull" and battle_mods.skull_rage_percent > 0:
 		v["rage"] = battle_mods.skull_rage_percent
-	var golden := 0
-	for d in [-1, 0, 1]:
-		golden += build_rules.golden_gold if build.cell_at(v.reel, index + d).golden else 0
-	if golden > 0:
-		v["gold"] = golden
+
+
+## 次に成立する通常役の威力の増加（ワイルドの共鳴。%）。
+func next_role_percent() -> int:
+	return _next_role_percent
+
+
+## 次の FULL BOARD の強さ（%。同じ戦闘で繰り返すと弱まる）。
+func next_full_percent() -> int:
+	return resonance_rules.full_repeat(_full_boards)
 
 
 ## 縦役のうち、戦闘の外に効くもの（この回転の攻撃力・次の役の強化・魔力）。戻り値は得た魔力。

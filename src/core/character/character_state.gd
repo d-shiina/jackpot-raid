@@ -25,6 +25,16 @@ func _init(p_kit: CharacterKit = null) -> void:
 	kit = p_kit
 
 
+## 写し（役の一覧の見込みの計算用。元の途中経過は変わらない）。
+func copy() -> CharacterState:
+	var c := CharacterState.new(kit)
+	for p in (get_script() as Script).get_script_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "kit":
+			var v: Variant = get(p.name)
+			c.set(p.name, v.duplicate(true) if v is Array else v)
+	return c
+
+
 func begin_battle() -> void:
 	used = 0
 	ultimate_boost = 0

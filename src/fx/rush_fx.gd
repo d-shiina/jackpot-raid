@@ -109,6 +109,11 @@ func set_panel_shown(on: bool) -> void:
 	_panel.modulate.a = 1.0 if on else 0.0
 
 
+## 左の列に出ているときの、RUSH の表示の下端（画面の上から）。出ていなければ 0。
+func left_bottom() -> float:
+	return _panel.get_rect().end.y if _panel.visible and _panel.anchor_left == 0.0 else 0.0
+
+
 ## 祝福演出の間は、HUD の更新とほかの出来事を止めておく（解放の前に結果を見せないため）。
 func hold(on: bool) -> void:
 	_held = on

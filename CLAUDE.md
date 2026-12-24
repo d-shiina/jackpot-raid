@@ -74,6 +74,7 @@
   支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **報酬と自動配置（D-081、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 通常戦は `BattleBoost`（`src/core/run/`）の強化を 1 つ選ぶだけで、配置画面は開かない。絵柄を足すときは `AutoPlacer`（均等・連続、`src/core/reelcustom/`）と `AutoPlaceDialog`。整備所の並べ替えは、つながりを増やすぶんだけ有料。試算は `docs/reports/REWARD_BALANCE_REPORT.md`。
 - **左下の自分の状態は `PlayerPanel`（`src/ui/battle/`、D-091）。** 顔・HP・ブロック・攻撃力・受けている異常。必殺技の札と覚醒ゲージはその上に積む（`main_3d.gd` の `_stack_left`）。幅は 332 までで、起動核と運命の欠片に重ねない。確認は `tests/status_look.tscn`。
+- **役の一覧は `RoleTable`（`src/core/role_table.gd`、D-107）。** 次の回転でそろえたときの数字を、本番と同じ計算（`TurnActionBuffer.preview_action`）で出す。左の小さな表が `RoleListPanel`、Y で開くくわしい表が `RoleSheet`（`src/ui/battle/`）。攻撃力の掛け方（`SlotGame._on_all_stopped`）を変えたら `RoleTable._action` も合わせ、`test_role_table` を通す。確認は `tests/role_list_look.tscn`。
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
   帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
@@ -112,6 +113,7 @@ $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入�
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/aim_look.tscn -- <出力先> spin,grade,menu sword   # 目押しの見え方の静止画
 for p in 0 1 2; do $GODOT --headless --path . -s tools/sim/aim_speed_sim.gd -- 5000 /tmp/spd$p.json $p/3 & done; wait   # 速さ × 幅 × 打ち手の試算（数分）→ python3 tools/sim/aim_speed_report.py docs/reports/AIM_SPEED_REPORT.md /tmp/spd?.json
+$GODOT --headless --path . -s tests/test_role_table.gd   # 役の一覧の数字が本番の結果と同じことのテスト（必須・約 1 分）
 $GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングのテスト（必須・約 10 秒。有無で結果が変わらないことの比較を含む）
 $GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 ターンの決まりごとのテスト（必須・数秒）
 $GODOT --headless --path . res://tests/battle_flow_check.tscn   # 早送り・やり直し・勝敗・RUSH の撃破の確認（約 40 秒）
