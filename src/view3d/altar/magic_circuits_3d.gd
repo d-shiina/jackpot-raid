@@ -1,7 +1,7 @@
 class_name MagicCircuits3D
 extends Node3D
 ## 祭壇に彫られた魔力の回路。区間ごとに別の部品で、合図で光の波を走らせる。見た目だけ。
-## 色と流れ方は、魔導基板（なければ筐体のシリーズ）で変わる。
+## 色（と、circuit_flow を上げたときの流れ方）は、魔導基板（なければ筐体のシリーズ）で変わる。
 
 ## 区間 → その区間の長さ（m）。波が走り終わるまでの目安。
 const GROUPS := {&"shard": 0.30, &"main": 1.35, &"reel_0": 0.12, &"reel_1": 0.12, &"reel_2": 0.12, &"wings": 1.8}
@@ -32,6 +32,7 @@ func set_look(skin: Dictionary, board: Dictionary) -> void:
 		var m: ShaderMaterial = _mats[g]
 		m.set_shader_parameter("color", AltarLib.vec(c))
 		m.set_shader_parameter("color2", AltarLib.vec(c.lerp(Color.WHITE, 0.7)))
+		m.set_shader_parameter("flow", config.circuit_flow)
 		m.set_shader_parameter("speed", board.get("speed", 0.22))
 		m.set_shader_parameter("beads", board.get("beads", 9.0))
 		m.set_shader_parameter("jitter", skin.jitter)
@@ -61,7 +62,7 @@ func _process(delta: float) -> void:
 		w.t += real
 		var head: float = w.t * config.wave_speed
 		m.set_shader_parameter("wave", head if w.t >= 0.0 else -1.0)
-		m.set_shader_parameter("wave_power", w.power)
+		m.set_shader_parameter("wave_power", w.power * config.wave_gain)
 		if head > float(GROUPS[g]) + 1.0:
 			m.set_shader_parameter("wave", -1.0)
 			_wave.erase(g)
