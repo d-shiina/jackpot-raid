@@ -2,7 +2,7 @@
 
   python make_hero.py 元.glb 作業フォルダ
 作業フォルダに parts.pkl（部品ごとの 点・法線・UV・面・塗りの種）を書く。骨は rig_hero.py が付ける。
-部品: face（顔と頭皮）, ear, hair, body（素体）, scarf, top, belt, arms, legs, boots, pack
+部品: face（顔と頭皮）, plaster（鼻の絆創膏）, ear, hair, body（素体）, scarf, top, belt, arms, legs, boots, pack
 """
 import pickle
 import sys
@@ -18,7 +18,7 @@ from charbase.glb import Glb
 from charbase.meshkit import WHORL, Part, mix, near, relief, smooth, streaks, strands, true_normals, unit, weld
 
 I = split.PARTS.index
-WANT = dict(hair=40000, scarf=9000, top=18000, belt=8000, arms=11000, legs=11000, boots=15000, pack=18000, ear=5000)
+WANT = dict(hair=40000, scarf=16000, top=18000, belt=8000, arms=11000, legs=11000, boots=15000, pack=18000, ear=5000)
 
 
 def even(lab, F, n, rounds=8):
@@ -31,6 +31,17 @@ def even(lab, F, n, rounds=8):
     for _ in range(rounds):
         H = C @ (A @ H)
     return H.argmax(1)
+
+
+def soften(m, F, n, rounds):
+    """面の印を、点ごとのなめらかな 0〜1 にする"""
+    f = np.repeat(np.arange(len(F)), 3)
+    B = sp.coo_matrix((np.ones(F.size), (F.ravel(), f)), (n, len(F))).tocsr()
+    A = sp.diags(1 / np.maximum(np.asarray(B.sum(1)).ravel(), 1)) @ B
+    v = A @ m.astype(float)
+    for _ in range(rounds):
+        v = A @ v[F].mean(1)
+    return v
 
 
 def grow(m, F, n, rounds):
@@ -129,7 +140,7 @@ def join(*ps):
     return tuple(np.concatenate(x) for x in zip(*out))
 
 
-def main(src, work):
+def main(src, work, only=None):
     t0 = time.time()
     g = Glb(src)
     p = Part(g, g.prims()[0])
@@ -154,15 +165,15 @@ def main(src, work):
     d = unit(c - head.CENTER)
     ok = (lab == I('head')) & (seed == I('head')) & head.usable(c) & ((fn * d).sum(1) > .6)
     hairy = lab == I('hair')
-    R = head.solve(c[ok], area[ok], c[hairy])
+    R = head.solve(head.peel(c[ok]), area[ok], c[hairy])
     r, q = head.sample(R, c)
-    ok &= abs(q - r) < .0012
-    R = head.solve(c[ok], area[ok], c[hairy])
+    ok &= (abs(q - r) < .0012) | ((abs(c[:, 0]) < .03) & (c[:, 1] < .80) & (c[:, 1] > .765) & (abs(q - r) < .0030))
+    R = head.solve(head.peel(c[ok]), area[ok], c[hairy])
     h = head.sample(R, c)
     h = h[1] - h[0]
     # 盛り上がったまゆと、あごの下の影は、髪ではない
-    brow = hairy & (c[:, 1] > .818) & (c[:, 1] < .866) & (abs(c[:, 0]) > .02) & (abs(c[:, 0]) < .084) & (c[:, 2] > .05) & (h < .0040)
-    lab[brow | (hairy & (c[:, 1] < .752) & (c[:, 2] > 0) & (abs(c[:, 0]) < .06))] = I('head')
+    brow = head.brows(c) & (h < .0045)
+    lab[(brow & hairy) | (hairy & (c[:, 1] < .752) & (c[:, 2] > 0) & (abs(c[:, 0]) < .06))] = I('head')
     lab = even(lab, F, len(Q))
     ax, side = abs(c[:, 0]), abs(c[:, 2] - .012) < .06
     lab[(lab == I('top')) & (ax > .10) & side & (c[:, 1] < .353)] = I('legs')
@@ -189,34 +200,55 @@ def main(src, work):
     print('切り分け', round(time.time() - t0, 1))
     out = {}
     V, N, U, T = head.mesh(R)
+    # 耳の所の顔の面は、耳のくぼみより奥へ引っこめる
+    V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))))[:, None]
     bare = c[(lab == I('head')) & ((h < .004) | ((abs(c[:, 0]) > .066) & (c[:, 2] > .005) & (c[:, 1] < .835)))]
     deep = smooth(.004, .022, cKDTree(bare).query(V)[0]) * smooth(.760, .785, V[:, 1])
     out['face'] = (dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.c_[np.full(len(V), .5), deep, np.zeros(len(V)), np.ones(len(V))]), T)
+    V, N, U, T = head.tape(R)
+    out['plaster'] = dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.tile([.5, 0, 0, 1.], (len(V), 1))), T
 
-    # 髪と耳: 肌からの高さがほとんど無い所は肌の下へ沈める。生えぎわは、形の交わる線になる
+    # 髪: 肌から離れた所を高さで、肌にはりついた所を元の色で切り出す。ふちは肌の面の下へ少しもぐらせ、交わる線を生えぎわにする
     r, q = head.sample(R, Q)
     hv, dv = q - r, unit(Q - head.CENTER)
+    zone, zq = head.ear_zone(c), head.ear_zone(Q)
+    skin_ = (lab == I('head')) | (lab == I('hair'))
+    hair_ = lab == I('hair')
+    s = soften(hair_, F, len(Q), 14) - .5
+    flush = s - smooth(1.08, 1.3, zq)          # 色で決めるのは耳のすぐまわりだけ。ほかは色の境目が荒れているので高さで決める
+    far = cKDTree(c[hair_][::2]).query(c, distance_upper_bound=.030, workers=-1)[0]
+    reach = soften((far < .022) & skin_ & ~brow, F, len(Q), 2) > .5
+    high = np.where(reach & (zq > 1.0), np.clip((hv - .0002) / .004, -.5, .5), -.5)
+    front = Q[:, 2] > -.02
+    m = grow(hair_, F, len(Q), 5) & skin_
+    g = np.where(front, np.maximum(high, flush), soften(m, F, len(Q), 2) - .5)
     edge = cKDTree(c[lab == I('head')][::5]).query(Q)[0] < .012
     sink = (.0022 * (1 - smooth(.0004, .0045, hv)) + np.maximum(-hv, 0)) * (hv < .0045) * edge
-    S = Q - dv * sink[:, None]
-    lobe = (abs(Q[:, 0]) > .074) & (Q[:, 2] < .03)
-    S2 = np.where(lobe[:, None], Q, S)   # 耳のまわりの髪は、耳に合わせて元のまま
-
-    def cut(m, k, X=Q, n=Nn):
-        return thin.reduce(X, F[m], uv[p.F[m]], n, WANT[k])
-    skinny = (abs(c[:, 0]) > .074) & (c[:, 2] < .03)
-    m = grow(lab == I('hair'), F, len(Q), 5) & ((lab == I('hair')) | ((lab == I('head')) & ~skinny))
-    # 耳の前で肌とほぼ同じ高さの切れはしは、ちらつくので外す
-    flat_ = (hv[F] < .0024).all(1) & (abs(c[:, 0]) > .066) & (c[:, 1] > .775) & (c[:, 1] < .845) & (c[:, 2] > .010)
-    m = largest(m & ~flat_, F, len(Q), 300)
-    a = cut(m, 'hair', S2)
+    tall = np.maximum(hv - .0050 * (1 - smooth(.002, .010, hv)), np.minimum(.0080 * smooth(-.1, .3, flush) - .0045, .0014))
+    S = Q + dv * np.where(front, (tall - hv) * smooth(1.0, 1.3, zq), -sink)[:, None]
+    m = (far < .024) & skin_ & ~brow
+    a = clip(S, Nn, F[m], g)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT['hair'])
     out['hair'] = paint_hair(a[0], a[1], a[3]), a[3]
-    m = (lab == I('head')) & (abs(c[:, 0]) > .066) & (c[:, 2] < .045) & (c[:, 1] > .755) & (c[:, 1] < .86) & ~((c[:, 2] > .0265) & (c[:, 1] > .806))
-    a = cut(m, 'ear', S)
-    r, q = head.sample(R, a[0])
-    e = 1e-3
-    hn = unit(unit(a[0] - head.CENTER))
-    out['ear'] = dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .006), np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
+    # 耳: まわりの肌ごと取り、外へ行くほど顔の面の下へもぐらせる
+    m = skin_ & (zone < 1.35)
+    b = smooth(1.0, 1.2, zq)[:, None]
+    n_ = smooth(.86, 1.06, zq)[:, None]
+    e = 2e-3
+    ax_ = [np.eye(3)[k] * e for k in range(3)]
+    slope = np.stack([(head.sample(R, Q + d_)[1] - head.sample(R, Q + d_)[0]) - (head.sample(R, Q - d_)[1] - head.sample(R, Q - d_)[0]) for d_ in ax_], 1)
+    q = Q * (1 - b) + (Q - dv * (hv + .0010)[:, None]) * b - dv * (.0007 * smooth(-.15, .0, s))[:, None]
+    a = clip(q, unit(Nn * (1 - n_) + unit(slope) * n_), F[m], .06 - s)
+    a = a[0], a[1], a[2][largest(np.ones(len(a[2]), bool), a[2], len(a[0]), 2000)]
+    a = thin.reduce(a[0], a[2], np.zeros((len(a[2]), 3, 2)), a[1], WANT['ear'])
+    k = smooth(.80, 1.0, head.ear_zone(a[0]))
+    out['ear'] = dict(POSITION=a[0], NORMAL=a[1], COLOR_0=np.c_[relief(a[0], a[1], .006) * (1 - k) + .5 * k, np.zeros((len(a[0]), 2)), np.ones(len(a[0]))]), a[3]
+
+    if only == 'head':      # 頭だけ作り直す
+        old = pickle.load(open(work + '/dressed.pkl', 'rb'))
+        pickle.dump({**old, **out}, open(work + '/dressed.pkl', 'wb'))
+        return print('頭', round(time.time() - t0, 1))
 
     # 素体
     m = (lab == I('skin')) & (c[:, 0] > .19) & (c[:, 1] < .462)
@@ -288,7 +320,7 @@ def main(src, work):
     for k, v in cloth.items():
         a = join(*v)
         if k != 'top':
-            a = a[0], unit(mix(*near(a[0], a[1], .0015), a[1])), a[2], a[3]
+            a = a[0], unit(mix(*near(a[0], a[1], .0040 if k == 'scarf' else .0015), a[1])), a[2], a[3]
         new_ = np.arange(len(a[0])) >= len(a[0]) - made.get(k, 0)
         if k == 'top':
             new_ = np.concatenate(dye) == dress.S('gold')          # 留め具は作り直したので、元の凹凸を写さない

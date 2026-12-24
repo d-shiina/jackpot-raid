@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled;
 // 主人公の服と装備。画像は素材の色だけを持ち、陰・くぼみ・金属の照り・宝石の光はここで付ける。
-// paint = 色、stuff = (粗さ, 金属, 宝石)、COLOR.r = くぼみ 0〜平ら .5〜出っ張り 1
+// paint = 色、stuff = (粗さ, 金属, 宝石)、COLOR.r = くぼみ 0〜平ら .5〜出っ張り 1、COLOR.a = 開け具合
 
 #include "hero_light.gdshaderinc"
 
@@ -15,10 +15,10 @@ uniform float crease = 0.85;
 uniform float glow = 0.25;
 uniform float rim = 0.10;
 
-varying float mark;
+varying vec2 mark;
 
 void vertex() {
-	mark = COLOR.r;
+	mark = COLOR.ra;
 }
 
 void fragment() {
@@ -26,10 +26,10 @@ void fragment() {
 	vec3 m = texture(stuff, UV).rgb;
 	float rough = m.r;
 	float metal = m.g;
-	float dip = clamp(0.5 - mark, 0.0, 0.5) * 2.0;
-	float ridge = clamp(mark - 0.5, 0.0, 0.5) * 2.0;
+	float dip = clamp(0.5 - mark.x, 0.0, 0.5) * 2.0;
+	float ridge = clamp(mark.x - 0.5, 0.0, 0.5) * 2.0;
 	// くぼみは、黒ではなく、その色の濃い方へ
-	c = mix(c, c * c * 0.55, dip * crease);
+	c = mix(c, c * c * vec3(0.66, 0.52, 0.42), dip * crease);
 	c *= 1.0 + ridge * mix(0.10, 0.35, metal);
 	// 鋲・縫い目・しわの細かい凹凸
 	vec3 b = texture(bumps, UV).xyz * 2.0 - 1.0;
@@ -46,6 +46,7 @@ void fragment() {
 	c *= tint.rgb;
 	vec3 col = c * studio(n, up, vec3(0.22, 0.21, 0.26), -0.45, 0.95) * mix(1.0, 0.62, metal);
 	col += c * seen * metal * 0.52 * (1.0 - dip * 0.7);
+	col *= nook(mark.y, 1.2, vec3(0.26, 0.20, 0.18));
 	float s = pow(max(dot(n, normalize(key + VIEW)), 0.0), mix(90.0, 6.0, rough));
 	col += s * mix(c * 0.12 + 0.004, c * 0.55, vec3(metal));
 	col += vec3(0.75) * s * m.b * 0.5;

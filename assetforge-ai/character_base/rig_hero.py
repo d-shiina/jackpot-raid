@@ -14,10 +14,10 @@ from PIL import Image
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial.transform import Rotation
 
-from charbase import facepaint, garment, rig
+from charbase import facepaint, garment, rig, sky
 from charbase.meshkit import relief
 
-MATERIAL = dict(face='face', hair='hair', ear='skin', body='skin')
+MATERIAL = dict(face='face', plaster='face', hair='hair', ear='skin', body='skin')
 
 
 class Writer:
@@ -88,7 +88,7 @@ def weights(parts, rows):
     for k in sorted(parts, key=lambda k: k != 'top'):       # 帯とひもは上着に付いていくので、上着が先
         a, F = parts[k]
         P = a['POSITION']
-        if k in ('face', 'hair', 'ear'):
+        if k in ('face', 'plaster', 'hair', 'ear'):
             W = skin.rigid(len(P), 'Head')
         elif k == 'scarf':
             W = skin.cloth(P, F, ('Chest', 'Neck', 'Shoulder', 'UpperArm'), 30)
@@ -188,6 +188,7 @@ def build(work, old, target):
         inv[i, :3, :3], inv[i, :3, 3] = R.T, -R.T @ at
     d['skins'] = [dict(name='Rig', joints=list(range(len(rows))), skeleton=0, inverseBindMatrices=g.put(inv.transpose(0, 2, 1).reshape(-1, 16).astype('f4'), 'MAT4'))]
     # 部品
+    open_ = sky.openness(parts, regions(*parts['body']))
     kids = [0]
     for k, (a, F) in parts.items():
         P = a['POSITION']
@@ -198,6 +199,7 @@ def build(work, old, target):
             a['COLOR_0'] = np.tile([.5, 0, 0, 1.], (len(P), 1))
         elif k not in MATERIAL:
             a['COLOR_0'] = np.c_[np.where(made, .5, relief(P, a['NORMAL'], .007)), np.zeros((len(P), 2)), np.ones(len(P))]
+        a['COLOR_0'] = np.c_[np.asarray(a['COLOR_0'])[:, :3], open_[k]]
         at = {n: g.put(np.asarray(v, 'f4'), 'VEC%d' % np.shape(v)[1], 34962, n == 'POSITION') for n, v in a.items()}
         j = np.argsort(-W[k], 1)[:, :4]
         at['JOINTS_0'] = g.put(j.astype('u1'), 'VEC4', 34962)

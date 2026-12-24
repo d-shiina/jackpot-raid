@@ -5,24 +5,35 @@
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
-from scipy.interpolate import splev, splprep
+from scipy.interpolate import CubicSpline, splev, splprep
 
-MIRROR = 1004   # 折り返しの中心の x
+MIRROR = 1007   # 折り返しの中心の x
 FINE = 3
-O = np.array([250, 150])
+O = np.array([0, 0])
 
-EYE = [(188, 425), (203, 368), (245, 322), (310, 297), (400, 288), (480, 306), (522, 345), (541, 395), (537, 442), (515, 495), (468, 533), (385, 549), (300, 543), (237, 507), (203, 465)]
-LASH_TOP = [(84, 334), (150, 312), (205, 281), (290, 262), (380, 257), (460, 274), (520, 314), (563, 386)]
-LASH_LOW = [(563, 386), (536, 362), (498, 330), (440, 306), (380, 298), (320, 301), (262, 320), (222, 352), (203, 395), (196, 440), (187, 466)]
-LASH_OUT = [(187, 466), (158, 432), (136, 392), (120, 352), (84, 334)]
-SPIKES = [[(140, 306), (212, 276), (236, 286), (190, 302)], [(108, 352), (150, 330), (150, 372)]]
-IRIS = (403, 418, 114, 131)
-PUPIL = (404, 410, 38, 53)
-LIGHTS = [(345, 343, 27, 28, .95), (474, 348, 22, 26, .92), (318, 473, 11, 11, .55), (471, 470, 12, 11, .55)]
-BROW_TOP = [(122, 131), (180, 112), (245, 105), (330, 123), (450, 164), (575, 211), (612, 238), (626, 272)]
-BROW_LOW = [(626, 272), (570, 261), (500, 244), (420, 206), (335, 163), (260, 138), (190, 131), (122, 131)]
-FOLDS = [([(285, 240), (345, 231), (410, 233), (480, 250), (540, 283), (577, 322)], 5, .55), ([(440, 262), (500, 280), (545, 312)], 4, .30)]
-WHITE, INK, BROW = (.88, .865, .86), (.165, .125, .115), (.285, .205, .170)
+EYE = [(470, 520), (476, 553), (490, 582), (517, 611), (547, 637), (580, 656), (607, 664), (630, 668), (672, 670), (714, 666), (743, 648), (770, 625), (789, 593), (798, 553), (802, 520), (792, 490), (760, 462), (700, 436), (600, 426), (520, 440), (484, 474)]
+LASH_TOP = [(406, 455), (443, 446), (470, 430), (500, 414), (533, 405), (590, 401), (657, 407), (707, 419), (750, 437), (790, 465), (815, 498), (828, 522)]
+LASH_LOW = [(828, 522), (803, 497), (777, 477), (740, 458), (690, 444), (603, 436), (557, 441), (523, 448), (500, 460), (485, 480), (477, 507), (474, 537), (486, 579)]
+LASH_OUT = [(486, 579), (466, 564), (447, 536), (434, 507), (427, 468), (406, 455)]
+SPIKES = [[(450, 422), (478, 418), (512, 408), (505, 424), (466, 433)], [(806, 484), (824, 495), (796, 492)]]
+IRIS = (671.5, 526, 109, 151)
+PUPIL = (675, 541, 35, 46)
+LIGHTS = [(615, 475, 27, 22, .88, 4), (738, 485, 23, 20, .88, 4), (602, 597, 10, 10, .62, 7), (747, 597, 10, 10, .62, 7)]
+BROW_TOP = [(434, 274), (470, 264), (515, 259), (560, 262), (620, 280), (690, 307), (760, 336), (820, 364), (860, 387), (877, 407), (881, 425)]
+BROW_LOW = [(881, 425), (845, 417), (800, 402), (740, 378), (680, 353), (620, 330), (560, 306), (505, 288), (465, 279), (434, 274)]
+FOLDS = [([(552, 385), (605, 378), (660, 384), (720, 397), (780, 423), (832, 464)], 6, .50), ([(700, 398), (760, 422), (815, 462)], 5, .25)]
+WHITE, INK, BROW = (.885, .875, .865), (.200, .150, .125), (.325, .235, .180)
+# 絆創膏: まん中の x、横の半分の長さ、当て布の半分の幅。上と下の縁は、まん中からの距離 → 高さ
+TAPE_X, TAPE_HALF, PAD_HALF = 1016, 167, 64
+TAPE_TOP = [(0, 634), (30, 636), (60, 645), (100, 663), (137, 682), (167, 698)]
+TAPE_LOW = [(0, 736), (30, 743), (66, 760), (100, 776), (128, 783), (167, 786)]
+TAPE_MOVE = 820, 595   # 絆創膏は縦横を入れかえ、これだけずらして描く
+
+
+def tape_edges(t):
+    """絆創膏の上と下の縁の y。t = -1〜1"""
+    x = np.clip(abs(np.asarray(t, float)), 0, 1.3) * TAPE_HALF
+    return tuple(CubicSpline(*np.array(e, float).T, bc_type=((1, 0.), 'not-a-knot'))(x) for e in (TAPE_TOP, TAPE_LOW))
 
 
 def curve(points, n=80):
@@ -66,27 +77,27 @@ class Paint:
 
     def eye(self, flip):
         opening = self.area(curve(EYE + EYE[:1], 160), flip)
-        self.over((.80, .50, .38), np.clip(ndimage.gaussian_filter(opening, 7) * 1.1 - opening, 0, 1) * .55)
+        self.over((.80, .50, .38), np.clip(ndimage.gaussian_filter(opening, 7) * 1.1 - opening, 0, 1) * .40)
         # 白目。上まぶたの下は影になる
-        t = smooth(290, 390, self.y - O[1])[..., None]
-        white = np.array(WHITE) * (.76 + .24 * t) * (np.array([.97, .97, 1.]) + t * np.array([.03, .03, 0]))
+        t = smooth(428, 500, self.y - O[1])[..., None]
+        white = np.array(WHITE) * (.78 + .22 * t) * (np.array([.97, .97, 1.]) + t * np.array([.03, .03, 0]))
         self.over(white, opening)
         cx, cy, rx, ry = IRIS
-        d, a = self.oval(*IRIS, flip, power=2.25)
+        d, a = self.oval(*IRIS, flip, power=2.12)
         v = np.clip((self.y - O[1] - (cy - ry)) / (2 * ry), 0, 1)
-        stops = np.array([.12, .36, .55, .74, .95])
-        cols = np.array([(.22, .12, .085), (.37, .20, .09), (.63, .37, .11), (.84, .58, .16), (.93, .73, .30)])
+        stops = np.array([.22, .42, .56, .70, .84, .95])
+        cols = np.array([(.225, .155, .115), (.36, .225, .125), (.56, .36, .13), (.76, .54, .19), (.87, .68, .33), (.82, .60, .25)])
         c = np.stack([np.interp(v, stops, cols[:, k]) for k in range(3)], -1)
-        rim = smooth(.80, .97, d)[..., None]
-        c = c * (1 - rim * .82) + np.array([.17, .10, .075]) * rim * .82
+        rim = smooth(.83, .93, d)[..., None]
+        c = c * (1 - rim * .82) + np.array([.215, .145, .115]) * rim * .82
         self.over(c, a * opening)
         # 下のほうの明るい溜まり
-        g, _ = self.oval(cx, cy + 82, 72, 30, flip)
-        self.over((.97, .82, .43), (1 - smooth(.2, 1.1, g)) * .55 * a * opening)
+        g, _ = self.oval(cx, cy + 96, 66, 28, flip)
+        self.over((.90, .74, .43), (1 - smooth(.2, 1.1, g)) * .6 * a * opening)
         _, a2 = self.oval(*PUPIL, flip, soft=3)
-        self.over((.15, .105, .085), a2 * opening)
-        for x, y, w, h, s in LIGHTS:
-            _, k = self.oval(x, y, w, h, flip, soft=3)
+        self.over((.175, .13, .11), a2 * opening)
+        for x, y, w, h, s, e in LIGHTS:
+            _, k = self.oval(x, y, w, h, flip, soft=e)
             self.over((.97, .96, .95), k * s * opening)
         lash = self.area(np.concatenate([curve(LASH_TOP), curve(LASH_LOW), LASH_OUT]), flip)
         for q in SPIKES:
@@ -102,18 +113,43 @@ class Paint:
         self.over(BROW, b)
 
 
-def draw(mouth_y=930):
+def tape(p):
+    """絆創膏の色・当て布・点。形は head.tape が盛り上げる。横の髪に隠れる画像の左上へ、縦にして描く"""
+    x, y = p.y + TAPE_MOVE[0], p.x + TAPE_MOVE[1]
+    whole = ((x < 1200) & (y < 800)).astype(np.float32)
+    top, low = tape_edges((x - TAPE_X) / TAPE_HALF)
+    p.over((.870, .690, .510), whole)
+    pad = whole * (1 - smooth(PAD_HALF - 4, PAD_HALF + 4, abs(x - TAPE_X))) * (1 - smooth(-26, -12, y - low))
+    p.over((.925, .790, .640), pad)
+    gx, gy = (x - TAPE_X) / 13, (y - 683) / 13
+    dots = np.exp(-(((gx % 1 - .5) * 13) ** 2 + ((gy % 1 - .5) * 13) ** 2) / 6)
+    p.over((.82, .64, .48), dots * pad * .22)
+    # 下の縁は肌へ巻き込んで暗くなる
+    p.over((.74, .49, .32), smooth(-24, 0, y - low) * whole * .55)
+    p.over((.80, .60, .42), smooth(TAPE_HALF - 16, TAPE_HALF, abs(x - TAPE_X)) * whole * .35)
+
+
+def draw():
     """目・まゆ・口だけの層（h, w, 4 の 0〜1）。肌の色と赤みと陰はシェーダーが受け持つ"""
     p = Paint()
     for flip in (False, True):
         p.eye(flip)
-    # 口。両端がわずかに上がる細い線
-    c = np.array([(-168, -14), (-120, -4), (-50, 3), (0, 4), (50, 3), (120, -4), (168, -14)], float) + [MIRROR, mouth_y] - O
-    q = curve(c)
-    k = (1.6 + 2.6 * np.sin(np.linspace(0, np.pi, len(q))) ** .5)[:, None] * [0, 1]
-    line = np.concatenate([q + k, (q - k)[::-1]])
-    p.over((.80, .50, .40), np.clip(p.area(line + [0, 9], False, 8) * 1.6, 0, 1) * .35)
-    p.over((.62, .35, .27), p.area(line, False, 1.3) * .9)
+    tape(p)
+    # 絆創膏の下にできる影と、鼻先の小さな点
+    t = np.linspace(-.90, .90, 120)
+    c = np.stack([TAPE_X + t * TAPE_HALF, tape_edges(t)[1]], 1)
+    p.over((.70, .44, .30), p.area(np.concatenate([c - [0, 12], (c + [0, 3])[::-1]]) - O, False, 4) * .55)
+    p.over((.80, .55, .41), p.area(np.concatenate([c - [0, 20], (c + [0, 22])[::-1]]) - O, False, 13) * .25)
+    p.over((.80, .55, .41), (1 - smooth(.0, 1., p.oval(1010, 818, 46, 34, False)[0])) * .35)
+    p.over((.76, .48, .34), (1 - smooth(.0, 1., p.oval(1016, 803, 13, 17, False)[0])) * .65)
+    # 口。両端がわずかに上がる線。端ほど濃い
+    q = curve(np.array([(861, 922), (885, 929), (930, 936), (980, 938), (1050, 938), (1105, 936), (1150, 930), (1180, 922)], float))
+    s = np.linspace(-1, 1, len(q))[:, None]
+    k = (1.5 + 5.0 * (1 - s ** 4) ** .5) * [0, 1]
+    line = np.concatenate([q + k, (q - k)[::-1]]) - O
+    p.over((.80, .52, .39), np.clip(p.area(line + [0, 8], False, 9) * 1.6, 0, 1) * .30)
+    p.over((.745, .455, .335), p.area(line, False, 2.2) * .95)
+    p.over((.60, .34, .24), p.area(line, False, 1.5) * smooth(110, 158, abs(p.x - 1020)) * .7)
     out = np.zeros((p.h, p.w, 4), np.float32) + [.80, .50, .38, 0]
     k = p.a > 1e-3
     out[k, :3] = p.rgb[k] / p.a[k, None]

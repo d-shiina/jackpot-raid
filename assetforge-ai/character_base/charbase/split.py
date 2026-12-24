@@ -62,7 +62,7 @@ class Faces:
             small = np.bincount(k, self.area)[k] < least
             if not small.any():
                 break
-            v = np.zeros((k.max() + 1, len(PARTS)))
+            v = np.zeros((k.max() + 1, lab.max() + 1))
             for a, b in ((self.a, self.b), (self.b, self.a)):
                 m = ~same & small[a] & ~small[b]
                 np.add.at(v, (k[a[m]], lab[b[m]]), 1)

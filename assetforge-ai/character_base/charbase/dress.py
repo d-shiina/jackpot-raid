@@ -15,8 +15,8 @@ from .split import PARTS, hsv
 
 # 素材: 色（sRGB）, 粗さ, 金属
 STUFF = dict(
-    canvas=((214, 202, 181), .85, 0), green=((56, 82, 67), .85, 0), trim=((188, 156, 100), .60, .35), red=((172, 74, 69), .88, 0),
-    brown=((84, 68, 60), .80, 0), gold=((158, 122, 66), .38, 1), dim=((104, 78, 48), .50, .8), gem=((48, 176, 172), .12, 0),
+    canvas=((219, 208, 192), .85, 0), green=((70, 84, 70), .85, 0), trim=((180, 151, 104), .60, .35), red=((174, 81, 72), .88, 0),
+    brown=((84, 68, 60), .80, 0), gold=((132, 104, 64), .38, 1), dim=((88, 68, 45), .50, .8), gem=((48, 176, 172), .12, 0),
     leather=((134, 104, 66), .70, 0), cuff=((120, 100, 74), .80, 0), sole=((78, 63, 55), .85, 0))
 NAMES = list(STUFF)
 S = NAMES.index
@@ -415,4 +415,4 @@ def paint(parts, raw, source, size=4096):
 
 
 # 元の絵での、素材ごとのふつうの明るさ
-MEAN = np.array([dict(canvas=.80, green=.245, trim=.62, red=.37, brown=.235, gold=.40, dim=.36, gem=.72, leather=.42, cuff=.36, sole=.22)[k] for k in NAMES], np.float32)
+MEAN = np.array([dict(canvas=.82, green=.31, trim=.60, red=.40, brown=.235, gold=.42, dim=.28, gem=.72, leather=.42, cuff=.36, sole=.22)[k] for k in NAMES], np.float32)
