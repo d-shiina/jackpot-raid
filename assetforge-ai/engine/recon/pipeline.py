@@ -93,17 +93,27 @@ def collect(job, limit=300):
     return {k: d[k] for k in d.files}, None
 
 
+def choose(views, cand, net):
+    """奥行きの候補を選ぶ。色の一致は粗い目安なので、僅差なら奥行きモデルを優先する。"""
+    trial = {n: evaluate.agreement(views, d) for n, (d, _) in cand.items()}
+    worth = lambda n: trial[n]["color"] + (net is not None and not n.startswith("net")) * .025
+    return min((n for n in trial if not n.endswith("+keep")), key=worth), trial
+
+
 def solid(views, base, opt, seg, own=None, cut=None):
     """起伏 → 実寸の奥行き → 彫り → 体積 → 高密度メッシュ。own は彫ってよい画素、cut は体積に穴を空ける処理。"""
     own = own or views
+    band = opt["fuse"] if opt["fuse"] >= 0 else .15 * (own is not views)     # 部品を抜いた後の体はひとかたまりなので、大きな形をならす
+    if band:
+        base = relief.fuse(views, base, band)
     ax, step = volume.grids(views, opt["res"])
     sf, ss = volume.silhouettes(views, ax)
     depth = {}
     for k in views.color:
-        d = base[k]
+        d = relief.within(views, k, base[k]) if opt["within"] else base[k]
         h = detail.height(own, k, seg, opt["groove"], opt["form"], opt["bevel"]) * detail.facing(d, views.mask[k], analyze.RES)
         depth[k] = d + h * (-1 if relief.AXIS[k][1] else 1)
-    f = volume.carve(sf, ss, views, depth, ax)
+    f = volume.carve(sf, ss, views, depth, ax, volume.round_field(sf, ss, step, 2.) - opt["core"] if opt["core"] else None, opt["ease"])
     if cut:
         f = cut(f, ax)
     v, q = mesh.surface_nets(f, [a[0] for a in ax], step)
@@ -350,7 +360,7 @@ def spin_action(obs, frames=48):
         o.rotation_euler = (0, 0, 0)
 
 
-DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="")
+DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="", core=0., fuse=-1., ease=.003, within=1)
 
 
 def run(sheet, out, **over):
@@ -387,8 +397,9 @@ def run(sheet, out, **over):
         plist, whole, own, opening = parts.split(views, {tuple(k.split("|")): m for k, m in got.items()}, spec)
     lap("学習モデル")
     cand = relief.candidates(views, net, opt["relief"].endswith("+keep"))
-    trial = {n: evaluate.agreement(views, d) for n, (d, _) in cand.items()}
-    used = opt["relief"] if opt["relief"] in cand else min((n for n in trial if not n.endswith("+keep")), key=lambda n: trial[n]["color"] + (net is not None and not n.startswith("net")) * .025)  # 色の一致は粗い目安なので、僅差なら奥行きモデルを優先
+    used, trial = choose(views, cand, net)
+    if opt["relief"] in cand:
+        used = opt["relief"]
     rel, calib = cand[used]
     moved = []
     if plist:

@@ -71,10 +71,14 @@ def round_field(sf, ss, step, p=2.4):
     return (1 - g) * np.minimum(rf[:, None, :], rs[None, :, :])
 
 
-def carve(sf, ss, views, depth, ax):
-    """輪郭と、4 方向の見える面の奥行きで削る。depth[name] は世界座標の奥行き。"""
-    # 奥行きの図で決まる面に、輪郭の側の段が重ならないよう、輪郭は半画素ほどゆるめる
-    f = hull(sf, ss) + .003
+def carve(sf, ss, views, depth, ax, core=None, ease=.003):
+    """輪郭と、4 方向の見える面の奥行きで削る。depth[name] は世界座標の奥行き。
+
+    core（丸い断面のひと回り内側の場）があれば、横の図の奥行きはそこより深くは削らない。
+    正面・背面と横の奥行きが食い違うと断面がひし形にやせるので、横の側を控えめにする。
+    """
+    # 奥行きの図で決まる面に、輪郭の側の段が重ならないよう、輪郭は ease だけゆるめる
+    f = hull(sf, ss) + ease
     zz = ax[2]
     for name, d in depth.items():
         side = name in ("front", "back")
@@ -86,5 +90,8 @@ def carve(sf, ss, views, depth, ax):
             g = ax[1][None, :, None] - s[:, None, :]
         else:
             g = ax[0][:, None, None] - s[None, :, :]
-        f = np.minimum(f, g if name in ("front", "right") else -g)
+        g = g if name in ("front", "right") else -g
+        if core is not None and not side:
+            g = np.maximum(g, core)
+        f = np.minimum(f, g)
     return f

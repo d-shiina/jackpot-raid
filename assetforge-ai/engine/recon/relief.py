@@ -219,3 +219,78 @@ def reconcile(views, depth, keep=("front", "back"), tol=.02, soft=6, amount=1.0,
             lift = np.maximum(blur(lift, soft) / np.maximum(near, 1e-3) * np.clip(near * 2, 0, 1), 0)
         out[t] = depth[t] + amount * lift * s
     return out
+
+
+def fuse(views, depth, band=.15, res=110, detail_sigma=.05):
+    """4 枚の奥行きの、大きな形の食い違いをならす。
+
+    粗い体積の上で、各図が示す面までの距離を、面が図に正対しているほど重く平均する。そのなめらかな面から
+    大きな形を取り直し、細かい起伏だけを元の奥行きから足す。4 枚が同じ面を指すので、削り合わせても段が出ない。
+    """
+    from . import volume
+    from .analyze import PAD, RES
+    from .arrays import bilinear
+    from .detail import facing
+    ax, step = volume.grids(views, res)
+    sf, ss = volume.silhouettes(views, ax)
+    num = np.zeros([len(a) for a in ax], np.float32); den = np.full_like(num, 1e-4)
+    for k, d in depth.items():
+        front = k in ("front", "back")
+        h = ax[0] if front else ax[1]
+        z, hh = np.meshgrid(ax[2], h, indexing="ij")
+        at = views.grid(k, hh, z)
+        s = bilinear(masked_blur(d, views.mask[k], 2), *at).T
+        w = bilinear(blur(facing(d, views.mask[k], RES), 4), *at).T + .04
+        s, w = (s[:, None, :], w[:, None, :]) if front else (s[None], w[None])
+        g = (ax[1][None, :, None] if front else ax[0][:, None, None]) - s
+        g = g if k in ("front", "right") else -g
+        t = np.clip((band - g) / (.5 * band), 0, 1)             # 面のずっと奥は、この図からは何も言えない
+        w = w * t
+        num += w * np.clip(g, -band, band); den += w
+    f = np.where(den > 2e-3, num / den, band).astype(np.float32)
+    f = np.minimum(blur(f, 1.4, (0, 1, 2)), volume.hull(sf, ss) + .5 * step)
+    out = {}
+    for k, d in depth.items():
+        front = k in ("front", "back")
+        a = f.transpose(1, 0, 2) if front else f                # [奥行き, 横, z]
+        c = ax[1] if front else ax[0]
+        near_low = AXIS[k][1]
+        if not near_low:
+            a, c = a[::-1], c[::-1]
+        i = np.argmax(a > 0, 0); hit = (a > 0).any(0); j = np.maximum(i - 1, 0)
+        fi, fj = np.take_along_axis(a, i[None], 0)[0], np.take_along_axis(a, j[None], 0)[0]
+        t = np.where(i > 0, fi / np.maximum(fi - fj, 1e-6), 0)
+        near = c[i] + (c[j] - c[i]) * t
+        m = views.mask[k]
+        zz, hh = np.meshgrid((np.arange(m.shape[0]) + .5) / RES, (np.arange(m.shape[1]) + .5) / RES, indexing="ij")
+
+        h = ax[0] if front else ax[1]
+        lo = views.lo[0] if front else views.lo[1]
+        u, v = (zz - PAD - ax[2][0]) / step, (hh + lo - h[0]) / step
+        ok = (bilinear(hit.astype(np.float32), u, v) > .99) & m
+        big = bilinear(np.where(hit, near, 0).astype(np.float32), u, v)
+        if ok.sum() < 50:
+            out[k] = d; continue
+        sig = detail_sigma * RES
+        shift = masked_blur(big - d, ok, sig)                   # 大きな形のずれだけを直す
+        far = blur(ok.astype(np.float32), sig) > 1e-3
+        out[k] = np.where(m & far, d + shift, d).astype(np.float32)
+    return out
+
+
+def within(views, name, d, rows=6, soft=.007):
+    """横の図の輪郭より外へ出た奥行きを、輪郭のすぐ内側へなめらかに収める。
+
+    外へ出たままだと、輪郭の 1 行ごとの細かい段がそのまま面に伸びて、横すじになる。
+    """
+    s = -1.0 if AXIS[name][1] else 1.0
+    e = edges(views, name) * s
+    ok = np.isfinite(e)
+    if not ok.any():
+        return d
+    e = np.interp(np.arange(len(e)), np.flatnonzero(ok), e[ok])
+    p = np.pad(e, rows, mode="edge")
+    low = np.min([p[i:i + len(e)] for i in range(2 * rows + 1)], 0)
+    lim = blur(low[:, None].astype(np.float32), rows * .7, (0,))
+    x = (lim - d * s) / soft                                    # 正なら内側
+    return ((lim - soft * np.where(x > 20, x, np.log1p(np.exp(np.clip(x, -30, 20))))) * s).astype(np.float32)
