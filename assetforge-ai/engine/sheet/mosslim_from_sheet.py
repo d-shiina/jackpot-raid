@@ -90,7 +90,7 @@ def leaf(p,dirv,nrm,L,W,lift):
     for q in range(4): lf.append((e+q,e+q+1,e+5))
 rows=23
 for i in range(rows):
-    t=.03+.93*i/(rows-1); n=int(14+74*t**.7)
+    t=.03+.87*i/(rows-1); n=int(14+74*t**.7)
     for j in range(n):
         a=-180+360*(j+.5*(i%2)+rng.uniform(-.28,.28))/n; p,dl=cap(a,t,True); q=cap(a,min(1,t+.03)) if t<.96 else p+(p-cap(a,t-.03)); q2=cap(a+1.5,t)
         d=(q-p).normalized(); sd=(q2-p).normalized(); nn=sd.cross(d).normalized()
@@ -162,6 +162,7 @@ for o in stone+[shell,tufts]:
                 return a_
             crack=blurw(me,pick(CRK),1); pat=blurw(me,np.clip(pick(PAT),0,2),1); face=blurw(me,facets(o,.15 if o is body else .24,.9 if o is body else .55),1 if o is body else 2)
             if o is not body: crack=crack*0; pat=pat*0
+            if o is body: face*=1-.9*np.exp(-(np.clip(np.maximum(np.abs(P[:,0]-.11)-.62,np.abs(P[:,2]-1.16)-.62),0,9)/.16)**2)*(P[:,1]<-.7)
             h=face*(1-np.clip(pat,0,1))-.050*crack*(1-np.clip(pat,0,1))
             if o is body:
                 front=P[:,1]<-.7; gd=groove(P[:,0],P[:,2]); box=np.maximum(np.abs(P[:,0]-(.13-.02))-.62,np.abs(P[:,2]-1.16)-.62)
@@ -194,14 +195,14 @@ def along(P,k):
     for _ in range(60): Q=[Q[0]]+[(Q[i-1]+Q[i]*2+Q[i+1])/4 for i in range(1,k)]+[Q[k]]
     return Q
 def vein(t,s):
-    d=abs(s-.5); f=(t*8-d*3.2)%1; f=min(f,1-f); return .050*math.exp(-(d/.035)**2)+.026*math.exp(-(f/.10)**2)*min(1,d*12)*min(1,(.5-d)*8)-.020*math.sin(math.pi*f)*min(1,(.5-d)*6)
+    d=abs(s-.5); f=(t*8-d*3.2)%1; f=min(f,1-f); return .050*math.exp(-(d/.035)**2)+.032*math.exp(-(f/.10)**2)*min(1,d*12)*min(1,(.5-d)*8)-.020*math.sin(math.pi*f)*min(1,(.5-d)*6)
 MIDRIB=[]
 for U,Lw,tl,ys in ((UR,LR,.60,((0,.02),(.25,.45),(.6,1.35),(1,2.18))),(UL,LL,0,((0,.02),(.3,.0),(.6,-.15),(1,-.60)))):
     nl,ns=120,48; A,B=along(U,nl),along(Lw,nl); grid=[]
     for i in range(nl+1):
         t=i/nl; y=float(np.interp(t,[q[0] for q in ys],[q[1] for q in ys])); w=(A[i]-B[i]).length/100
         for j in range(ns+1):
-            s=j/ns; p=A[i].lerp(B[i],s); grid.append((Vector(((p.x-430)/100,y+(w*tl*(.5-s)*min(1,t*3) if tl else (.5-s)*1.0*math.sin(math.pi*t**.8))-.12*w*math.sin(math.pi*s)+vein(t,s)*min(1,t*5)*min(1,(1-t)*6),(457-p.y)/100)),p))
+            s=j/ns; p=A[i].lerp(B[i],s); grid.append((Vector(((p.x-430)/100,y+(w*tl*(.5-s)*min(1,t*3) if tl else (.5-s)*1.05*math.sin(math.pi*t**.8)*(1-t**3))-.12*w*math.sin(math.pi*s)+vein(t,s)*min(1,t*5)*min(1,(1-t)*6),(457-p.y)/100)),p))
     F=[(i*(ns+1)+j,i*(ns+1)+j+1,(i+1)*(ns+1)+j+1,(i+1)*(ns+1)+j) for i in range(nl) for j in range(ns)]
     MIDRIB.append([grid[i*(ns+1)+ns//2][0]+Vector((0,.01,0)) for i in range(0,int(nl*.30),7)])
     for side,off,nm in ((0,-.022,"front"),(1,.022,"back")):
@@ -229,10 +230,10 @@ def flower(c,base,tilt,r):
     rod([base,Vector(base).lerp(Vector(c),.5)+Vector((.03,0,0)),c],.040,.030,STEM,8,k=10); A=Matrix.Rotation(tilt[0],3,"X")@Matrix.Rotation(tilt[1],3,"Y")
     for k in range(6):
         a=k*math.pi/3; o=sphere((0,0,0),(r*.40,r*.32,r*.15),YEL,n=12,light=.62); R=A@Matrix.Rotation(a,3,"Z")
-        for v in o.data.vertices: v.co=R@(v.co+Vector((r*.60,0,r*.10)))+Vector(c)
+        for v in o.data.vertices: v.co=R@(Matrix.Rotation(.22,3,'Y')@(v.co+Vector((r*.62,0,0)))+Vector((0,0,r*.16)))+Vector(c)
     o=sphere((0,0,0),(r*.26,r*.26,r*.18),[(.70,.32,.02),(.85,.46,.03),(.93,.58,.05),(.97,.70,.15)],n=10)
     for v in o.data.vertices: v.co=A@(v.co+Vector((0,0,r*.18)))+Vector(c)
-flower((-.82,-.50,3.42),(-.70,-.44,2.95),(.62,-.05),.25); flower((-1.33,-.93,3.16),(-1.08,-.72,2.75),(.62,-.38),.215)
+flower((-.82,-.50,3.42),(-.70,-.44,2.95),(.50,-.03),.26); flower((-1.33,-.93,3.16),(-1.08,-.72,2.75),(.50,-.28),.225)
 rod([(.93,.66,2.80),(1.02,.72,3.05),(1.10,.78,3.22)],.045,.035,STEM,8,k=10)
 bud=sphere((0,0,0),(1,1,1),STEM,n=44); col=bud.data.color_attributes["Col"].data
 for i,v in enumerate(bud.data.vertices):
