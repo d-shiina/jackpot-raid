@@ -741,7 +741,9 @@ func _flush_pending() -> void:
 			&"trait_gauge":
 				hud.show_gauge(int(e.value), int(e.max), i)
 				stage.field.enemies[i].set_charge(float(e.value) / maxf(float(e.max), 1.0))
-				_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
+				# 満ちたときは「錠がすべて開いた」がすぐ続くので、文字を重ねない
+				if e.key != &"keys" or int(e.value) < int(e.max):
+					_note(i, "%s　%d / %d" % [e.text, e.value, e.max], Color(0.90, 0.66, 1.0))
 
 
 ## 振りのないダメージ（波及・跳ね返り・状態異常）。
