@@ -81,7 +81,7 @@ func _run(main: Node) -> void:
 	await _shot("reserved")
 	await _key(KEY_V)
 	_check(game.stock.pending == null and game.gauge.mana == 7, "もう 1 度 V で取り消し、魔力が戻る")
-	game.ability_triggered.emit({"chain": 0, "percent": 0, "mana": 2, "roles": [], "became_full": false})
+	game.ability_triggered.emit({"chain": 0, "percent": 0, "mana": 2, "roles": [], "became_ready": false})
 	await _frames(40)
 	_check(not main.gauge_hud._hold and int(round(main.gauge_hud.shown_mana)) == 7, "魔力の表示が実際の値に追いつく")
 	await _key(KEY_V)

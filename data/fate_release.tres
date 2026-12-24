@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 gauge_max = 10
+release_cost = 6
 gain_by_streak = PackedInt32Array(1, 2, 3)
 profile = &"three_spins"
 profiles = {
@@ -17,7 +18,7 @@ profiles = {
 "speed_percent": 50
 }
 }
-attack_percent = 150
-guard_percent = 150
-heal_percent = 150
+attack_percent = 200
+guard_percent = 200
+heal_percent = 200
 combine = &"multiply"

@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_test_gauge_math()
 	_test_manual_only()
 	_test_release_timing()
+	_test_release_cost()
 	_test_release_effect()
 	_test_speed_overlap()
 	_test_no_regain()
@@ -119,6 +120,7 @@ func _test_snipe_effect() -> void:
 
 func _rules() -> FateReleaseRules:
 	var rr: FateReleaseRules = (load("res://data/fate_release.tres") as FateReleaseRules).duplicate()
+	rr.release_cost = 10
 	rr.gauge_max = 10   # 計算の確認用に固定する（データを調整してもテストが変わらないように）
 	return rr
 
@@ -183,9 +185,9 @@ func _test_gauge_math() -> void:
 	for i in 5:
 		var r := g.on_spin_end(true, false)
 		_check(g.mana == expected[i], "ALL PERFECT %d 回目で %d" % [i + 1, expected[i]])
-		_check(r.became_full == (i == 4), "最大になった合図は 5 回目だけ")
+		_check(r.became_ready == (i == 4), "最大になった合図は 5 回目だけ")
 	var again := g.on_spin_end(true, false)
-	_check(g.mana == 10 and not again.became_full and again.gained == 0, "最大を超えない")
+	_check(g.mana == 10 and not again.became_ready and again.gained == 0, "最大を超えない")
 	var h := FateGauge.new(_rules())
 	h.on_spin_end(true, false)
 	h.on_spin_end(true, false)
@@ -238,6 +240,28 @@ func _test_release_timing() -> void:
 	_check(g.gauge.mana == 10, "ターンが変わっても魔力は減らない")
 	_check(g.release_fate() and g.gauge.mana == 0 and g.gauge.release_left == 3, "発動で魔力をすべて使い、3 回転つづく")
 	_check(not g.release_fate(), "発動中は重ねて発動できない")
+
+
+## 必要量に届けば最大でなくても発動でき、余った魔力は残る。
+func _test_release_cost() -> void:
+	var rr := _rules()
+	rr.release_cost = 6
+	var g := FateGauge.new(rr)
+	var ready_at := []
+	for i in 4:
+		if g.on_spin_end(true, false).became_ready:
+			ready_at.append(g.mana)
+	_check(ready_at == [6], "必要量に届いたときに 1 回だけ合図する %s" % [ready_at])
+	_check(g.release() and g.mana == 3 and g.is_active(), "必要量だけ使い、余りは残る")
+	g.gain(10)
+	_check(not g.can_release(), "解放中は、魔力があっても重ねて発動できない")
+	g = FateGauge.new(rr)
+	g.gain(5)
+	_check(not g.release() and g.mana == 5, "必要量に届かなければ発動できない")
+	var data: FateReleaseRules = load("res://data/fate_release.tres")
+	_check(data.release_cost <= data.gauge_max, "本番の必要量は、ゲージの最大を超えない")
+	var s := FateGauge.new(data).snapshot()
+	_check(int(s.cost) == data.release_cost and int(s.power_percent) == data.attack_percent, "画面に出す値は、データと同じ")
 
 
 func _test_release_effect() -> void:

@@ -59,7 +59,7 @@ func on_ability(info: Dictionary) -> void:
 		return
 	if _pending.is_empty():
 		_wait = FALLBACK_DELAY
-	_pending = {"gained": int(_pending.get("gained", 0)) + int(info.mana), "became_full": _pending.get("became_full", false) or info.became_full}
+	_pending = {"gained": int(_pending.get("gained", 0)) + int(info.mana), "became_ready": _pending.get("became_ready", false) or info.became_ready}
 
 
 ## 魔法陣が解放した瞬間に、その中心（ワールド座標）から飛ばす。
@@ -119,7 +119,7 @@ func _launch(from: Vector2) -> void:
 
 
 func _on_arrived() -> void:
-	var full: bool = _pending.get("became_full", false)
+	var full: bool = _pending.get("became_ready", false)
 	_pending = {}
 	hud.absorb()
 	if full:

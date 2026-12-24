@@ -76,7 +76,7 @@ signal rush_changed(snapshot: Dictionary)
 signal reel_build_changed(build: ReelBuild)
 ## 魔力ゲージ・運命解放の状態が変わった（FateGauge.snapshot()）。
 signal mana_changed(snapshot: Dictionary)
-## ALL PERFECT で魔力を得た。turn_resolved より先に届く。{ gained, streak, became_full }
+## ALL PERFECT で魔力を得た。turn_resolved より先に届く。{ gained, streak, became_ready }
 signal mana_gained(info: Dictionary)
 ## 運命解放を発動した / 効果が終わった。
 signal release_started(snapshot: Dictionary)
@@ -373,7 +373,7 @@ func _has_spin() -> bool:
 	return spins_left > 0 or free_spins > 0
 
 
-## 運命解放を発動できるか。自分のターンのレバーオン前（PLAYER_READY）で、魔力が最大のときだけ。RUSH 中も使える。
+## 運命解放を発動できるか。自分のターンのレバーオン前（PLAYER_READY）で、魔力が必要量（FateReleaseRules.release_cost）あるときだけ。RUSH 中も使える。
 func can_release_fate() -> bool:
 	return can_play() and gauge.can_release()
 
@@ -1326,10 +1326,10 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		attack = attack * (100 + pct) / 100
 		var creed := hero.creed_percent(roles, _guard_this_spin, battle.player_hp, battle.player_max_hp)
 		attack = attack * (100 + creed) / 100
-		var was_full := gauge.is_full()
+		var was_ready := gauge.is_ready()
 		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled))
 		if pct > 0 or got > 0 or creed > 0:
-			ability = {"creed": creed, "chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_full": not was_full and gauge.is_full()}
+			ability = {"creed": creed, "chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_ready": not was_ready and gauge.is_ready()}
 	result["ability"] = ability
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false
@@ -1402,7 +1402,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	if not reversal.is_empty():
 		fate_reversal.emit(reversal)
 	mana_changed.emit(gauge.snapshot())
-	if int(mana.gained) > 0 or mana.became_full:
+	if int(mana.gained) > 0 or mana.became_ready:
 		mana_gained.emit(mana)
 	if not ability.is_empty():
 		ability_triggered.emit(ability)

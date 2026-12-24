@@ -9,6 +9,8 @@ extends Resource
 ## ALL PERFECT の連続回数ごとの獲得量（1 回目, 2 連続, 3 連続以上）。最後の値がそれ以降ずっと使われる。
 @export var gain_by_streak: PackedInt32Array = PackedInt32Array([1, 2, 3])
 @export_group("運命解放")
+## 発動に要る魔力。gauge_max 以下にする（余った魔力は残る）。
+@export var release_cost: int = 6
 ## いま使う効果の組（profiles のキー）。
 @export var profile: StringName = &"three_spins"
 ## 効果の組: { spins: 続く回転数, speed_percent: リールの実速度 % }
@@ -17,10 +19,10 @@ extends Resource
 	&"one_spin": {"spins": 1, "speed_percent": 50},
 }
 ## 通常役の効果（%）。ボーナス役・防御回転の固定ブロック・自傷には掛けない。
-@export var attack_percent: int = 150
-@export var guard_percent: int = 150
-@export var heal_percent: int = 150
-## 目押し倍率との重ね方。&"multiply" = 掛ける（150% × 150% = 225%）、&"add" = 増加分を足す（150% + 50% = 200%）。
+@export var attack_percent: int = 200
+@export var guard_percent: int = 200
+@export var heal_percent: int = 200
+## 目押し倍率との重ね方。&"multiply" = 掛ける（150% × 200% = 300%）、&"add" = 増加分を足す（150% + 100% = 250%）。
 @export var combine: StringName = &"multiply"
 
 

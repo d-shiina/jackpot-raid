@@ -58,6 +58,9 @@ var BOOST_NONE := false   # boost=none: 通常戦の強化を受け取らない�
 ## awaken=1〜3 は覚醒に要る強化段階、cells=N は「絵柄を強化」の対象コマ数、
 ## depth=N はランの深度、wager=swift / clean は張れるだけその賭け札を張る（wager=swift:2 で条件の値も変える）。
 var CHASE := false
+## fate=first（魔力がたまりしだい運命解放。必殺技は使わない）/ mix（必殺技の必要量が運命解放以上なら運命解放）で、運命解放を使う打ち手になる。
+## fcost=N / fpow=N は、運命解放に要る魔力と効果（%）を変える（比較用）。
+var FATE: StringName = &""
 var OVER := {}
 var _tally: Dictionary = {}
 var _catalog := ReelCatalog.load_default()
@@ -94,7 +97,9 @@ func _initialize() -> void:
 	CHASE = args.has("chase")
 	OVER = {}
 	for a in args:
-		for k: String in ["awaken", "cells", "depth", "wager"]:
+		if a.begins_with("fate="):
+			FATE = StringName(a.trim_prefix("fate="))
+		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow"]:
 			if a.begins_with(k + "="):
 				OVER[k] = a.trim_prefix(k + "=")
 	BOOST_NONE = args.has("boost=none")
@@ -154,6 +159,14 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
+	if OVER.has("fcost") or OVER.has("fpow"):
+		var fr: FateReleaseRules = g.gauge.rules.duplicate()
+		fr.release_cost = int(OVER.get("fcost", fr.release_cost))
+		var pow := int(OVER.get("fpow", fr.attack_percent))
+		fr.attack_percent = pow
+		fr.guard_percent = pow
+		fr.heal_percent = pow
+		g.gauge.rules = fr
 	# 改造の確定時の蹴飛ばし検査（1 回 数秒）は省く。結果に効くのは不正な配列を拒むときだけで、シミュレーションでは影響が小さい
 	g.build_rules = g.build_rules.duplicate()
 	g.build_rules.check_kick_on_commit = false
@@ -220,7 +233,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					bets[1] += int(run.last_battle.wager.won)
 				battles.append({"id": "+".join(run.enemies.map(func(x: EnemyData) -> String: return String(x.id))), "tier": String(e.tier), "act": run.act, "win": g.battle.outcome == Battle.Outcome.WIN,
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
-					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt,
+					"ultimates": int(g.battle_log.get("ultimates", 0)), "ult_dealt": _stat.ult_dealt, "releases": _stat.releases,
 					"combos": _stat.combos, "finisher": _stat.finisher, "turn_damage": _stat.turn_damage, "dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
 					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
@@ -631,7 +644,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 	var error := 1000 if profile == &"casual" else 500
 	if ERR > 0:
 		error = ERR
-	_stat = {"worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "hits": [0, 0, 0, 0], "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": [], "lines": 0, "verticals": 0, "counted": 0}
+	_stat = {"releases": 0, "worst_turn": 0, "jams": 0, "rush": [], "ult_dealt": 0, "all_perfect": 0, "hits": [0, 0, 0, 0], "stops": 0, "perfect": 0, "combos": {}, "finisher": 0, "turn_damage": [], "lines": 0, "verticals": 0, "counted": 0}
 	var on_enemy := func(events: Array) -> void:
 		var sum := 0
 		for e: Dictionary in events:
@@ -674,7 +687,11 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		cues.prompt = false
 		cues.fate = {}
 		if profile != &"random":
-			g.use_ultimate()
+			var fate_first: bool = FATE == &"first" or (FATE == &"mix" and g.hero.kit != null and g.hero.cost(g.gauge.rules.gauge_max) >= g.gauge.cost())
+			if fate_first and g.release_fate():
+				_stat.releases += 1
+			elif not fate_first:
+				g.use_ultimate()
 		var target_normal: StringName = FAVORS[g.stock.actions.size() % FAVORS.size()]
 		if profile != &"random":
 			# 防御も回復もターンの終わりに反映されるので、貯めたぶんを含めた見込みで判断する（画面の予告と同じ値）

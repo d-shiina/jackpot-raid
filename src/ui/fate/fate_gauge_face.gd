@@ -8,7 +8,7 @@ const SIDE := 512.0
 const SCALE := SIDE * 0.5 / 96.0
 const R_GEM := 68.0
 
-var snap: Dictionary = {"mana": 0, "max": 10, "streak": 0, "ready": false, "active": false, "release_left": 0, "release_spins": 3}
+var snap: Dictionary = {"mana": 0, "max": 10, "cost": 6, "streak": 0, "ready": false, "active": false, "release_left": 0, "release_spins": 3}
 var shown_mana := 0.0
 ## 魔力が飛んでいて、まだ表示を増やしていない。
 var holding := false
@@ -60,6 +60,10 @@ func _draw() -> void:
 		if active:
 			lit = 1.0 if i < ceili(float(n) * int(snap.release_left) / maxf(int(snap.release_spins), 1.0)) else 0.0
 		_crystal(c + Vector2.from_angle(a) * R_GEM * 0.98, a, lit, breathe if full or active else 0.0)
+	# 運命解放に要る量の目印（その数めの結晶のすぐ先）
+	if not active and int(snap.cost) < n:
+		var m := Vector2.from_angle(-PI * 0.5 + TAU * (int(snap.cost) - 0.5) / float(n))
+		draw_line(c + m * 53.0, c + m * 81.0, GameTheme.HILITE if full else gold, 3.0, true)
 	# 中央: 二つの三角（六芒星）。魔力が溜まるほど明るい。上に数を重ねるので薄めに描く
 	var fill := 1.0 if active else clampf(shown_mana / maxf(n, 1.0), 0.0, 1.0)
 	var star := Color(gold.lerp(GameTheme.HILITE, fill), 0.22 + 0.3 * fill)

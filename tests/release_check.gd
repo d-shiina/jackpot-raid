@@ -121,8 +121,9 @@ func _run() -> void:
 	game.debug_enabled = true
 	game.debug_fill_mana()
 	_check(_main.release_fate(), "最大なら発動できる")
-	_check(game.gauge.mana == 0 and game.gauge.release_left > 0, "魔力をすべて使う")
+	var rest: int = game.gauge.rules.gauge_max - game.gauge.cost()
+	_check(game.gauge.mana == rest and game.gauge.release_left > 0, "必要なぶんだけ魔力を使う")
 	await _spin([200, -150, 100])
-	_check(game.gauge.mana == 0, "解放中は貯まらない")
+	_check(game.gauge.mana == rest, "解放中は貯まらない")
 	print("release_check: %s" % ("すべて通過" if _fail == 0 else "%d 件失敗" % _fail))
 	get_tree().quit(1 if _fail > 0 else 0)

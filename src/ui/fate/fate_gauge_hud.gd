@@ -2,7 +2,7 @@ class_name FateGaugeHud
 extends Control
 ## 魔力ゲージ（FATE GAUGE）の状態と、運命解放の操作。状態は SlotGame.mana_changed をそのまま写すだけ。
 ## 円環と数は、祭壇の右の円盤にはまった計器（ManaDial3D、文字盤は FateGaugeFace）に出る。
-## 画面に重ねるのは、伝えることがあるときの短い案内（刻印で貯まる・連続・F で解放）だけ。
+## 画面に重ねるのは、伝えることがあるときの短い案内（刻印・連続・F で解放）だけ。
 
 signal release_pressed
 
@@ -15,7 +15,7 @@ var dial_point: Callable
 
 ## 表示している魔力（吸収の演出が届いてから増やすため、実際の値と分けて持つ）。
 var shown_mana := 0.0
-var snap: Dictionary = {"mana": 0, "max": 10, "streak": 0, "ready": false, "active": false, "release_left": 0, "release_spins": 3}
+var snap: Dictionary = {"mana": 0, "max": 10, "cost": 6, "streak": 0, "ready": false, "active": false, "release_left": 0, "release_spins": 3, "power_percent": 200}
 ## いま発動の操作を受け付けられるか（自分のターンのレバーオン前）。
 var usable := false:
 	set(v):
@@ -93,14 +93,14 @@ func _refresh() -> void:
 	var text := ""
 	if snap.active:
 		text = "%d" % snap.release_left
-		_note.text = "運命解放　残り %d 回転、通常役アップ" % snap.release_left
+		_note.text = "運命解放　残り %d 回転、通常役 %d%%" % [snap.release_left, snap.power_percent]
 		_action.text = ""
 	else:
-		text = "%d/%d" % [int(snap.max) if full else mini(int(snap.mana), int(round(shown_mana)) if _hold else int(snap.mana)), snap.max]
+		text = "%d/%d" % [mini(int(snap.mana), int(round(shown_mana))) if _hold else int(snap.mana), snap.max]
 		_note.text = "ALL PERFECT %d 連続" % snap.streak if int(snap.streak) > 0 and not _hold else ""
-		_action.text = "F：運命解放" if full else ""
-		if needs_mark and not full:
-			_note.text = "刻印した絵柄で貯まる"
+		_action.text = "F：運命解放（魔力 %d）" % snap.cost if full else ""
+		if needs_mark and not full:   # 固有能力や共鳴の魔力は、刻印がなくても貯まる
+			_note.text = "刻印すると ALL PERFECT でも貯まる"
 	if face != null:
 		face.text = text
 	_action.modulate.a = 1.0 if usable else 0.45

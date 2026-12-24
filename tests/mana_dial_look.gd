@@ -1,10 +1,11 @@
 extends Node
-## 魔力の計器の見え方（空・途中・満タン・解放中）の静止画。
+## 魔力の計器の見え方（空・途中・発動できる・満タン・解放中）の静止画。
 ## 使い方: godot --path . --fixed-fps 15 --resolution 1920x1080 res://tests/mana_dial_look.tscn -- <出力先>
 
 const STATES := {
 	"empty": {"mana": 0, "ready": false, "active": false, "streak": 0},
-	"half": {"mana": 6, "ready": false, "active": false, "streak": 2},
+	"half": {"mana": 4, "ready": false, "active": false, "streak": 2},
+	"ready": {"mana": 7, "ready": true, "active": false, "streak": 0},
 	"full": {"mana": 10, "ready": true, "active": false, "streak": 0},
 	"active": {"mana": 0, "ready": false, "active": true, "streak": 0, "release_left": 2},
 }

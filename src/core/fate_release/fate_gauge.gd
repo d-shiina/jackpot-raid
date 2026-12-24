@@ -22,23 +22,29 @@ func reset() -> void:
 	release_left = 0
 
 
-func is_full() -> bool:
-	return mana >= rules.gauge_max
+## 発動に要るぶんの魔力があるか。
+func is_ready() -> bool:
+	return mana >= cost()
 
 
 func is_active() -> bool:
 	return release_left > 0
 
 
+## 発動に要る魔力。
+func cost() -> int:
+	return clampi(rules.release_cost, 1, rules.gauge_max)
+
+
 func can_release() -> bool:
-	return is_full() and not is_active()
+	return is_ready() and not is_active()
 
 
-## 発動。魔力をすべて使う。
+## 発動。要るぶんだけ魔力を使い、余りは残す。
 func release() -> bool:
 	if not can_release():
 		return false
-	mana = 0
+	mana -= cost()
 	streak = 0
 	release_left = rules.spins()
 	return true
@@ -53,9 +59,9 @@ func gain(amount: int) -> int:
 
 ## 1 回転の終わり。all_perfect: プレイヤー自身が 3 リールを止めて、すべて PERFECT だったか。
 ## released: この回転が運命解放中だったか。
-## 戻り値: { gained, streak, became_full, release_ended }
+## 戻り値: { gained, streak, became_ready, release_ended }
 func on_spin_end(all_perfect: bool, released: bool) -> Dictionary:
-	var out := {"gained": 0, "streak": streak, "became_full": false, "release_ended": false}
+	var out := {"gained": 0, "streak": streak, "became_ready": false, "release_ended": false}
 	if released:
 		# 自己循環を防ぐ: 解放中は魔力も連続回数も動かない
 		release_left = maxi(release_left - 1, 0)
@@ -70,10 +76,11 @@ func on_spin_end(all_perfect: bool, released: bool) -> Dictionary:
 	mana = mini(mana + rules.gain_for(streak), rules.gauge_max)
 	out.gained = mana - before
 	out.streak = streak
-	out.became_full = before < rules.gauge_max and is_full()
+	out.became_ready = before < cost() and is_ready()
 	return out
 
 
 func snapshot() -> Dictionary:
-	return {"mana": mana, "max": rules.gauge_max, "streak": streak, "ready": can_release(), "active": is_active(),
-		"release_left": release_left, "release_spins": rules.spins(), "speed_percent": rules.speed_percent()}
+	return {"mana": mana, "max": rules.gauge_max, "cost": cost(), "streak": streak, "ready": can_release(), "active": is_active(),
+		"release_left": release_left, "release_spins": rules.spins(), "speed_percent": rules.speed_percent(),
+		"power_percent": rules.attack_percent}

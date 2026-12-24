@@ -10,7 +10,7 @@ extends SceneTree
 ##   advanced_center : 剣を狙う。σ 11ms。同上
 ##   advanced : 剣を狙う。σ 11ms。ラインの少し手前（9ms）を狙う。修正前の判定では、こちらのほうが有利だった
 ##   optimal  : 誤差 0。リール制御の滑りまで知っていて、滑らない位置から選ぶ（理論上の上限）
-## 確定告知・「狙え！」を見たらボーナス絵柄を推測して狙う（random 以外）。魔力が最大になったらすぐ発動する。
+## 確定告知・「狙え！」を見たらボーナス絵柄を推測して狙う（random 以外）。魔力が必要量に届いたらすぐ発動する。
 ## 進め方: battle = 1 戦 15 回転（RUSH 中なら終わるまで）で魔力が消える。endless = 戦闘が終わらない。
 ## 条件: off = 解放なし、three_spins = 解放あり（刻印は狙う絵柄に付ける）、off_free = 解放なし・刻印を使わない。
 ## 修正前の版（コミット b7fcbe4）の作業ツリーにこのファイルを置いて回すと、修正前の数字が出る。
@@ -143,7 +143,7 @@ func _run(player: StringName, arm: String, mode: String, spins: int, seed_value:
 			r.released_all_perfect += 1 if res.all_perfect else 0
 		else:
 			since_empty += 1
-			if res.mana.became_full:
+			if res.mana.became_ready:
 				r.fills += 1
 				r.fill_spins += since_empty
 				since_empty = 0
