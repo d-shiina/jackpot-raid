@@ -44,7 +44,8 @@ static func shell(parent: Node3D, radius: float, height: float) -> void:
 			var a := TAU * (i + k) / sides
 			p.append(Vector3(cos(a), 0, sin(a)) * radius)
 		var up := Vector3(0, height, 0)
-		for v: Vector3 in [p[0], p[0] + up, p[1] + up, p[0], p[1] + up, p[1]]:
+		var low := Vector3(0, -4.0, 0)   # 床の縁との間から外が見えないように、床より下まで伸ばす
+		for v: Vector3 in [p[0] + low, p[0] + up, p[1] + up, p[0] + low, p[1] + up, p[1] + low]:
 			st.set_normal(-Vector3(v.x, 0, v.z).normalized())
 			st.add_vertex(v)
 	var mat := RuinProps.stone(Color(0.34, 0.44, 0.46), 0.22)

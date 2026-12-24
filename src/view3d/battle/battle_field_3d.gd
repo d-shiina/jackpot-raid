@@ -385,7 +385,7 @@ func _build_beam() -> void:
 	_beam.spot_angle = config.beam_angle
 	_beam.spot_angle_attenuation = 1.6
 	_beam.shadow_enabled = true
-	_beam.shadow_blur = 1.6
+	_beam.shadow_blur = 0.8
 	add_child(_beam)
 	_beam.transform = Transform3D(Basis.looking_at(config.beam_to - config.beam_from), config.beam_from)
 	var mid := config.beam_from.lerp(config.beam_to, 0.52)
