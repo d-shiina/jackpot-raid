@@ -7,6 +7,7 @@ const LINK_COLOR := {&"ultimate": Color(1.0, 0.42, 0.80), &"double_jackpot": Col
 	&"linked_bolt": Color(1.0, 0.78, 0.18), &"joint_guard": Color(0.36, 0.66, 1.0),
 	&"spellblade": Color(0.55, 1.0, 0.62), &"sanctified_guard": Color(0.62, 1.0, 0.80), &"star_offering": Color(0.80, 0.46, 1.0)}
 const RESCUE_COLOR := Color(0.52, 1.0, 0.72)
+const WARD_COLOR := Color(0.64, 0.86, 1.0)
 ## 仲間が動き始める間隔（秒）。
 const STAGGER := 0.20
 
@@ -146,30 +147,36 @@ func name_of(member: int) -> String:
 	return p.game.party.allies[member - 1].data.display_name
 
 
-## 武器「祈りの杖」: 必殺技の光が味方全員に降る（1 人のときは自分だけ）。
+## 必殺技のあとの守り。武器「祈りの杖」は味方全員に光が降り、「星の障壁」は使った人だけを包む。
 func prayer(events: Array, token: int) -> bool:
-	var list := events.filter(func(e: Dictionary) -> bool: return e.get("source", &"") == &"prayer")
+	var list := events.filter(func(e: Dictionary) -> bool: return e.get("source", &"") in [&"prayer", &"ward"])
 	if list.is_empty():
 		return true
 	p.stage.field.show_all_mates = on()
 	p.director.shot(&"PARTY" if on() else &"ALLY", 0.2)
-	p._show_title("祈り", 0.7, RESCUE_COLOR.lerp(Color.WHITE, 0.4))
-	AudioManager.play(&"rest_heal", -2.0)
+	if not await p._wait(0.24, token):   # 数字の場所は出した瞬間の構図で決まるので、カメラが着くのを待つ
+		return false
+	var pray := list.any(func(e: Dictionary) -> bool: return e.source == &"prayer")
+	p._show_title("祈り" if pray else "星の障壁", 0.7, (RESCUE_COLOR if pray else WARD_COLOR).lerp(Color.WHITE, 0.4))
+	AudioManager.play(&"rest_heal" if pray else &"battle_guard_up", -2.0)
 	for e: Dictionary in list:
 		var m := int(e.member)
 		var heal: bool = e.type == &"heal"
-		p._number(p.stage.field.member_center(m) + Vector3(0, 0.9 if heal else 0.45, 0), ("回復 +%d" if heal else "盾 +%d") % e.amount, 0.1, RESCUE_COLOR.lightened(0.4) if heal else Color(0.64, 0.86, 1.0), 0.7)
-		_glow(m, RESCUE_COLOR)
+		p._number(p.stage.field.member_center(m) + Vector3(0, 0.9 if heal else (0.0 if e.source == &"ward" and pray else 0.45), 0), ("回復 +%d" if heal else "盾 +%d") % e.amount, 0.1, RESCUE_COLOR.lightened(0.4) if heal else WARD_COLOR, 0.7)
+		_glow(m, RESCUE_COLOR if e.source == &"prayer" else WARD_COLOR)
 		if m == 0 and heal:
 			p._player_hp += int(e.amount)
 		elif m == 0:
 			p._block += int(e.amount)
+			if e.source == &"ward":
+				p.stage.field.ally.play_battle(&"cast")
+				p._barrier(&"guard")
 		elif heal:
 			panel.hp[m - 1] += int(e.amount)
 		else:
 			panel.block[m - 1] += int(e.amount)
 	p.hud.show_player(p._player_hp, p._block)
-	if not await p._wait(0.65, token):
+	if not await p._wait(0.6, token):
 		return false
 	p.stage.field.show_all_mates = false
 	return true

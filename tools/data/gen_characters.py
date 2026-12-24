@@ -31,7 +31,7 @@ CHARACTERS = {
         "play_text": "攻撃を途切れさせず、ターンの後半ほど強くなる",
     },
     "mage": {
-        "job": "魔法使い", "difficulty": 2, "max_hp": 45,
+        "job": "魔法使い", "difficulty": 2, "max_hp": 50,
         "role_power": {"sword": -30},
         "strips": ["7 雷 ・ 盾 宝 B 心 雷 ・ 剣 ・ 盾 R 雷 宝 W 心 B 盾 雷 宝",
                    "7 盾 雷 ・ 宝 心 B 雷 ・ 盾 ・ 雷 宝 R 心 剣 W 盾 B 宝 雷",
@@ -41,10 +41,10 @@ CHARACTERS = {
                     "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
                     "resonance_mana": {"bolt": 1}, "gem_resonance_stacks": 1, "formation_ultimate_percent": 15, "formation_ultimate_cap": 45},
         "ultimate": {"id": "meteor", "display_name": "メテオ", "style": "meteor", "cost": 6, "cost_step": 3,
-                     "role": "bolt", "power": 40, "hits": 1, "others_percent": 60, "gem_percent": 10, "gem_cap_percent": 60, "break_points": 12},
+                     "role": "bolt", "power": 60, "hits": 1, "others_percent": 60, "gem_percent": 10, "gem_cap_percent": 60, "break_points": 12, "self_block": 45},
         "build_name": "メテオビルド", "build_text": "雷と宝石で魔力を集め、宝石を重ねてからメテオを落とす。宝石や雷を強める装備、盾で耐えるレリックと好相性。",
         "perfect_text": "雷・宝石の ALL PERFECT で共鳴の魔力が増える",
-        "play_text": "HP は低い。守りながら魔力をため、大技で一気に崩す",
+        "play_text": "HP は低い。魔力をためてメテオを落とし、星の障壁で反撃をしのぐ",
     },
 }
 
@@ -58,10 +58,10 @@ GEAR = [
     ("cliff_blade", "explorer", "weapon", "断崖の大剣", "天翔斬が重い 1 発になり、ブレイク値が大きい", "連撃で天翔斬の回数が増えない", {"ultimates": 2}, "剣士で 1 戦に天翔斬を 2 回放って勝つ",
      {}, {"hits": 1, "hits_per_chain": 0, "power": 50, "break_points": 26, "description": "魔力 5。跳び上がり、重い 1 撃を叩きつける。ブレイク値が大きい。"}, {}),
     ("star_staff", "mage", "weapon", "星見の杖", "いつもの魔力共鳴とメテオ", "なし", {}, "", {}, {}, {}),
-    ("storm_rod", "mage", "weapon", "避雷の杖", "雷を揃えるたび、メテオがほかの敵へ届く割合 +10%。狙った敵への威力も上がる", "宝石では魔力を得られない", {"tier_boss": 1}, "魔法使いでボスを倒す",
-     {"mana_roles": ["bolt"], "bolt_spread_percent": 10, "description": "雷が成立した回転で魔力を 2 得る（1 ターン 4 まで）。その戦闘の間、メテオがほかの敵へ届く割合も +10%。"}, {"power": 48}, {}),
+    ("storm_rod", "mage", "weapon", "避雷の杖", "雷で得る魔力が 3 になり、揃えるたびメテオがほかの敵へ届く割合 +10%。狙った敵への威力も上がる", "宝石では魔力を得られない", {"tier_boss": 1}, "魔法使いでボスを倒す",
+     {"mana_roles": ["bolt"], "mana_per_spin": 3, "bolt_spread_percent": 10, "description": "雷が成立した回転で魔力を 3 得る（1 ターン 4 まで）。その戦闘の間、メテオがほかの敵へ届く割合も +10%。"}, {"power": 72}, {}),
     ("prayer_staff", "mage", "weapon", "祈りの杖", "メテオと一緒に、味方全員を 3 回復しブロック 3", "メテオの威力が下がる", {"blocked": 40}, "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ",
-     {}, {"power": 20, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。"}, {}),
+     {}, {"power": 45, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。自分は星の障壁（ブロック 45）も得る。"}, {}),
     ("calm", "", "creed", "平常心", "外した次の回転の攻撃 +25%", "続けて成立させると働かない", {}, "", {}, {}, {"kind": "calm", "percent": 25}),
     ("closing", "", "creed", "締めの構え", "ターンの 3 回転目の攻撃 +15%", "1・2 回転目には働かない", {"perfects": 6}, "1 戦に PERFECT を 6 回決めて勝つ", {}, {}, {"kind": "closing", "percent": 15}),
     ("backs", "", "creed", "背水", "HP が 40% 以下のとき攻撃 +10%", "HP が多いと働かない", {"low_hp": 1}, "HP 25% 以下で勝つ", {}, {}, {"kind": "backs", "percent": 10}),
@@ -104,7 +104,7 @@ def describe(c):
     if u["style"] == "blade":
         u["description"] = "魔力 %d。跳び上がって %d 回斬りつける。連撃の段階が高いほど、斬る回数が増える。" % (u["cost"], u["hits"])
     else:
-        u["description"] = "魔力 %d。詠唱して隕石を落とす。狙った敵に大ダメージ、ほかの敵にも %d%%。宝石を重ねるほど強い。" % (u["cost"], u["others_percent"])
+        u["description"] = "魔力 %d。詠唱して隕石を落とす。狙った敵に大ダメージ、ほかの敵にも %d%%。宝石を重ねるほど強い。放ったあと、星の障壁（ブロック %d）が自分を守る。" % (u["cost"], u["others_percent"], u["self_block"])
 
 
 def lit(v):

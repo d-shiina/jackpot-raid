@@ -109,7 +109,7 @@ func _run(main: Node, quick: bool) -> void:
 	_check(screen.index == 1, "← は端から反対側へ回る")
 	await _key(KEY_ENTER)
 	await _frames(4)
-	_check(not screen.visible and main.run.character_id == &"mage" and main.run.max_hp == 45 and main.run.hp == 45, "決めると魔法使いのラン（HP 45）が始まる")
+	_check(not screen.visible and main.run.character_id == &"mage" and main.run.max_hp == 50 and main.run.hp == 50, "決めると魔法使いのラン（HP 50）が始まる")
 	_check(PlayerCharacter3D.selected == 1 and main.stage.field.ally.is_magic(), "戦場の主人公も魔法使いになる")
 	var bolts := 0
 	for r: ReelStrip in main.stage.cabinet.machine.config.strips:

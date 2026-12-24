@@ -32,10 +32,12 @@ extends Resource
 ## 味方全員（自分も含む）の回復とブロック（武器「祈りの杖」）。
 @export var party_heal: int = 0
 @export var party_block: int = 0
+## 放ったあと、自分だけが得るブロック（魔法使いの「星の障壁」）。敵の攻撃の前に張られる。
+@export var self_block: int = 0
 
 
 ## SpinAction に載せる確定した値。ほかの端末にもこのまま送るので、数値と文字だけにする。
 func pack(chain: int, spread: int = 0) -> Dictionary:
 	return {"id": id, "name": display_name, "style": style, "role": role, "power": power, "hits": hits + hits_per_chain * chain,
 		"others": others_percent if spread <= 0 else mini(others_percent + spread, 100), "gem": gem_percent, "gem_cap": gem_cap_percent, "break": break_points, "chain": chain,
-		"heal": party_heal, "block": party_block}
+		"heal": party_heal, "block": party_block, "ward": self_block}

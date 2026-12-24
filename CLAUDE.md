@@ -38,7 +38,7 @@
 - **戦闘の VFX を足したら `BattleWarmup`（`src/fx/battle/battle_warmup.gd`）にも 1 行足す。** 起動直後に 1 回ずつ描き、はじめて出す瞬間の引っかかりを防ぐ。粒は `BattleVfx._emit` に種類の名前を渡す（材質を残し、シェーダーの作り直しを防ぐ）。
 - **プレイヤーキャラクターは 2 人（D-044）。** `PlayerCharacter3D`（`src/view3d/`、`scenes/characters/player_character.tscn`）に `data/characters/*.tres` を渡す。動きは `play_idle / play_move / play_attack / play_hit / play_victory / play_rush`、装備は `socket(&"hand_r")` などへ付ける。
   マップと野営地に登場。増やすときは Tripo の GLB を `build_character.py` に通し、`CHARACTERS`（関節の位置）・`data/characters/`・`PlayerCharacter3D.ROSTER` に足す。
-- **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 45・魔力共鳴・メテオ）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
+- **キャラクターは性能が違う（D-056、`docs/CHARACTERS.md`）。** 剣士（HP 60・連撃・天翔斬）と魔法使い（HP 50・魔力共鳴・メテオと星の障壁）。性能は `CharacterKit`（`tools/data/gen_characters.py` の表から生成）、状態は `CharacterState`（`src/core/character/`）、選ぶ画面は `CharacterSelectScreen`（タイトル → 選択 → 出発）、必殺技は V で予約して戦闘の最後に放つ（見せ方は `UltimateStage`・`UltimateFx`）。
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
 - **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。文字も記号も入れず、仮面（`ReactionFace`）の表情だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。

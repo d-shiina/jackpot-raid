@@ -92,7 +92,7 @@ func _test_data() -> void:
 
 
 func _test_start() -> void:
-	for x: Array in [[&"explorer", 60], [&"mage", 45]]:
+	for x: Array in [[&"explorer", 60], [&"mage", 50]]:
 		var r := _run(x[0])
 		_check(r.game.battle.player_max_hp == x[1] and r.max_hp == x[1] and r.hp == x[1], "%s の初期 HP が %d" % x)
 		_check(r.game.machine.config.strips[0].symbols == CharacterKit.load_id(x[0]).strips[0].symbols, "%s の初期リールで始まる" % x[0])
@@ -203,6 +203,14 @@ func _test_scaling() -> void:
 	_check(plain > 0 and gems > plain and sum.call(u) > gems, "メテオは宝石と雷の強化で強くなる")
 	b.role_power_bonus = {&"sword": 50}
 	_check(sum.call(u) == gems, "剣の強化はメテオに乗らない")
+	var warded := b.clone()
+	var ev := warded.cast_ultimate(u, 100)
+	_check(warded.player_block == b.player_block + int(u.ward) and ev[-1].get("source", &"") == &"ward", "メテオのあと、星の障壁が自分を守る")
+	_check(int(CharacterKit.load_id(&"explorer").ultimate.pack(0).ward) == 0, "剣士に障壁は無い")
+	var last := b.clone()
+	last.units[0].hp = 1
+	last.units[0].block = 0
+	_check(last.cast_ultimate(u, 100).all(func(e: Dictionary) -> bool: return e.get("source", &"") != &"ward"), "倒しきったら障壁は張らない")
 	b.outcome = Battle.Outcome.WIN
 	_check(b.cast_ultimate(u, 100).is_empty(), "決着のあとは何も起きない")
 
@@ -262,7 +270,7 @@ func _test_save() -> void:
 	_check(d.character == "mage" and int(d.version) == 1, "セーブにキャラクターが入り、版は変わらない")
 	var g := _game(&"")
 	var back := RunState.from_dict(str_to_var(var_to_str(d)), g)
-	_check(back.character_id == &"mage" and g.hero.kit.id == &"mage" and g.player_max_hp() == 45, "読み込むと性能も戻る")
+	_check(back.character_id == &"mage" and g.hero.kit.id == &"mage" and g.player_max_hp() == 50, "読み込むと性能も戻る")
 	_check(g.machine.config.strips[0].symbols == r.game.machine.config.strips[0].symbols, "リールも戻る")
 	# 以前のセーブ（キャラクターの記録がなく、共通のリール）
 	var old := _run(&"").to_dict()
@@ -284,7 +292,7 @@ func _test_codec() -> void:
 	_check(b.ultimate == a.ultimate and b.chain_stage == 2, "必殺技がほかの端末へそのまま届く")
 	var x := Battle.new(g.rules, 100, null, 0, [], 1)
 	_check(str(x.clone().cast_ultimate(a.ultimate, 120)) == str(x.clone().cast_ultimate(b.ultimate, 120)), "届いた側でも同じ計算になる")
-	_check(int(NetProfile.of(g, 45).max_hp) == 45, "キャラクターの HP がほかの端末にも届く")
+	_check(int(NetProfile.of(g, 50).max_hp) == 50, "キャラクターの HP がほかの端末にも届く")
 
 
 func _test_allies() -> void:
@@ -342,7 +350,7 @@ func _test_gear() -> void:
 		b.player_hp = 10
 	var u := CharacterKit.load_id(&"mage").with_gear(t.get_item(&"prayer_staff"), null).ultimate.pack(0)
 	var ev := g.battle.cast_ultimate(u, 100)
-	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 13 and b.player_block == 3), "祈りの杖: 味方全員が回復してブロックを得る")
+	_check(g.battle.everyone().all(func(b: Battle) -> bool: return b.player_hp == 13 and b.player_block == (3 if b != g.battle else 3 + int(u.ward))), "祈りの杖: 味方全員が回復してブロックを得て、障壁は使った人だけ")
 	_check(ev.filter(func(e: Dictionary) -> bool: return e.type == &"heal" and e.from == 0).size() == 3, "回復は使った人の貢献になる")
 
 

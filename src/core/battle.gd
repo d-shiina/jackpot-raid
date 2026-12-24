@@ -847,6 +847,10 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 			if m != self:
 				m.lent_block += int(ev.amount)
 				m.lent_by = member
+	if standing() and outcome == Outcome.ONGOING and int(u.get("ward", 0)) > 0:   # 星の障壁: 自分だけのブロック
+		var ward := add_block(int(u.ward), &"ward")
+		ward["member"] = member
+		events.append(ward)
 	return events
 
 

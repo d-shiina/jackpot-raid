@@ -54,6 +54,9 @@ func _play(clip: String) -> void:
 			for h in int(act.ultimate.hits):
 				events.append({"step": &"attack", "type": &"damage_enemy", "source": &"ultimate", "hit": h, "unit": 0, "spin": 1, "amount": 14 if act.ultimate.hits > 1 else 62, "symbol": kit.ultimate.role})
 			await p._play_attacks({"events": events, "actions": [act], "basic": false}, p._token)
+			if int(act.ultimate.ward) > 0:   # 星の障壁
+				var ward: Array[Dictionary] = [{"type": &"block", "source": &"ward", "member": 0, "amount": int(act.ultimate.ward)}]
+				await p.party.prayer(ward, p._token)
 		"rush0", "rush2":
 			var before: int = main.game.battle.enemy_hp
 			await _wait_call(func(done: Callable) -> void: p.play_rush_end(1234, 0 if clip == "rush0" else 2, done))
