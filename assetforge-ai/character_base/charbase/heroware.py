@@ -8,12 +8,12 @@ from .split import PARTS  # noqa: F401  dress.paint が使う
 
 CLOTH = ('scarf', 'top', 'belt', 'arms', 'legs', 'boots', 'pack')
 STUFF = {**dress.STUFF, **dict(
-    canvas=((230, 218, 200), .85, 0), gold=((140, 110, 62), .38, 1), leather=((132, 102, 62), .60, .25), brown=((88, 71, 61), .80, 0))}
+    canvas=((211, 199, 178), .85, 0), gold=((140, 110, 62), .38, 1), leather=((132, 102, 62), .60, .25), brown=((88, 71, 61), .80, 0))}
 MEAN = np.array([dict(canvas=.80, green=.225, trim=.60, red=.33, brown=.20, gold=.40, dim=.28, gem=.70, leather=.38, cuff=.35, sole=.20).get(k, .5) for k in NAMES], np.float32)
 SEEN = [((219, 202, 174), 'white'), ((201, 184, 156), 'white'), ((182, 165, 136), 'white'), ((50, 62, 42), 'green'), ((38, 54, 34), 'green'), ((155, 61, 50), 'red'), ((132, 54, 44), 'red'),
         ((116, 93, 50), 'gold'), ((136, 112, 64), 'gold'), ((101, 79, 40), 'gold'), ((166, 148, 106), 'pale'), ((63, 49, 30), 'dark'), ((74, 58, 38), 'dark'), ((79, 200, 192), 'gem'), ((84, 135, 113), 'gem')]
 KINDS = ['white', 'green', 'red', 'gold', 'pale', 'dark', 'gem']
-BRUSH = np.array([dict(gem=0, canvas=.42, trim=.5, stitch=.5, dim=.6).get(k, 1) for k in NAMES], np.float32)      # 筆むらの効き
+BRUSH = np.array([dict(gem=0, canvas=.42, red=.65, trim=.5, stitch=.5, dim=.6).get(k, 1) for k in NAMES], np.float32)      # 筆むらの効き
 
 
 def bank(im):

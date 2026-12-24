@@ -13,7 +13,7 @@ const PARTS: Array[StringName] = [&"hat", &"scarf", &"cape", &"top", &"belt", &"
 ## 魔法使いの髪と肌の色（材質の名前の終わりが _mage）。少年の色はシェーダーの初めの値。
 const MAGE := {
 	"base": Color(0.835, 0.822, 0.91), "deep": Color(0.60, 0.55, 0.70), "gloss": Color(1.0, 0.97, 1.0), "groove": 0.35, "streak": 0.05,
-	"skin": Color(1.0, 0.905, 0.835), "shadow": Color(0.90, 0.68, 0.58), "scalp": Color(0.42, 0.38, 0.50), "blush_amount": 0.0,
+	"skin": Color(0.955, 0.855, 0.785), "shadow": Color(0.90, 0.68, 0.58), "scalp": Color(0.42, 0.38, 0.50), "blush_amount": 0.0,
 }
 
 

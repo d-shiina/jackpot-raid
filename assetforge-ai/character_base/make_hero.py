@@ -312,6 +312,7 @@ def main(src, work, only=None):
     lab = np.where(soft & np.isin(new, [I('hair'), I('head')]), lab, np.where(new == len(split.PARTS), -1, new))
     print('切り分け', round(time.time() - t0, 1))
     out = {}
+    R = head.borrow_jaw(R)
     V, N, U, T = head.mesh(R)
     # 耳の所の顔の面は、耳のくぼみより奥へ引っこめる
     V = V - unit(V - head.CENTER) * (.010 * (1 - smooth(.88, 1.06, head.ear_zone(V))))[:, None]
@@ -322,6 +323,10 @@ def main(src, work, only=None):
     out['plaster'] = dict(POSITION=V, NORMAL=N, TEXCOORD_0=U, COLOR_0=np.tile([.5, 0, 0, 1.], (len(V), 1))), T
 
     out.update(crown(Q, F, Nn, c, R, lab == I('hair'), lab == I('head'), brow, WANT))
+    a, T = out['ear']
+    p = a['POSITION']
+    p[:, 0] -= np.sign(p[:, 0]) * .010 * (1 - smooth(.763, .7725, p[:, 1]))       # 耳たぶの下の端は、頬の中へ沈める
+    out['ear'] = a, T[a['POSITION'][T].mean(1)[:, 1] > .762]      # 耳たぶの下に残った、元の頬の切れはし
 
     out['hands'] = hands(Q, F, Nn, (lab == I('skin')) & (ax > .19) & (c[:, 1] < .462))
     if only == 'head':      # 頭と手だけ作り直す

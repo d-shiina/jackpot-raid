@@ -8,7 +8,7 @@ from .mage import PARTS  # noqa: F401  PARTS は dress.paint が使う
 
 CLOTH = ('hat', 'cape', 'top', 'belt', 'book', 'tie', 'legs', 'boots')
 STUFF = {**dress.STUFF, **dict(
-    canvas=((232, 221, 206), .85, 0), green=((66, 92, 82), .85, 0), trim=((168, 134, 66), .55, .45), red=((190, 88, 68), .88, 0),
+    canvas=((212, 200, 180), .85, 0), green=((66, 92, 82), .85, 0), trim=((168, 134, 66), .55, .45), red=((190, 88, 68), .88, 0),
     brown=((112, 84, 60), .75, 0), gold=((150, 114, 54), .38, 1), sole=((74, 60, 52), .85, 0), tights=((70, 61, 59), .80, 0), stitch=((204, 124, 72), .85, 0))}
 MEAN = np.array([dict(canvas=.73, green=.205, trim=.55, red=.29, brown=.28, gold=.46, gem=.60, sole=.135, tights=.185, stitch=.42).get(k, .5) for k in NAMES], np.float32)
 # 元の画像の色の見本 → 素材

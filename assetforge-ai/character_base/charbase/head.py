@@ -3,6 +3,8 @@
 元のモデルの肌の点はそのまま通り、目・まゆ・絆創膏・髪の下のような使えない所は、まわりからなめらかに張る。
 座標は glTF（x = キャラの左、y = 上、z = 前）、全高 1.0。
 """
+import os
+
 import numpy as np
 import scipy.sparse as sp
 from scipy import ndimage
@@ -126,6 +128,22 @@ def solve(P, weight, lid, stiff=2.0):
     L = sp.coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), (n, n)).tocsr()
     A = sp.diags(w + prior) + stiff * (L.T @ L)
     return spsolve(A.tocsc(), w * v + prior * low.ravel()).reshape(NE, NA)
+
+
+def borrow_jaw(R, high=.780, low=.752):
+    """少女の頬から顎の形（jaw.npy。少年の目の高さと横幅に合わせてある）に差し替える。目・鼻・口の所は元のまま"""
+    J = np.load(os.path.join(os.path.dirname(__file__), 'jaw.npy'))
+    az, el = (np.arange(NA) + .5) / NA * 2 * np.pi - np.pi, (np.arange(NE) + .5) / NE * np.pi - np.pi / 2
+    A, E = np.meshgrid(az, el)
+    J = np.concatenate([J, J[:, :1]], 1)
+    at = [((E + np.pi / 2) / np.pi * 80 - .5).clip(0, len(J) - 1).ravel(), ((np.arange(NA)[None] + .5) / 2 + 0 * E).ravel()]
+    J = ndimage.map_coordinates(J, at, order=1).reshape(NE, NA)
+    J = ndimage.gaussian_filter(J, 1.2, mode=('nearest', 'wrap'))
+    y = CENTER[1] + R * np.sin(E)
+    front = np.exp(-(A / .55) ** 4) * .012          # 口のまわりは、もう少し下から
+    ear = np.clip((abs(A) - .75) / .5, 0, 1) * .024      # 耳たぶの下は、元の面とのつなぎ目が出ないように下から
+    t = np.clip((high - front - ear - y) / (high - low), 0, 1)
+    return R + (J - R) * (t * t * (3 - 2 * t))
 
 
 def sample(R, P):
