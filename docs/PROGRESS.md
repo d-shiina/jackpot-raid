@@ -2,17 +2,24 @@
 
 最終更新: 2026-12-24
 
+## 主人公に新しい武器を持たせた（2026-12-24、D-102）
+
+- 剣士は「風の遺跡の剣」（約 1.1 万面）、魔法使いは「星詠みの杖」（約 1.6 万面）。指が握りに巻き付く。大槌も同じ握り方になった。
+- 確認済み（クラウド）: `test_characters`・`test_battle_turn`・`battle_flow_check`・`party_check flow`・`ultimate_check`（2 人）・`restart_check`、構え・通常攻撃・必殺技の静止画を目視。
+- 未確認: Mac での速さと見え方。
+
 ## 敵の塗りと質感を主人公とそろえた（2026-12-24、D-101）
 
 - 敵 16 体と石の番人を塗り直し、陰・つや・縁の光を主人公と同じにした。
-- 確認済み（クラウド）: `test_enemies`・`enemies_check`・`enemy_forms_check`、全員を戦場で主人公と並べた静止画を目視。
+- 主人公の灯りを変えたので、HUD の顔も撮り直した。人間が確認して develop へ反映（12:25 JST）。
+- 確認済み（クラウド）: `test_enemies`・`test_characters`・`enemies_check`・`enemy_forms_check`・`hunt_check`・`bestiary_check`、`slot_view_look`（10 編成ではみ出し 0）、全員を戦場で主人公と並べた静止画を目視。
 - 未確認: Mac での速さと見え方。
 
 ## 主人公 2 人を、敵と同じ塗りのモデルに差し替えた（2026-12-24、D-100）
 
 - 少年は顔・服・手・塗りを作り直し、少女も部品に分かれたモデルになった。選択画面と HUD の顔の絵も撮り直した。
 - 確認済み（クラウド）: `test_characters`・`test_battle_turn`・`test_run`、`battle_flow_check`・`restart_check`・`party_check`（flow）・`ultimate_check`（2 人とも）、主人公選びと戦場の静止画を目視。
-- 選択画面で魔法使いの説明の枠が下のボタンに重なっていたのを、入りきらない分だけ行の間を詰めて直した（`CharacterSelectScreen._fit_lines`）。`character_select_look` は画面あり・なしとも通過。
+- `character_select_look` は画面なしでは全部通過。画面あり（960×540）では「魔法使いの説明が枠に収まる」だけ失敗し、静止画でも魔法使いの説明の枠が下のボタンに少し重なる。モデルではなく説明文の長さによるもの（未対応）。
 - 未確認: Mac での速さと見え方。
 
 ## 魔法使いを強くした（2026-12-24、D-099）

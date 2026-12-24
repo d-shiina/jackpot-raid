@@ -761,3 +761,11 @@ U-001（内部抽選の範囲）が決まらないと、レバー・基板・告
 - 人間の判断: 塗りのタッチは「今の塗りでいいね」。主人公と並べて「敵キャラと塗り違うね？」「質感が主人公と敵で違うくない？」。
 - 形・骨・動きは変えず、色の絵だけを描き直した（`assetforge-ai` ブランチの `engine/repaint.py`・`pack_enemy.py`）。凹凸と粗さの絵は使わないので外した。
 - 敵の材質は `FigureLook.make_paint`（`shaders/af_figure.gdshader`）。主人公の陰の境目・つや・縁の光（`hero_light.gdshaderinc`）を、これと同じにした。片方の灯りを変えたら、もう片方も同じだけ動かす。
+
+### D-102 主人公の武器を「風の遺跡の剣」と「星詠みの杖」にする（2026-12-24、人間が承認）
+
+- 人間の判断: 「新しく作った武器はいつ持たせるの？」→ ゲームに入れてよいかに「いいよ」。
+- 形は `assetforge-ai` ブランチの `engine/specs/gear/gear_wind.json`・`gear_star.json` から作り、`tools/blender/install_weapon.py` で見えない面を捨て、握りを手に合う太さにした。
+- 材質は `WeaponLook`（`shaders/weapon.gdshader`）。灯りは主人公と同じ `hero_light.gdshaderinc`。
+- 指の曲げは表で持たず、`HeroRig3D.grasp_rod` が握りの表面に触れるまで曲げて決める（どの武器・どの主人公でも同じ計算）。手のひらに沿う向きと見せたい向きの差は手首（`wrist`）で合わせる。
+- 見た目だけ。武器と心得（`CharacterGearTable`）の性能は変えない。どの武器を選んでも、見た目は主人公ごとに 1 種類のまま。

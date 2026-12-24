@@ -9,10 +9,22 @@ const SKIRT := {"SkirtFrontLeft": 32.0, "SkirtFrontRight": -32.0, "SkirtLeft": 9
 ## 指の曲げ（度）: つけ根・中・先
 const FIST := [78.0, 92.0, 50.0]
 const FIST_THUMB := [30.0, 34.0, 40.0]
+## 武器の握りの太さ、握りを指のつけ根の並びへ寄せる割合、指・手のひらの肉の厚み（体の高さ 1 のときの半径）
+const GRIP_RADIUS := 0.0100
+const LEAN := 0.5
+const FINGER_RADIUS := 0.0050
+const PALM_DEPTH := 0.0060
+## 握るときに曲げられる限り（度）: つけ根・中・先
+const REACH := [96.0, 104.0, 70.0]
+const REACH_THUMB := [50.0, 55.0, 60.0]
 
 ## 握り具合。0 = 素体のまま開いた手、1 = 握りこぶし
 @export_range(0.0, 1.0) var grip_left := 0.28
 @export_range(0.0, 1.0) var grip_right := 0.28
+## 右手が握っている棒に合わせた、指の曲げ { 骨の名前: 度 }。空なら grip_right を使う
+var grasp: Dictionary[String, float] = {}
+## 武器を持つ間だけ足す、右の手首の向き
+var wrist := Quaternion.IDENTITY
 ## 腕を上げたとき、肩が付いていく割合
 @export_range(0.0, 1.0) var shoulder_follow := 0.28
 ## 脚を上げたとき、裾が付いていく割合
@@ -25,8 +37,62 @@ func _process_modification_with_delta(_delta: float) -> void:
 		return
 	for side: String in ["Left", "Right"]:
 		_shoulder(sk, side)
-		_hand(sk, side, grip_left if side == "Left" else grip_right)
+		if side == "Right" and not grasp.is_empty():
+			var hand := sk.find_bone("RightHand")
+			sk.set_bone_pose_rotation(hand, sk.get_bone_pose_rotation(hand) * wrist)
+			for bone in grasp:
+				_bend(sk, bone, grasp[bone])
+		else:
+			_hand(sk, side, grip_left if side == "Left" else grip_right)
 	_skirt(sk)
+
+
+## 握りの中心と、手のひらの向く方向（基本の姿、骨組みの座標）。指のつけ根の並びの、手のひら側。
+static func palm(sk: Skeleton3D) -> Transform3D:
+	var at := Vector3.ZERO
+	var out := Vector3.ZERO
+	for f: String in FINGERS:
+		var rest := sk.get_bone_global_rest(sk.find_bone("Right" + f + "1"))
+		at += rest.origin / 4.0
+		out += rest.basis.z.normalized() / 4.0
+	out = out.normalized()
+	var row := sk.get_bone_global_rest(sk.find_bone("RightIndex1")).origin - sk.get_bone_global_rest(sk.find_bone("RightLittle1")).origin
+	row = row.slide(out).normalized()
+	return Transform3D(Basis(row.cross(out), row, out), at + out * (GRIP_RADIUS + PALM_DEPTH))
+
+
+## 手のひらに自然に収まる棒の向き。along を手のひらに沿わせ、指のつけ根の並び（小指 → 人差し指）の方へ寄せる。
+static func settle(hand: Transform3D, along: Vector3) -> Vector3:
+	return along.slide(hand.basis.z).normalized().slerp(hand.basis.y, LEAN).normalized()
+
+
+## at を通り along へ伸びる棒を握る。つけ根の関節から順に、指が棒の表面に触れるまで曲げる。
+func grasp_rod(sk: Skeleton3D, at: Vector3, along: Vector3) -> void:
+	grasp.clear()
+	for f: String in ["Thumb"] + FINGERS:
+		var bones: Array[int] = []
+		for k in 3:
+			bones.append(sk.find_bone("Right" + f + str(k + 1)))
+		if bones.has(-1):
+			grasp.clear()
+			return
+		var pose := sk.get_bone_global_rest(sk.get_bone_parent(bones[0]))
+		for k in 3:
+			var rest := pose * sk.get_bone_rest(bones[k])
+			var length := sk.get_bone_rest(bones[mini(k + 1, 2)]).origin.length()
+			var limit: float = (REACH_THUMB if f == "Thumb" else REACH)[k]
+			var angle := 0.0
+			while angle < limit:
+				pose = rest * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(angle)), Vector3.ZERO)
+				# 骨の中ほどから先が棒に触れたら止める
+				if _gap(pose.origin + pose.basis.y * length * 0.6, at, along) < 0.0 or _gap(pose.origin + pose.basis.y * length, at, along) < 0.0:
+					break
+				angle += 1.0
+			grasp["Right" + f + str(k + 1)] = angle
+
+
+static func _gap(p: Vector3, at: Vector3, along: Vector3) -> float:
+	return (p - at).slide(along).length() - GRIP_RADIUS - FINGER_RADIUS
 
 
 func _shoulder(sk: Skeleton3D, side: String) -> void:

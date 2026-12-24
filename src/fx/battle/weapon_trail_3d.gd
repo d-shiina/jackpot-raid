@@ -31,6 +31,7 @@ func _init() -> void:
 
 func follow(weapon: Node3D) -> void:
 	_weapon = weapon
+	tip = weapon.get_meta(&"reach", 0.64) if weapon != null else 0.64
 	_pts.clear()
 
 
