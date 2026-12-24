@@ -1,5 +1,5 @@
 extends Node
-## 賭け札・深度・新しい報酬・ボスの予兆の、画面の操作の確認と静止画（D-089〜D-093）。
+## 賭け札・深度・新しい報酬・ボスの予兆の、画面の操作の確認と静止画（D-089〜D-097）。
 ## 使い方: godot --path . --fixed-fps 12 --resolution 1920x1080 res://tests/stakes_look.tscn -- <出力先> [wager,reward,select,omen,end]
 ## --headless なら操作の確認だけ（静止画は撮らない）。
 

@@ -1,5 +1,5 @@
 extends SceneTree
-## 賭け札・深度・懸ける札と作戦札・幕の主の候補と固有能力のテスト（D-089〜D-093）。
+## 賭け札・深度・懸ける札と作戦札・幕の主の候補と固有能力のテスト（D-089〜D-097）。
 ## godot --headless --path . -s tests/test_stakes.gd
 
 var _failed := 0

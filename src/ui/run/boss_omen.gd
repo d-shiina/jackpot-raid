@@ -1,6 +1,6 @@
 class_name BossOmen
 extends Button
-## マップの右上に出す、この幕の主の予兆（D-093）: 影・名前・弱点・筐体のひとこと。押すと、固有能力と戦い方まで開く。
+## マップの右上に出す、この幕の主の予兆（D-097）: 影・名前・弱点・筐体のひとこと。押すと、固有能力と戦い方まで開く。
 ## 中身は RunState.boss_omen()。影の絵は tests/boss_shadow.tscn で撮ったもの。
 
 const WIDTH := 430.0

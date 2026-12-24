@@ -57,7 +57,7 @@ func show_view(v: Dictionary, p_options: Array[Dictionary]) -> void:
 
 
 func _height() -> float:
-	return TOP + options.size() * (CARD + 6.0) + 50.0 if view.open else 104.0
+	return TOP + options.size() * (CARD + 6.0) + 72.0 if view.open else 104.0
 
 
 func _process(delta: float) -> void:
@@ -109,11 +109,11 @@ func _draw() -> void:
 		OrnateDraw.heading(self, r, "賭け札")
 		for i in options.size():
 			_draw_card(_card_rect(i), options[i], view.kind == options[i].kind, i == _hover)
-		var y := r.end.y - 28.0
-		OrnateDraw.text(self, sans, Vector2(12, y - 4.0), "勝ち：強化 %d 回" % view.boosts, 16, GREEN)
-		OrnateDraw.text_right(self, sans, Vector2(WIDTH - 12.0, y - 4.0), "負け：なし", 16, GameTheme.BAD)
-		OrnateDraw.text(self, sans, Vector2(12, y + 18.0), "B で選ぶ", 16, GameTheme.SUB)
-		OrnateDraw.text_right(self, sans, Vector2(WIDTH - 12.0, y + 18.0), "残り %d 枚" % view.left, 16, GameTheme.SUB)
+		var y := r.end.y - 50.0
+		OrnateDraw.text(self, sans, Vector2(12, y - 4.0), "勝てば強化を %d 回選べる" % view.boosts, 16, GREEN)
+		OrnateDraw.text(self, sans, Vector2(12, y + 18.0), "負ければこの戦闘は強化なし", OrnateDraw.fit(sans, "負ければこの戦闘は強化なし", 16, WIDTH - 24.0), GameTheme.BAD)
+		OrnateDraw.text(self, sans, Vector2(12, y + 40.0), "B で選ぶ", 16, GameTheme.SUB)
+		OrnateDraw.text_right(self, sans, Vector2(WIDTH - 12.0, y + 40.0), "残り %d 枚" % view.left, 16, GameTheme.SUB)
 		return
 	# 張ったあと
 	var broken: bool = view.state == &"broken"
