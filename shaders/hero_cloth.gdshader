@@ -12,10 +12,10 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 above : source_color = vec4(0.93, 0.95, 1.0, 1.0);
 uniform vec4 below : source_color = vec4(0.42, 0.33, 0.27, 1.0);
 uniform vec3 dip_tone = vec3(0.50, 0.58, 0.60);
-uniform vec3 shade_tone = vec3(0.25, 0.28, 0.33);
+uniform vec3 shade_tone = vec3(0.31, 0.36, 0.44);
 uniform float crease = 0.85;
 uniform float glow = 0.25;
-uniform float rim = 0.10;
+uniform float rim = 0.30;
 
 varying vec2 mark;
 
@@ -50,10 +50,9 @@ void fragment() {
 	col += c * seen * metal * 0.52 * (1.0 - dip * 0.7);
 	col *= nook(mark.y, 1.2, vec3(0.26, 0.20, 0.18));
 	float s = pow(max(dot(n, normalize(key + VIEW)), 0.0), mix(90.0, 6.0, rough));
-	col += s * mix(c * 0.12 + 0.004, c * 0.55, vec3(metal));
+	col += s * mix(c * 0.05, c * 0.35, vec3(metal));
 	col += vec3(0.75) * s * m.b * 0.5;
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 4.0);
-	col += mix(c, vec3(1.0), 0.25) * edge * rim * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0);
+	col += rim_light(c, n, VIEW, up, rim);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

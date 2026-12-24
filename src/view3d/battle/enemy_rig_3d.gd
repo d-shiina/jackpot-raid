@@ -103,7 +103,7 @@ static func create(enemy_id: StringName) -> EnemyRig3D:
 	rig._add_steam()
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():   # 同じ敵が並んでも、発光は 1 体ずつ変える
-			var mat := FigureLook.make(mi.mesh.surface_get_material(i))
+			var mat := FigureLook.make_paint(mi.mesh.surface_get_material(i))
 			mi.set_surface_override_material(i, mat)
 			rig._mats.append(mat)
 		rig._cast_rough(mi)
