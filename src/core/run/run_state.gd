@@ -1225,18 +1225,18 @@ func _trial_symbols() -> Array:
 	return out
 
 
-## { spins, spin: 終えた回転の数, symbol: 次に狙う絵柄, grades, perfects, done, result_text, tiers: [{ need, text, reached }] }
+## { spins, spin: 終えた回転の数, symbol: 次に狙う絵柄, grades, points, perfects, done, result_text, tiers: [{ need, text, reached }] }
 func trial_view() -> Dictionary:
 	if _trial.is_empty():
 		return {}
-	var perfects := _trial_perfects()
+	var points := _trial_points()
 	var tiers := []
 	for t in rules.trial_tiers:
-		tiers.append({"need": int(t.need), "text": trial_tier_text(t), "reached": perfects >= int(t.need)})
+		tiers.append({"need": int(t.need), "text": trial_tier_text(t), "reached": points >= int(t.need)})
 	var spin: int = _trial.grades.size()
 	var symbols: Array = _trial.symbols
 	return {"spins": symbols.size(), "spin": spin, "symbol": StringName(symbols[mini(spin, symbols.size() - 1)]), "grades": _trial.grades.duplicate(true),
-		"perfects": perfects, "done": spin >= symbols.size(), "result_text": _trial.reward, "tiers": tiers}
+		"points": points, "perfects": _trial_perfects(), "done": spin >= symbols.size(), "result_text": _trial.reward, "tiers": tiers}
 
 
 static func trial_tier_text(t: Dictionary) -> String:
@@ -1256,6 +1256,15 @@ func _trial_perfects() -> int:
 	return n
 
 
+## 止めた評価の点数の合計（RunRules.trial_points）。報酬はこれで決まる。
+func _trial_points() -> int:
+	var n := 0
+	for spin: Array in _trial.grades:
+		for g in spin:
+			n += rules.trial_points[clampi(int(g), 0, rules.trial_points.size() - 1)]
+	return n
+
+
 ## 1 回転の結果（リールごとの評価。0 が PERFECT）を記録する。最後の回転なら、その場で報酬が入る。
 func record_trial_spin(grades: Array) -> Dictionary:
 	if screen != Screen.TRIAL or _trial.is_empty() or trial_view().done:
@@ -1263,10 +1272,10 @@ func record_trial_spin(grades: Array) -> Dictionary:
 	_trial.grades.append(grades.duplicate())
 	var res := {"ok": true, "done": false}
 	if _trial.grades.size() >= _trial.symbols.size():
-		var perfects := _trial_perfects()
+		var points := _trial_points()
 		var best := {}
 		for t in rules.trial_tiers:
-			if perfects >= int(t.need):
+			if points >= int(t.need):
 				best = t
 		var eff := best.duplicate()
 		eff.erase("need")
