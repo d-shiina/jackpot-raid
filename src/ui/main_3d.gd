@@ -1041,13 +1041,11 @@ func _setup_release(layer: CanvasLayer) -> void:
 	gauge_hud.release_pressed.connect(release_fate)
 	ultimate_hud = UltimateHud.new()
 	hud.add_child(ultimate_hud)
-	ultimate_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
-	ultimate_hud.position += Vector2(24, -240)   # 主人公の顔と HP の上。右側は敵が立つ場所
+	_stack_left(ultimate_hud, PlayerPanel.RISE + 4.0)
 	ultimate_hud.pressed.connect(toggle_ultimate)
 	awaken_hud = AwakenHud.new()
 	hud.add_child(awaken_hud)
-	awaken_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
-	awaken_hud.position += Vector2(24, -278)   # 必殺技の札のすぐ上
+	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
 	game.character_changed.connect(_on_character_changed)
 	game.ability_triggered.connect(_on_ability)
 	release_fx = ReleaseFx.new()
@@ -1100,6 +1098,12 @@ func _on_character_changed(s: Dictionary) -> void:
 				ultimate_hud.color = d.color
 	ultimate_hud.mana = game.gauge.mana
 	ultimate_hud.apply(s)
+
+
+## 左下の自分の状態の上に、札を積む。rise は画面の下端から札の下端まで。右側は敵が立つ場所なので使わない。
+func _stack_left(c: Control, rise: float) -> void:
+	c.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+	c.position += Vector2(24, -rise)
 
 
 ## 固有能力が働いた。札の粒と、得た魔力で見せる。

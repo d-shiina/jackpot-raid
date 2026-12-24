@@ -67,6 +67,7 @@
   覚醒の戦い方は `AwakenStyleData`、武器と心得は `CharacterGearTable`（`CharacterKit.with_gear` で差分を重ねる。強さは横並び＝初期装備との差 5 ポイント以内、数値の成長は付けない）。
   支援の宛先は C キー（`Battle.aid`。端末ごとに違ってよい値なので `BattleSync` の合計に入れない）、貢献度は `Contribution`。戦闘中に乱数は使わない。比較は `docs/reports/DEPTH_REPORT.md`。
 - **報酬と自動配置（D-081、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 通常戦は `BattleBoost`（`src/core/run/`）の強化を 1 つ選ぶだけで、配置画面は開かない。絵柄を足すときは `AutoPlacer`（均等・連続、`src/core/reelcustom/`）と `AutoPlaceDialog`。整備所の並べ替えは、つながりを増やすぶんだけ有料。試算は `docs/reports/REWARD_BALANCE_REPORT.md`。
+- **左下の自分の状態は `PlayerPanel`（`src/ui/battle/`、D-091）。** 顔・HP・ブロック・攻撃力・受けている異常。必殺技の札と覚醒ゲージはその上に積む（`main_3d.gd` の `_stack_left`）。幅は 332 までで、起動核と運命の欠片に重ねない。確認は `tests/status_look.tscn`。
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
   帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
