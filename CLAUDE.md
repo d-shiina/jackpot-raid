@@ -1,4 +1,4 @@
-# Slot the Spire — 開発ガイド（Claude / 開発者向け）
+# Slot the Spire Ⅱ — 開発ガイド（Claude / 開発者向け）
 
 パチスロ×ローグライクデッキ構築のインディーゲーム（仮題）。Godot 4.8 / GDScript / 3D＋2D ハイブリッド（筐体・リールは 3D、UI は 2D）。
 このファイルはセッションをまたいで開発を続けるための入口。作業前に必ず
@@ -88,7 +88,7 @@
 
 ## Windows 版の配布（D-056）
 
-`project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
+`project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。タイトルは「Slot the Spire Ⅱ」だが、セーブの場所（`config/custom_user_dir_name`）は以前の名前のまま変えない（D-109）。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド
