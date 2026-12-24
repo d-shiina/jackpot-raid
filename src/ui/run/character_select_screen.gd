@@ -8,6 +8,9 @@ signal canceled
 
 const DIFFICULTY := ["", "やさしい", "ふつう", "むずかしい"]
 const PANEL_WIDTH := 830.0
+## 性能の行の間。説明が長くて枠に入らないときは、LINE_GAP_MIN まで詰める。
+const LINE_GAP := 12
+const LINE_GAP_MIN := 3
 const SYMBOLS: SymbolSet = preload("res://data/symbol_set.tres")
 
 var stage: CharacterStage3D
@@ -55,7 +58,8 @@ func _build() -> void:
 	_panel.offset_top = 48
 	_panel.offset_bottom = -124
 	_info = VBoxContainer.new()
-	_info.add_theme_constant_override("separation", 12)
+	_info.add_theme_constant_override("separation", LINE_GAP)
+	_info.minimum_size_changed.connect(_fit_lines)
 	_panel.add_child(_info)
 	# 左下: 顔の札
 	var tabs := HBoxContainer.new()
@@ -312,6 +316,21 @@ func _show_info(fade: bool = true) -> void:
 		return
 	_info.modulate.a = 0.0
 	create_tween().tween_property(_info, "modulate:a", 1.0, GameTheme.PANEL_TIME)
+
+
+## 枠が伸びて下のボタンに重ならないように、入りきらない分だけ行の間を詰める。
+func _fit_lines() -> void:
+	var gaps := _info.get_child_count() - 1
+	if gaps < 1:
+		return
+	var now := _info.get_theme_constant("separation")
+	var need := _info.get_combined_minimum_size().y
+	var frame := _panel.get_combined_minimum_size().y - need
+	var room := size.y + _panel.offset_bottom - _panel.offset_top - frame
+	var over := need + (LINE_GAP - now) * gaps - room
+	var gap := clampi(LINE_GAP - ceili(maxf(over, 0.0) / gaps), LINE_GAP_MIN, LINE_GAP)
+	if gap != now:
+		_info.add_theme_constant_override("separation", gap)
 
 
 func _row(gap: int) -> HBoxContainer:
