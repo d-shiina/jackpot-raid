@@ -145,9 +145,11 @@ func _advance(main: Node, counts: Dictionary) -> void:
 			RunState.Screen.REST:
 				if not ov.press_hotkey(0):
 					ov.press_enter()
-			RunState.Screen.EVENT:
+			RunState.Screen.EVENT, RunState.Screen.WORKSHOP:
 				if not ov.press_hotkey(0):
 					ov.press_enter()
+			RunState.Screen.TRIAL:   # 試練そのものは trial_look で確かめる
+				run.leave()
 	_check(false, "画面が進まない（60 手で戦闘にも終わりにも着かない）")
 
 

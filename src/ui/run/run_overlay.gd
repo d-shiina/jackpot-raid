@@ -36,7 +36,7 @@ const INK := UiSkin.INK
 const INK_DIM := UiSkin.INK_DIM
 const GOOD := UiSkin.GOOD
 const BAD := UiSkin.BAD
-const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "遺跡の出来事", "踏破", "力尽きた"]
+const SCREEN_TITLES := ["道を選ぶ", "", "古代の宝物庫", "遺跡の行商人", "焚き火の野営地", "遺跡の出来事", "踏破", "力尽きた", "目押しの試練", "古代機関の工房"]
 
 ## RunState（型はロジック側のクラス。読み取りと選択の受け渡しだけに使う）。
 var run: RunState
@@ -60,6 +60,8 @@ var _map: RunMap3D
 var _shop: ShopView3D
 var _diorama: Diorama3D
 var _camp: CampScreen
+## 目押しの試練の画面。
+var trial_screen: TrialScreen
 const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
 ## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
@@ -137,6 +139,13 @@ func _ready() -> void:
 		_message.text = ""
 		run.leave())
 	add_child(_camp)
+	trial_screen = TrialScreen.new()
+	trial_screen.visible = false
+	trial_screen.blocked = func() -> bool: return input_blocked
+	trial_screen.spinning.connect(func(on: bool) -> void: _diorama.hold(on))
+	trial_screen.leave_requested.connect(func() -> void: run.leave())
+	trial_screen.settings_requested.connect(func() -> void: settings_requested.emit())
+	add_child(trial_screen)
 	character_screen = CharacterSelectScreen.new()
 	character_screen.chosen.connect(_on_character_chosen)
 	character_screen.canceled.connect(func() -> void: show_title(_can_continue))
@@ -219,6 +228,8 @@ func refresh() -> void:
 	_drop_strip()
 	var screen: int = run.screen
 	visible = screen != RunState.Screen.BATTLE
+	if screen != RunState.Screen.TRIAL or _title_shown or _prep:
+		trial_screen.close()
 	if not visible:
 		_last_screen = screen
 		if reel_screen.visible:
@@ -276,6 +287,7 @@ func refresh() -> void:
 		reel_screen.close()
 	_title.text = SCREEN_TITLES[screen]
 	_scene({RunState.Screen.REWARD: &"vault", RunState.Screen.REST: &"camp", RunState.Screen.EVENT: &"altar",
+		RunState.Screen.WORKSHOP: &"forge", RunState.Screen.TRIAL: &"gate",
 		RunState.Screen.RUN_WON: &"gate", RunState.Screen.RUN_LOST: &"gate"}.get(screen, &""))
 	match screen:
 		RunState.Screen.MAP: _build_map()
@@ -283,6 +295,10 @@ func refresh() -> void:
 		RunState.Screen.SHOP: _build_shop()
 		RunState.Screen.REST: _build_rest()
 		RunState.Screen.EVENT: _build_event()
+		RunState.Screen.TRIAL:
+			_panel.visible = false
+			trial_screen.open(run, game)
+		RunState.Screen.WORKSHOP: _build_workshop()
 		RunState.Screen.RUN_WON: _build_end(true)
 		RunState.Screen.RUN_LOST: _build_end(false)
 
@@ -1020,6 +1036,28 @@ func _event(index: int) -> void:
 			run.leave()
 			return
 	refresh()
+
+
+# ---- 工房 ----
+
+func _build_workshop() -> void:
+	_diorama.show_theme(&"forge", true)
+	_encounter("リールの改造を 1 つ、代金なしで")
+	_strip.line("炉の火はまだ生きている。どう手を入れる？", &"body", GameTheme.TEXT)
+	var opts: Array[Dictionary] = run.workshop_options()
+	for i in opts.size():
+		var o := opts[i]
+		_hotkeys.append(_strip.choice(o, "workshop", i + 1, o.enabled, _workshop.bind(o.kind), opts.size()))
+	_strip.finish("", Callable(), "← →　選択　　　Enter　決定")
+
+
+func _workshop(kind: StringName) -> void:
+	var r: Dictionary = run.workshop(kind)
+	if r.ok:
+		AudioManager.play(&"ui_select")
+	else:
+		_say(str(r.error), false)
+		refresh()
 
 
 # ---- ランの終わり ----

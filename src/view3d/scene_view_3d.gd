@@ -47,6 +47,14 @@ static func _rest_hidden() -> void:
 		tree.root.disable_3d = front != null
 
 
+## 情景をいまの絵のまま止める（目押しの試練で、回転中のコマ落ちを防ぐ）。false で動かし直す。
+func hold(on: bool) -> void:
+	if on:
+		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	else:
+		_rest_hidden()
+
+
 ## other より手前に描かれるか。
 func _over(other: SceneView3D) -> bool:
 	var a := get_canvas_layer_node()

@@ -126,7 +126,7 @@ func _equip_set(run: RunState) -> void:
 
 func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	_rng.seed = seed_value * 7919
-	_tally = {"adds": 0, "upgrades": 0, "evolves": 0, "enchants": 0, "removes": 0, "exchanges": 0, "arranges": 0, "clicks": 0, "rewards": 0, "screens": 0, "ready_at": -1}
+	_tally = {"adds": 0, "upgrades": 0, "evolves": 0, "enchants": 0, "removes": 0, "exchanges": 0, "arranges": 0, "clicks": 0, "rewards": 0, "screens": 0, "workshops": 0, "ready_at": -1}
 	var m := SlotMachine.new(load("res://data/slot_config.tres"))
 	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
@@ -154,6 +154,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	if SET != &"":
 		_equip_set(run)
 	var battles := []
+	var trials := []
 	var guard := 0
 	var t := [0]
 	while run.screen != RunState.Screen.RUN_WON and run.screen != RunState.Screen.RUN_LOST and guard < 500:
@@ -191,6 +192,17 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				var r := run.rest(_rest_kind(run, g, profile))
 				if r.has("reel_edit"):
 					_apply_edit(run, g, r.reel_edit)
+			RunState.Screen.WORKSHOP:
+				var r := run.workshop(&"duplicate" if run.workshop_options()[2].enabled and _tally.workshops % 2 == 1 else &"upgrade")
+				_tally.workshops += 1
+				while not run.pending_reel_edit().is_empty():
+					var left := int(run.pending_reel_edit().get("repeat", 1))
+					_apply_edit(run, g, run.pending_reel_edit())
+					if int(run.pending_reel_edit().get("repeat", 0)) == left:   # 置けるところがない
+						run.cancel_reel_edit()
+			RunState.Screen.TRIAL:
+				trials.append(_trial(run, g, profile))
+				run.leave()
 			RunState.Screen.EVENT:
 				var v := run.event_view()
 				var pick := 0 if profile == &"random" else _event_choice(run, v)
@@ -199,7 +211,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					_apply_edit(run, g, r.reel_edit)
 				if run.screen == RunState.Screen.EVENT and not r.has("next"):
 					run.leave()
-	return {"tally": _tally, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
+	return {"tally": _tally, "trials": trials, "reels": _reel_shape(g), "won": run.screen == RunState.Screen.RUN_WON, "act": run.act, "battles": battles, "relics": run.relic_ids.size(), "evolved": _evolved(g), "awaken": String(run.loadout.awakening().type), "runs3": ResonanceReport.spots(g.build.role_strips(), g.rules, g.resonance_rules).filter(func(d: Dictionary) -> bool: return d.has(FAVORS[-1])).size(),
 		"gold": run.gold, "stats": run.stats, "materials": run.collection.to_dict().materials, "blueprints": run.collection.blueprints.size()}
 
 
@@ -254,6 +266,10 @@ func _choose_path(run: RunState, profile: StringName) -> int:
 				s = 30 if run.gold >= 120 else 0
 			&"event":
 				s = 45 if EVENTS else 20
+			&"trial":
+				s = 22
+			&"workshop":
+				s = 24
 			&"treasure":
 				s = 50
 			&"battle":
@@ -437,6 +453,28 @@ func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
 		items = run.shop_items()
+
+
+## 目押しの試練を、戦闘と同じ押し方のぶれで回す。PERFECT の数を返す。
+func _trial(run: RunState, g: SlotGame, profile: StringName) -> int:
+	var play := TrialPlay.create(g, g.build, _rng.randi())
+	var error := ERR if ERR > 0 else (1000 if profile == &"casual" else 500)
+	var t := 1000000
+	while not run.trial_view().done:
+		play.game.bonus_flag = &""
+		play.reset()
+		play.game.aim_target = run.trial_view().symbol
+		play.lever(t)
+		t += 800000
+		for reel in 3:
+			t += _rng.randi_range(150000, 600000)
+			if profile != &"random" and (AIM < 0 or _rng.randi_range(0, 99) < AIM):
+				t = _aim_time(play.game, reel, t, run.trial_view().symbol, error, 0)
+			play.stop(reel, t)
+		t += 3000000
+		play.advance(t)
+		run.record_trial_spin(play.last.reel_grades)
+	return run.trial_view().perfects
 
 
 func _event_choice(run: RunState, v: Dictionary) -> int:

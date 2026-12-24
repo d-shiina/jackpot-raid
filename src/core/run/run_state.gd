@@ -6,7 +6,7 @@ extends RefCounted
 
 signal changed
 
-enum Screen { MAP, BATTLE, REWARD, SHOP, REST, EVENT, RUN_WON, RUN_LOST }
+enum Screen { MAP, BATTLE, REWARD, SHOP, REST, EVENT, RUN_WON, RUN_LOST, TRIAL, WORKSHOP }   # セーブに番号で残るので、足すときは末尾へ
 
 const SPECIAL_SOURCE := {&"reward": &"battle_reward", &"shop": &"shop", &"rest": &"smith", &"event": &"event"}
 
@@ -57,6 +57,8 @@ var _shop: Array[Dictionary] = []
 var _event: EventData
 var _event_result: String = ""
 var _rest_done: bool = false
+## 目押しの試練の途中 { symbols: 回転ごとに狙う絵柄, grades: 回転ごとの評価 [[左, 中, 右]], reward: 結果の文 }。
+var _trial: Dictionary = {}
 var _pending_edit: Dictionary = {}
 var _remove_bought: int = 0
 ## 戦闘の結果（最後の 1 戦）。
@@ -269,6 +271,10 @@ static func node_label(type: StringName) -> String:
 			return "休憩"
 		&"treasure":
 			return "宝箱"
+		&"trial":
+			return "試練"
+		&"workshop":
+			return "工房"
 		&"boss":
 			return "ボス"
 	return String(type)
@@ -298,6 +304,11 @@ func choose_node(id: int) -> Dictionary:
 			_event = _pick_event()
 			_event_result = ""
 			screen = Screen.EVENT
+		&"trial":
+			_trial = {"symbols": _trial_symbols(), "grades": [], "reward": ""}
+			screen = Screen.TRIAL
+		&"workshop":
+			screen = Screen.WORKSHOP
 		&"treasure":
 			_rewards = [_relic_reward(rules.rarity_weights)]
 			_offer_rare(rules.rare_reel_treasure_percent)
@@ -827,7 +838,7 @@ func _rare_offers(count: int, tag: String, except: Array[StringName] = []) -> Ar
 func _rare_offer(kind: StringName, arg: StringName) -> Dictionary:
 	var br := game.build_rules if game != null else SymbolEffects.RULES
 	var text: Array = {
-		&"duplicate": ["複製", "選んだコマを、すぐ隣に 1 つ増やす。強化も写す（共鳴刻印は写らない）"],
+		&"duplicate": ["複製", "選んだコマを、強化ごと隣に 1 つ増やす（共鳴刻印は写らない）"],
 		&"align": ["整列", "同じ絵柄を、選んだコマの隣へ最大 3 つまで集める。枚数は変わらない"],
 		&"transplant": ["移植", "コマを 1 つ、別のリールの好きな場所へ移す"],
 		&"engrave": ["共鳴刻印", "同じ絵柄が並ぶ 3 マスに刻む。その 3 マスの共鳴の効果 +%d%%" % br.seal_strength],
@@ -961,9 +972,9 @@ func buy(index: int) -> Dictionary:
 	return res
 
 
-## SHOP / REST / EVENT を出てマップへ。
+## SHOP / REST / EVENT / TRIAL / WORKSHOP を出てマップへ。
 func leave() -> void:
-	if screen in [Screen.SHOP, Screen.REST, Screen.EVENT]:
+	if screen in [Screen.SHOP, Screen.REST, Screen.EVENT, Screen.TRIAL, Screen.WORKSHOP]:
 		screen = Screen.MAP
 		changed.emit()
 
@@ -1013,6 +1024,110 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 			return {"ok": false, "error": "知らない休み方"}
 	_rest_done = true
 	screen = Screen.MAP
+	changed.emit()
+	return res
+
+
+# ---------------------------------------------------------------- 工房
+
+## リールの改造を 1 つ、代金なしで選ぶ。
+func workshop_options() -> Array[Dictionary]:
+	return [
+		{"kind": &"upgrade", "label": "強化する", "description": "コマを %d つ、1 段ずつ強化（1 段で +25%%）" % rules.workshop_upgrades, "enabled": true},
+		{"kind": &"remove", "label": "削る", "description": "いらないコマを 1 つ取り除く", "enabled": _rare_possible(&"remove", &"")},
+		{"kind": &"duplicate", "label": "複製する", "description": "選んだコマを、強化ごと隣に 1 つ増やす", "enabled": _rare_possible(&"duplicate", &"")},
+	]
+
+
+func workshop(kind: StringName) -> Dictionary:
+	if screen != Screen.WORKSHOP:
+		return {"ok": false, "error": "いまは工房にいない"}
+	if not workshop_options().any(func(o: Dictionary) -> bool: return o.kind == kind and o.enabled):
+		return {"ok": false, "error": "その改造は施せない"}
+	_pending_edit = _rare_offer(kind, &"") if kind == &"duplicate" else _reel_offer(kind)
+	_pending_edit["source"] = &"smith"
+	if kind == &"upgrade" and rules.workshop_upgrades > 1:
+		_pending_edit["repeat"] = rules.workshop_upgrades
+		_pending_edit["label"] = "コマを強化（あと %d つ）" % rules.workshop_upgrades
+	screen = Screen.MAP
+	changed.emit()
+	return {"ok": true, "reel_edit": _pending_edit.duplicate()}
+
+
+# ---------------------------------------------------------------- 目押しの試練
+
+## 狙う絵柄: 3 本のリールすべてにある、ふつうの役から。回転ごとに変える。
+func _trial_symbols() -> Array:
+	var pool: Array[String] = []
+	if game != null:
+		for role in rules.add_symbols:
+			if role != &"wild" and range(game.build.reel_count()).all(func(r: int) -> bool: return int(game.build.role_counts(r).get(role, 0)) > 0):
+				pool.append(String(role))
+	if pool.is_empty():
+		pool = ["sword"]
+	var r := _side_rng("trial")
+	var out := []
+	var left: Array[String] = []
+	for i in rules.trial_spins:
+		if left.is_empty():
+			left = pool.duplicate()
+		out.append(left.pop_at(r.randi_range(0, left.size() - 1)))
+	return out
+
+
+## { spins, spin: 終えた回転の数, symbol: 次に狙う絵柄, grades, perfects, done, result_text, tiers: [{ need, text, reached }] }
+func trial_view() -> Dictionary:
+	if _trial.is_empty():
+		return {}
+	var perfects := _trial_perfects()
+	var tiers := []
+	for t in rules.trial_tiers:
+		tiers.append({"need": int(t.need), "text": trial_tier_text(t), "reached": perfects >= int(t.need)})
+	var spin: int = _trial.grades.size()
+	var symbols: Array = _trial.symbols
+	return {"spins": symbols.size(), "spin": spin, "symbol": StringName(symbols[mini(spin, symbols.size() - 1)]), "grades": _trial.grades.duplicate(true),
+		"perfects": perfects, "done": spin >= symbols.size(), "result_text": _trial.reward, "tiers": tiers}
+
+
+static func trial_tier_text(t: Dictionary) -> String:
+	var parts := PackedStringArray()
+	if t.has("relic"):
+		parts.append("珍しいレリック" if StringName(t.relic) == &"rare" else "レリック")
+	if int(t.get("gold", 0)) > 0:
+		parts.append("%d ゴールド" % int(t.gold))
+	return " ＋ ".join(parts)
+
+
+func _trial_perfects() -> int:
+	var n := 0
+	for spin: Array in _trial.grades:
+		for g in spin:
+			n += 1 if int(g) == 0 else 0
+	return n
+
+
+## 1 回転の結果（リールごとの評価。0 が PERFECT）を記録する。最後の回転なら、その場で報酬が入る。
+func record_trial_spin(grades: Array) -> Dictionary:
+	if screen != Screen.TRIAL or _trial.is_empty() or trial_view().done:
+		return {"ok": false, "error": "試練は終わっている"}
+	_trial.grades.append(grades.duplicate())
+	var res := {"ok": true, "done": false}
+	if _trial.grades.size() >= _trial.symbols.size():
+		var perfects := _trial_perfects()
+		var best := {}
+		for t in rules.trial_tiers:
+			if perfects >= int(t.need):
+				best = t
+		var eff := best.duplicate()
+		eff.erase("need")
+		res = _apply_effects(eff, &"event")
+		res["done"] = true
+		var gains := PackedStringArray()
+		if res.has("gain_label"):
+			gains.append(res.gain_label)
+		if int(best.get("gold", 0)) > 0:
+			gains.append("%d ゴールド" % int(best.gold))
+		_trial.reward = "%s を手に入れた。" % "と、".join(gains)
 	changed.emit()
 	return res
 
@@ -1188,6 +1303,12 @@ func commit_reel_editor(p_game: SlotGame, ed: ReelBuildEditor) -> Dictionary:
 	if not c.ok:
 		return c
 	gold -= cost
+	var again := int(_pending_edit.get("repeat", 1)) - 1
+	if again > 0:   # 工房の強化: 同じ改造をもう一度
+		_pending_edit["repeat"] = again
+		_pending_edit["label"] = "コマを強化（あと %d つ）" % again
+		changed.emit()
+		return {"ok": true}
 	_pending_edit = {}
 	if screen == Screen.REWARD and _rewards.all(func(x: Dictionary) -> bool: return x.taken):
 		_after_rewards()
@@ -1441,7 +1562,7 @@ func to_dict() -> Dictionary:
 			"mutations": e.mutations.map(func(m: StringName) -> String: return String(m))}),
 		"rare_encounter": rare_encounter, "rares_met": rares_met,
 		"last_enemy": String(_last_enemy_id), "rewards": _rewards.duplicate(true), "shop": _shop.duplicate(true),
-		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done,
+		"event": String(_event.id) if _event != null else "", "event_result": _event_result, "rest_done": _rest_done, "trial": _trial.duplicate(true),
 		"pending_edit": _pending_edit.duplicate(true), "remove_bought": _remove_bought,
 		"seen_events": _seen_events.map(func(x: StringName) -> String: return String(x)), "stats": stats.duplicate(),
 		"slot": _slot_dict(), "party_size": party_size, "character": String(character_id), "gear": gear.duplicate(), "loadout": loadout.to_dict(), "no_bring": no_bring,
@@ -1478,6 +1599,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r._shop.assign(d.shop)
 	r._event_result = String(d.event_result)
 	r._rest_done = bool(d.rest_done)
+	r._trial = d.get("trial", {})   # 以前のセーブには無い
 	r._pending_edit = d.pending_edit
 	r._remove_bought = int(d.remove_bought)
 	r._seen_events.assign((d.seen_events as Array).map(func(x: Variant) -> StringName: return StringName(x)))

@@ -11,6 +11,7 @@ const TURN_WARN := 45.0
 const EMOTES: Array[String] = ["ナイス！", "たすけて！", "ちょっと待って", "いける！"]
 const WHERE := {RunState.Screen.MAP: "道を選んでいる", RunState.Screen.BATTLE: "戦闘中", RunState.Screen.REWARD: "報酬を選んでいる",
 	RunState.Screen.SHOP: "買い物をしている", RunState.Screen.REST: "休憩している", RunState.Screen.EVENT: "出来事に向き合っている",
+	RunState.Screen.TRIAL: "目押しの試練に挑んでいる", RunState.Screen.WORKSHOP: "工房にいる",
 	RunState.Screen.RUN_WON: "冒険の記録を見ている", RunState.Screen.RUN_LOST: "冒険の記録を見ている"}
 
 var session: NetSession

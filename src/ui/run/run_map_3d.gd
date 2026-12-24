@@ -42,7 +42,8 @@ const ERASE_RADIUS := 20.0
 const SEND_EVERY := 0.12
 enum Tool { HAND, PEN, ERASER }
 enum Drag { NONE, PRESS, PAN, DRAW, ERASE }
-const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "出来事", &"treasure": "宝物庫"}
+const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "出来事", &"treasure": "宝物庫",
+	&"trial": "試練", &"workshop": "工房"}
 
 var nodes: Array = []
 var order_ids: Array[int] = []
@@ -330,6 +331,18 @@ func _build_room(root: Node3D, n: Dictionary) -> void:
 func _build_prop(prop: Node3D, type: StringName) -> void:
 	if type == &"boss":
 		_build_gate(prop)
+		return
+	if type == &"trial":   # 立てた的の円盤
+		PropLib.place(prop, &"plinth", Vector3.ZERO, 0.0, 0.62)
+		PropLib.place(prop, &"seal_disc", Vector3(0, 1.45, 0), 0.0, 0.62)
+		PropLib.omni(prop, PropLib.TEAL, 2.2, Vector3(0, 1.4, 1.2), 4.0)
+		PropLib.motes(prop, 10, Vector3(0, 1.3, 0.2), Vector3(0.7, 0.7, 0.3), Color(0.35, 1.0, 0.86), 0.10)
+		return
+	if type == &"workshop":
+		PropLib.place(prop, &"anvil", Vector3(0.12, 0, 0.35), 14.0, 1.0)
+		PropLib.place(prop, &"furnace", Vector3(-0.35, 0, -0.75), 12.0, 0.55)
+		PropLib.omni(prop, PropLib.WARM, 2.4, Vector3(-0.1, 0.9, 0.5), 3.6)
+		PropLib.embers(prop, 10, Vector3(0.2, 0.05, 0.1), 0.6).position = Vector3(0.1, 0.9, 0.3)
 		return
 	PropLib.place(prop, StringName("marker_%s" % type), Vector3.ZERO, 0.0, 1.22)
 	match type:

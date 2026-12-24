@@ -13,6 +13,8 @@ var _roles: Array = []
 var _wins: Array = []
 var _grades := ["", "", ""]
 var _t := 0.0
+## 最後に描いた時刻。見えている位置で止めるために使う（本番の Cabinet3D.seen_usec と同じ考え方）。
+var seen_usec := 0
 
 
 func _ready() -> void:
@@ -69,6 +71,7 @@ func _draw() -> void:
 	if _trial == null:
 		return
 	var now := Time.get_ticks_usec()
+	seen_usec = now
 	var font := GameTheme.sans(true)
 	for r in 3:
 		var f := _frame(r)

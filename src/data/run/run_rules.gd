@@ -15,14 +15,14 @@ extends Resource
 ## 下から上へ引く道の本数（重なったところは合流する）。
 @export var map_paths: int = 5
 ## 段ごとの種類の重み { 種類: 重み }。固定の段（最初・宝・最後）以外で使う。
-@export var node_weights: Dictionary = {&"battle": 28, &"event": 38, &"elite": 12, &"shop": 11, &"rest": 11}
+@export var node_weights: Dictionary = {&"battle": 31, &"event": 20, &"trial": 13, &"workshop": 13, &"elite": 12, &"shop": 9, &"rest": 9}
 ## この段より前（0 始まり）にはエリートと休憩を置かない。
 @export var elite_min_row: int = 4
 @export var rest_min_row: int = 4
 ## 宝箱を置く段（-1 で置かない）。
 @export var treasure_row: int = 6
 ## 同じ道で続けて置かない種類。
-@export var no_repeat: Array[StringName] = [&"elite", &"shop", &"rest"]
+@export var no_repeat: Array[StringName] = [&"elite", &"shop", &"rest", &"trial", &"workshop"]
 ## どの道を通っても、続けて置く数の上限。battle は強敵も合わせて数える（宝箱・休憩などで途切れる）。
 @export var max_streak: Dictionary = {&"battle": 2, &"event": 2}
 
@@ -93,3 +93,14 @@ extends Resource
 
 @export_group("休憩")
 @export var rest_heal_percent: int = 30
+
+@export_group("目押しの試練")
+@export var trial_spins: int = 3
+## PERFECT の数ごとの報酬 { need: この数から, gold, relic: なし / &"random" / &"rare" }。need の小さい順。届いたうちのいちばん上だけを受け取る。
+@export var trial_tiers: Array[Dictionary] = [
+	{"need": 0, "gold": 25}, {"need": 2, "gold": 55}, {"need": 4, "gold": 20, "relic": &"random"},
+	{"need": 6, "gold": 60, "relic": &"random"}, {"need": 8, "gold": 80, "relic": &"rare"}]
+
+@export_group("工房")
+## 工房の「強化」で続けて強化できるコマの数。
+@export var workshop_upgrades: int = 2

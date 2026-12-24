@@ -143,7 +143,7 @@ func _loop() -> void:
 					run.take_reward(0, _rng.randi() % (run.rewards()[0].choices as Array).size())
 				if run.screen == RunState.Screen.REWARD and run.pending_reel_edit().is_empty():
 					run.skip_rewards()
-			RunState.Screen.SHOP, RunState.Screen.REST:
+			RunState.Screen.SHOP, RunState.Screen.REST, RunState.Screen.TRIAL, RunState.Screen.WORKSHOP:
 				run.leave()
 			RunState.Screen.EVENT:
 				if run.event_view().get("result_text", "") == "":

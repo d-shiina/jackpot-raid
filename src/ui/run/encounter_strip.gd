@@ -8,7 +8,7 @@ const RARITY := {
 const TYPES := {"gold": "ゴールド", "equipment": "装備", "cabinet": "筐体", "lever": "起動核",
 	"button": "ボタン", "core_board": "魔導基板", "relic": "レリック", "relic_choice": "レリック",
 	"reel": "リール改造", "event": "選択肢", "upgrade": "絵柄の強化", "enchant": "刻印", "evolve": "進化",
-	"forge": "装備の強化", "material": "素材"}
+	"forge": "装備の強化", "material": "素材", "workshop": "工房"}
 var row: HBoxContainer
 var stack: VBoxContainer
 var footer: HBoxContainer
