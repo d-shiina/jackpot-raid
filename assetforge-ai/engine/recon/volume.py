@@ -29,7 +29,7 @@ def silhouettes(views, ax):
         for k in (a, b):
             m = views.mask[k]
             d.append((edt(m) - edt(~m)) / RES)
-        sd = (d[0] + d[1]) / 2
+        sd = blur((d[0] + d[1]) / 2, 1.6)        # 画素の階段をならす
         z, hh = np.meshgrid(ax[2], h, indexing="ij")
         u, v = views.grid(a, hh, z)
         out.append(bilinear(sd, u, v).T.astype(np.float32))
@@ -73,7 +73,8 @@ def round_field(sf, ss, step, p=2.4):
 
 def carve(sf, ss, views, depth, ax):
     """輪郭と、4 方向の見える面の奥行きで削る。depth[name] は世界座標の奥行き。"""
-    f = hull(sf, ss)
+    # 奥行きの図で決まる面に、輪郭の側の段が重ならないよう、輪郭は半画素ほどゆるめる
+    f = hull(sf, ss) + .003
     zz = ax[2]
     for name, d in depth.items():
         side = name in ("front", "back")

@@ -33,21 +33,27 @@ def foreground(img):
     noise = float(np.percentile(np.abs(edge - bg).max(1), 98))
     tol = float(np.clip(noise * 1.6, .022, .10))
     diff = np.abs(img - bg).max(2)
-    flat = diff < tol
+    # 地の色のまま少し暗いだけの、なだらかな所は、絵の縁のにじみか床の影。外周につながる分だけ背景にする
+    k = (img * bg).sum(2) / max(float((bg * bg).sum()), 1e-6)
+    tint = np.abs(img - k[..., None] * bg).max(2)
+    soft = blur(img.mean(2), 1.0)
+    slope = np.hypot(*np.gradient(soft))
+    flat = (diff < tol) | ((tint < .028) & (k > .45) & (k < 1.04) & (slope < .02))
     lab, area = label(flat)
+    likely = (tint < .085) & (k > .42) & (k < 1.04) & (slope < .05)     # 床の影らしい所。足もとだけで使う
     rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     back = np.isin(lab, rim[rim > 0])
     holes = []
     mean = np.bincount(lab.ravel(), diff.ravel()) / np.maximum(area, 1)
     for i in np.flatnonzero(area > h * w * 6e-5):
-        if i and i not in rim and mean[i] < max(noise * .7, .008):
+        if i and i not in rim and mean[i] < tol * .75:
             holes.append(i)
     back |= np.isin(lab, holes)
-    mask = ~back
+    mask = blur((~back).astype(np.float32), max(1.0, h / 900)) > .5     # 縁のごみと 1 画素のとげを落とす
     lab, area = label(mask)
     keep = area >= max(24, area[1:].max() * 4e-4) if len(area) > 1 else area > 0
     keep[0] = False
-    return keep[lab], dict(background=bg.round(3).tolist(), tolerance=round(tol, 4), holes=len(holes))
+    return keep[lab], likely, dict(background=bg.round(3).tolist(), tolerance=round(tol, 4), holes=len(holes))
 
 
 def split(mask):
@@ -90,9 +96,48 @@ def split(mask):
     return best[1], best[2]
 
 
-def crop(img, mask, box):
+def without_floor(m, likely):
+    """足もと（下から 1 割）に外側から食い込む、床の影を落とす。"""
+    ys = np.flatnonzero(m.any(1))
+    top = ys[0] + max(3, (ys[-1] - ys[0]) // 10)
+    zone = ~m | likely
+    zone[top:] = ~m[top:]
+    lab, _ = label(np.pad(zone, 1, constant_values=True))
+    out = m & (lab[1:-1, 1:-1] != lab[0, 0])
+    if out.sum() < m.sum() - max(20, m.sum() * 2e-4):
+        # 影があった図では、足もとに残った横に薄い切れはしも落とす
+        n = max(3, (ys[-1] - ys[0]) * 3 // 100)
+        run = np.zeros(m.shape[1], np.int32)
+        up = np.zeros(m.shape, np.int32); dn = np.zeros(m.shape, np.int32)
+        for y in range(top + n):
+            run = (run + 1) * out[y]; up[y] = run
+        run = np.zeros(m.shape[1], np.int32)
+        for y in range(min(top + n, len(m)) - 1, -1, -1):
+            run = (run + 1) * out[y]; dn[y] = run
+        thin = out & (up + dn - 1 < n); thin[top:] = False
+        out &= ~thin
+    lab, area = label(out)
+    keep = area >= max(24, area[1:].max() * 1e-3); keep[0] = False
+    out = keep[lab]
+    # 影ではなく本体まで削ってしまうときは、何もしない
+    return out if out[:top].sum() > m[:top].sum() * .25 else m
+
+
+def without_caption(m):
+    """図の下に離れて置かれた、低い文字の列を落とす。"""
+    ys = np.flatnonzero(m.any(1))
+    occ = m[ys[0]:ys[-1] + 1].any(1)
+    H = len(occ)
+    gaps = np.flatnonzero(~occ[:H // 5])
+    if len(gaps) and gaps[-1] < H * .16 and m[ys[0]:ys[0] + gaps[-1]].sum() < m.sum() * .02:
+        m = m.copy(); m[:ys[0] + gaps[-1] + 1] = False
+    return m
+
+
+def crop(img, mask, box, likely):
     a, b, c, d = box
-    m = mask[a:b, c:d]
+    m = without_floor(without_caption(mask[a:b, c:d]), likely[a:b, c:d])
+    mask = mask.copy(); mask[a:b, c:d] = m
     ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
     a, b, c, d = a + ys[0], a + ys[-1] + 1, c + xs[0], c + xs[-1] + 1
     return img[a:b, c:d], mask[a:b, c:d]
@@ -156,9 +201,9 @@ def assign(crops, order=None):
 def analyze(img, order=None):
     """img: [上から下, 横, RGB] 0..1（sRGB のまま）。"""
     img = img[::-1, :, :3].astype(np.float32)
-    mask, rep = foreground(img)
+    mask, likely, rep = foreground(img)
     boxes, layout = split(mask)
-    crops = [crop(img, mask, b) for b in boxes]
+    crops = [crop(img, mask, b, likely) for b in boxes]
     names, how = assign(crops, order)
     named = dict(zip(names, crops))
     # 画面の右が、正面では +x の向き、背面では -x、left では +y、right では -y

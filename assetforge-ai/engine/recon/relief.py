@@ -55,7 +55,7 @@ def edges(views, name):
         return np.nanmean(np.stack(e), 0)
 
 
-def calibrate(views, name, rel):
+def calibrate(views, name, rel, sigma=9, reach=.35):
     """相対の起伏 rel を実寸の奥行き（世界座標）へ直す。
 
     各高さで一番手前の点は、必ずこの図から見える。だから、行ごとの rel の最大値と、横の図の
@@ -84,5 +84,105 @@ def calibrate(views, name, rel):
     d = a * rel + b
     c = np.zeros(len(top), np.float32)
     c[ok] = y - (a * x + b)
-    c = _smooth1(c, ok, 4)
-    return (d + c[:, None]) * s, dict(scale=round(float(a * span / size), 3), residual=round(float(cost / size), 4))
+    c = _smooth1(c, ok, sigma)
+    # 縁を決めているのは行の中で一番手前の部位だけ。奥にある部位（腕や翼）へは直しを及ぼさない
+    ridge = _smooth1(np.where(ok, top, 0) * a + b, ok, sigma)[:, None]
+    near = np.clip(1 - (ridge - d) / (reach * size), 0, 1)
+    near = near * near * (3 - 2 * near)
+    return (d + c[:, None] * blur(near.astype(np.float32), 3)) * s, dict(scale=round(float(a * span / size), 3), residual=round(float(cost / size), 4))
+
+
+
+def candidates(views, net=None):
+    """net は depthnet の出力（なければ使わない）。実寸の奥行きの候補。{名前: (図ごとの奥行き, 合わせ込みの記録)}。どれを使うかは evaluate.agreement で決める。"""
+    from . import crossview
+    base, info = {}, {}
+    for k in views.color:
+        base[k], info[k] = calibrate(views, k, inflate(views.color[k], views.mask[k]))
+    out = dict(inflate=(base, info))
+    mixed = dict(base)
+    for k, d in crossview.sections(views).items():
+        mixed[k] = base[k] + masked_blur(d - base[k], views.mask[k], 30)
+    out["crossview"] = (mixed, info)
+    if net is not None:
+        one = {k: calibrate(views, k, net[k]) for k in views.color}
+        out["net"] = ({k: x[0] for k, x in one.items()}, {k: x[1] for k, x in one.items()})
+        out["netfit"] = fit(views, {k: net[k] for k in views.color}, rim=1.)
+        mixed = dict(out["net"][0])
+        for k, d in crossview.sections(views).items():
+            mixed[k] = mixed[k] + masked_blur(d - mixed[k], views.mask[k], 30)
+        out["netcross"] = (mixed, out["net"][1])
+    return out
+
+
+# 図の画面の端（横軸の小さい側・大きい側）を手前に見る図
+ENDS = dict(front=("right", "left"), back=("right", "left"), left=("front", "back"), right=("front", "back"))
+
+
+def rim_targets(views, name, rels, tol=.05):
+    """輪郭の縁の奥行き。
+
+    この図の横の端にある点は、その端を正面から見る図では「一番手前の点」になる。
+    その点の横の位置が、この図での縁の奥行きになる。(行, 列, 奥行き) を返す。
+    """
+    from .analyze import RES
+    axis, neg = AXIS[name]
+    lo = views.lo[1] if axis == "y" else views.lo[0]
+    m = views.mask[name]
+    rows = []
+    for end, other in zip((0, 1), ENDS[name]):
+        mo, ro = views.mask[other], rels[other]
+        n = min(m.shape[0], mo.shape[0])
+        span = np.percentile(ro[mo], 98) - np.percentile(ro[mo], 2)
+        r = np.where(mo[:n], ro[:n], -np.inf)
+        top = r.max(1)
+        ok = np.isfinite(top) & m[:n].any(1)
+        plateau = r >= (top - tol * span)[:, None]
+        # 平らな面が続くときは、この図に近い側の端を取る
+        i = plateau.argmax(1) if neg else plateau.shape[1] - 1 - plateau[:, ::-1].argmax(1)
+        c = m[:n].argmax(1) + 3 if end == 0 else m.shape[1] - 1 - m[:n, ::-1].argmax(1) - 3
+        z = np.flatnonzero(ok)
+        good = m[z, np.clip(c[z], 0, m.shape[1] - 1)]
+        z = z[good]
+        rows.append(np.stack([z, c[z], (i[z] + .5) / RES + lo], 1))
+    return np.concatenate(rows)
+
+
+def fit(views, rels, sigma=9, reach=.35, rim=.6):
+    """4 枚の起伏を、互いに矛盾しない実寸の奥行きへ直す。"""
+    out, info = {}, {}
+    for name, rel in rels.items():
+        m = views.mask[name]
+        axis, neg = AXIS[name]
+        s = -1.0 if neg else 1.0
+        size = views.size[1] if axis == "y" else views.size[0]
+        e = edges(views, name) * s
+        r = np.where(m, rel, -np.inf)
+        k = max(1, m.shape[1] // 200)
+        top = np.sort(r, 1)[:, -k]
+        ok = np.isfinite(top) & np.isfinite(e)
+        x1, y1 = top[ok], e[ok]
+        t = rim_targets(views, name, rels)
+        zi, ci = t[:, 0].astype(int), t[:, 1].astype(int)
+        x2, y2 = rel[zi, ci], t[:, 2] * s
+        span = float(np.percentile(rel[m], 98) - np.percentile(rel[m], 2)) + 1e-6
+        x = np.concatenate([x1, x2]); y = np.concatenate([y1, y2])
+        w = np.concatenate([np.full(len(x1), 1 / len(x1)), np.full(len(x2), rim / max(len(x2), 1))])
+        best = None
+        for a in np.geomspace(.15, 1.3, 40) * size / span:
+            q = y - a * x
+            for b in np.quantile(q, np.linspace(.1, .9, 17)):
+                cost = (np.minimum(np.abs(q - b), .12 * size) * w).sum()
+                if best is None or cost < best[0]:
+                    best = (cost, a, b)
+        cost, a, b = best
+        d = a * rel + b
+        c = np.zeros(len(top), np.float32)
+        c[ok] = y1 - (a * x1 + b)
+        c = _smooth1(c, ok, sigma)
+        ridge = _smooth1(np.where(ok, top, 0) * a + b, ok, sigma)[:, None]
+        near = np.clip(1 - (ridge - d) / (reach * size), 0, 1)
+        near = near * near * (3 - 2 * near)
+        out[name] = (d + c[:, None] * blur(near.astype(np.float32), 3)) * s
+        info[name] = dict(scale=round(float(a * span / size), 3), residual=round(float(cost / size), 4))
+    return out, info
