@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from recon import analyze, arrays, detail, evaluate, io, mesh, parts, quality, relief, render, score, texture, volume
+from recon import analyze, fusion, arrays, detail, evaluate, io, mesh, parts, quality, relief, render, score, texture, volume
 
 
 def tri_count(o):
@@ -32,9 +32,8 @@ def only(o):
     bpy.context.view_layer.objects.active = o
 
 
-def drop_debris(v, q, keep=.002):
-    """つながっていない小さなかけらを捨てる。浮いている大きな部品は残す。"""
-    n = len(v)
+def components(n, q):
+    """つながっているかたまり。(頂点ごとの番号, かたまりごとの頂点の数)"""
     lab = np.arange(n)
     e, _ = mesh.adjacency(n, q)
     while True:
@@ -46,6 +45,13 @@ def drop_debris(v, q, keep=.002):
             break
         lab = new
     _, lab, cnt = np.unique(lab, return_inverse=True, return_counts=True)
+    return lab, cnt
+
+
+def drop_debris(v, q, keep=.002):
+    """つながっていない小さなかけらを捨てる。浮いている大きな部品は残す。"""
+    n = len(v)
+    lab, cnt = components(n, q)
     ok = cnt[lab] >= max(60, keep * n)
     idx = np.cumsum(ok) - 1
     return v[ok], idx[q[ok[q[:, 0]]]].astype(np.int32), int((cnt < max(60, keep * n)).sum())
@@ -100,7 +106,12 @@ def choose(views, cand, net):
     return min((n for n in trial if not n.endswith("+keep")), key=worth), trial
 
 
-def solid(views, base, opt, seg, own=None, cut=None):
+def rivals(cand, used):
+    """選んだ候補とは別の推定方式の奥行き。食い違う所の信頼度を下げるのに使う。"""
+    return [cand[n][0] for n in ("net", "netfit") if n in cand and n != used and used.startswith("net")]
+
+
+def solid(views, base, opt, seg, own=None, cut=None, others=()):
     """起伏 → 実寸の奥行き → 彫り → 体積 → 高密度メッシュ。own は彫ってよい画素、cut は体積に穴を空ける処理。"""
     own = own or views
     core = opt["core"] if opt["core"] >= 0 else .06 * (own is not views)
@@ -114,7 +125,7 @@ def solid(views, base, opt, seg, own=None, cut=None):
         d = relief.within(views, k, base[k]) if opt["within"] else base[k]
         h = detail.height(own, k, seg, opt["groove"], opt["form"], opt["bevel"]) * detail.facing(d, views.mask[k], analyze.RES)
         depth[k] = d + h * (-1 if relief.AXIS[k][1] else 1)
-    f = volume.carve(sf, ss, views, depth, ax, volume.round_field(sf, ss, step, 2.) - core if core else None, opt["ease"])
+    f = fusion.fuse(sf, ss, views, depth, ax, opt["fusion"], others, core=volume.round_field(sf, ss, step, 2.) - core if core else None, ease=opt["ease"])
     if cut:
         f = cut(f, ax)
     v, q = mesh.surface_nets(f, [a[0] for a in ax], step)
@@ -361,7 +372,7 @@ def spin_action(obs, frames=48):
         o.rotation_euler = (0, 0, 0)
 
 
-DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="", core=-1., fuse=-1., ease=.003, within=1)
+DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="", core=-1., fuse=-1., ease=.003, within=1, fusion="veto")
 
 
 def run(sheet, out, **over):
