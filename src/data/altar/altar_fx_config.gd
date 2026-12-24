@@ -33,8 +33,10 @@ extends Resource
 
 @export_group("回路と覚醒")
 @export var wave_speed: float = 4.2         ## 光の波の速さ（m/秒）
-@export var circuit_idle: float = 1.25
-@export var circuit_dim: float = 0.40
+@export var wave_gain: float = 0.35         ## 光の波の強さの倍率（合図ごとの強さに掛ける）
+@export var circuit_idle: float = 0.48      ## ふだんの線の明るさ
+@export var circuit_dim: float = 0.22
+@export var circuit_flow: float = 0.0       ## 線の中を常に流れる光の粒。0 で動かない（D-090）
 @export var resonance_time: float = 1.0
 @export var awaken_time: float = 1.9
 @export var petal_open_deg: float = 62.0
