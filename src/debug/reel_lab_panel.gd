@@ -1,6 +1,6 @@
 class_name ReelLabPanel
 extends PanelContainer
-## 刻印の見せ方（A・B・C）とリールの速さを、その場で切り替えて比べるための開発用の小さな板（F8）。
+## 刻印の見せ方（A・B・C）・リールの速さ・帯の素材を、その場で切り替えて比べるための開発用の小さな板（F8）。
 ## 本番の戦闘と練習モードの両方で使う。絵柄・配列・判定の幅はどちらも変えないので、同じ条件で比べられる。
 ## 出している数字は計算（1 コマの時間・判定の幅）と、この端末での実測（fps・押してから止まるまで）。人の感じ方は測っていない。
 
@@ -11,6 +11,7 @@ var at_once := true
 
 var _styles: Array[Button] = []
 var _speeds: Array[Button] = []
+var _surfaces: Array[Button] = []
 var _text: Label
 var _pressed := {}
 var _last_stop := -1.0
@@ -42,6 +43,7 @@ func setup(p_cabinet: Cabinet3D, p_rules: GameRules) -> void:
 	for v in SlotConfig.SPEED_MODES:
 		names.append("%d" % v)
 	_speeds = _row(box, names, _set_speed)
+	_surfaces = _row(box, ReelFxConfig.SURFACE_NAMES, _set_surface)
 	_text = GameTheme.label("", &"note", GameTheme.TEXT)
 	box.add_child(_text)
 	cabinet.machine.reel_stop_accepted.connect(func(reel: int, _info: Dictionary) -> void: _pressed[reel] = Time.get_ticks_usec())
@@ -74,6 +76,13 @@ func _set_speed(i: int) -> void:
 		cabinet.machine.apply_base_speed(cabinet.seen_usec())
 
 
+## 帯の素材（保存しない。決めた素材は data/reel_fx_config.tres に書く）。
+func _set_surface(i: int) -> void:
+	cabinet.fx_config.surface = i as ReelFxConfig.Surface
+	cabinet.apply_fx_config()
+	_refresh()
+
+
 func _on_stopped(reel: int, _index: int) -> void:
 	if _pressed.has(reel):
 		_last_stop = (Time.get_ticks_usec() - int(_pressed[reel])) / 1000.0
@@ -93,6 +102,8 @@ func _refresh() -> void:
 		return
 	for i in _styles.size():
 		_styles[i].set_pressed_no_signal(i == FxSettings.mark_style)
+	for i in _surfaces.size():
+		_surfaces[i].set_pressed_no_signal(i == cabinet.fx_config.surface)
 	for i in _speeds.size():
 		_speeds[i].set_pressed_no_signal(i == FxSettings.reel_speed_mode)
 	var speed := SlotConfig.SPEED_MODES[FxSettings.reel_speed_mode]

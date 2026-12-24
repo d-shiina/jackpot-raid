@@ -14,6 +14,7 @@ const SEGMENTS := 96
 const SLAB_STEPS := 5
 
 const PAPER_TEX := "res://assets/art/textures/reel_paper.png"
+const SURFACE_TEX := "res://assets/art/props/stone_detail.png"   # 遺跡の小物と同じ筆むら
 
 var strip: ReelStrip
 var fx: ReelFxConfig
@@ -99,6 +100,7 @@ func setup(p_strip: ReelStrip, symbol_set: SymbolSet, atlas: SymbolAtlas, p_fx: 
 	_drum.material_override = _mat
 	_mat.set_shader_parameter("symbol_atlas", atlas.texture)
 	_mat.set_shader_parameter("rainbow_index", _symbol_set.index_of(&"rainbow_seven"))
+	_mat.set_shader_parameter("bar_index", _symbol_set.index_of(&"bar"))
 	_mat.set_shader_parameter("atlas_grid", atlas.grid)
 	RainbowSevenLook.apply(_mat, symbol_set, atlas)
 	_mat.set_shader_parameter("backlight", backlight)
@@ -177,6 +179,12 @@ func apply_fx_config() -> void:
 	_mat.set_shader_parameter("backlight_color", Vector3(fx.backlight_color.r, fx.backlight_color.g, fx.backlight_color.b))
 	_mat.set_shader_parameter("backlight_strength", fx.backlight_strength)
 	_mat.set_shader_parameter("symbol_light", fx.symbol_light)
+	_mat.set_shader_parameter("surface", fx.surface)
+	if fx.surface != ReelFxConfig.Surface.PLAIN:
+		var c := fx.surface_colors[fx.surface]
+		_mat.set_shader_parameter("surface_tex", load(SURFACE_TEX))
+		_mat.set_shader_parameter("surface_color", Vector3(c.r, c.g, c.b))
+		_mat.set_shader_parameter("surface_level", fx.surface_levels[fx.surface])
 
 
 func display(pos_koma: float, vel_koma_per_sec: float) -> void:

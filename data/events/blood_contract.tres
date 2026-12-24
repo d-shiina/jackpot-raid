@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"blood_contract"
+title = "血判の契約書"
+text = "宙に浮いた羊皮紙。末尾に、こちらの名がもう書かれている。"
+acts = PackedInt32Array(2, 3)
+options = Array[Dictionary]([{"label": "血で判を押す", "description": "設定 +1。HP −14。", "effects": {"setting": 1, "hp": -14, "text": "筐体の奥で、錠の外れる音がした。"}}, {"label": "名を売る", "description": "130 ゴールドを得る。最大 HP −7。", "effects": {"gold": 130, "max_hp": -7, "text": "羊皮紙が燃え、灰の中に金貨が残った。"}}, {"label": "破り捨てる", "description": "何もしない。", "effects": {"text": "紙片は、文句を言いながら飛び去った。"}}])

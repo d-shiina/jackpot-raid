@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"double_up"
+title = "倍がけの台"
+text = "誰もいない遊技台が、ひとりでに灯った。「賭ければ倍。降りるのも自由」と盤面に浮かぶ。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "30 ゴールドを賭ける", "description": "60% で 60 ゴールドになり、さらに倍を狙える。外れると没収。", "chance": 60, "cost_gold": 30, "effects": {"gold": -30, "next": "double_up_2"}, "fail": {"gold": -30, "text": "灯が消えた。賭け金は台の奥へ落ちていった。"}}, {"label": "賭けない", "description": "何もしない。", "effects": {"text": "台は静かに灯を落とした。"}}])

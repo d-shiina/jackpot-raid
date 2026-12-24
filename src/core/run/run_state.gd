@@ -262,7 +262,7 @@ static func node_label(type: StringName) -> String:
 		&"elite":
 			return "強敵"
 		&"event":
-			return "？"
+			return "出来事"
 		&"shop":
 			return "ショップ"
 		&"rest":
@@ -1022,16 +1022,23 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 func _pick_event() -> EventData:
 	var pool: Array[EventData] = []
 	for e in _events:
-		if (e.acts.is_empty() or e.acts.has(act)) and not _seen_events.has(e.id):
+		if not e.page and (e.acts.is_empty() or e.acts.has(act)) and not _seen_events.has(e.id):
 			pool.append(e)
 	if pool.is_empty():
 		_seen_events.clear()
 		for e in _events:
-			if e.acts.is_empty() or e.acts.has(act):
+			if not e.page and (e.acts.is_empty() or e.acts.has(act)):
 				pool.append(e)
 	var ev: EventData = pool[_world_rng("event").randi_range(0, pool.size() - 1)]
 	_seen_events.append(ev.id)
 	return ev
+
+
+func _event_by_id(id: StringName) -> EventData:
+	for e in _events:
+		if e.id == id:
+			return e
+	return null
 
 
 func event_view() -> Dictionary:
@@ -1056,7 +1063,17 @@ func choose_event(index: int) -> Dictionary:
 	if o.has("chance") and rng.randi_range(0, 99) >= int(o.chance):
 		eff = o.get("fail", {})
 	var res := _apply_effects(eff, &"event")
+	if eff.has("next"):   # 続きの場面へ。まだ選び終わっていない
+		var page := _event_by_id(StringName(eff.next))
+		if page != null:
+			_event = page
+			res["next"] = page.id
+			res["result_text"] = ""
+			changed.emit()
+			return res
 	_event_result = String(eff.get("text", ""))
+	if res.has("gain_label"):
+		_event_result += "\n%s を手に入れた。" % res.gain_label
 	if _event_result == "":
 		_event_result = "（何も起きなかった）"
 	res["result_text"] = _event_result
@@ -1092,10 +1109,36 @@ func _apply_effects(eff: Dictionary, source: StringName) -> Dictionary:
 		if id != &"":
 			_gain_relic(id)
 			res["relic"] = id
+			res["gain_label"] = "レリック「%s」" % relic_catalog.get_entry(id).label
+	if eff.has("equipment"):
+		var w := equipment_rules.rarity_weights.duplicate()
+		if StringName(eff.equipment) == &"rare":
+			w.erase(&"common")
+		var eid := loadout.catalog.pick(rng, w)
+		if eid != &"":
+			_gain_equipment(eid)
+			res["equipment"] = eid
+			res["gain_label"] = "装備「%s」" % loadout.catalog.describe(eid).label
+	if eff.has("forge"):
+		for i in int(eff.forge):
+			var slot := _weakest_slot()
+			if slot != &"":
+				loadout.upgrade(slot)
+		_with_awakening(res, _apply_equipment())
 	if eff.has("setting") and game != null:
 		game.change_setting(int(eff.setting), source)
 	if eff.has("reel_op"):
-		_pending_edit = _reel_offer(StringName(eff.reel_op))
+		_pending_edit = {}
+		if eff.reel_op == "evolve":
+			var evolved := _evolve_offers(100, "event_evolve")
+			_pending_edit = evolved[0] if not evolved.is_empty() else _reel_offer(&"upgrade")
+		else:
+			_pending_edit = _reel_offer(StringName(eff.reel_op))
+		_pending_edit["source"] = source
+		res["reel_edit"] = _pending_edit.duplicate()
+	if eff.has("rare_op"):
+		var op := StringName(eff.rare_op)
+		_pending_edit = _rare_offer(op, &"") if _rare_possible(op, &"") else _reel_offer(&"upgrade")
 		_pending_edit["source"] = source
 		res["reel_edit"] = _pending_edit.duplicate()
 	return res

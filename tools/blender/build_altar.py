@@ -501,15 +501,7 @@ def reel_frames(p, s, S):
     path = window_path(0, .012, seg, half)
     sweep(p, path, [(-.001, -.030), (HOUSE, -.030), (HOUSE, .000), (HOUSE - .006, .006), (.006, .006), (-.001, -.002)], "iron", steel, closed=True)
     sweep(p, window_path(0, .012 + HOUSE, seg, half, HOUSE), [(-.004, -.020), (.004, -.020), (.004, .006), (.001, .010), (-.004, .006)], t, c, closed=True)
-    # 目押しの基準位置（中段の中心）の固定マーカー。どのリールも左右から挟む
-    for x, sides in ((-half - HOUSE * .5, (1,)), (-WIN_X / 2, (-1, 1)), (WIN_X / 2, (-1, 1)), (half + HOUSE * .5, (-1,))):
-        for d in sides:
-            z = LCD_Z + (.008 if len(sides) == 2 else .006)
-            w = .0235 if len(sides) == 2 else .017
-            p.push((x, MARK_Y, z), (90, 0, 0))
-            tri = [(0, -.019), (d * w, 0), (0, .019)]
-            poly(p, tri if d > 0 else tri[::-1], .005, 0, "gem", (.86, .97, .94), .001)
-            p.pop()
+    # 中段の印（白い三角とひし形）は付けない（人間の指示、2026-12-24）。中段は AimGuide3D の細い線で分かる
     if s == "blood":
         for i in range(3):
             for k in range(-3, 4):
