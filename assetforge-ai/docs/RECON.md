@@ -16,7 +16,7 @@ python engine/recon/pipeline.py -- 四面図.png 出力先 parts=部品.json tri
 ```
 
 出力は `asset.glb`、質感の画像、確認用の画像、`report.json`。`parts` を省くと 1 つの塊になる。
-左右の図の向きは色から推定する。確信がないときは「注意」と出るので、 `order=front,left,back,right`。
+左右の図の向きは色から推定する。確信がないときは「注意」と出るので、`order=front,left,back,right` のように並びを指定する。
 
 確認の道具:
 
