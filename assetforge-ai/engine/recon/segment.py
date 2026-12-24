@@ -118,12 +118,27 @@ def pick(seg, mask, x, z, level=None):
     return solid(best[1]) if best else np.zeros_like(mask)
 
 
+def polygon(pts, shape):
+    from PIL import Image, ImageDraw
+    im = Image.new("1", shape[::-1])
+    ImageDraw.Draw(im).polygon([tuple(p) for p in pts], fill=1)
+    return np.array(im)
+
+
 def prompted(views, groups):
-    """groups: {名前: [[x, y] か [x, y, 大きさの段階], …]}（元の画像の画素）。{(名前, 図): マスク} と、外れた点を返す。"""
+    """groups: {名前: [[x, y] か [x, y, 大きさの段階] か 多角形 [[x, y], …], …]}（元の画像の画素）。{(名前, 図): マスク} と、外れた点を返す。"""
     seg, out, lost = Segmenter(), {}, []
     todo = {}
     for name, pts in groups.items():
         for p in pts:
+            if isinstance(p[0], (list, tuple)):         # 囲んだ線（多角形）はそのまま使う
+                at = [a[0] for a in (views.locate(*q) for q in p) if a]
+                if not at:
+                    lost.append([name, p]); continue
+                k = max(set(at), key=at.count)      # 図の枠を少しはみ出した角も、同じ図の点として扱う
+                m = polygon([views.locate(*q, view=k)[1:] for q in p], views.mask[k].shape) & views.mask[k]
+                out[name, k] = out.get((name, k), False) | m
+                continue
             at = views.locate(p[0], p[1])
             if at is None:
                 lost.append([name, *p]); continue

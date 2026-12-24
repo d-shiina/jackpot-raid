@@ -20,11 +20,11 @@ class Views:
     place: dict = field(default_factory=dict)       # 図ごとの、元の画像での枠 (下, 上, 左, 右)（下から数えた画素）
     sheet: tuple = (0, 0)                           # 元の画像の (高さ, 幅)
 
-    def locate(self, px, py):
-        """元の画像の画素（左上が原点）を、(図の名前, 横の画素, z の画素) へ。どの図でもなければ None。"""
+    def locate(self, px, py, view=None):
+        """元の画像の画素（左上が原点）を、(図の名前, 横の画素, z の画素) へ。どの図でもなければ None。view を渡すと、その図の枠からはみ出した点も同じ換算で返す。"""
         y = self.sheet[0] - 1 - py
         for k, (a, b, c, d) in self.place.items():
-            if a <= y < b and c <= px < d:
+            if k == view or view is None and a <= y < b and c <= px < d:
                 t = (px - c + .5) / (d - c)
                 full = self.size[0] if k in ("front", "back") else self.size[1]
                 t = 1 - t if k in ("back", "right") else t

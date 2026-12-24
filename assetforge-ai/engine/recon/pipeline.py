@@ -103,6 +103,7 @@ def choose(views, cand, net):
 def solid(views, base, opt, seg, own=None, cut=None):
     """起伏 → 実寸の奥行き → 彫り → 体積 → 高密度メッシュ。own は彫ってよい画素、cut は体積に穴を空ける処理。"""
     own = own or views
+    core = opt["core"] if opt["core"] >= 0 else .06 * (own is not views)
     band = opt["fuse"] if opt["fuse"] >= 0 else .15 * (own is not views)     # 部品を抜いた後の体はひとかたまりなので、大きな形をならす
     if band:
         base = relief.fuse(views, base, band)
@@ -113,7 +114,7 @@ def solid(views, base, opt, seg, own=None, cut=None):
         d = relief.within(views, k, base[k]) if opt["within"] else base[k]
         h = detail.height(own, k, seg, opt["groove"], opt["form"], opt["bevel"]) * detail.facing(d, views.mask[k], analyze.RES)
         depth[k] = d + h * (-1 if relief.AXIS[k][1] else 1)
-    f = volume.carve(sf, ss, views, depth, ax, volume.round_field(sf, ss, step, 2.) - opt["core"] if opt["core"] else None, opt["ease"])
+    f = volume.carve(sf, ss, views, depth, ax, volume.round_field(sf, ss, step, 2.) - core if core else None, opt["ease"])
     if cut:
         f = cut(f, ax)
     v, q = mesh.surface_nets(f, [a[0] for a in ax], step)
@@ -360,7 +361,7 @@ def spin_action(obs, frames=48):
         o.rotation_euler = (0, 0, 0)
 
 
-DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="", core=0., fuse=-1., ease=.003, within=1)
+DEFAULT = dict(res=360, tris=40000, tex=2048, groove=.016, form=.006, bevel=.008, smooth=6, order="", colors=9, relief="auto", net=1, preview=1, parts="", core=-1., fuse=-1., ease=.003, within=1)
 
 
 def run(sheet, out, **over):
@@ -404,20 +405,29 @@ def run(sheet, out, **over):
     moved = []
     if plist:
         rel, moved = parts.anchor(views, plist, rel)
+        whole = parts.widen(views, whole, own, rel)
     lap("起伏")
     turning, cards = [p for p in plist if p.spin], [p for p in plist if p.form == "card"]
     fixed = [p for p in plist if not p.spin and p.form != "card"]
     drums, cuts = parts.rotors(views, seg, table, turning, rel, opt)
     below = parts.under(whole, own, rel) if plist else rel
     v, q, depth, rep = solid(whole, below, opt, seg, own, (lambda f, ax: parts.cavity(f, ax, views, cuts, opening)) if cuts else None)
-    solids, looks, contact = [("Body", v, q)], [], {}
+    solids, looks, contact, slips = [("Body", v, q)], [], {}, {}
     trees = {"": BVHTree.FromPolygons(v.tolist(), q.tolist())}
     # 絵を貼るときの「見える・見えない」は、できあがった形そのもので判定する
-    depth = score.visible(views, trees[""], depth)
+    seen = {"": score.visible(views, trees[""], depth)}
+    depth = seen[""]
+
+    def face(name, k):
+        if name not in seen:
+            seen[name] = score.visible(views, trees[name], rel)
+        return seen[name][k]
+
     for p in sorted(fixed, key=lambda p: bool(p.parent)):
-        pv, pq, look = parts.solid(views, seg, table, p, rel, below, opening, opt)
         mum = trees.get(p.parent) or trees[""]
+        pv, pq, look = parts.solid(views, seg, table, p, rel, lambda k: face(p.parent if p.parent in trees else "", k), opening, opt)
         pv, slip = touch(pv, mum)
+        slips[p.name] = [round(float(x), 3) for x in slip]
         trees[p.name] = BVHTree.FromPolygons(pv.tolist(), pq.tolist())
         solids.append((p.name, pv, pq)); looks.append(lambda a, n, f=look, d=slip: f(a - d, n))
         contact[p.name] = root_of(pv, mum)
@@ -481,7 +491,7 @@ def run(sheet, out, **over):
             render.tile(ps, out / f"{kind}.png")
         lap("確認の描画")
     rep.update(relief_trials=trial, net=why or "使用", calibration=calib, engine="recon/1", options=opt, relief=used, views=views.report, size=[round(s, 3) for s in views.size], high_vertices=len(v),
-               triangles=sum(tri_count(o) for o in obs.values()), parts={n: dict(triangles=tri_count(o), parent=o.parent.name if o.parent else "", pivot=[round(x, 3) for x in o.matrix_world.translation]) for n, o in obs.items()}, points_lost=lost, anchored=moved, glb_bytes=(out / "asset.glb").stat().st_size, texture=tex, seconds=clock,
+               triangles=sum(tri_count(o) for o in obs.values()), parts={n: dict(triangles=tri_count(o), parent=o.parent.name if o.parent else "", pivot=[round(x, 3) for x in o.matrix_world.translation]) for n, o in obs.items()}, points_lost=lost, moved_to_touch={k: s for k, s in slips.items() if any(s)}, anchored=moved, glb_bytes=(out / "asset.glb").stat().st_size, texture=tex, seconds=clock,
                total_seconds=round(sum(clock.values()), 1), peak_memory_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576))
     (out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
     print("完了", out, rep["total_seconds"], "秒", rep["triangles"], "面", rep["peak_memory_mb"], "MB", flush=True)

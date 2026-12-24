@@ -78,12 +78,12 @@ def close(m, r):
 
 
 def split(views, masks, spec):
-    """画素の持ち主を決める。小さい部品が大きい部品に勝つ。(部品の一覧, 体の Views, 体が見えている画素の Views, 開口部) を返す。"""
+    """画素の持ち主を決める。小さい部品が大きい部品に勝つ（under の付いた部品は、いつも下になる）。(部品の一覧, 体の Views, 体が見えている画素の Views, 開口部) を返す。"""
     rows = {p["name"]: p for p in spec["parts"]}
     parts = {n: Part(n, {}, p.get("parent", ""), p.get("spin", ""), p.get("form", "round"), int(p.get("stops", 3))) for n, p in rows.items()}
     own, whole, opening = {}, {}, {}
     for k, vm in views.mask.items():
-        here = sorted(((close(m, 5) & vm, n) for (n, q), m in masks.items() if q == k), key=lambda t: -t[0].sum())
+        here = sorted(((close(m, 5) & vm, n) for (n, q), m in masks.items() if q == k), key=lambda t: (not rows.get(t[1], {}).get("under"), -t[0].sum()))
         lab = np.zeros(vm.shape, np.int32)
         names = [""] + [n for _, n in here]
         for i, (m, _) in enumerate(here, 1):
@@ -142,7 +142,7 @@ def enclosed(views, k, m):
     return float(views.mask[k][ring].mean()) if ring.any() else 0.
 
 
-def anchor(views, parts, base, sigma=.16):
+def anchor(views, parts, base, sigma=.16, limit=.15):
     """同じ部品が正面と側面の両方に写っていれば、位置が 1 点に決まる。その点に合うよう、図ごとの奥行きをなめらかにずらす。"""
     out, log = {}, []
     for k, d in base.items():
@@ -156,12 +156,40 @@ def anchor(views, parts, base, sigma=.16):
             want = np.mean([_world(views, q, _box(p.masks[q]))[0 if near_low else 1] for q in other])
             m = p.masks[k]
             r = want - float(np.percentile(d[m], 20 if near_low else 80))
+            if abs(r) > limit:      # 大きすぎるずれは、図によって見えている範囲が違うだけ
+                continue
             b = _box(m)
             w = np.exp(-.5 * (((zz - (b[2] + b[3]) / 2) ** 2 + (hh - (b[0] + b[1]) / 2) ** 2) / (sigma * RES) ** 2))
             num += w * r; den += w
             log.append([p.name, k, round(float(r), 3)])
         out[k] = (d + num / den).astype(np.float32)
     return out, log
+
+
+def widen(views, whole, own, base, least=.05):
+    """側面の図で部品に隠れた体の輪郭を、正面と背面に見えている体の奥行きで広げる（翼に隠れた尾など）。広げるのは部品の下だけ。"""
+    masks = dict(whole.mask)
+    for k in LATERAL:
+        if k not in masks:
+            continue
+        m, hidden = masks[k].copy(), views.mask[k] & ~own.mask[k]
+        at = (np.arange(m.shape[1]) + .5) / RES + views.lo[1]
+        for f in FRONTAL:
+            if f not in base:
+                continue
+            seen = grow(own.mask[f], -3)
+            rows = np.flatnonzero(seen.sum(1) >= least * RES)
+            if not len(rows):
+                continue
+            low = AXIS[f][1]
+            far = np.array([np.percentile(base[f][z][seen[z]], 25 if low else 75) for z in rows])
+            far = np.array([np.median(far[max(0, i - 6):i + 7]) for i in range(len(far))])
+            for z, y in zip(rows, far):
+                got = np.flatnonzero(m[z])
+                if len(got):
+                    m[z] |= hidden[z] & ((at >= y) & (at <= at[got[-1]]) if low else (at <= y) & (at >= at[got[0]]))
+        masks[k] = close(m, 4) & views.mask[k]
+    return Views(whole.color, masks, whole.lo, whole.size, whole.report, whole.place, whole.sheet)
 
 
 def under(whole, own, base):
@@ -211,7 +239,8 @@ class Look:
 
 
 def solid(views, seg, table, part, base, below, opening, opt, cells=100):
-    """部品 1 つを閉じた立体にする。正面と側面の輪郭があれば両方に合わせ、片方しかなければ太さを推定する。"""
+    """below(図の名前) は、親（体や台座）のできあがった面の奥行き。
+    部品 1 つを閉じた立体にする。正面と側面の輪郭があれば両方に合わせ、片方しかなければ太さを推定する。"""
     boxes = {k: _world(views, k, _box(m)) for k, m in part.masks.items()}
     lead = [k for k in ("front", "back", "left", "right") if k in boxes]
     tall = max(boxes[k][3] - boxes[k][2] for k in lead)
@@ -261,8 +290,8 @@ def solid(views, seg, table, part, base, below, opening, opt, cells=100):
         r = np.maximum(volume.medial(sd, step), step)
         bulge = np.sqrt(np.clip(1 - np.clip(1 - sd / r, 0, 1) ** 2, 0, 1)) * r * .8
         g = np.meshgrid(ax[i], ax[2], indexing="ij")
-        surf = bilinear(masked_blur(below[lead], grow(part.masks[lead], 6), 4), *views.grid(lead, g[0], g[1]))
         s = -1 if AXIS[lead][1] else 1
+        surf = bilinear(masked_blur(below(lead), grow(part.masks[lead], 6), 4), *views.grid(lead, g[0], g[1])) + .006 * s
         lo[j], size[j] = float(surf[sd > 0].min() - r.max()), float(np.ptp(surf[sd > 0]) + 2 * r.max())
         ax[j] = np.arange(-3, int(np.ceil(size[j] / step)) + 4) * step + lo[j]
         D = (ax[j][None] - surf[..., None]) * s            # [横, z, 奥行き] 面からどれだけ手前か
