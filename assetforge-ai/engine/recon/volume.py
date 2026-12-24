@@ -6,7 +6,7 @@ local   部位ごとの太さから、図では見えない奥行きを推定す
 """
 import numpy as np
 
-from .arrays import bilinear, blur, edt
+from .arrays import bilinear, blur, edt, masked_blur
 
 
 def grids(views, n):
@@ -53,7 +53,7 @@ def medial(sd, step):
         core = d >= q * .97
         if not core.any():
             continue
-        near = edt(~core) * step
+        near = edt(~core, True) * step
         hit = m & (near <= q)
         r[hit] = np.maximum(r[hit], q)
     return blur(r, 1.0) * m
@@ -94,4 +94,56 @@ def carve(sf, ss, views, depth, ax, core=None, ease=.003):
         if core is not None and not side:
             g = np.maximum(g, core)
         f = np.minimum(f, g)
-    return f
+    return regrow(f, sf, ss, ax)
+
+
+def regrow(f, sf, ss, ax, rounds=2, most=12):
+    """輪郭に描かれているのに、別の図の奥行きで削られて消えた所（輪・腕・羽など）を戻す。
+
+    部位の芯まで消えた所だけを扱う（縁が少しやせただけの所を戻すと、ささくれになる）。消えた画素の奥行き方向の列のうち、
+    いちばん浅く削られた所を芯にして、輪郭の太さに見合う丸い断面で戻す。輪郭の外へは出ない。
+    """
+    step = float(ax[2][1] - ax[2][0])
+    for _ in range(rounds):
+        for sil, axis in ((sf, 1), (ss, 0)):
+            thick = medial(sil, step)
+            best = f.max(axis)
+            core = (sil > .55 * thick) & (sil > step)
+            seed = core & (best < np.minimum(.3 * sil, 1.5 * step))      # 紙のように残った切れはしも、消えたものとみなす
+            if not seed.any():
+                continue
+            gone = (edt(~seed, True) * step < thick * 1.1 + step) & (best < 1.5 * step) & (sil > -step)
+            near = np.clip(blur(gone.astype(np.float32), 1.5) * 2, 0, 1)
+            a, b = np.flatnonzero((near > .01).any(1)), np.flatnonzero((near > .01).any(0))
+            box = slice(a[0], a[-1] + 1), slice(b[0], b[-1] + 1)
+            at = (box[0], slice(None), box[1]) if axis == 1 else (slice(None), *box)
+            part, depth = f[at], ax[1] if axis == 1 else ax[0]
+            part = np.moveaxis(part, axis, 2)                                       # [図の横, z, 奥行き]
+            other = (ss if axis == 1 else sf)[:, box[1]].T[None]                    # [1, z, 奥行き] もう一方の輪郭
+            w = np.exp(np.clip((part - part.max(2, keepdims=True)) / (2 * step), -30, 0)) * (other > 0)
+            total = np.maximum(w.sum(2), 1e-6)
+            mid = (w * depth).sum(2) / total
+            inside = np.take_along_axis(np.broadcast_to(other, part.shape), np.clip(np.round((mid - depth[0]) / step), 0, len(depth) - 1).astype(int)[..., None], 2)[..., 0] > 0
+            fat = np.minimum(np.maximum(blur(thick, 2.)[box], step), most * step)
+            real = seed[box] & (total > 1e-5)
+            add = np.full(part.shape, -8 * step, np.float32)
+            # 左右の足のように、芯のはずの所が別の図では空いているなら、両側に 1 本ずつ戻す
+            for side, use in ((None, inside), (depth < mid[..., None], ~inside), (depth >= mid[..., None], ~inside)):
+                at_ = mid
+                if side is not None:
+                    ws = w * side
+                    use = use & (ws.sum(2) > .15 * total)
+                    at_ = (ws * depth).sum(2) / np.maximum(ws.sum(2), 1e-6)
+                use = real & use
+                if not use.any():
+                    continue
+                at_ = at_.astype(np.float32)
+                at_ = np.where(blur(use.astype(np.float32), 3.) > .02, masked_blur(at_, use, 3.), masked_blur(at_, use, 9.))
+                rod = fat[..., None] - np.hypot(np.maximum(fat - sil[box], 0)[..., None], at_[..., None] - depth)
+                near_use = edt(~use, True) * step < 1.3 * fat + 2 * step             # 芯が決まっている所から、太さの分だけ
+                add = np.maximum(add, np.where(near_use[..., None], rod, -8 * step))
+            add = np.moveaxis(np.minimum(np.minimum(add, sil[box][..., None]), other), 2, axis)
+            part = np.moveaxis(part, 2, axis)
+            keep = np.expand_dims(near[box], axis)
+            f[at] = np.maximum(part, add * keep - (1 - keep) * 8 * step)
+    return f.astype(np.float32)

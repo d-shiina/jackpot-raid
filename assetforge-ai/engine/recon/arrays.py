@@ -29,9 +29,9 @@ def masked_blur(a, mask, sigma):
     return blur(a * m, sigma) / np.maximum(w, 1e-5)
 
 
-def edt(mask):
-    """mask の内側の点から、外側までのユークリッド距離（画素）。2 次元。画像の外は外側とみなす。"""
-    m = np.pad(mask, 1)
+def edt(mask, border=False):
+    """mask の内側の点から、外側までのユークリッド距離（画素）。2 次元。画像の外は外側とみなす（border=True なら内側とみなす）。"""
+    m = np.pad(mask, 1, constant_values=border)
     h, w = m.shape
     big = float(h + w)
     d = np.where(m, big, 0).astype(np.float32)

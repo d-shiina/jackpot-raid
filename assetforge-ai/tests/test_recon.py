@@ -115,7 +115,7 @@ def test_solid_is_closed_and_as_big_as_drawn(views, cut):
     v, q, look = parts.solid(views, seg, np.zeros((1, 3), np.float32), ball, flat, lambda k: flat[k], {}, opt)
     assert closed(q)
     r = 34 / 334 * views.size[2]
-    assert np.ptp(v[:, 0]) == pytest.approx(2 * r, rel=.12) and np.ptp(v[:, 1]) == pytest.approx(2 * r, rel=.12)
+    assert np.ptp(v[:, 0]) == pytest.approx(2 * r, rel=.16) and np.ptp(v[:, 1]) == pytest.approx(2 * r, rel=.16)     # 体の側へ少し食い込む分だけ大きい
     n = mesh.normals(v, q)
     assert ((v - v.mean(0)) * n).sum(1).mean() > 0                         # 面は外を向く
     c = look(v, n)[:, :3].mean(0)
@@ -167,3 +167,31 @@ def test_sheet_to_glb_with_separate_and_spinning_parts(sheet, tmp_path):
     rep = json.loads((tmp_path / "out/report.json").read_text())
     assert rep["triangles"] <= 20000 and not rep["points_lost"]
     assert rep["quality"]["health"]["open_edges"] == 0
+
+
+def test_limb_carved_away_by_another_view_comes_back():
+    """横の図の奥行きで消えた腕は、正面の輪郭どおりに戻る。体の形は変えず、輪郭の外へも出ない。"""
+    from recon import volume
+    ax = [np.linspace(-1, 1, 81), np.linspace(-1, 1, 81), np.linspace(0, 2, 81)]
+    x, z = np.meshgrid(ax[0], ax[2], indexing="ij")
+    body, arm = np.minimum(.4 - abs(x), .8 - abs(z - 1)), .1 - np.hypot(np.maximum(abs(x - .6) - .25, 0), z - 1.2)
+    sf = np.maximum(body, arm).astype(np.float32)
+    ss = np.minimum(.4 - abs(x), .8 - abs(z - 1)).astype(np.float32)
+    f = np.minimum(volume.hull(sf, ss), .42 - ax[0][:, None, None]).astype(np.float32)       # 横から x>.42 をすべて削る
+    assert (f.max(1)[60:66] <= 0).all()
+    g = volume.regrow(f.copy(), sf, ss, ax)
+    core = (arm > .05) & (x > .45)
+    assert (g.max(1)[core] > 0).mean() > .95
+    assert not (g.max(1)[sf < -.03] > 0).any()
+    assert ((g[:55] > 0) != (f[:55] > 0)).mean() < .002
+
+
+def test_thickness_does_not_leak_in_from_the_picture_border():
+    """画像の端に近い細い部位が、いちばん太い部位と同じ太さと見なされない。"""
+    from recon import volume
+    from recon.arrays import edt
+    m = np.zeros((80, 80), bool)
+    m[20:60, 10:50] = True
+    m[38:42, 50:78] = True
+    r = volume.medial(edt(m).astype(np.float32), 1.)
+    assert r[35, 30] > 15 and r[40, 74] < 5

@@ -495,6 +495,8 @@ def run(sheet, out, **over):
                triangles=sum(tri_count(o) for o in obs.values()), parts={n: dict(triangles=tri_count(o), parent=o.parent.name if o.parent else "", pivot=[round(x, 3) for x in o.matrix_world.translation]) for n, o in obs.items()}, points_lost=lost, moved_to_touch={k: s for k, s in slips.items() if any(s)}, anchored=moved, glb_bytes=(out / "asset.glb").stat().st_size, texture=tex, seconds=clock,
                total_seconds=round(sum(clock.values()), 1), peak_memory_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)))
     (out / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+    if abs(views.report.get("facing_vote", 1)) < .05 and not opt["order"]:
+        print("注意 左右の図の向きに確信がない。横が崩れていたら order= で並びを指定する（いまの判断:", ",".join(views.report["order"]) + "）", flush=True)
     print("完了", out, rep["total_seconds"], "秒", rep["triangles"], "面", rep["peak_memory_mb"], "MB", flush=True)
     return rep
 

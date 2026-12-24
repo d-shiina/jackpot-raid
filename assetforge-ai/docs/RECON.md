@@ -16,7 +16,7 @@ python engine/recon/pipeline.py -- 四面図.png 出力先 parts=部品.json tri
 ```
 
 出力は `asset.glb`、質感の画像、確認用の画像、`report.json`。`parts` を省くと 1 つの塊になる。
-並びを自動で見分けられないときは `order=front,left,back,right`。
+左右の図の向きは色から推定する。確信がないときは「注意」と出るので、 `order=front,left,back,right`。
 
 確認の道具:
 
@@ -42,6 +42,6 @@ python engine/recon/pipeline.py -- 四面図.png 出力先 parts=部品.json tri
 
 ## できないこと
 
-- 輪や棒のように、四面図のどれでも奥行きが読めない細い形と、輪どうしが交わる形は崩れやすい
+- 図どうしで前後が食い違う細い形（羽の重なり、交わる輪）は、位置は合っても面が荒れやすい
 - 部品を自動で提案する機能はない。点か囲み線は人が決める
 - 骨と、回転以外の動きは付かない
