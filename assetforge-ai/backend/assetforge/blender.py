@@ -120,9 +120,9 @@ def command(blender: str, job_dir: Path) -> tuple[list[str], dict[str, str], str
 class Run:
     """実行中の Blender。止めるときは、子プロセスごと止める。"""
 
-    def __init__(self, blender: str, job_dir: Path, on_line, timeout: float):
+    def __init__(self, blender: str, job_dir: Path, on_line, timeout: float, *, prepared=None):
         self.reason: str | None = None
-        cmd, env, self.sandbox = command(blender, job_dir)
+        cmd, env, self.sandbox = prepared or command(blender, job_dir)
         extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         self.proc = subprocess.Popen(cmd, cwd=job_dir, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      text=True, errors="replace", bufsize=1, **extra)
@@ -156,3 +156,4 @@ class Run:
                 os.killpg(self.proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+

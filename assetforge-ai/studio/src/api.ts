@@ -23,7 +23,7 @@ export type Report = {
   components: Record<string, [string, string]>; glb_bytes: number; blend_bytes: number;
 };
 export type Version = VersionRow & { asset_id: string; spec: Spec; report: Report | null; inspection: { checks: Check[]; counts: Counts; usable: boolean } | null; changes: { path: string; before: unknown; after: unknown }[]; changed_parts?: string[] };
-export type Job = { id: string; version_id: string; asset_id: string; title: string; number: number; quality: Quality; status: string; stage: string; progress: number; error: string | null; sandbox: string | null; created: string; started: string | null; finished: string | null };
+export type Job = { category?: string; id: string; version_id: string; asset_id: string; title: string; number: number; quality: Quality; status: string; stage: string; progress: number; error: string | null; sandbox: string | null; created: string; started: string | null; finished: string | null };
 export type Status = { blender: { path: string; version: string; source: string; supported: boolean } | null; manual_path: string | null; sandbox: string; device: string | null; engine: string | null; disk_free: number; data_bytes: number };
 export type Project = { id: string; name: string; world: string; assets: number };
 
@@ -69,3 +69,4 @@ export const MODES: Record<string, string> = { studio: "スタジオ", game: "�
 export const PARTS: Record<string, string> = { core: "リール室", shell: "本体", crown: "頭部", deck: "操作台", lever: "レバー" };
 export const SLOTS: Record<string, string> = { primary: "主材", secondary: "副材", metal: "金具", accent: "差し色の金属", inlay: "象嵌", leather: "革", void: "内部" };
 export const GLOWS: Record<string, string> = { glow_main: "主な光", glow_accent: "差し色の光", glow_stop: "停止ボタン", glow_ultimate: "必殺技ボタン", glow_reel: "リール照明", reel_backlight: "リールの明るさ" };
+

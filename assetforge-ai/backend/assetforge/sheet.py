@@ -28,23 +28,11 @@ def promote(out):
     return data
 
 
-def build(source, profile, out, godot=None):
-    info = blender.locate()
-    if not info or not info.supported:
-        raise RuntimeError("Blender 4.2+ が必要です")
+def generate(profile, out, execute):
     sculpt, blend = {"mol": ("stone_mol", "stone.blend"),
                      "moss": ("mosslim", "moss.blend")}[profile]
-    out = out.resolve()
-    out.mkdir(parents=True, exist_ok=False)
-    shutil.copyfile(source, out / "sheet.png")
-
     def run(script, load=False, *flags, location=out):
-        cmd, env, _ = blender.command(info.path, out)
-        i = cmd.index("--python")
-        cmd[i:] = [*([str(out / blend)] if load else []),
-                   "--python", str(config.ENGINE / "sheet" / (script + ".py")),
-                   "--", str(location), *flags]
-        subprocess.run(cmd, cwd=out, env=env, check=True, timeout=3600)
+        execute(script, out / blend if load else None, flags, location)
 
     run("cut_sheet")
     run(sculpt + "_from_sheet", False, "--mesh-only")
@@ -56,6 +44,34 @@ def build(source, profile, out, godot=None):
     run("clay")
     report = out / "quality.json"
     data = json.loads(report.read_text())
+    data["godot"] = "not tested"
+    report.write_text(json.dumps(data, indent=2))
+    return data
+
+
+def stage_command(executable, out, script, load, flags, location):
+    cmd, env, kind = blender.command(executable, out)
+    i = cmd.index("--python")
+    cmd[i:] = [*([str(load)] if load else []),
+               "--python", str(config.ENGINE / "sheet" / (script + ".py")),
+               "--", str(location), *flags]
+    return cmd, env, kind
+
+
+def build(source, profile, out, godot=None):
+    info = blender.locate()
+    if not info or not info.supported:
+        raise RuntimeError("Blender 4.2+ が必要です")
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    shutil.copyfile(source, out / "sheet.png")
+
+    def execute(script, load, flags, location):
+        cmd, env, _ = stage_command(info.path, out, script, load, flags, location)
+        subprocess.run(cmd, cwd=out, env=env, check=True, timeout=3600)
+
+    data = generate(profile, out, execute)
+    report = out / "quality.json"
     if godot:
         subprocess.run([godot, "--headless", "--script", str(config.ENGINE / "sheet/check_godot.gd"),
                         "--", str(out / "asset.glb"), profile], check=True, timeout=120, cwd=out)

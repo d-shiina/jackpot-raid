@@ -8,7 +8,7 @@ import shutil
 import threading
 from pathlib import Path
 
-from . import blender, config, inspector
+from . import blender, config, inspector, sheet
 from .registry import Registry, now
 
 MIN_FREE_BYTES = 2 * 1024 ** 3
@@ -16,6 +16,7 @@ MIN_FREE_BYTES = 2 * 1024 ** 3
 
 class JobManager:
     def __init__(self, registry: Registry, runner=blender.Run):
+        self._closing = False
         self.reg, self._runner = registry, runner
         self._queue: queue.Queue[str | None] = queue.Queue()
         self._lock = threading.Lock()
@@ -29,6 +30,7 @@ class JobManager:
         self._thread.start()
 
     def stop(self):
+        self._closing = True
         self._queue.put(None)
         with self._lock:
             if self._current:
@@ -74,6 +76,52 @@ class JobManager:
             except Exception as e:  # noqa: BLE001  1 件の失敗で、残りのジョブを止めない
                 self._finish(job, "failed", f"{type(e).__name__}: {e}")
 
+    def _sheet(self, job, version, folder, info):
+        jid = job["id"]
+        stages = ["四面図の切り出し", "立体の生成", "彫刻・軽量化", "基準の描画",
+                  "輪郭の補正", "補正結果の比較", "無着色の検査"]
+        index = 0
+        reason = None
+
+        def execute(script, load, flags, location):
+            nonlocal index, reason
+            prepared = sheet.stage_command(info.path, folder, script, load, flags, location)
+            with self.log_path(job).open("a", encoding="utf8") as log:
+                with self._lock:
+                    if jid in self._cancelled or self._closing:
+                        reason = "cancelled" if jid in self._cancelled else "shutdown"
+                        raise InterruptedError
+                    run = self._runner(info.path, folder, lambda line: print(line, file=log),
+                                       3600, prepared=prepared)
+                    self._current = (jid,run)
+                    self.reg.update_job(jid, status="running", stage=stages[index],
+                                        progress=index/len(stages), sandbox=run.sandbox)
+                    index += 1
+                try:
+                    code = run.wait()
+                finally:
+                    with self._lock:
+                        self._current = None
+                reason = run.reason
+                if reason or code:
+                    raise RuntimeError(f"{script}: {reason or code}")
+
+        self.reg.finish_version(version["id"], "running")
+        self.reg.update_job(jid, started=now())
+        try:
+            report = sheet.generate(version["spec"]["profile"], folder, execute)
+        except (InterruptedError, RuntimeError):
+            if reason in ("cancelled", "shutdown"):
+                return self._finish(job, "cancelled" if reason=="cancelled" else "interrupted", None)
+            raise
+        with self._lock:
+            if jid in self._cancelled:
+                return self._finish(job, "cancelled", None)
+            if not (folder / "asset.glb").is_file():
+                raise ValueError("GLB がありません")
+            self.reg.finish_version(version["id"], "done", report)
+            self.reg.update_job(jid, status="done", progress=1.0, stage="完了", finished=now())
+
     def _execute(self, job):
         info = self.blender()
         if info is None:
@@ -84,6 +132,8 @@ class JobManager:
             return self._finish(job, "failed", "ディスクの空きが 2GB を切っています")
         version = self.reg.version(job["version_id"])
         folder = self.reg.dir(version["id"])
+        if version["spec"].get("schema") == "assetforge.sheet/1":
+            return self._sheet(job, version, folder, info)
         (folder / "job.json").write_text(json.dumps(dict(action="generate", spec=version["spec"], quality=version["quality"]), ensure_ascii=False))
         failure: dict = {}
         with open(self.log_path(job), "a", encoding="utf-8") as log:
@@ -168,3 +218,4 @@ def catalog(info: blender.BlenderInfo) -> dict:
             c["validated"] = bool(r and r["ok"] and r["version"] == c["version"])
         cache.write_text(json.dumps(data, ensure_ascii=False))
         return data
+

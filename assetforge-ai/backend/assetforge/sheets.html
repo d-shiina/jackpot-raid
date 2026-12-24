@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四面図 · AssetForge Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11161b;color:#eef3f5;font:14px/1.55 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1500px;margin:auto;padding:24px;display:grid;grid-template-columns:278px 1fr;gap:24px}
+h1,h2,p{margin:0 0 12px}h1{font-size:22px}h2{font-size:16px}small,p,label{color:#b1bfc7}label{display:block;margin-top:13px}
+section,aside{min-width:0}article{background:#192127;border:1px solid #303c44;border-radius:14px;padding:18px;margin-bottom:16px}
+button,a,select{font:inherit;cursor:pointer;display:inline-block;border-radius:7px;background:#25313a;border:1px solid #3c4a53;color:inherit;padding:8px 12px;text-decoration:none}
+select,#submit,#file{width:100%;margin:6px 0}button:hover,a:hover,button[aria-pressed=true]{border-color:#70dbc0;color:#88ead2}button:disabled{opacity:.55;cursor:wait}
+#submit,.primary{background:#7adfc2;color:#0c2921;font-weight:700;margin-top:12px}
+#file{font-size:12px}#thumb{display:block;width:100%;border-radius:6px;margin-top:8px}#thumb:not([src]){display:none}
+#history button{display:block;width:100%;text-align:left;margin-bottom:7px}#history small{display:block;margin-top:2px}
+#views,#files,#actions{display:flex;gap:7px;flex-wrap:wrap;align-items:baseline}
+#views button{font-size:13px;padding:6px 10px}#stage{margin:14px 0;border-radius:10px;background:radial-gradient(ellipse,#45545f,#222b32);min-height:270px;height:49vh;display:grid;place-items:center;overflow:hidden}
+#stage img{width:100%;height:100%;object-fit:contain;min-height:0}
+#stage img:not([src]){display:none}#stage:has(img[src]) span{display:none}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#metrics div{border-left:2px solid #497069;padding:4px 12px}
+strong{display:block;font-size:20px}progress{width:100%;accent-color:#72dabe}#error{color:#ffc6ab;overflow-wrap:anywhere}#error:empty{display:none}
+@media(max-width:800px){main{grid-template-columns:1fr;padding:12px;gap:0}#metrics{grid-template-columns:1fr 1fr}#stage{height:36vh}}
+</style>
+<main>
+<aside><article><h1>四面図から生成</h1>
+<form id="form">
+<label>プロジェクト<select required id="project"></select></label>
+<label>造形テンプレート<select id="profile"><option value="mol">モル · 石像</option><option value="moss">モスリム · 手なし</option></select></label>
+<label>四面図 PNG<input id="file" type="file" accept="image/png" required></label>
+<small>1536 × 1024 px、16 MB まで<br>上段に正面・左向き、下段に背面・右向き。選択したキャラの専用構図を使います。</small>
+<img id="thumb" alt="選択した四面図">
+<button id="submit">生成キューに追加</button></form>
+</article><article><h2>生成履歴</h2><div id="history"></div></article></aside>
+<section><article>
+<p role="alert" id="error"></p>
+<h1 id="title">モデルの確認</h1>
+<p id="status" aria-live="polite">四面図を選ぶか、履歴を開いてください。</p>
+<progress id="progress" hidden max="1"></progress><div id="actions"></div>
+<div id="views"></div>
+<div id="stage"><span>プレビュー</span><img id="image" alt=""></div>
+<div id="metrics"></div><p id="note"></p><div id="files"></div>
+</article></section>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+let list=[],selected='',view='game_hero',last='',preview='',seq=0
+const names={queued:'待機中',running:'生成中',failed:'失敗',done:'完了',cancelled:'中止',interrupted:'中断'}
+const views={game_hero:'斜め',game_front:'正面',game_left:'左',game_back:'背面',game_right:'右',clay:'無着色',detail:'彫刻の拡大',sheet:'元の四面図'}
+function fail(e){$('error').textContent=e.message}
+async function api(url,opts){
+ const r=await fetch('/api/'+url,opts)
+ const data=await r.json()
+ if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'処理に失敗しました')
+ return data
+}
+function button(root,text,fn,active){
+ const b=document.createElement('button');b.textContent=text;b.onclick=fn
+ if(active!==undefined)b.setAttribute('aria-pressed',String(active))
+ $(root).append(b);return b
+}
+function draw(){
+ const rows=list.filter(s=>s.project===$('project').value)
+ const s=rows.find(s=>s.id===selected)||rows[0]
+ const key=JSON.stringify([rows,view,s?.id])
+ if(key===last)return
+ last=key
+ for(const id of ['history','actions','views','files','metrics'])$(id).replaceChildren()
+ $('note').textContent='';$('progress').hidden=true
+ for(const row of rows){
+  const b=button('history',row.title+' · '+names[row.status],()=>{selected=row.id;view='game_hero';draw()},s===row)
+  const stamp=document.createElement('small');stamp.textContent=new Date(row.created).toLocaleString('ja-JP');b.append(stamp)
+ }
+ if(!s){
+  $('history').textContent='まだ履歴がありません';$('image').removeAttribute('src')
+  $('title').textContent='モデルの確認';$('status').textContent='テンプレートと四面図を選んでください。';return
+ }
+ selected=s.id
+ const j=s.job,base='/api/versions/'+s.id+'/files/',done=s.status==='done'
+ $('title').textContent=s.title+' · '+names[s.status]
+ $('status').textContent=j?.error||j?.stage||names[s.status]
+ if(j&&!done){
+  const busy=['queued','running'].includes(j.status)
+  $('progress').hidden=!busy;$('progress').value=j.progress
+  button('actions',busy?'生成を中止':'再実行',async e=>{
+   e.target.disabled=true
+   try{await api('jobs/'+j.id+'/'+(busy?'cancel':'retry'),{method:'POST'});await refresh()}catch(err){fail(err);e.target.disabled=false}
+  })
+ }
+ const mode=done?view:'sheet'
+ $('image').src=base+mode+'.png';$('image').alt=views[mode]
+ if(!done)return
+ if(parent!==window)button("actions","3D で見る",()=>parent.postMessage({type:"sheet-view",id:s.id},location.origin))
+ for(const [id,label] of Object.entries(views))button('views',label,()=>{view=id;draw()},id===view)
+ const r=s.report
+ $('status').textContent=r.triangles.toLocaleString()+' 三角形　·　'+(r.bytes/1e6).toFixed(2)+' MB　·　'+r.materials+' 材質'
+ for(const [id,k] of Object.entries({front:'正面',left:'左',back:'背面',right:'右'})){
+  const card=document.createElement('div'),n=document.createElement('strong')
+  card.textContent=k;n.textContent=(r.silhouette_iou[id]*100).toFixed(2)+'%';card.append(n);$('metrics').append(card)
+ }
+ $('note').textContent='元絵との輪郭一致率（IoU）　'+(r.fit?.accepted?'自動補正を採用':'補正前を維持')+'　·　Godot '+(r.godot==='pass'?'確認済み':'未検証')
+ for(const [path,label] of [['asset.glb','GLB を保存'],[s.profile==='mol'?'stone.blend':'moss.blend','編集用 Blender'],['quality.json','検査結果'],[mode+'.png','表示画像']]){
+  const a=document.createElement('a');a.href=base+path;a.download=s.profile+'-'+path;a.textContent=label
+  if(path==='asset.glb')a.className='primary'
+  $('files').append(a)
+ }
+}
+async function refresh(){const n=++seq;const data=await api('sheets');if(n===seq){list=data;draw()}}
+$('file').onchange=()=>{
+ URL.revokeObjectURL(preview);$('thumb').removeAttribute('src')
+ const file=$('file').files[0];if(file)$('thumb').src=preview=URL.createObjectURL(file)
+}
+$('project').onchange=()=>{selected='';draw()}
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('submit').disabled=true;$('error').textContent=''
+ try{
+  const job=await api('sheets/'+$('profile').value+'?project_id='+encodeURIComponent($('project').value),
+   {method:'POST',headers:{'Content-Type':'image/png'},body:$('file').files[0]})
+  selected=job.version_id;view='game_hero';await refresh()
+ }catch(err){fail(err)}finally{$('submit').disabled=false}
+}
+api('projects').then(rows=>{for(const p of rows)$('project').add(new Option(p.name,p.id));return refresh()}).catch(fail)
+setInterval(()=>refresh().catch(fail),2500)
+</script>
+</html>

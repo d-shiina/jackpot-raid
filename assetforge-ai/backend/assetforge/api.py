@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import json
+import io
+from pathlib import Path
+from PIL import Image
 import shutil
 from contextlib import asynccontextmanager
 from typing import Literal
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -127,13 +130,59 @@ def create_app(runner=blender.Run) -> FastAPI:
     @app.get("/api/assets")
     def assets():
         return [a | {"versions": [{k: v[k] for k in ("id", "number", "parent_id", "note", "quality", "status", "decision", "comment", "created")}
-                                  | {"counts": (v["inspection"] or {}).get("counts")} for v in reg.versions(a["id"])]} for a in reg.assets()]
+                                  | {"counts": (v["inspection"] or {}).get("counts")} for v in reg.versions(a["id"])]} for a in reg.assets() if a["category"] != "sheet"]
+
+    @app.get("/api/sheet-studio")
+    @app.get("/sheets")
+    def sheet_page():
+        return FileResponse(Path(__file__).with_name("sheets.html"), media_type="text/html")
+
+    @app.get("/api/sheets")
+    def sheet_list():
+        latest = {}
+        for job in reg.jobs(limit=1000):
+            latest.setdefault(job["version_id"], job)
+        return [dict(id=v["id"], title=a["title"], project=a["project_id"],
+                     profile=v["spec"]["profile"], status=v["status"], job=latest.get(v["id"]),
+                     report=v["report"], created=v["created"])
+                for a in reg.assets() if a["category"]=="sheet"
+                for v in reg.versions(a["id"]) if v["spec"].get("schema")=="assetforge.sheet/1"]
+
+    @app.post("/api/sheets/{profile}")
+    async def sheet_upload(profile: Literal["mol","moss"], project_id: str, request: Request):
+        if project_id not in {p["id"] for p in reg.projects()}:
+            raise HTTPException(404, "プロジェクトが見つかりません")
+        if request.headers.get("content-type") != "image/png":
+            raise HTTPException(415, "PNG を指定してください")
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body)+len(chunk) > 16*1024*1024:
+                raise HTTPException(413, "PNG は 16 MB までです")
+            body.extend(chunk)
+        try:
+            with Image.open(io.BytesIO(body), formats=["PNG"]) as im:
+                if im.size != (1536,1024) or im.is_animated:
+                    raise HTTPException(422,"1536 × 1024 の静止画が必要です")
+                im.load()
+                clean = io.BytesIO()
+                im.convert("RGBA").save(clean, format="PNG")
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            raise HTTPException(422, "PNG を読み込めません") from exc
+        need_blender()
+        title = "モル" if profile=="mol" else "モスリム"
+        a = reg.add_asset(project_id, title, "sheet")
+        v = reg.add_version(a["id"], dict(schema="assetforge.sheet/1", profile=profile),
+                            "final", note="四面図から生成")
+        (reg.dir(v["id"]) / "sheet.png").write_bytes(clean.getvalue())
+        return mgr.submit(v["id"])
 
     @app.post("/api/generate")
     def generate(body: GenerateIn):
         if body.project_id not in {p["id"] for p in reg.projects()}:
             raise HTTPException(404, "プロジェクトが見つかりません")
         for s in body.specs:
+            if s.get("category")=="sheet":
+                raise HTTPException(422, "四面図タブを使ってください")
             check(s)
         out = []
         for s in body.specs:
@@ -222,4 +271,9 @@ def create_app(runner=blender.Run) -> FastAPI:
 
     if config.STUDIO_DIST.exists():
         app.mount("/", StaticFiles(directory=config.STUDIO_DIST, html=True), name="studio")
+    else:
+        @app.get("/")
+        def sheets_home():
+            return RedirectResponse("/sheets")
     return app
+

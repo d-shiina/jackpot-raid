@@ -4,14 +4,27 @@ import { Compare } from "./Compare";
 import { Generate } from "./Generate";
 import { Jobs } from "./Jobs";
 import { Settings } from "./Settings";
+import { Viewport } from "./Viewport";
 import { Workbench } from "./Workbench";
 
-type Page = "generate" | "library" | "compare" | "jobs" | "settings";
-const PAGES: [Page, string][] = [["generate", "生成"], ["library", "ライブラリ"], ["compare", "候補の比較"], ["jobs", "ジョブ"], ["settings", "設定"]];
+type Page = "sheets" | "generate" | "library" | "compare" | "jobs" | "settings";
+const PAGES: [Page, string][] = [["generate", "生成"], ["sheets", "四面図"], ["library", "ライブラリ"], ["compare", "候補の比較"], ["jobs", "ジョブ"], ["settings", "設定"]];
 export type Data = { status: Status | null; catalog: Catalog | null; projects: Project[]; assets: Asset[]; jobs: Job[] };
 export type Ctx = { data: Data; reload: () => Promise<void>; open: (asset: string, version?: string) => void; go: (p: Page) => void; fail: (e: unknown) => void };
 
 export function App() {
+  const [preview, setPreview] = useState<string | null>(null);
+  const sheets = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.origin === location.origin && sheets.current && event.source === sheets.current.contentWindow
+          && event.data?.type === "sheet-view" && /^[a-f0-9]{12}$/.test(event.data.id)) {
+        setPreview(event.data.id);
+      }
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, []);
   const [page, setPage] = useState<Page>("library");
   const [data, setData] = useState<Data>({ status: null, catalog: null, projects: [], assets: [], jobs: [] });
   const [sel, setSel] = useState<{ asset: string; version?: string } | null>(null);
@@ -46,7 +59,12 @@ export function App() {
     return () => clearInterval(t);
   }, [busy, reload]);
 
-  const ctx: Ctx = { data, reload, fail, go: setPage, open: (asset, version) => { setSel({ asset, version }); setPage("library"); } };
+  const ctx: Ctx = { data, reload, fail, go: setPage, open: (asset, version) => {
+    if (version && data.jobs.some(j => j.version_id === version && j.category === "sheet")) {
+      setPreview(version);
+      return;
+    }
+    setSel({ asset, version }); setPage("library"); } };
   const running = data.jobs.find((j) => j.status === "running");
   return (
     <div className="app">
@@ -60,12 +78,22 @@ export function App() {
       </header>
       {error && <div className="error" role="alert">{error}<button onClick={() => setError(null)}>閉じる</button></div>}
       <main>
+        {page === "sheets" && <iframe ref={sheets} title="四面図から生成" src="/api/sheet-studio"
+          style={{width:"100%",height:"100%",border:0,gridColumn:"1 / -1"}} />}
         {page === "generate" && <Generate {...ctx} />}
         {page === "library" && <Workbench {...ctx} sel={sel} onSelect={(asset, version) => setSel({ asset, version })} />}
         {page === "compare" && <Compare {...ctx} />}
         {page === "jobs" && <Jobs {...ctx} />}
         {page === "settings" && <Settings {...ctx} onStatus={(status) => setData((d) => ({ ...d, status }))} />}
       </main>
+      {preview && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setPreview(null)}
+        style={{width:"94vw",height:"90vh",padding:12,border:"1px solid #38515c",background:"#14191f"}}>
+        <button onClick={() => setPreview(null)}>閉じる</button>
+        <div style={{height:"calc(100% - 44px)",display:"grid",marginTop:8}}>
+          <Viewport url={`/api/versions/${preview}/files/asset.glb`} />
+        </div>
+      </dialog>}
     </div>
   );
 }
+

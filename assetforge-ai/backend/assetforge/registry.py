@@ -143,7 +143,7 @@ class Registry:
         return self._one("SELECT * FROM jobs WHERE id=?", jid)
 
     def jobs(self, limit=60):
-        return self._all("SELECT j.*, v.asset_id, v.number, v.quality, a.title FROM jobs j JOIN versions v ON v.id=j.version_id JOIN assets a ON a.id=v.asset_id "
+        return self._all("SELECT j.*, v.asset_id, v.number, v.quality, a.title, a.category FROM jobs j JOIN versions v ON v.id=j.version_id JOIN assets a ON a.id=v.asset_id "
                          "ORDER BY j.created DESC, j.rowid DESC LIMIT ?", limit)
 
     def update_job(self, jid, **kw):
@@ -153,3 +153,4 @@ class Registry:
         """前回の終了で途切れたジョブを「中断」にする。再実行はユーザーが選ぶ。"""
         self._run("UPDATE versions SET status='interrupted' WHERE id IN (SELECT version_id FROM jobs WHERE status IN ('queued','running'))")
         return self._run("UPDATE jobs SET status='interrupted', finished=? WHERE status IN ('queued','running')", now())
+
