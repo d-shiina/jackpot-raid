@@ -755,3 +755,9 @@ U-001（内部抽選の範囲）が決まらないと、レバー・基板・告
 - 少女の部品は hat・cape・book・tie が加わる。少女も少年と同じ `HeroLook` で描き、`build_character.py` の以前のモデルは使わない。
 - 顔の絵（`assets/art/portraits/`）は 2 人とも `hero_portrait` で撮り直した。
 - 未確認: Mac での速さと見え方。
+
+### D-101 敵 16 体と石の番人を、遺跡の画風の塗りにする（2026-12-24、塗りのタッチは人間が決定）
+
+- 人間の判断: 塗りのタッチは「今の塗りでいいね」。主人公と並べて「敵キャラと塗り違うね？」「質感が主人公と敵で違うくない？」。
+- 形・骨・動きは変えず、色の絵だけを描き直した（`assetforge-ai` ブランチの `engine/repaint.py`・`pack_enemy.py`）。凹凸と粗さの絵は使わないので外した。
+- 敵の材質は `FigureLook.make_paint`（`shaders/af_figure.gdshader`）。主人公の陰の境目・つや・縁の光（`hero_light.gdshaderinc`）を、これと同じにした。片方の灯りを変えたら、もう片方も同じだけ動かす。

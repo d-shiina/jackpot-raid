@@ -11,10 +11,10 @@ uniform vec4 gloss : source_color = vec4(0.86, 0.70, 0.58, 1.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float groove = 0.55;
 uniform float streak = 0.13;
-uniform float shine = 0.12;
+uniform float shine = 0.05;
 uniform float shine_width = 16.0;
 uniform float shine_shift = -0.12;
-uniform float rim = 0.10;
+uniform float rim = 0.30;
 
 varying vec3 flow;
 varying vec4 mark;
@@ -32,14 +32,13 @@ void fragment() {
 	c *= mix(1.16, 0.90, smoothstep(0.1, 1.0, mark.b)) * tint.rgb;
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 key = soft_key(up, VIEW);
-	vec3 light = mix(vec3(0.36, 0.31, 0.30) * mix(0.85, 1.1, dot(NORMAL, up) * 0.5 + 0.5), key_color, steps(dot(NORMAL, key), -0.35, 1.0));
+	vec3 light = mix(vec3(0.35, 0.33, 0.35) * mix(0.85, 1.1, dot(NORMAL, up) * 0.5 + 0.5), key_color, steps(dot(NORMAL, key), -0.35, 1.0));
 	vec3 col = c * light * nook(mark.a, 1.6, vec3(0.16, 0.12, 0.10));
 	// 流れに直角な、帯のつや
 	vec3 t = normalize(flow + NORMAL * (shine_shift + (mark.g - 0.5) * 0.16));
 	float s = pow(max(1.0 - pow(dot(t, normalize(key + VIEW)), 2.0), 0.0), shine_width);
 	col += gloss.rgb * s * shine * smoothstep(0.0, 0.5, dot(NORMAL, key)) * smoothstep(0.30, 0.65, mark.r);
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	col += gloss.rgb * edge * rim * clamp(dot(NORMAL, up) * 0.5 + 0.5, 0.0, 1.0) * smoothstep(0.3, 0.6, mark.r);
+	col += rim_light(c, NORMAL, VIEW, up, rim) * smoothstep(0.3, 0.6, mark.r);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

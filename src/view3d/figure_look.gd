@@ -6,6 +6,8 @@ extends RefCounted
 const SHADER := preload("res://shaders/figure.gdshader")
 ## 主人公の顔（目・まゆを描いた面）。
 const FACE := preload("res://shaders/figure_face.gdshader")
+## 敵の手塗り。はっきりした段の陰で、主人公（hero_*.gdshader）と灯りをそろえてある。
+const PAINT := preload("res://shaders/af_figure.gdshader")
 
 ## 使うか（確認の画面で、元の材質と比べるため）。モデルを作る前に決める。
 static var enabled := true
@@ -26,6 +28,25 @@ static func make(src: BaseMaterial3D, params: Dictionary = {}) -> Material:
 	if src.metallic_texture != null:
 		m.set_shader_parameter("orm_tex", src.metallic_texture)
 		m.set_shader_parameter("metal", src.metallic)
+	if src.emission_enabled:
+		m.set_shader_parameter("glow_tex", src.emission_texture)
+		m.set_shader_parameter("glow", src.emission_energy_multiplier)
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	return m
+
+
+## 塗り直した敵の材質。色の絵と発光の絵だけを使う。params は af_figure.gdshader の値。
+static func make_paint(src: BaseMaterial3D, params: Dictionary = {}) -> Material:
+	if not enabled:
+		return src.duplicate()
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	m.resource_name = src.resource_name
+	var c := src.albedo_color.srgb_to_linear()
+	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("paint", src.albedo_texture)
+	m.set_shader_parameter("glow", 0.0)
 	if src.emission_enabled:
 		m.set_shader_parameter("glow_tex", src.emission_texture)
 		m.set_shader_parameter("glow", src.emission_energy_multiplier)
