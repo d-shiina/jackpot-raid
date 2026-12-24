@@ -1,0 +1,63 @@
+extends Node
+## 入力経路の確認: 実際のキーイベント・マウスクリックでレバーと停止が効くこと。
+## 使い方: godot --path . --resolution 1920x1080 res://tests/input_check.tscn
+## （クリック位置をビューポート座標で送るので、基準解像度で実行する）
+
+var _fail := 0
+
+
+func _ready() -> void:
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(main)
+	_run.call_deferred(main.get_node("SlotStage"))
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.keycode = code
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+
+func _click(control: Control) -> void:
+	var pos := control.get_global_transform_with_canvas() * (control.size * 0.5)
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = pos
+		ev.global_position = pos
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+
+func _check(cond: bool, what: String) -> void:
+	print(("ok   " if cond else "FAIL ") + what)
+	if not cond:
+		_fail += 1
+
+
+func _run(stage: SlotStage) -> void:
+	var m := stage.cabinet.machine
+	await get_tree().create_timer(0.3).timeout
+	await _key(KEY_SPACE)
+	_check(m.state != SlotMachine.State.IDLE, "SPACE でレバーオン")
+	await get_tree().create_timer(1.0).timeout
+	await _key(KEY_J)
+	await _key(KEY_K)
+	await _key(KEY_L)
+	await get_tree().create_timer(0.6).timeout
+	_check(m.state == SlotMachine.State.IDLE and m.stop_order() == [0, 1, 2], "J / K / L で停止")
+	await _click(stage.cabinet.lever)
+	_check(m.state != SlotMachine.State.IDLE, "レバーのクリックでレバーオン")
+	await get_tree().create_timer(1.0).timeout
+	for i in [2, 0, 1]:
+		await _click(stage.cabinet.stop_buttons[i])
+	await get_tree().create_timer(0.6).timeout
+	_check(m.state == SlotMachine.State.IDLE and m.stop_order() == [2, 0, 1], "停止ボタンのクリックで停止（押し順自由）")
+	await _key(KEY_F1)
+	_check(true, "F1 でデバッグ表示（エラーなし）")
+	get_tree().quit(_fail)

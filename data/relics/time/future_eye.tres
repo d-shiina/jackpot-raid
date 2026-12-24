@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TimeRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"future_eye"
+display_name = "未来視の瞳"
+description = "内部成立時、30%で対象の絵柄が一瞬光る"
+foresight_bp = 3000

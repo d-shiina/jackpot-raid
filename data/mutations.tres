@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="MutationTable" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/mutation_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/mutation_data.gd" id="2"]
+
+[sub_resource type="Resource" id="m0"]
+script = ExtResource("2")
+id = &"frenzy"
+prefix = "狂暴な"
+display_name = "狂暴"
+text = "HP が 50% 以下になると、攻撃力が 40% 上がる。"
+counter_text = "半分まで削ったら、一気に倒しきる。"
+params = {&"hp": 50, &"attack": 40}
+weight = 14
+min_act = 1
+min_enemies = 1
+excludes = Array[StringName]([&"rampage"])
+aura = Color(1, 0.25, 0.18, 1)
+icon = &"sword"
+
+[sub_resource type="Resource" id="m1"]
+script = ExtResource("2")
+id = &"iron"
+prefix = "鉄壁の"
+display_name = "鉄壁"
+text = "最大 HP の 25% のバリアを張って現れる。バリアはターンをまたいで残る。"
+counter_text = "ブレイクするとバリアがはがれる。"
+params = {&"barrier": 25}
+weight = 14
+min_act = 1
+min_enemies = 1
+excludes = Array[StringName]([&"regen"])
+aura = Color(0.55, 0.75, 1, 1)
+icon = &"shield"
+
+[sub_resource type="Resource" id="m2"]
+script = ExtResource("2")
+id = &"regen"
+prefix = "再生する"
+display_name = "再生"
+text = "ターンの終わりに、最大 HP の 6% を回復する。"
+counter_text = "ブレイクしている間は回復しない。攻撃を集めて倒す。"
+params = {&"heal": 6}
+weight = 12
+min_act = 1
+min_enemies = 1
+excludes = Array[StringName]([&"iron"])
+aura = Color(0.4, 1, 0.45, 1)
+icon = &"heart"
+
+[sub_resource type="Resource" id="m3"]
+script = ExtResource("2")
+id = &"resonance"
+prefix = "共鳴する"
+display_name = "共鳴"
+text = "仲間が倒れるたびに、攻撃力が 35% 上がる。"
+counter_text = "先に倒すか、最後に残さないようにまとめて削る。"
+params = {&"attack": 35}
+weight = 14
+min_act = 1
+min_enemies = 2
+excludes = Array[StringName]([])
+aura = Color(0.75, 0.5, 1, 1)
+icon = &"gem"
+
+[sub_resource type="Resource" id="m4"]
+script = ExtResource("2")
+id = &"golden"
+prefix = "黄金の"
+display_name = "黄金"
+text = "ゴールドが 3 倍。ただし 4 ターン行動すると逃げる。"
+counter_text = "ほかの敵より先に狙う。ブレイクしたターンは逃げる準備も止まる。"
+params = {&"gold": 200, &"turns": 4}
+weight = 8
+min_act = 1
+min_enemies = 1
+excludes = Array[StringName]([])
+aura = Color(1, 0.82, 0.25, 1)
+icon = &"seven"
+
+[sub_resource type="Resource" id="m5"]
+script = ExtResource("2")
+id = &"rampage"
+prefix = "暴走した"
+display_name = "暴走"
+text = "攻撃力が 30% 高い。攻撃するたびに、最大 HP の 6% ぶん自分も傷つく。"
+counter_text = "守りを固めれば、自分から弱っていく。"
+params = {&"attack": 30, &"recoil": 6}
+weight = 12
+min_act = 2
+min_enemies = 1
+excludes = Array[StringName]([&"frenzy"])
+aura = Color(1, 0.45, 0.75, 1)
+icon = &"skull"
+
+[sub_resource type="Resource" id="m6"]
+script = ExtResource("2")
+id = &"charged"
+prefix = "帯電した"
+display_name = "帯電"
+text = "3 ターンごとに、雷の追加攻撃を放つ（攻撃の 60%）。"
+counter_text = "予告に「雷」が出たターンは、ブロックを多めに積む。"
+params = {&"every": 3, &"power": 60}
+weight = 12
+min_act = 2
+min_enemies = 1
+excludes = Array[StringName]([])
+aura = Color(0.45, 0.85, 1, 1)
+icon = &"bolt"
+
+[sub_resource type="Resource" id="m7"]
+script = ExtResource("2")
+id = &"giant"
+prefix = "巨大な"
+display_name = "巨大化"
+text = "HP が 40% 多く、体も大きい。"
+counter_text = "長い戦いになる。弱点の役とブレイクを活かす。"
+params = {&"hp": 40, &"size": 28}
+weight = 14
+min_act = 1
+min_enemies = 1
+excludes = Array[StringName]([])
+aura = Color(0.9, 0.85, 0.7, 1)
+icon = &"bar"
+
+[resource]
+script = ExtResource("1")
+entries = Array[ExtResource("2")]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7")])

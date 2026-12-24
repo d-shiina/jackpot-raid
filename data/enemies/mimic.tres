@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"mimic"
+value = 21
+hits = 1
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"mimic"
+value = 21
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 25
+hits = 1
+label = "かみつき"
+
+[resource]
+script = ExtResource("1")
+id = &"mimic"
+display_name = "ミミック"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 205
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 26
+gold_max = 38
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"skull"])
+break_max = 28
+trait_id = &"mimic"
+trait_params = {&"max_boost": 30}
+trait_name = "模倣"
+trait_text = "最後に成立した役の性質をまねる。攻撃役→攻撃、盾→防御、ハート→回復、宝石→強化、ボーナス→大技（上限あり）。"
+counter_text = "3 スピン目に何を成立させるかで、相手の行動を選べる。"
+parts = Array[Dictionary]([])
+model = &"mimic"
+tint = Color(1, 1, 1, 1)
+scale = 0.85
+glow = Color(1, 0.8, 0.3, 0.5)
+description = "宝箱のふりをした獣。最後に見た役をまねる。"
+material = &"mimic_fang"
+material_percent = 42
+lore = "壊れた筐体のふりをして客を待つ。何千回も見てきた当たりの動きを、すっかり覚えてしまった。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

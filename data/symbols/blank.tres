@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_k7prc"]
+[ext_resource type="Texture2D" path="res://assets/symbols/blank.png" id="2_nk8d0"]
+
+[resource]
+script = ExtResource("1_k7prc")
+id = &"blank"
+display_name = "ブランク"
+texture = ExtResource("2_nk8d0")
+glow_color = Color(0.8, 0.7, 0.5, 1)

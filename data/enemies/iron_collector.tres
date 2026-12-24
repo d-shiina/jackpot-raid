@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 21
+hits = 1
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 24
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"jam"
+value = 1
+hits = 1
+label = "差し押さえ"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 28
+hits = 1
+label = "取り立て"
+
+[resource]
+script = ExtResource("1")
+id = &"iron_collector"
+display_name = "黒鉄の取り立て人"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 236
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 14
+gold_max = 22
+tint = Color(0.55, 0.55, 0.6, 1)
+scale = 1
+glow = Color(0, 0, 0, 0)
+description = "取り立ては容赦がない。回転権も奪う。"

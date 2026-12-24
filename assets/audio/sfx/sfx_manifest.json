@@ -1,0 +1,1362 @@
+[
+ {
+  "id": "lever_on",
+  "cat": "通常操作",
+  "bus": "Mechanical",
+  "desc": "レバー ON。硬いガ・コンの 2 段打ち＋短いギュン（乾いた近い音、残響なし）",
+  "group": "lever_on",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.204
+ },
+ {
+  "id": "reel_spin_3",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "リール回転（3 本）。1 秒のループ。pitch_scale で回転速度と音程が連動",
+  "group": "reel_spin",
+  "loop": true,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "reel_spin_2",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "リール回転（残り 2 本）。第一停止後に切り替える",
+  "group": "reel_spin",
+  "loop": true,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "reel_spin_1",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "リール回転（残り 1 本）。第二停止後に切り替える",
+  "group": "reel_spin",
+  "loop": true,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "reel_start",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "リールが回り始める立ち上がり（加速する回転音）",
+  "group": "reel_start",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.4
+ },
+ {
+  "id": "reel_stop_1",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "第一停止。カッと乾いた金属音＋D6 の短い電子音（左）",
+  "group": "reel_stop",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.125
+ },
+ {
+  "id": "reel_stop_2",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "第二停止。カッ＋A6（中央）",
+  "group": "reel_stop",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.131
+ },
+ {
+  "id": "reel_stop_3",
+  "cat": "通常操作",
+  "bus": "Reel",
+  "desc": "第三停止。硬いキックと D5/A5 の歪んだ和音で止め、和音が完成する（右）",
+  "group": "reel_stop",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.297
+ },
+ {
+  "id": "reel_stop_3_win",
+  "cat": "通常操作",
+  "bus": "Jackpot",
+  "desc": "第三停止で役が成立したときに重ねる。32 分音符の駆け上がり＋メダルの連打",
+  "group": "reel_stop",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.409
+ },
+ {
+  "id": "stop_button",
+  "cat": "通常操作",
+  "bus": "Mechanical",
+  "desc": "停止ボタンの手応え（乾いた高いカチッ）",
+  "group": "stop_button",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.059
+ },
+ {
+  "id": "button_empty",
+  "cat": "通常操作",
+  "bus": "Mechanical",
+  "desc": "受け付けない操作（鈍いコツッ）",
+  "group": "button_empty",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.08
+ },
+ {
+  "id": "announce_normal_a",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "通常先告知。低いアタック→400Hz から 2400Hz へ急上昇→余韻にビブラート（A: FM の金属音）",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.675
+ },
+ {
+  "id": "announce_normal_b",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "通常先告知。低いアタック→400Hz から 2400Hz へ急上昇→余韻にビブラート（B: 結晶の澄んだ音）",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.618
+ },
+ {
+  "id": "announce_strong_a",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "強先告知。2 段で上がり最後は 2700Hz、オクターブ下と 5 度上を重ね、サブベースと金属の鳴りを追加（A: FM の金属音）",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.888
+ },
+ {
+  "id": "announce_strong_b",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "強先告知。2 段で上がり最後は 2700Hz、オクターブ下と 5 度上を重ね、サブベースと金属の鳴りを追加（B: 結晶の澄んだ音）",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.858
+ },
+ {
+  "id": "announce_premium_a",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "プレミア先告知。ポポポと 3 連の前打ちから和音で開き、合唱と虹色の粒が続く（A: FM の金属音）",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.15
+ },
+ {
+  "id": "announce_premium_b",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "プレミア先告知。ポポポと 3 連の前打ちから和音で開き、合唱と虹色の粒が続く（B: 結晶の澄んだ音）",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.15
+ },
+ {
+  "id": "jackpot_confirm_a",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 A 鋭い高音の上昇型（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "jackpot_confirm_b",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 B 連続する電子音の三連型（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "jackpot_confirm_c",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 C 低音から一気に解放する重厚型（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "jackpot_confirm_d",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 D 神聖な鐘と電子音の融合型（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "jackpot_confirm_e",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 E 短い無音を挟む変則リズム型（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "jackpot_confirm_f",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 F 報酬予測型（短調で溜めて長調で解放、無限上昇音と加速する脈）（1.65 秒）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 1.65
+ },
+ {
+  "id": "rush_enter_a",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 A 黄金の翼（明るい長和音の上行）。VFX と同じ時刻で区切る（2.3 秒）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 2.3
+ },
+ {
+  "id": "rush_enter_b",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 B 神秘の合唱（sus2 から長和音へ、合唱の和音）。VFX と同じ時刻で区切る（2.3 秒）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 2.3
+ },
+ {
+  "id": "rush_enter_c",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 C 電子の高揚（FM の回転音を強く、矩形波の和音）。VFX と同じ時刻で区切る（2.3 秒）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 2.3
+ },
+ {
+  "id": "rush_enter_d",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 D 報酬予測型（無限上昇音と加速する脈で溜め、予想外の B♭ 和音から D へ解決、合唱と倚音）。VFX と同じ時刻で区切る（2.3 秒）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": false,
+  "hot": false,
+  "length": 2.3
+ },
+ {
+  "id": "rush_continue_1",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "1〜3 連: キックと歪んだ 2 音。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
+  "group": "rush_continue",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.279
+ },
+ {
+  "id": "rush_continue_2",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "4〜6 連: 32 分音符の駆け上がりを追加。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
+  "group": "rush_continue",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.305
+ },
+ {
+  "id": "rush_continue_3",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "7〜9 連: スネアと連打を追加。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
+  "group": "rush_continue",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.331
+ },
+ {
+  "id": "rush_continue_4",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "10〜19 連: サイレンで鳴き続ける高音と厚い和音。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
+  "group": "rush_continue",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.573
+ },
+ {
+  "id": "rush_continue_5",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "20 連以上: 地鳴りとシンバル。段階内では半音ずつ上げ、上限 +4 半音（乾いた近い音）",
+  "group": "rush_continue",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.668
+ },
+ {
+  "id": "fate_enter",
+  "cat": "運命干渉",
+  "bus": "Battle",
+  "desc": "運命干渉の始まり（BGM が急に沈む感覚: 下降する風＋低い衝撃）",
+  "group": "fate_enter",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.702
+ },
+ {
+  "id": "heartbeat",
+  "cat": "運命干渉",
+  "bus": "Ambient",
+  "desc": "心臓の鼓動（1 秒のループ、ドクン・ドクン）",
+  "group": "heartbeat",
+  "loop": true,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "clock_tick",
+  "cat": "運命干渉",
+  "bus": "Ambient",
+  "desc": "時計の針（1 秒のループ、チッ・タッ）",
+  "group": "clock_tick",
+  "loop": true,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "fate_metal_far",
+  "cat": "運命干渉",
+  "bus": "Ambient",
+  "desc": "遠くで響く金属共鳴（長い残響、こもった音）",
+  "group": "fate_metal_far",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 3.0
+ },
+ {
+  "id": "reel_slowdown",
+  "cat": "運命干渉",
+  "bus": "Reel",
+  "desc": "リール回転の減速（カチカチの間隔が開き、音程が下がる）",
+  "group": "reel_slowdown",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.6
+ },
+ {
+  "id": "aim_release",
+  "cat": "運命干渉",
+  "bus": "Jackpot",
+  "desc": "目押し成功で張り詰めた音が解き放たれる（吸い込み→明るい和音）",
+  "group": "aim_release",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.2
+ },
+ {
+  "id": "second_wind_fall",
+  "cat": "SECOND WIND",
+  "bus": "Jackpot",
+  "desc": "SECOND WIND 前半: 消えていく魔力と下降する電子音（最後は静寂）",
+  "group": "second_wind",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.958
+ },
+ {
+  "id": "second_wind_return",
+  "cat": "SECOND WIND",
+  "bus": "Jackpot",
+  "desc": "SECOND WIND 後半: 宝石の再点灯→吸引→確定音の変奏→重低音で復活",
+  "group": "second_wind",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.6
+ },
+ {
+  "id": "second_wind_full",
+  "cat": "SECOND WIND",
+  "bus": "Jackpot",
+  "desc": "SECOND WIND 通し（前半＋静寂＋鼓動 3 回＋後半）。試聴用",
+  "group": "second_wind",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 7.55
+ },
+ {
+  "id": "win_normal",
+  "cat": "役成立",
+  "bus": "Battle",
+  "desc": "通常役。ピ・ロ・リンの 3 音とメダルの連打（短く乾いた音）",
+  "group": "win_normal",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.273
+ },
+ {
+  "id": "win_rare",
+  "cat": "役成立",
+  "bus": "Battle",
+  "desc": "レア役。キックとスネア、32 分音符の駆け上がり、連打、歪んだ和音で締める",
+  "group": "win_rare",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.79
+ },
+ {
+  "id": "reach",
+  "cat": "役成立",
+  "bus": "Announcement",
+  "desc": "リーチ。間隔が縮むキックと連打、トレモロで刻む歪んだ高音が上がる",
+  "group": "reach",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 1.001
+ },
+ {
+  "id": "reach_double",
+  "cat": "役成立",
+  "bus": "Announcement",
+  "desc": "ダブルリーチ。5 度ずれた 2 本の歪んだ高音が左右で交互に刻み、キックが詰まる",
+  "group": "reach_double",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 1.204
+ },
+ {
+  "id": "aim_perfect",
+  "cat": "目押し",
+  "bus": "UI",
+  "desc": "目押し PERFECT。チッ＋オクターブ上へ跳ねる歪んだキュイン",
+  "group": "aim_perfect",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.276
+ },
+ {
+  "id": "aim_good",
+  "cat": "目押し",
+  "bus": "UI",
+  "desc": "目押し GOOD。チッ＋短い 1 音",
+  "group": "aim_good",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.162
+ },
+ {
+  "id": "aim_miss",
+  "cat": "目押し",
+  "bus": "UI",
+  "desc": "目押し MISS（低く鈍い下降。責めすぎない音）",
+  "group": "aim_miss",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.35
+ },
+ {
+  "id": "stock_gain",
+  "cat": "ストック",
+  "bus": "Jackpot",
+  "desc": "ストック獲得。4 音の連打で上がり、歪んだ和音で光る",
+  "group": "stock_gain",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.488
+ },
+ {
+  "id": "stock_use",
+  "cat": "ストック",
+  "bus": "Jackpot",
+  "desc": "ストック消費。ロールで吸い込み、キックと和音で弾ける",
+  "group": "stock_use",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.606
+ },
+ {
+  "id": "rush_end",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "RUSH 終了（穏やかに下りて主音で落ち着く。翼が閉じる）",
+  "group": "rush_end",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.8
+ },
+ {
+  "id": "heavens_gate",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "HEAVEN'S GATE 突入（門が開く低い地鳴り→天上の合唱と明るい和音）",
+  "group": "heavens_gate",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.6
+ },
+ {
+  "id": "gods_domain",
+  "cat": "RUSH継続",
+  "bus": "Rush",
+  "desc": "GOD'S DOMAIN 突入（深い重低音のうねり→鐘の群れと神域の和音。HEAVEN'S GATE より低く重い）",
+  "group": "gods_domain",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 3.2
+ },
+ {
+  "id": "equip_upgrade",
+  "cat": "装備",
+  "bus": "UI",
+  "desc": "装備強化（金床を打つ金属音＋上へ抜ける光）",
+  "group": "equip_upgrade",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.845
+ },
+ {
+  "id": "set_bonus",
+  "cat": "装備",
+  "bus": "UI",
+  "desc": "セットボーナス発動（3 つの部品がカチッとはまり、和音が広がる）",
+  "group": "set_bonus",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.2
+ },
+ {
+  "id": "enchant_awaken",
+  "cat": "装備",
+  "bus": "Jackpot",
+  "desc": "エンチャント覚醒（渦巻く FM の上昇→ガラスの鳴りと和音）",
+  "group": "enchant_awaken",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.4
+ },
+ {
+  "id": "true_awaken",
+  "cat": "装備",
+  "bus": "Jackpot",
+  "desc": "真覚醒（吸い込み→静寂→衝撃→合唱と鐘。エンチャント覚醒の上位）",
+  "group": "true_awaken",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.3
+ },
+ {
+  "id": "boss_defeat",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "ボス撃破（巨大な衝撃→崩れる石→勝利の和音と鐘）",
+  "group": "boss_defeat",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.8
+ },
+ {
+  "id": "announce_normal_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 通常先告知: 歪んだ矩形波の束が 2400Hz へ駆け上がり、速いビブラートで鳴き続ける",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.668
+ },
+ {
+  "id": "announce_strong_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 強先告知: 2 段で 3200Hz へ。オクターブ下と 5 度を重ね、シンバルの炸裂",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 0.807
+ },
+ {
+  "id": "announce_premium_c",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "全開 プレミア先告知: ポポポの 3 連打→サイレンで揺れる和音のキュイィン＋32 分音符の虹色アルペジオ",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": true,
+  "length": 1.183
+ },
+ {
+  "id": "jackpot_confirm_g",
+  "cat": "大当たり確定",
+  "bus": "Jackpot",
+  "desc": "大当たり確定音 G パチスロ全開（歪んだ和音の連打→鳴き続ける高音・サイレン・32 分音符・シンバル）",
+  "group": "jackpot_confirm",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "第三停止"
+   ],
+   [
+    0.15,
+    "低音インパクト"
+   ],
+   [
+    0.23,
+    "電子音1"
+   ],
+   [
+    0.35,
+    "電子音2"
+   ],
+   [
+    0.5,
+    "電子音3"
+   ],
+   [
+    0.65,
+    "黄金の解放"
+   ],
+   [
+    0.8,
+    "鐘・煌めき"
+   ]
+  ],
+  "default": true,
+  "hot": true,
+  "length": 1.8
+ },
+ {
+  "id": "rush_enter_e",
+  "cat": "RUSH突入",
+  "bus": "Rush",
+  "desc": "JACKPOT RUSH 突入 E パチスロ全開（加速するロールとサイレン→無音→爆発と歪んだファンファーレ）",
+  "group": "rush_enter",
+  "loop": false,
+  "markers": [
+   [
+    0.0,
+    "無音化"
+   ],
+   [
+    0.15,
+    "紋章発光"
+   ],
+   [
+    0.4,
+    "亀裂の光"
+   ],
+   [
+    0.75,
+    "魔法陣"
+   ],
+   [
+    1.0,
+    "衝撃波とタイトル"
+   ],
+   [
+    1.5,
+    "BGM 開始"
+   ]
+  ],
+  "default": true,
+  "hot": true,
+  "length": 2.4
+ },
+ {
+  "id": "freeze",
+  "cat": "演出",
+  "bus": "Jackpot",
+  "desc": "フリーズ（レバーがガコッとロック→無音の中で身震いが強まり、最後に吸い込んで解放へ）。3.1 秒",
+  "group": "freeze",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 3.1
+ },
+ {
+  "id": "reverse",
+  "cat": "演出",
+  "bus": "Reel",
+  "desc": "逆回転（リールが巻き戻る。逆向きの回転音と下降する魔力）",
+  "group": "reverse",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.5
+ },
+ {
+  "id": "impact",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "重い衝撃（被弾・フリーズ解放・画面の揺れ）",
+  "group": "impact",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.863
+ },
+ {
+  "id": "hit",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "攻撃が当たった（短く芯のある打撃＋金属のきらめき）",
+  "group": "hit",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.418
+ },
+ {
+  "id": "spark",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "火花（パチパチと散る高い粒）",
+  "group": "spark",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.523
+ },
+ {
+  "id": "glow",
+  "cat": "戦闘",
+  "bus": "Battle",
+  "desc": "魔力の光（柔らかく膨らんで消える和音）",
+  "group": "glow",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.0
+ },
+ {
+  "id": "hum",
+  "cat": "演出",
+  "bus": "Ambient",
+  "desc": "低い魔力のうなり（SECOND WIND の始まり・不穏な気配）",
+  "group": "hum",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.9
+ },
+ {
+  "id": "bell",
+  "cat": "演出",
+  "bus": "Jackpot",
+  "desc": "遺跡の鐘（天国の扉・神聖な場面）",
+  "group": "bell",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.8
+ },
+ {
+  "id": "count",
+  "cat": "演出",
+  "bus": "UI",
+  "desc": "カウント（数字が進む短い電子音）",
+  "group": "count",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.1
+ },
+ {
+  "id": "ui_select",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "選択・決定（真鍮を軽く弾く 2 音）",
+  "group": "ui_select",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.28
+ },
+ {
+  "id": "ui_cancel",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "できない・戻る（低く短い下降）",
+  "group": "ui_cancel",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.24
+ },
+ {
+  "id": "ui_open",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "画面が開く（紙と風がふわっと広がる）",
+  "group": "ui_open",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.45
+ },
+ {
+  "id": "map_move",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "マップのマスへ進む（石の上の足音＋小さな鈴）",
+  "group": "map_move",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.38
+ },
+ {
+  "id": "gold_gain",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "ゴールドを得る（硬貨が触れ合うチャリン）",
+  "group": "gold_gain",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.434
+ },
+ {
+  "id": "shop_buy",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "購入（硬貨を置く音と、決まった 3 音）",
+  "group": "shop_buy",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.494
+ },
+ {
+  "id": "relic_gain",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "レリックを得る（宝石の光と、上へ開く短い和音）",
+  "group": "relic_gain",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.94
+ },
+ {
+  "id": "rest_heal",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "休憩で回復（焚き火のぬくもりと、ゆっくり満ちる和音）",
+  "group": "rest_heal",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 1.3
+ },
+ {
+  "id": "reel_edit",
+  "cat": "UI",
+  "bus": "UI",
+  "desc": "リール改造の確定（歯車が噛み合い、石の円筒が 1 コマ回る）",
+  "group": "reel_edit",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 0.572
+ },
+ {
+  "id": "run_won",
+  "cat": "UI",
+  "bus": "Jackpot",
+  "desc": "ラン踏破（短いファンファーレ: D の長和音を駆け上がり、鐘で締める）",
+  "group": "run_won",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.4
+ },
+ {
+  "id": "run_lost",
+  "cat": "UI",
+  "bus": "Battle",
+  "desc": "力尽きた（光が消え、低い和音へ沈む）",
+  "group": "run_lost",
+  "loop": false,
+  "markers": [],
+  "default": false,
+  "hot": false,
+  "length": 2.2
+ },
+ {
+  "id": "announce_normal_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 通常先告知: 乾いたポ→歪んだ束が 2600Hz へ駆け上がり、速いビブラートで鳴く。残響なし",
+  "group": "announce_normal",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.555
+ },
+ {
+  "id": "announce_strong_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 強先告知: ポポッ→2 段で 3300Hz、オクターブ下と 5 度を重ね、機械の連打が詰まる",
+  "group": "announce_strong",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.744
+ },
+ {
+  "id": "announce_premium_d",
+  "cat": "先告知",
+  "bus": "Announcement",
+  "desc": "直撃 プレミア先告知: ポポポポの 4 連打とスネア→サイレンで揺れる 5 声のキュイィン＋32 分音符と連打",
+  "group": "announce_premium",
+  "loop": false,
+  "markers": [],
+  "default": true,
+  "hot": true,
+  "length": 0.955
+ }
+]

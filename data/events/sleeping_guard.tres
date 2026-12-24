@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sleeping_guard"
+title = "眠る番人"
+text = "石の番人が、宝を抱えたまま眠っている。指のあいだに、すき間がある。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "宝を抜き取る", "description": "55% でレリックを 1 つ得る。気づかれると HP −13。", "chance": 55, "effects": {"relic": "random", "text": "番人は寝返りを打ち、宝は手の中に残った。"}, "fail": {"hp": -13, "text": "石の瞼が開いた。払いのけられ、壁まで転がった。"}}, {"label": "こぼれた金貨を拾う", "description": "25 ゴールドを得る。", "effects": {"gold": 25, "text": "足音を殺して、足元の金貨だけを拾った。"}}])

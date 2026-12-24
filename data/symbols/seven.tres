@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_lihn3"]
+[ext_resource type="Texture2D" path="res://assets/symbols/seven.png" id="2_h24qp"]
+
+[resource]
+script = ExtResource("1_lihn3")
+id = &"seven"
+display_name = "赤7"
+texture = ExtResource("2_h24qp")
+glow_color = Color(1, 0.25, 0.15, 1)

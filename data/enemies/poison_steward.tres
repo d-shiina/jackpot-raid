@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"poison"
+value = 3
+hits = 1
+label = "毒杯"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 16
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 19
+hits = 1
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"poison"
+value = 2
+hits = 1
+label = "毒杯"
+
+[resource]
+script = ExtResource("1")
+id = &"poison_steward"
+display_name = "毒杯の給仕"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 192
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 14
+gold_max = 22
+tint = Color(0.6, 0.9, 0.6, 1)
+scale = 0.85
+glow = Color(0.4, 1, 0.4, 0.5)
+description = "毒入りの杯を振る舞う。毒はブロックで防げない。"

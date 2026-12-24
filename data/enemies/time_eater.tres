@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"jam"
+value = 1
+hits = 1
+label = "時喰らい"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 34
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"poison"
+value = 3
+hits = 1
+label = "腐食"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 12
+hits = 3
+
+[resource]
+script = ExtResource("1")
+id = &"time_eater"
+display_name = "時喰い"
+tier = &"normal"
+acts = PackedInt32Array(3)
+max_hp = 416
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 18
+gold_max = 28
+tint = Color(0.6, 0.85, 1, 1)
+scale = 0.95
+glow = Color(0.4, 0.8, 1, 0.6)
+description = "時間を喰らう獣。回転権と体力をじわじわ削る。"

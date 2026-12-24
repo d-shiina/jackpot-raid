@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/lottery_relic_data.gd" id="L"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("L")
+id = &"eq_chain_board"
+after_bonus_free_spin_bp = 5000
+
+[resource]
+script = ExtResource("E")
+id = &"chain_board"
+display_name = "連鎖基板"
+description = "ボーナスが出るたび 50% で追加回転 +1。"
+slot_kind = &"core_board"
+rarity = &"rare"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([])
+upgrade_levels = PackedInt32Array()
+recipe = {
+&"worn_gear": 4,
+&"moth_dust": 1
+}

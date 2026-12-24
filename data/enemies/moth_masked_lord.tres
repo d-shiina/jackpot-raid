@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 34
+hits = 1
+label = "燐の爪"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 13
+hits = 3
+label = "鱗粉の嵐"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"poison"
+value = 4
+hits = 1
+label = "夜の毒"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"guard"
+value = 40
+hits = 1
+label = "翅の帳"
+
+[sub_resource type="Resource" id="a4"]
+script = ExtResource("2")
+kind = &"charge"
+value = 0
+hits = 1
+
+[sub_resource type="Resource" id="a5"]
+script = ExtResource("2")
+kind = &"attack"
+value = 82
+hits = 1
+label = "終の大勝負"
+
+[resource]
+script = ExtResource("1")
+id = &"moth_masked_lord"
+display_name = "蛾の仮面の主"
+tier = &"boss"
+acts = PackedInt32Array(3)
+max_hp = 2500
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4"), SubResource("a5")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 0
+gold_max = 0
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"skull"])
+break_max = 64
+trait_id = &"masks"
+trait_params = {&"mask_percent": 50}
+trait_name = "移ろう仮面"
+trait_text = "ターンの終わりに、いちばんダメージを受けた役の仮面をかぶる。その役から受けるダメージは −50%。"
+counter_text = "仮面を見て、次は別の役で攻める。ブレイクすると仮面が外れる。"
+parts = Array[Dictionary]([])
+model = &"time_executor"
+tint = Color(0.86, 0.74, 1, 1)
+scale = 1.6
+glow = Color(0.8, 0.6, 1, 0.9)
+description = "第 3 幕の主。痛みを覚え、仮面を替える賭場の主。"
+material = &"broken_fate_core"
+material_percent = 100
+lore = "仮面の下に顔は無い。負けた客の手口をひとつ覚えるたび、新しい仮面が一枚増えていく。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+omen = "同じ手は、二度と通らない。"
+spoils = {}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"guardian_prayer"
+display_name = "守護の祈り"
+effect_template = "回復量の {block}% のブロックを得る"
+order = 70
+color = Color(0.6, 1.0, 0.85, 1)
+pattern = Array[StringName]([&"shield", &"heart", &"shield"])
+allow_reverse = true
+max_stacks = 2
+heal_to_block_percent = 50

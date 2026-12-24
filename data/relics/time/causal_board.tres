@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TimeRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"causal_board"
+display_name = "因果の魔導基板"
+description = "減速中のリールをPERFECT・GREATで止めると追加攻撃（1本につき15）"
+kind = &"board"
+slow_success_damage = 15

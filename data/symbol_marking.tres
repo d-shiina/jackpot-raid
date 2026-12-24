@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SymbolMarkingConfig" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_marking_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+outline_color = Color(1, 0.76, 0.22, 1)
+glow_strength = 1.12
+background_color = Color(1, 0.7, 0.24, 1)
+frame_width = 0.042
+frame_glow = 0.85
+background_tint = 0.95
+outline_width = 0.022
+other_brightness = 0.8
+other_saturation = 0.75

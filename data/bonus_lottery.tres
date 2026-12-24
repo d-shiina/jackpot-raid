@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BonusLotteryRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/bonus_lottery_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+roles = Array[StringName]([&"bar", &"seven", &"rainbow_seven"])
+denominators = Array[PackedInt32Array]([PackedInt32Array(30, 80, 500), PackedInt32Array(28, 75, 450), PackedInt32Array(26, 70, 400), PackedInt32Array(24, 65, 350), PackedInt32Array(22, 60, 300), PackedInt32Array(20, 50, 250)])
+total_cap_ppm = 500000
+rush_percent = PackedInt32Array(100, 100, 100, 100)
+perfect_promote_bp = 3000
+perfect_stock = 1
+great_stock = 1
+aim_prompt_after_announce = true
+aim_reel_speed_percent = 100

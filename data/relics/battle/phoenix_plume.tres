@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"phoenix_plume"
+display_name = "不死鳥の羽"
+description = "ハートの共鳴であふれた回復を、ブロックに変える。"
+heart_overflow_block = 100
+needs_vertical = &"heart"

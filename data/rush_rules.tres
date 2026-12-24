@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RushRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/rush_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+rank_ids = Array[StringName]([&"jackpot_rush", &"heavens_gate", &"gods_domain"])
+rank_names = PackedStringArray("JACKPOT RUSH", "HEAVEN'S GATE", "GOD'S DOMAIN")
+rank_attack_percent = PackedInt32Array(200, 300, 500)
+continue_bp_table = Array[PackedInt32Array]([PackedInt32Array(7000, 7100, 7200, 7300, 7400, 7500), PackedInt32Array(8500, 8600, 8700, 8800, 8900, 9000), PackedInt32Array(9000, 9100, 9200, 9300, 9400, 9500)])
+continue_bp_cap = 9800
+min_guaranteed_spins = 1
+entry_rank_by_symbol = {
+&"rainbow_seven": 1,
+&"seven": 0
+}
+stock_max = 5
+stock_gain_percent_by_rank = PackedInt32Array(100, 35, 15)
+stock_by_symbol = {
+&"bar": 1,
+&"seven": 2
+}
+upgrade_symbol = &"rainbow_seven"
+top_rank_upgrade_stock = 3
+second_wind_enabled = true
+second_wind_spins = 3
+second_wind_return_bp = 1000
+second_wind_uses_per_rush = 1
+second_wind_allows_stock = false
+setting_min = 1
+setting_max = 6
+setting_start = 1
+max_spins_per_rush = 500
+spins_per_phase_solo = 0
+spins_per_phase_multi = 10
+end_rush_on_battle_end = true

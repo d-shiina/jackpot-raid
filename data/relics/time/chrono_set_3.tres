@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TimeRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chrono_set_3"
+display_name = "時空シリーズ 3部位"
+description = "減速中の目押し成功で魔力を得る（魔力の仕組みは未実装）"
+kind = &"set"
+slow_success_mana = 1

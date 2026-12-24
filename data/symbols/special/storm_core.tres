@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/bolt.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"storm_core"
+display_name = "雷霆の核"
+texture = ExtResource("2")
+glow_color = Color(1, 0.88, 0.3, 1)
+base_symbol = &"bolt"
+rarity = &"epic"
+element = &"thunder"
+evolves_from = &"charged_bolt"
+evolved_only = true
+evolve_path = "放電"
+description = "雷として成立。電力を2ためる。6たまると敵全体へ一気に放電する"
+effect = {&"volt": 2}

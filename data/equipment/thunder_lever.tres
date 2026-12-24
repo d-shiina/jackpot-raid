@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_thunder_lever"
+role_power_bonus = {
+&"bolt": 30
+}
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_thunder_lever_up1"
+role_power_bonus = {
+&"bolt": 15
+}
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_thunder_lever_up2"
+attack_bonus_percent = 5
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_thunder_lever_up3"
+role_power_bonus = {
+&"bolt": 25
+}
+
+[resource]
+script = ExtResource("E")
+id = &"thunder_lever"
+display_name = "雷鳴の起動核"
+description = "雷の効果 +30%。"
+slot_kind = &"lever"
+rarity = &"uncommon"
+set_id = &"thunder_legacy"
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
+upgrade_levels = PackedInt32Array(1, 2, 3)
+recipe = {
+&"thunder_core": 1
+}

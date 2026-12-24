@@ -1,0 +1,153 @@
+[gd_resource type="Resource" script_class="TurnRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/turn_combo_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/battle/turn_rules.gd" id="2"]
+
+[sub_resource type="Resource" id="c0"]
+script = ExtResource("1")
+id = &"triple"
+label = "三連の呼応"
+description = "同じ役を 3 回そろえた。その役の効果 +25%"
+same_role = 3
+group = &"same"
+attack_add = 25
+guard_add = 25
+heal_add = 25
+
+[sub_resource type="Resource" id="c1"]
+script = ExtResource("1")
+id = &"twin"
+label = "呼応"
+description = "同じ役を 2 回そろえた。その役の効果 +10%"
+same_role = 2
+group = &"same"
+attack_add = 10
+guard_add = 10
+heal_add = 10
+
+[sub_resource type="Resource" id="c2"]
+script = ExtResource("1")
+id = &"barrage"
+label = "連続攻撃"
+description = "3 回とも攻撃役。攻撃 +10%"
+requires = {&"attack": 3}
+attack_add = 10
+
+[sub_resource type="Resource" id="c3"]
+script = ExtResource("1")
+id = &"thunder_edge"
+label = "雷光強化"
+description = "雷と宝石。攻撃 +15%"
+requires = {&"bolt": 1, &"boost": 1}
+attack_add = 15
+
+[sub_resource type="Resource" id="c4"]
+script = ExtResource("1")
+id = &"counter"
+label = "カウンター態勢"
+description = "守りを 2 回と攻撃役。防いだダメージの 50% を反撃"
+requires = {&"attack": 1, &"guard": 2}
+reflect_percent = 50
+
+[sub_resource type="Resource" id="c5"]
+script = ExtResource("1")
+id = &"sanctuary"
+label = "支援態勢"
+description = "回復と守りだけのターン。どちらも +20%"
+requires = {&"guard": 1, &"heal": 1}
+excludes = Array[StringName]([&"attack", &"bonus"])
+guard_add = 20
+heal_add = 20
+
+[sub_resource type="Resource" id="c6"]
+script = ExtResource("1")
+id = &"trinity"
+label = "三位一体"
+description = "攻撃・守り・回復を 1 回ずつ。すべて +10%、ブロック 4"
+requires = {&"attack": 1, &"guard": 1, &"heal": 1}
+attack_add = 10
+guard_add = 10
+heal_add = 10
+end_block = 4
+
+[sub_resource type="Resource" id="c7"]
+script = ExtResource("1")
+id = &"overcharge"
+label = "過充電"
+description = "雷を 3 回。たまった電力もまとめて、敵全体へ大放電"
+requires = {&"bolt": 3}
+group = &"finisher"
+volt_strike = 5
+
+[sub_resource type="Resource" id="c8"]
+script = ExtResource("1")
+id = &"elemental"
+label = "属性斬り"
+description = "宝石 → 雷 → 剣。与えたダメージの 50% が雷になって敵全体へ。脆弱も付く"
+sequence = Array[StringName]([&"gem", &"bolt", &"sword"])
+group = &"finisher"
+echo_all = 50
+echo_symbol = &"bolt"
+shock = 1
+
+[sub_resource type="Resource" id="c9"]
+script = ExtResource("1")
+id = &"blood_rite"
+label = "血の儀式"
+description = "剣 → ドクロ → ハート。払った HP の 6 倍で斬り、与えたぶんの 40% を回復"
+sequence = Array[StringName]([&"sword", &"skull", &"heart"])
+group = &"finisher"
+paid_strike = 600
+strike_heal = 40
+
+[sub_resource type="Resource" id="c10"]
+script = ExtResource("1")
+id = &"judgement"
+label = "断罪"
+description = "剣 → 剣 → ドクロ。払った HP の 5 倍の追い打ち"
+sequence = Array[StringName]([&"sword", &"sword", &"skull"])
+group = &"finisher"
+paid_strike = 500
+
+[sub_resource type="Resource" id="c11"]
+script = ExtResource("1")
+id = &"bulwark"
+label = "城壁返し"
+description = "守り → 守り → 攻撃。貯めたブロックと同じ力で殴る"
+sequence = Array[StringName]([&"guard", &"guard", &"attack"])
+group = &"finisher"
+block_strike = 100
+
+[sub_resource type="Resource" id="c12"]
+script = ExtResource("1")
+id = &"aurora"
+label = "極光"
+description = "宝石 → 宝石 → 攻撃。与えたダメージの 40% が敵全体へ"
+sequence = Array[StringName]([&"boost", &"boost", &"attack"])
+group = &"finisher"
+echo_all = 40
+echo_symbol = &"gem"
+
+[sub_resource type="Resource" id="c13"]
+script = ExtResource("1")
+id = &"feint"
+label = "攻防一体"
+description = "攻撃 → 守り → 攻撃。貯めたブロックの 80% で殴る"
+sequence = Array[StringName]([&"attack", &"guard", &"attack"])
+group = &"finisher"
+block_strike = 80
+
+[sub_resource type="Resource" id="c14"]
+script = ExtResource("1")
+id = &"rebound"
+label = "起死回生"
+description = "ハズレ → ハズレ → 攻撃。与えたダメージの 60% が敵全体へ"
+sequence = Array[StringName]([&"miss", &"miss", &"attack"])
+group = &"finisher"
+echo_all = 60
+
+[resource]
+script = ExtResource("2")
+basic_attack_power = 4
+combo_cap_percent = 40
+combos = Array[ExtResource("1")]([SubResource("c0"), SubResource("c1"), SubResource("c2"), SubResource("c3"), SubResource("c4"), SubResource("c5"), SubResource("c6"), SubResource("c7"), SubResource("c8"), SubResource("c9"), SubResource("c10"), SubResource("c11"), SubResource("c12"), SubResource("c13"), SubResource("c14")])

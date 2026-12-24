@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bone_dice"
+display_name = "骨の賽"
+description = "ドクロの効果 +40%、自傷 +2。"
+role_power_bonus = {
+&"skull": 40
+}
+skull_self_damage_add = 2

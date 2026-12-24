@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"jeweler_loupe"
+display_name = "宝石商のルーペ"
+description = "宝石 1 段の与ダメージ増加 +10%。"
+gem_bonus_add = 10

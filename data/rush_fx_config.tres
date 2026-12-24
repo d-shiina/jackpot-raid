@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="RushFxConfig" format=3]
+
+[ext_resource type="Script" path="res://src/data/rush_fx_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+skip_level = 0

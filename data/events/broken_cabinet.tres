@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"broken_cabinet"
+title = "壊れた筐体"
+text = "先に来た誰かの筐体が、蔦に埋もれて倒れている。使える部品がありそうだ。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "部品を移す", "description": "装備の部位強化 +1。HP −5。", "effects": {"forge": 1, "hp": -5, "text": "錆びた縁で手を切ったが、部品はぴたりとはまった。"}}, {"label": "刻印を写し取る", "description": "エンチャントを 1 つ刻む。HP −8。", "effects": {"reel_op": "enchant", "hp": -8, "text": "紋が指先を焼きながら、こちらのリールへ移ってきた。"}}, {"label": "金貨の受け皿を開ける", "description": "35 ゴールドを得る。", "effects": {"gold": 35, "text": "持ち主のいない金貨が、からからと鳴った。"}}])

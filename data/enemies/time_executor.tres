@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"count"
+value = 21
+hits = 1
+label = "刻む"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 89
+hits = 1
+label = "刻限の裁き"
+
+[resource]
+script = ExtResource("1")
+id = &"time_executor"
+display_name = "時の執行者"
+tier = &"elite"
+acts = PackedInt32Array(3)
+max_hp = 1150
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 45
+gold_max = 60
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 50
+trait_id = &"countdown"
+trait_params = {&"count": 3, &"delay_marks": 5, &"cancel_marks": 15}
+trait_name = "刻限"
+trait_text = "カウントが 0 になると大技。それまでは軽く攻撃してくる。"
+counter_text = "PERFECT 5 回で 1 ターン延び、15 回で止まって追加スピン +1。"
+parts = Array[Dictionary]([])
+model = &"time_executor"
+tint = Color(1, 1, 1, 1)
+scale = 1.25
+glow = Color(0.95, 0.8, 0.4, 0.7)
+description = "刻限を告げる執行者。0 になると裁きを下す。"
+material = &"thunder_core"
+material_percent = 100
+lore = "刻限を破った者を裁くために作られた。裁く相手がいなくなり、すべての者を遅刻とみなしている。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

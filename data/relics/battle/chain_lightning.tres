@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chain_lightning"
+display_name = "連鎖する雷"
+description = "雷の共鳴のたび、その 60% の雷撃をもう 1 回放つ。"
+bolt_resonance_chase = 60
+needs_vertical = &"bolt"

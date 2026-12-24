@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_7oar6"]
+[ext_resource type="Texture2D" path="res://assets/symbols/wild.png" id="2_354kx"]
+
+[resource]
+script = ExtResource("1_7oar6")
+id = &"wild"
+display_name = "ワイルド"
+texture = ExtResource("2_354kx")
+glow_color = Color(1, 0.8, 0.3, 1)

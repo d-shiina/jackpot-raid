@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mirror_hall"
+title = "鏡の回廊"
+text = "鏡の中のリールは、こちらより一コマ多い。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "鏡に手を入れる", "description": "コマを 1 つ複製する。HP −10。", "effects": {"rare_op": "duplicate", "hp": -10, "text": "鏡の向こうの手が、コマをひとつ握らせてきた。"}}, {"label": "鏡を割る", "description": "コマを 1 つ削る。", "effects": {"reel_op": "remove", "text": "破片と一緒に、コマがひとつ消えた。"}}, {"label": "目を伏せて通る", "description": "何もしない。", "effects": {"text": "鏡の中の自分だけが、まだこちらを見ていた。"}}])

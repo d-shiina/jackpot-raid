@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TimeRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/time_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chrono_set_2"
+display_name = "時空シリーズ 2部位"
+description = "時間干渉（運命干渉の演出と減速）の発生率が上がる"
+kind = &"set"
+fate_rate_percent = 150
+assist_bp = 1000

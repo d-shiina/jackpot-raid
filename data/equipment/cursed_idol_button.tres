@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_cursed_idol_button"
+attack_bonus_percent = 20
+max_hp_add = -10
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_cursed_idol_button_up1"
+attack_bonus_percent = 5
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_cursed_idol_button_up2"
+attack_bonus_percent = 5
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_cursed_idol_button_up3"
+attack_bonus_percent = 10
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_cursed_idol_button_unique"
+attack_bonus_percent = 40
+
+[resource]
+script = ExtResource("E")
+id = &"cursed_idol_button"
+display_name = "呪いの偶像ボタン"
+description = "敵へのダメージ +20%、最大 HP -10。"
+slot_kind = &"button"
+rarity = &"cursed"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([SubResource("e2"), SubResource("e3"), SubResource("e4")])
+upgrade_levels = PackedInt32Array(1, 2, 3)
+recipe = {
+&"odds_marrow": 1,
+&"mimic_fang": 2
+}
+unique_awaken_effects = Array[Resource]([SubResource("e5")])
+unique_awaken_text = "呪いの覚醒: 敵へのダメージ +40%"

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"guard"
+value = 14
+hits = 1
+label = "ひらひら"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"guard"
+value = 10
+hits = 1
+label = "ひらひら"
+
+[resource]
+script = ExtResource("1")
+id = &"luck_wisp"
+display_name = "幸運を運ぶ精霊"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 95
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 20
+gold_max = 30
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"heart", &"gem"])
+break_max = 18
+trait_id = &"runaway"
+trait_params = {}
+trait_name = "気まぐれ"
+trait_text = "攻撃はしてこないが、3 ターンで飛び去る。"
+counter_text = "守りはいらない。すべてを攻撃に回す。"
+parts = Array[Dictionary]([])
+model = &"lamp_wisp"
+tint = Color(0.82, 1, 0.8, 1)
+scale = 0.68
+glow = Color(0.6, 1, 0.7, 1)
+description = "攻撃してこない小さな精霊。触れられた者に運を分ける。"
+material = &"moth_dust"
+material_percent = 100
+lore = "大当たりの瞬間にだけ生まれる精霊。長くは留まれず、触れた者に残りの運を渡して消える。"
+rare = true
+flee_turns = 3
+mutations = Array[StringName]([])
+spoils = {&"relic": 1, &"heal": 40}

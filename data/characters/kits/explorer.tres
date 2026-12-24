@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CharacterKit" format=3]
+
+[ext_resource type="Script" path="res://src/data/character_kit.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/character_ability.gd" id="2"]
+[ext_resource type="Script" path="res://src/data/ultimate_data.gd" id="3"]
+[ext_resource type="Script" path="res://src/data/reel_strip.gd" id="4"]
+
+[sub_resource type="Resource" id="ability"]
+script = ExtResource("2")
+id = &"chain"
+display_name = "連撃"
+chain_percent = PackedInt32Array(0, 10, 20, 25)
+chain_perfect_steps = 1
+chain_mana = PackedInt32Array(1, 1, 1)
+chase_role = &"sword"
+chase_percent = 50
+formation_chain_steps = 1
+perfect_resonance_mana = 1
+description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+10%→+20%→+25%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
+
+[sub_resource type="Resource" id="ultimate"]
+script = ExtResource("3")
+id = &"heaven_slash"
+display_name = "天翔斬"
+style = &"blade"
+cost = 5
+cost_step = 3
+role = &"sword"
+power = 10
+hits = 3
+hits_per_chain = 1
+break_points = 4
+description = "魔力 5。跳び上がって 3 回斬りつける。連撃の段階が高いほど、斬る回数が増える。"
+
+[sub_resource type="Resource" id="strip0"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"sword", &"blank", &"shield", &"bolt", &"bar", &"heart", &"blank", &"gem", &"sword", &"skull", &"shield", &"rainbow_seven", &"bolt", &"sword", &"wild", &"heart", &"bar", &"shield", &"sword", &"blank"])
+
+[sub_resource type="Resource" id="strip1"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"shield", &"sword", &"blank", &"bolt", &"heart", &"bar", &"gem", &"blank", &"sword", &"skull", &"sword", &"bolt", &"rainbow_seven", &"heart", &"sword", &"wild", &"shield", &"bar", &"blank", &"shield"])
+
+[sub_resource type="Resource" id="strip2"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"bolt", &"blank", &"sword", &"shield", &"gem", &"bar", &"heart", &"sword", &"bolt", &"skull", &"rainbow_seven", &"shield", &"sword", &"wild", &"heart", &"bar", &"blank", &"blank", &"sword", &"shield"])
+
+[resource]
+script = ExtResource("1")
+id = &"explorer"
+job = "剣士"
+difficulty = 1
+max_hp = 60
+role_power = Dictionary[StringName, int]({&"shield": 10, &"bolt": -30})
+strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), SubResource("strip2")])
+ability = SubResource("ability")
+ultimate = SubResource("ultimate")
+favored = Array[StringName]([&"sword", &"shield"])
+build_name = "連撃ビルド"
+build_text = "剣と盾を絡め、3 回転とも攻撃役を狙う。剣の効果を上げる装備や、回転を増やすレリックと好相性。"
+perfect_text = "攻撃役の ALL PERFECT で連撃が 2 段進む"
+play_text = "攻撃を途切れさせず、ターンの後半ほど強くなる"

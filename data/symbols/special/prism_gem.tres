@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/gem.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"prism_gem"
+display_name = "虹彩の宝石"
+texture = ExtResource("2")
+glow_color = Color(0.35, 1, 0.88, 1)
+base_symbol = &"gem"
+rarity = &"epic"
+element = &"light"
+evolves_from = &"greed_gem"
+evolved_only = true
+evolve_path = "拡散"
+description = "宝石として成立。ゴールド獲得量増加。このターンの攻撃役が、ほかの敵にも80%届く"
+effect = {&"gold_percent": 20, &"splash_percent": 80}

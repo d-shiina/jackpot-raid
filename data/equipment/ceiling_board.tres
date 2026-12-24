@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/lottery_relic_data.gd" id="L"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("L")
+id = &"eq_ceiling_board"
+pity_spins = 12
+pity_role = &"bar"
+
+[resource]
+script = ExtResource("E")
+id = &"ceiling_board"
+display_name = "天井基板"
+description = "通常時にフラグなしが 12 回転続くと、次の回転で BAR が確定する。"
+slot_kind = &"core_board"
+rarity = &"rare"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([])
+upgrade_levels = PackedInt32Array()
+recipe = {
+&"watch_lens": 3,
+&"moss_core": 2
+}

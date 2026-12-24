@@ -1,0 +1,154 @@
+# 友達に渡す Windows 版を作り、GitHub Release に zip を置く。
+#
+# 動くとき:
+#   - project.godot の config/version を上げて develop へ push したとき（同じ版の Release がすでにあれば何もしない）
+#   - Actions の画面で「Run workflow」を押したとき（既定ブランチに、このファイルが入ってから使える）
+name: Windows版をReleaseに出す
+
+on:
+  push:
+    branches: [develop, "claude/**"]
+    paths: [project.godot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_TEMPLATE_DIR: 4.8.stable
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      build: ${{ steps.tag.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: project.godot
+          sparse-checkout-cone-mode: false
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^config\/version="\([0-9A-Za-z._-]*\)"$/\1/p' project.godot)
+          test -n "$version"
+          tag="v$version"
+          build=true
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "$tag" <<< "$existing"; then
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              tag="$tag-build$GITHUB_RUN_NUMBER"   # 手で動かしたときは、同じ版でも新しく出す
+            else
+              build=false
+              echo "$tag はもう出ています。新しく出すには config/version を上げてください。" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-windows-x86_64
+
+      - name: Godot と Windows 用のテンプレートを取る
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl" ~/godot
+          cd "$RUNNER_TEMP/dl"
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          for f in "$editor" "$templates" SHA512-SUMS.txt; do curl -fsSLO --retry 3 "$base/$f"; done
+          grep -E "  ($editor|$templates)\$" SHA512-SUMS.txt > sums.txt
+          test "$(wc -l < sums.txt)" -eq 2
+          sha512sum -c sums.txt
+          unzip -q "$editor"
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" ~/godot/godot
+          dir=~/.local/share/godot/export_templates/$GODOT_TEMPLATE_DIR
+          mkdir -p "$dir"
+          unzip -qj "$templates" templates/version.txt 'templates/windows_*_x86_64*' -d "$dir"
+
+      - name: 素材を読み込む
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Windows 版を書き出す
+        run: |
+          mkdir -p build/windows
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/SlotTheSpire.exe 2>&1 | tee build/export.log
+          ! grep -E '^(SCRIPT )?ERROR' build/export.log
+          test "$(stat -c %s build/windows/SlotTheSpire.exe)" -gt 200000000   # ゲームの中身が入っていない exe を出さない
+          cp dist/windows/*.txt assets/fonts/*-OFL.txt build/windows/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: build/windows
+          retention-days: 1
+
+  smoke:
+    # 本物の Windows で exe を起動する。GPU が無いので画面は出さず、起動とスクリプトの読み込みだけを見る。
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: game
+      - shell: pwsh
+        run: |
+          $p = Start-Process -FilePath game/SlotTheSpire.exe -ArgumentList '--headless', '--quit-after', '300' -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw '起動したまま終わりません' }
+          $log = Get-Content -Raw "$env:APPDATA/Godot/app_userdata/Slot the Spire/logs/godot.log"
+          Write-Output $log
+          if ($p.ExitCode -ne 0) { throw "終了コード $($p.ExitCode)" }
+          if ($log -match 'SCRIPT ERROR|Parse Error|Failed loading resource|Cannot open file') { throw '起動時にエラーが出ています' }
+
+  release:
+    needs: [check, build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: SlotTheSpire
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          zip -qr "SlotTheSpire-$TAG-windows.zip" SlotTheSpire
+          cat > notes.md <<'N'
+          Windows 10 / 11（64bit）用のテスト版です。
+
+          1. 下の `SlotTheSpire-…-windows.zip` をダウンロードして「すべて展開」する
+          2. `SlotTheSpire.exe` をダブルクリックする
+          3. 「Windows によって PC が保護されました」と出たら「詳細情報」→「実行」
+
+          操作は、同じフォルダの「あそびかた.txt」にあります。
+          N
+          gh release create "$TAG" "SlotTheSpire-$TAG-windows.zip" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Slot the Spire $TAG" --notes-file notes.md

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moon_well"
+title = "月影の井戸"
+text = "昼なのに、水面には月が映っている。底で金貨が光った。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "水を飲む", "description": "最大 HP +4。", "effects": {"max_hp": 4, "text": "冷たい光が、身体の芯まで染みていった。"}}, {"label": "金貨をさらう", "description": "50 ゴールドを得る。", "effects": {"gold": 50, "text": "すくい上げると、水面の月は消えていた。"}}])

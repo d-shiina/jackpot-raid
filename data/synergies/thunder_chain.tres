@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/synergy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thunder_chain"
+display_name = "雷鳴連鎖"
+effect_template = "雷属性ダメージ +{role}%"
+order = 10
+color = Color(1.0, 0.88, 0.3, 1)
+pattern = Array[StringName]([&"bolt", &"bolt", &"bolt"])
+allow_reverse = true
+max_stacks = 2
+role_power = {&"bolt": 30}

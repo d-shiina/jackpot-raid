@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"demon_duplicator"
+display_name = "悪魔の複製機"
+description = "判定のとき、右リールの出目を左リールと同じものとして扱う。"
+copy_left_to_right = true

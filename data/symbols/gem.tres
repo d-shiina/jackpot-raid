@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_fnb3y"]
+[ext_resource type="Texture2D" path="res://assets/symbols/gem.png" id="2_dt5ob"]
+
+[resource]
+script = ExtResource("1_fnb3y")
+id = &"gem"
+display_name = "宝石"
+texture = ExtResource("2_dt5ob")
+glow_color = Color(0.3, 1, 0.8, 1)

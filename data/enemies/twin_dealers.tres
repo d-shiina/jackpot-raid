@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 8
+hits = 2
+label = "札投げ"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"guard"
+value = 12
+hits = 1
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"multi_attack"
+value = 9
+hits = 2
+label = "札投げ"
+
+[sub_resource type="Resource" id="a3"]
+script = ExtResource("2")
+kind = &"attack"
+value = 21
+hits = 1
+
+[resource]
+script = ExtResource("1")
+id = &"twin_dealers"
+display_name = "双子の札使い"
+tier = &"normal"
+acts = PackedInt32Array(2)
+max_hp = 208
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3")])
+start_random = true
+gold_min = 14
+gold_max = 22
+tint = Color(0.7, 0.7, 1, 1)
+scale = 0.9
+glow = Color(0.5, 0.6, 1, 0.5)
+description = "二人で札を投げる連撃。ブロックを 1 発ずつ削る。"

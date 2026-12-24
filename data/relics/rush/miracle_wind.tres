@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="RushRelicData" format=3]
+
+[ext_resource type="Script" path="res://src/data/rush_relic_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"miracle_wind"
+display_name = "奇跡の風"
+description = "SECOND WIND復帰時にRUSHランク昇格"
+second_wind_return_rank_up = 1

@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2")
+kind = &"attack"
+value = 10
+hits = 1
+label = "体当たり"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2")
+kind = &"attack"
+value = 10
+hits = 1
+label = "体当たり"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2")
+kind = &"attack"
+value = 21
+hits = 1
+label = "苔の大玉"
+
+[resource]
+script = ExtResource("1")
+id = &"mosslim"
+display_name = "モスリム"
+tier = &"normal"
+acts = PackedInt32Array(1)
+max_hp = 78
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
+start_random = false
+gold_min = 10
+gold_max = 16
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 22
+trait_id = &"stockpile"
+trait_params = {}
+trait_name = "蓄積"
+trait_text = "2 回攻撃したあと、3 回目は倍の力でぶつかってくる。"
+counter_text = "3 回目の前に盾を集めるか、ブレイクで攻撃を消す。"
+parts = Array[Dictionary]([])
+model = &"mosslim"
+tint = Color(1, 1, 1, 1)
+scale = 0.72
+glow = Color(0.4, 0.9, 0.4, 0.3)
+description = "苔むした軟体。力を蓄えては、まとめてぶつけてくる。"
+material = &"moss_core"
+material_percent = 32
+lore = "運命機関が止まってから、石畳の露に命が宿った。力を蓄える癖は、かつて水車を回していた頃の名残だという。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+spoils = {}

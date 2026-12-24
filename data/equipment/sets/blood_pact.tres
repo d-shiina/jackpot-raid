@@ -1,0 +1,92 @@
+[gd_resource type="Resource" script_class="EquipmentSetData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_set_data.gd" id="S"]
+[ext_resource type="Script" path="res://src/data/run/battle_relic_data.gd" id="B"]
+[ext_resource type="Script" path="res://src/data/equipment/awaken_style_data.gd" id="A"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("B")
+id = &"eq_blood_pact_2"
+skull_self_damage_add = -1
+role_power_bonus = {
+&"skull": 20
+}
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("B")
+id = &"eq_blood_pact_3"
+role_power_bonus = {
+&"skull": 60
+}
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("B")
+id = &"eq_blood_pact_5"
+max_hp_add = 20
+heal_after_battle = 15
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("B")
+id = &"eq_blood_pact_true_awaken"
+max_hp_add = -10
+role_power_bonus = {
+&"skull": 50
+}
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("B")
+id = &"eq_blood_pact_fusion_main"
+role_power_bonus = {
+&"skull": 30
+}
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("B")
+id = &"eq_blood_pact_fusion_sub"
+max_hp_add = 8
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("A")
+id = &"blood_pact"
+display_name = "血族"
+burst_name = "血の饗宴"
+color = Color(1, 0.22, 0.3, 1)
+cap = 14
+gain = {
+&"paid": 1,
+&"rush": 2
+}
+burst = {
+&"power_one": 55,
+&"lifesteal": 40,
+&"lifesteal_cap": 16
+}
+passive = {
+&"wound_attack": 80,
+&"pay_percent": 3,
+&"rush_burst_percent": 120
+}
+affinity = &"explorer"
+affinity_cap = 3
+sub_flavor = {
+&"lifesteal": 25,
+&"lifesteal_cap": 8
+}
+
+[resource]
+script = ExtResource("S")
+id = &"blood_pact"
+display_name = "血族の契約"
+description = "自傷を火力に変えるシリーズ。"
+bonus_counts = PackedInt32Array(2, 3, 5)
+bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
+bonus_texts = PackedStringArray("ドクロの自傷 -1、ドクロの効果 +20%", "ドクロの効果 +60%", "最大 HP +20、戦闘に勝つと HP を 15 回復")
+material_id = &"blood_crystal"
+boss_ids = Array[StringName]([&"dusk_warden"])
+true_awaken_effects = Array[Resource]([SubResource("e4")])
+true_awaken_text = "血族の最終形態: 攻撃のたびに HP を 3% 払い、失った HP ほど強くなる（最大 +80%）。払った血が満ちると「血の饗宴」。最大 HP -10"
+fusion_main_effects = Array[Resource]([SubResource("e5")])
+fusion_main_text = "血が主: HP を払って強くなり、「血の饗宴」（威力 6 割）。ドクロ +30%"
+fusion_sub_effects = Array[Resource]([SubResource("e6")])
+fusion_sub_text = "血が副: 一撃で与えたダメージの 25% を回復"
+style = SubResource("e7")

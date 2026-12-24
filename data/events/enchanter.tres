@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"enchanter"
+title = "刻印師"
+text = "旅の刻印師が、リールに力を刻んでやると言う。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "刻んでもらう", "description": "60 ゴールドでエンチャントを 1 つ。", "cost_gold": 60, "effects": {"gold": -60, "reel_op": "enchant", "text": "コマに淡い光の紋が浮かんだ。"}}, {"label": "断る", "description": "何もしない。", "effects": {"text": "刻印師は次の旅人を待つことにした。"}}])

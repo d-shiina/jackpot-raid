@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/sword.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"twin_blade"
+display_name = "双刃の剣"
+texture = ExtResource("2")
+glow_color = Color(1, 0.85, 0.4, 1)
+base_symbol = &"sword"
+rarity = &"rare"
+element = &"none"
+evolves_from = &"sword"
+evolved_only = false
+evolve_path = "連撃"
+description = "剣として成立。2回攻撃"
+effect = {&"hits": 2}

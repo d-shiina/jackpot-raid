@@ -1,0 +1,12 @@
+name = "slot-the-spire-relay"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# 無料プランで使える保存形式（SQLite）。保存そのものは使わない。
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

@@ -1,0 +1,264 @@
+[gd_resource type="Resource" script_class="EncounterTable" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/encounter_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/run/encounter_data.gd" id="2"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"mosslim"])
+acts = PackedInt32Array(1)
+tier = &"normal"
+weight = 10
+cost = 10
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"gear_rat"])
+acts = PackedInt32Array(1)
+tier = &"normal"
+weight = 10
+cost = 10
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"moss_crab"])
+acts = PackedInt32Array(1)
+tier = &"normal"
+weight = 10
+cost = 10
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"float_eye"])
+acts = PackedInt32Array(1)
+tier = &"normal"
+weight = 10
+cost = 11
+min_battles = 1
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"gear_rat", &"gear_rat"])
+acts = PackedInt32Array(1, 2)
+tier = &"normal"
+weight = 8
+cost = 14
+min_battles = 2
+hp_percent = 69
+attack_percent = 80
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"moss_crab", &"lamp_wisp"])
+acts = PackedInt32Array(1, 2)
+tier = &"normal"
+weight = 8
+cost = 14
+min_battles = 2
+hp_percent = 80
+attack_percent = 85
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"scrap_golem"])
+acts = PackedInt32Array(2, 3)
+tier = &"normal"
+weight = 10
+cost = 12
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"clock_bird"])
+acts = PackedInt32Array(2, 3)
+tier = &"normal"
+weight = 10
+cost = 12
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e8"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"mimic"])
+acts = PackedInt32Array(2, 3)
+tier = &"normal"
+weight = 8
+cost = 12
+min_battles = 0
+hp_percent = 112
+attack_percent = 100
+
+[sub_resource type="Resource" id="e9"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"mosslim", &"float_eye"])
+acts = PackedInt32Array(2)
+tier = &"normal"
+weight = 8
+cost = 14
+min_battles = 1
+hp_percent = 69
+attack_percent = 75
+
+[sub_resource type="Resource" id="e10"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"scrap_golem", &"float_eye"])
+acts = PackedInt32Array(2, 3)
+tier = &"normal"
+weight = 8
+cost = 16
+min_battles = 2
+hp_percent = 69
+attack_percent = 75
+
+[sub_resource type="Resource" id="e11"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"gear_rat", &"gear_rat", &"lamp_wisp"])
+acts = PackedInt32Array(3)
+tier = &"normal"
+weight = 8
+cost = 17
+min_battles = 1
+hp_percent = 53
+attack_percent = 65
+
+[sub_resource type="Resource" id="e12"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"clock_bird", &"moss_crab"])
+acts = PackedInt32Array(3)
+tier = &"normal"
+weight = 8
+cost = 16
+min_battles = 1
+hp_percent = 67
+attack_percent = 70
+
+[sub_resource type="Resource" id="e13"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"fate_warden"])
+acts = PackedInt32Array(1)
+tier = &"elite"
+weight = 10
+cost = 20
+min_battles = 0
+hp_percent = 125
+attack_percent = 112
+
+[sub_resource type="Resource" id="e14"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"fate_warden", &"lamp_wisp"])
+acts = PackedInt32Array(2)
+tier = &"elite"
+weight = 8
+cost = 24
+min_battles = 0
+hp_percent = 100
+attack_percent = 95
+
+[sub_resource type="Resource" id="e15"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"odds_eater"])
+acts = PackedInt32Array(2, 3)
+tier = &"elite"
+weight = 10
+cost = 22
+min_battles = 0
+hp_percent = 125
+attack_percent = 112
+
+[sub_resource type="Resource" id="e16"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"time_executor"])
+acts = PackedInt32Array(3)
+tier = &"elite"
+weight = 10
+cost = 24
+min_battles = 0
+hp_percent = 125
+attack_percent = 112
+
+[sub_resource type="Resource" id="e17"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"dusk_warden"])
+acts = PackedInt32Array(1)
+tier = &"boss"
+weight = 10
+cost = 40
+min_battles = 0
+hp_percent = 140
+attack_percent = 110
+
+[sub_resource type="Resource" id="e18"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"vault_colossus"])
+acts = PackedInt32Array(1)
+tier = &"boss"
+weight = 10
+cost = 40
+min_battles = 0
+hp_percent = 140
+attack_percent = 110
+
+[sub_resource type="Resource" id="e19"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"mol"])
+acts = PackedInt32Array(2)
+tier = &"boss"
+weight = 10
+cost = 45
+min_battles = 0
+hp_percent = 165
+attack_percent = 125
+
+[sub_resource type="Resource" id="e20"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"scale_inquisitor"])
+acts = PackedInt32Array(2)
+tier = &"boss"
+weight = 10
+cost = 45
+min_battles = 0
+hp_percent = 165
+attack_percent = 125
+
+[sub_resource type="Resource" id="e21"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"ordia"])
+acts = PackedInt32Array(3)
+tier = &"boss"
+weight = 10
+cost = 50
+min_battles = 0
+hp_percent = 195
+attack_percent = 135
+
+[sub_resource type="Resource" id="e22"]
+script = ExtResource("2")
+enemy_ids = Array[StringName]([&"moth_masked_lord"])
+acts = PackedInt32Array(3)
+tier = &"boss"
+weight = 10
+cost = 50
+min_battles = 0
+hp_percent = 195
+attack_percent = 135
+
+[resource]
+script = ExtResource("1")
+entries = Array[ExtResource("2")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12"), SubResource("e13"), SubResource("e14"), SubResource("e15"), SubResource("e16"), SubResource("e17"), SubResource("e18"), SubResource("e19"), SubResource("e20"), SubResource("e21"), SubResource("e22")])
+hp_by_act = PackedInt32Array(112, 330, 830)
+attack_by_act = PackedInt32Array(105, 197, 340)
+home_act = {&"mosslim": 1, &"gear_rat": 1, &"float_eye": 1, &"moss_crab": 1, &"lamp_wisp": 1, &"scrap_golem": 2, &"clock_bird": 2, &"mimic": 2, &"fate_warden": 1, &"odds_eater": 2, &"time_executor": 3, &"mol": 2, &"ordia": 3, &"dusk_warden": 1, &"vault_colossus": 1, &"scale_inquisitor": 2, &"moth_masked_lord": 3, &"golden_rat": 1, &"vault_keeper": 1, &"luck_wisp": 1, &"rogue_engine": 2}

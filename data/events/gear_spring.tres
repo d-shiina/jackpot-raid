@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"gear_spring"
+title = "歯車の泉"
+text = "泉の底で無数の歯車が回っている。手を入れれば、リールの何かを変えられそうだ。"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "コマを捨てる", "description": "コマを 1 つ削る。", "effects": {"reel_op": "remove", "text": "泉が不要なコマを飲み込んだ。"}}, {"label": "特殊な絵柄を拾う", "description": "特殊な絵柄を 1 つ足す。", "effects": {"reel_op": "add_special", "text": "歯車の間から、見慣れない絵柄が浮かんできた。"}}])

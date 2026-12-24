@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/equipment/equipment_data.gd" id="E"]
+[ext_resource type="Script" path="res://src/data/lottery_relic_data.gd" id="L"]
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("L")
+id = &"eq_kakuhen_board"
+after_bonus_spins = 15
+after_bonus_percent = 200
+
+[resource]
+script = ExtResource("E")
+id = &"kakuhen_board"
+display_name = "確変基板"
+description = "ボーナスのあと 15 回転、ボーナスの成立確率 2 倍。"
+slot_kind = &"core_board"
+rarity = &"epic"
+set_id = &""
+base_effects = Array[Resource]([SubResource("e1")])
+upgrade_effects = Array[Resource]([])
+upgrade_levels = PackedInt32Array()
+recipe = {
+&"odds_marrow": 1,
+&"time_crystal": 2,
+&"moth_dust": 1
+}

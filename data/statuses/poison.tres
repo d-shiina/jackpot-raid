@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/data/battle/status_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"poison"
+display_name = "毒"
+description = "ターンの終わりに、強さと同じダメージ。毎ターン 1 弱まる。ブロックで防げない。"
+timing = &"turn_end"
+stacking = &"add"
+max_stacks = 20
+decay = 1
+value = 1
+good = false
+icon = &"skull"
+color = Color(0.62, 0.42, 0.82, 1)

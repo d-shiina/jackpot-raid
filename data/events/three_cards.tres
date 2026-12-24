@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://src/data/run/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"three_cards"
+title = "伏せられた三枚"
+text = "占い師が三枚の札を表にして見せる。「太陽、星、塔。好きなものをお取り」"
+acts = PackedInt32Array()
+options = Array[Dictionary]([{"label": "太陽を取る", "description": "最大 HP の 30% を回復。", "effects": {"heal_percent": 30, "text": "札が温かな光になって、胸に溶けた。"}}, {"label": "星を取る", "description": "コマを 1 つ、別の絵柄に替える。", "effects": {"reel_op": "exchange", "text": "札の星が、リールの上へ落ちてきた。"}}, {"label": "塔を取る", "description": "レリックを 1 つ得る。HP −14。", "effects": {"relic": "random", "hp": -14, "text": "雷が落ちた。焦げた床に、何かが残っている。"}}])

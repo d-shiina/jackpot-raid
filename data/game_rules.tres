@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="GameRules" format=3]
+
+[ext_resource type="Script" path="res://src/data/game_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
