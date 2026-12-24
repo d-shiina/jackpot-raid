@@ -229,7 +229,7 @@ func is_magic() -> bool:
 
 ## ふだんの武器を持たせて、そのノードを返す。
 func hold_own() -> Node3D:
-	var w: Node3D = (load("res://assets/models/weapons/%s.glb" % data.weapon) as PackedScene).instantiate()
+	var w := WeaponLook.spawn(data.weapon)
 	hold(w)
 	return w
 
@@ -285,14 +285,30 @@ func hold(weapon: Node3D) -> void:
 		c.queue_free()
 	if _rig != null:
 		_rig.grip_right = 0.28 if weapon == null else 1.0
+		_rig.grasp.clear()
 	if weapon == null:
 		return
 	# 腕を下ろした基本の姿で、刃先が前、刃が下を向く握り
 	var hand := _skeleton.get_bone_global_rest(_skeleton.find_bone("RightHand"))
 	var tip := Vector3(0.0, -0.30, 0.95).normalized()
 	var edge := Vector3(0.0, -0.95, -0.30).normalized()
-	var want := Transform3D(Basis(tip.cross(edge), tip, edge), hand.origin + hand.basis.y.normalized() * 0.042)
-	weapon.transform = hand.affine_inverse() * want
+	if _rig == null:
+		weapon.transform = hand.affine_inverse() * Transform3D(Basis(tip.cross(edge), tip, edge), hand.origin + hand.basis.y.normalized() * 0.042)
+		at.add_child(weapon)
+		return
+	# 手のひらに沿う向き（held）で握らせ、見せたい向き（tip）へは手首を曲げて合わせる。
+	# 長い杖は、柄の後ろの端がコートの裾に入らないように、先を内へ寄せる
+	var fist := HeroRig3D.palm(_skeleton)
+	var held := HeroRig3D.settle(fist, tip)
+	tip = tip.slerp(fist.basis.y, HeroRig3D.LEAN)
+	tip.x = 0.32 if is_magic() else 0.05
+	tip = tip.normalized()
+	edge = edge.slide(tip).normalized()
+	_rig.grasp_rod(_skeleton, fist.origin, held)
+	var to_hand := hand.basis.orthonormalized().inverse()
+	_rig.wrist = Quaternion(to_hand * held, to_hand * tip)
+	var shown := to_hand * Basis(tip.cross(edge), tip, edge)
+	weapon.transform = Transform3D(Basis(_rig.wrist.inverse()) * shown, hand.affine_inverse() * fist.origin)
 	at.add_child(weapon)
 
 

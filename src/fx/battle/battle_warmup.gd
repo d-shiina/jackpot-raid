@@ -4,7 +4,7 @@ extends SubViewport
 ## はじめて出す瞬間は、描画の準備（シェーダーとパイプライン）や読み込みで画面が引っかかるため。
 ## 画面には出ない小さな画面に描き、終わると自分で消える。見た目だけで、結果には関与しない。
 
-const WEAPONS: Array[String] = ["fate_sword", "star_staff", "skull_hammer"]
+const WEAPONS: Array[String] = ["wind_sword", "astral_staff", "skull_hammer"]
 ## 先に読んでおく音（名前の先頭）。
 const SOUNDS: Array[String] = ["battle_", "power_", "magic_", "impact", "overkill", "fate_enter", "glow"]
 ## 出した VFX が消えるまで待つ秒数。
@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 
 ## 武器と、当たった瞬間に体へ重ねる光。
 func _weapon(id: String) -> void:
-	var w: Node3D = BattleField3D.weapon_scene(id).instantiate()
+	var w: Node3D = WeaponLook.spawn(id)
 	w.position = Vector3(0, 2.0, 0)
 	_field.add_child(w)
 	var glow := ShaderMaterial.new()

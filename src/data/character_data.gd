@@ -6,7 +6,7 @@ extends Resource
 @export var id: StringName = &""
 @export var display_name: String = ""
 ## 戦闘で手に持つ武器（assets/models/weapons/ の名前）と、通常攻撃の見せ方（&"blade" = 駆け寄って斬る、&"magic" = その場から撃つ）。
-@export var weapon: String = "fate_sword"
+@export var weapon: String = "wind_sword"
 @export var attack_style: StringName = &"blade"
 ## このキャラクターの色（選択画面・必殺技の表示）。
 @export var color := Color(0.12, 0.92, 0.74)

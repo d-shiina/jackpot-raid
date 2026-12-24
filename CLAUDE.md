@@ -36,6 +36,7 @@
 - **主人公と敵の質感は `FigureLook`（`src/view3d/figure_look.gd`、`shaders/figure.gdshader`、D-085）。** GLB の標準の材質を、フィギュアのようなやわらかい陰と控えめなつやへ置き換える（モデルのファイルは変えない）。主役の光はシェーダーの中の撮影用の灯りで、場面を暗くするときは `FigureLook.set_studio()` も下げる。確認は `tests/surface_look.tscn`（末尾に plain で元の材質）。
 - **敵の質感は `FigureLook.make_paint`（`shaders/af_figure.gdshader`、D-101）。** 主人公（`hero_light.gdshaderinc`）と灯り・陰の境目・縁の光をそろえてある。片方だけ変えない。
 - **主人公 2 人は部品に分かれたモデル（D-088、D-100）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack（少女は hat・cape・book・tie など。一覧は `HeroLook.PARTS`）で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
+- **手に持つ武器は `WeaponLook.spawn(名前)`（`src/view3d/weapon_look.gd`、D-102）。** 指は `HeroRig3D.grasp_rod` が握りに触れるまで曲げるので、武器ごとの指の調整は要らない（握りの半径は約 0.0105 にそろえる）。足すときは `tools/blender/install_weapon.py` を通し、`WeaponLook.REACH` と `BattleWarmup.WEAPONS` に 1 行足す。
 - **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。形は `assets/models/ruin/<組>.glb`、塗りは `assets/art/ruin/<組>.png`（D-089。`assetforge-ai` ブランチの `engine/` で作り、`export/godot/install_ruin.py` で置く）。部品の一覧は `PropLib.RUIN`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
@@ -185,7 +186,8 @@ python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 �
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 python3 tools/blender/build_altar.py          # 祭壇の部品 108 個を作り直す（要 bpy numpy、数秒）。その後 --import
 python3 tools/audio/battle_sfx.py             # 3D 戦闘の音 17 種を合成して audio/sfx/ へ。その後 --import
-python3 tools/blender/build_weapons.py        # 戦闘で持つ武器（剣・大槌）を作り直す（要 bpy）。その後 --import
+python3 tools/blender/build_weapons.py        # 大槌と、以前の剣と杖を作り直す（要 bpy）。その後 --import
+python3 tools/blender/install_weapon.py <part.glb> <paint.png> <出力.glb> <握りの下端> <上端>   # AssetForge の武器をゲーム用にする（剣 -0.075 0.036、杖 -0.107 0.067）。その後 --import
 $GODOT --headless --path . -s tests/test_enemies.gd   # 敵の固有能力・ブレイク・状態異常・複数の敵のテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_hunt.gd      # 変異・レア敵・オーバーキル・素材・図鑑の記録のテスト（必須・数秒）
 $GODOT --headless --path . -s tests/test_party.gd     # 協力（仲間はコンピューター）のテスト（必須・約 20 秒）

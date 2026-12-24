@@ -32,7 +32,7 @@ func _ready() -> void:
 			var c := PlayerCharacter3D.create(1.2)
 			add_child(c)
 			c.position = right * (i - 3) * 1.15
-			c.hold((load("res://assets/models/weapons/%s.glb" % ("skull_hammer" if args.has("hammer") else "fate_sword")) as PackedScene).instantiate())
+			c.hold(WeaponLook.spawn("skull_hammer" if args.has("hammer") else c.data.weapon))
 			var a := StringName("battle/" + id)
 			c._anim.play(a)
 			c._anim.seek(c._anim.get_animation(a).length * [0.0, 0.12, 0.22, 0.32, 0.45, 0.62, 1.0][i] if id == "stance" else [0.0, 0.5, 0.92, 1.0, 1.25, 1.8, 2.6][i] * maxf(BattleMoves.hit_time(id), 0.05), true)

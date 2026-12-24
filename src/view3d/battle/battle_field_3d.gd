@@ -24,7 +24,6 @@ var fx_layer: Node3D
 ## 主人公がいま手にしている武器（assets/models/weapons/ の名前と、そのノード）。
 var weapon: Node3D
 var _weapon_name := ""
-static var _weapons := {}
 ## 協力の仲間（番号 1 から順）。立ち位置は ally_markers[番号]。
 var mates: Array[PlayerCharacter3D] = []
 ## 真の間は、カメラの前をふさぐ仲間も隠さない（全員を見せる構図）。
@@ -131,7 +130,7 @@ func set_mates(list: Array[AllyData]) -> void:
 		m.height = config.ally_height
 		m.name = "Mate%d" % (i + 1)
 		add_child(m)
-		m.hold(weapon_scene(m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer").instantiate())
+		m.hold(WeaponLook.spawn(m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer"))
 		mates.append(m)
 		reset_mate(i)
 
@@ -160,19 +159,12 @@ func clear_view(camera: Camera3D, target: Vector3) -> void:
 		mates[i].visible = show_all_mates or along < 0.0 or along > line.length() or off > (1.7 if along < 3.4 else 0.9)
 
 
-## 武器のモデル。持ち替えるたびにファイルから読み直すと攻撃の途中で引っかかるので、読んだものを残す。
-static func weapon_scene(name: String) -> PackedScene:
-	if not _weapons.has(name):
-		_weapons[name] = load("res://assets/models/weapons/%s.glb" % name)
-	return _weapons[name]
-
-
 ## 武器を持ち替える。
 func arm(name: String) -> void:
 	if _weapon_name == name and is_instance_valid(weapon) and weapon.is_inside_tree():
 		return
 	_weapon_name = name
-	weapon = weapon_scene(name).instantiate()
+	weapon = WeaponLook.spawn(name)
 	ally.hold(weapon)
 
 

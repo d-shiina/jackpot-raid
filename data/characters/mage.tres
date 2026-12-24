@@ -11,6 +11,6 @@ display_name = "星読みの魔法使い"
 model = ExtResource("2")
 portrait = ExtResource("3")
 eye = Vector3(0.0425, 0.749, 0.09)
-weapon = "star_staff"
+weapon = "astral_staff"
 attack_style = &"magic"
 color = Color(0.36, 0.62, 1, 1)
