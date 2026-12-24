@@ -2,6 +2,7 @@
 import bpy, numpy as np, os, sys
 D=os.path.abspath(sys.argv[sys.argv.index("--")+1])+"/"      # sheet.png を置いた作業フォルダ
 im=bpy.data.images.load(D+"sheet.png"); W,H=im.size
+if (W,H)!=(1536,1024): raise ValueError("Expected 1536x1024 four-view reference")
 a=np.array(im.pixels[:],np.float32).reshape(H,W,4)[::-1,:,:3]
 V={"front":(60,0,810,475),"left":(860,0,1410,475),"back":(60,505,810,985),"right":(860,505,1410,985)}
 for n,(x0,y0,x1,y1) in V.items():
@@ -16,3 +17,4 @@ for n,(x0,y0,x1,y1) in V.items():
     prof=[(y,int(np.where(r)[0].min())+x0,int(np.where(r)[0].max())+x0) for y,r in enumerate(m) if r.sum()>4][::40]; print(prof)
     o=np.dstack([c,m.astype(np.float32)])[::-1]
     q=bpy.data.images.new(n,c.shape[1],c.shape[0],alpha=True); q.pixels.foreach_set(o.astype(np.float32).ravel()); q.filepath_raw=D+n+".png"; q.file_format="PNG"; q.save()
+

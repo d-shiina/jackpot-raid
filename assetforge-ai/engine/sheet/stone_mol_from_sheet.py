@@ -97,13 +97,26 @@ def loft(SEC,n=80,e=2/2.2,rows=50):
 SEC=[(.06,1.5,-1.75,1.0),(.22,1.80,-2.10,1.42),(.5,2.05,-2.32,1.78),(.9,2.26,-2.36,2.12),(1.4,2.36,-2.20,2.38),(2.0,2.44,-2.15,2.48),(2.5,2.50,-2.12,2.42),(2.9,2.42,-2.05,2.22),(3.2,2.20,-1.98,1.98),(3.5,1.88,-1.82,1.55),(3.75,1.45,-1.45,1.10),(3.92,.95,-1.05,.70),(3.99,.45,-.6,.3)]
 parts=[loft(SEC)]
 parts+=[sphere((0,-1.62,3.10),(1.12,.68,.44),STONE,n=16),sphere((0,-1.85,3.26),(.66,.52,.34),STONE,n=14)]
+arms=[]
+shoulders={}
 for sx in (1,-1):
+    segments=[]
     ARM=[((1.50,.50,2.72),.64),((2.00,.50,2.48),.74),((2.39,.26,2.20),.80),((2.56,-.10,1.92),.80),((2.60,-.35,1.66),.74)]
     for k in range(len(ARM)-1):
         (p,r),(q,s)=ARM[k],ARM[k+1]
         for t in np.linspace(0,1,5):
-            c=Vector(p).lerp(Vector(q),t); rr=r+(s-r)*t; parts.append(sphere((c.x*sx,c.y,c.z),(rr*.98,rr,rr*.95),STONE,n=12))
-body=joinup(parts,.0175,16)
+            c=Vector(p).lerp(Vector(q),t); rr=r+(s-r)*t; segments.append(sphere(((c.x+.085)*sx,c.y-.14,c.z),(rr*.94,rr,rr*.95),STONE,n=12))
+    arm=joinup(segments,.022,6)
+    arm.name="Arm.L" if sx>0 else "Arm.R"
+    arms.append(arm)
+    # Parent without moving mesh coordinates used by the projection shader.
+    pivot=bpy.data.objects.new("Shoulder.L" if sx>0 else "Shoulder.R",None)
+    sc.collection.objects.link(pivot)
+    pivot.location=(sx*1.95,.36,2.55)
+    shoulders[sx]=pivot
+    arm.parent=pivot
+    arm.matrix_parent_inverse=Matrix.Translation(-pivot.location)
+body=joinup(parts,.0175,10)
 OP=(0,1.66)                                                          # 口の開き
 for v in body.data.vertices:
     q=(v.co.x/1.50)**2+((v.co.z-OP[1])/.98)**2
@@ -112,9 +125,12 @@ for v in body.data.vertices:
 fing=[((3.02,-.28,1.50),(.42,.52,.52)),((2.52,-.86,1.60),(.46,.50,.56)),((2.10,-.92,1.56),(.50,.60,.62))]
 def rbox(c,s,rot,cols,name,bev=.10):
     A=Matrix.Rotation(rot,3,"Z"); return block(c,A,s,cols,bev,.5,name)
-stone=[body]
+stone=[body,*arms]
 for sx in (1,-1):
     f=[rbox((c[0]*sx,c[1],c[2]),(s[0]*1.05,s[1]*1.1,s[2]),(-.5+.35*k)*sx,STONE,"finger",.12) for k,(c,s) in enumerate(fing)]
+    for finger in f:
+        finger.parent=shoulders[sx]
+        finger.matrix_parent_inverse=Matrix.Translation(-shoulders[sx].location)
     stone+=f
     ft=[sphere(((1.40+dx)*sx,-1.42+abs(dx)*.4,.17),(.25,.42,.19),STONE,n=14) for dx in (-.36,0,.36)]+[sphere((1.40*sx,-1.05,.15),(.62,.50,.20),STONE,n=14),sphere((1.50*sx,1.18,.20),(.60,.58,.30),STONE,n=16)]
     stone+=ft
@@ -136,10 +152,14 @@ for v in nose.data.vertices:
 claw=[((3.04,-.24,1.30),(2.82,-.34,.18),.225),((2.50,-.84,1.34),(2.38,-.86,.16),.245),((2.08,-1.10,1.30),(2.09,-1.12,.42),.205)]
 solid=[nose]
 for sx in (1,-1):
-    for p,q,r in claw: solid.append(horn((p[0]*sx,p[1],p[2]),(q[0]*sx,q[1],q[2]),r,DARK,(.07*sx,-.10,0),"claw",9,12))
+    for p,q,r in claw:
+        tip=horn((p[0]*sx,p[1],p[2]),(q[0]*sx,q[1],q[2]),r,DARK,(.06*sx,-.19,0),"claw",9,12)
+        tip.parent=shoulders[sx]
+        tip.matrix_parent_inverse=Matrix.Translation(-shoulders[sx].location)
+        solid.append(tip)
 zf=lambda y:(462-y)/100
 for x,y0,y1,r in ((350,184,250,.25),(427,176,238,.25),(507,184,250,.25),(358,412,344,.27),(425,412,362,.23),(500,412,342,.27)):
-    X=(x-428)/100; a=ringy(X,0); u=1 if y1>y0 else -1; solid.append(horn((X,a+.14,zf(y0)),(X*.99,a-.0,zf(y1)),r,STONE,(0,-.05,0),"tooth",10,10))
+    X=(x-428)/100; a=ringy(X,0); u=1 if y1>y0 else -1; solid.append(horn((X,a-.04,zf(y0)),(X*.99,a-.22,zf(y1)),r,STONE,(0,-.05,0),"tooth",10,10))
 for o in solid:
     bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm,edges=[e for e in bm.edges if e.is_boundary]); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free()
     if o.name.startswith("claw"):
@@ -187,7 +207,7 @@ HGT={}
 for n_,im in IMG.items():                                              # 絵から高さ: 暗い床は掘り、帯と輪は持ち上げる
     c=im[:,:,:3]; L=c@np.array([.3,.59,.11],np.float32); X,Y,_,_=CROP[n_]; l1=bx(bx(L,1),1)
     flr=ST((bx(L,11)-l1-.035)/.070); fine=np.clip((bx(L,4)-l1)/.10,0,1)
-    teal=ST(((c[...,1]-c[...,0]*1.2)/.12))*(c[...,2]>c[...,0]); H=-.080*np.maximum(flr,0)-.010*fine-.050*bx(teal.astype(np.float32),1)
+    teal=ST(((c[...,1]-c[...,0]*1.2)/.12))*(c[...,2]>c[...,0]); H=-.040*np.maximum(flr,0)-.005*fine-.050*bx(teal.astype(np.float32),1)
     for q in BAND[n_]: H+=.075*ST(bx(poly(n_,q),2)*1.0)
     lich=((c[...,2]>c[...,0]*.93)&(c[...,1]>=c[...,0]*.98)&(L>.25)&(teal<.2)); green=(c[...,1]>c[...,0]*1.0)&(c[...,2]<c[...,1]*.72)&(L>.18)
     pt=np.clip((bx((lich|green).astype(np.float32),2)-.5)*3,0,1); H=H*(1-pt)+pt*(.045+.10*(L-bx(L,3)))
@@ -203,7 +223,7 @@ SOL={}
 for o in solid:
     SOL[o.name]=DARK if not o.name.startswith('tooth') else STONE
 for o in stone+solid:
-    big=o is body
+    big=o is body or o in arms
     if not big and not o.name.startswith(("lip","claw","tooth")): dens(o,.017)
     elif not big:
         m=o.modifiers.new("d","SUBSURF"); m.subdivision_type="SIMPLE"; m.levels=2; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier="d")
@@ -229,27 +249,51 @@ for o in stone+solid:
     for im,w in (("front",f),("back",b),("left",s)):
         u,v=pix(im,P); w=np.minimum(w,left); left-=w; disp+=samb(HGT[im],u,v)*w
     seen=np.clip(1-left,0,1); disp=blurw(me,disp,2); own=o.name in SOL
-    if not own: disp+=blurw(me,facets(o,.30 if big else .22,.85),2)*(1-.55*seen)
-    me.vertices.foreach_set("co",(P+NN*(disp*(1 if big else .30 if own or o.name.startswith("shrine") else .6))[:,None]).ravel())
-    up=NN[:,2]; rr=.42+.16*up+.05*np.sin(P[:,0]*5+P[:,2]*7); cols=np.array([(*ramp(SOL.get(o.name,STONE),float(x)),1) for x in rr],np.float32)
+    if not own: disp+=blurw(me,facets(o,.40 if big else .28,.48),2)*(1-.55*seen)
+    me.vertices.foreach_set("co",(P+NN*(disp*(0 if o.name.startswith(("claw","tooth")) else .78 if big else .30 if own or o.name.startswith("shrine") else .6))[:,None]).ravel())
+    up=NN[:,2]; rr=(.68 if o.name.startswith("tooth") else .42)+.16*up+.05*np.sin(P[:,0]*5+P[:,2]*7); cols=np.array([(*ramp(SOL.get(o.name,STONE),float(x)),1) for x in rr],np.float32)
     a=me.color_attributes.get("Col") or me.color_attributes.new("Col","FLOAT_COLOR","POINT"); a.data.foreach_set("color",cols.ravel())
-    me.materials.clear(); me.materials.append(M["proj"]); me.update()
-    for p in me.polygons: p.use_smooth=True
+    me.materials.clear(); me.materials.append(M["paint" if own else "proj"]); me.update()
+    for p in me.polygons: p.use_smooth=not o.name.startswith("claw")
 # ---- リール
 M["reel"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value=.38
 def uvf(x,z): return ((428+x*100)-60)/750,1-(462-z*100)/475
-c_=IMG['front'][:,:,:3]; L_=c_@np.array([.3,.59,.11],np.float32); RH=.030*ST((bx(L_,1)-bx(L_,8)+.02)/.08)+.035*ST((bx(c_[...,1]*(c_[...,0]>.8),1)-.40)/.15)
+# Three sealed drums on local X axes. Repeat the available 7 art on
+# the reverse half. Assign UV per loop so the seams stay welded.
 def drum(px0,px1,k):
-    vs=[];uv=[];fs=[];n=170;m=max(10,int((px1-px0)*.7)); x0,x1=(px0-428)/100,(px1-428)/100
-    for i in range(m+1):
-        x=x0+(x1-x0)*i/m; e=min(i,m-i)/m*10; q=((x-.02)/1.46)**2; r=.775-.13*q-.05*max(0,1-e); yc=-1.56+.62*q
-        for j in range(n+1):
-            a=-math.pi*.60+math.pi*1.20*j/n; zz=1.63+(.72-.12*q)*max(-1,min(1,a/(math.pi*.5))); rr=r+float(samb(RH,np.array([428+x*100-60.]),np.array([462-zz*100]))[0])*min(1,e); vs.append((x,yc-rr*math.cos(a),1.63+rr*math.sin(a))); uv.append(uvf(x,1.63+(.72-.12*q)*max(-1,min(1,a/(math.pi*.5)))))
-    for i in range(m):
-        for j in range(n): fs.append((i*(n+1)+j,i*(n+1)+j+1,(i+1)*(n+1)+j+1,(i+1)*(n+1)+j))
-    obj("reel%d"%k,vs,fs,mat="reel",uv=uv)
-for k,(a,b) in enumerate(((286,316),(316,391),(391,470),(470,552),(552,574))): drum(a,b,k)
-sphere((.02,-.86,1.63),(1.52,.86,.74),IRON,n=30,light=.12)
+    xmid=((px0+px1)*.5-428)/100
+    width=(px1-px0)/100-.012
+    n=96
+    verts=[]
+    faces=[]
+    coords=[]
+    for i in range(5):
+        x=width*(i/4-.5)
+        radius=.76-.06*xmid**2-(.035 if i in (0,4) else 0)
+        for j in range(n):
+            a=math.tau*j/n
+            verts.append((x,-radius*math.cos(a),radius*math.sin(a)))
+    for i in range(4):
+        for j in range(n):
+            a=i*n+j
+            b=i*n+(j+1)%n
+            faces.append((a,a+n,b+n,b))
+            t=(j+n//4)%(n//2)-n//4
+            for col,row in ((i,t),(i+1,t),(i+1,t+1),(i,t+1)):
+                coords.append(uvf(xmid+width*(col/4-.5),1.63+.61*math.sin(math.tau*row/n)))
+    faces.extend([tuple(range(n)),tuple(reversed(range(4*n,5*n)))])
+    coords.extend([uvf(xmid-width*.48,1.63)]*(2*n))
+    o=obj("reel%d"%k,verts,faces,mat="reel")
+    o.location=(xmid,-1.56+.24*xmid**2,1.63)
+    layer=o.data.uv_layers.new(name="UV")
+    for loop,uv in zip(layer.data,coords):
+        loop.uv=uv
+    for face in list(o.data.polygons)[-2:]:
+        face.use_smooth=False
+
+for k,(a,b) in enumerate(((316,391),(391,470),(470,552)),1):
+    drum(a,b,k)
+sphere((.02,-.70,1.63),(1.52,.68,.74),IRON,n=30,light=.12)
 # 鼻の穴・目
 # 苔・根・花
 bt=BVHTree.FromObject(body,bpy.context.evaluated_depsgraph_get())
@@ -298,8 +342,11 @@ obj("gem",vs,fs,co,smooth=False)
 print("頂点",sum(len(o.data.vertices) for o in sc.objects if o.type=="MESH"))
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=D+"stone.blend")
+if "--mesh-only" in sys.argv: raise SystemExit(0)
 r=src[src.index("# ---- 絵と同じ向きで撮る"):]; r=r[:r.index('shot("front"')]; exec(r)
-sc.cycles.samples=16; w.node_tree.nodes["Background"].inputs[1].default_value=.72; key.data.energy=1.55
+import _cycles
+sc.cycles.use_denoising=bool(getattr(_cycles,"with_openimagedenoise",False))
+sc.cycles.samples=int(os.environ.get("MOL_SAMPLES","16")); w.node_tree.nodes["Background"].inputs[1].default_value=.72; key.data.energy=1.55
 shot("front",750,475,(.07,-20,4.62-2.375),0,7.5); shot("left",550,475,(20,0,4.62-2.375),90,5.5); shot("back",750,480,(-.05,20,4.62-2.40),180,7.5); shot("right",550,480,(-20,-.30,4.62-2.40),-90,5.5)
 exec(src[src.index('cam.data.type="PERSP"'):])
 

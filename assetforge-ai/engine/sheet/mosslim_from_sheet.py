@@ -255,6 +255,7 @@ for px,a,b in ((((380,705),(370,740),(375,765),(357,787),(343,834)),.075,.022),(
 print("頂点",sum(len(o.data.vertices) for o in sc.objects if o.type=="MESH"))
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=D+"moss.blend")
+if "--mesh-only" in sys.argv: raise SystemExit(0)
 r=src[src.index("# ---- 絵と同じ向きで撮る"):]; r=r[:r.index('shot("front"')]; exec(r)
 sc.cycles.samples=16; w.node_tree.nodes["Background"].inputs[1].default_value=.85; key.data.energy=1.75
 shot("front",750,475,(.05,-20,4.57-2.375),0,7.5); shot("left",550,475,(20,.52,4.57-2.375),90,5.5); shot("back",750,480,(-.05,20,4.52-2.40),180,7.5); shot("right",550,480,(-20,-.17,4.52-2.40),-90,5.5)
