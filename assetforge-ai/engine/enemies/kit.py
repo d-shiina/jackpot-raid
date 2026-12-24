@@ -3,7 +3,10 @@
 座標は Blender（正面 -Y、上 +Z）。回転 X+ は前へ倒す。移動は全高 1 の単位。
 動きの時刻表は、ゲームの EnemyRig3D.IMPACT（attack 15 コマ、heavy 24 コマで当たる）に合わせる。
 """
+from math import degrees, radians
+
 import numpy as np
+from mathutils import Euler, Vector
 
 
 def smooth(a, b, x):
@@ -28,6 +31,19 @@ def both(name, pose):
     """左右の対。pose は左（+X）のぶん。"""
     (x, y, z), loc, size = pose
     return {"Left" + name: pose, "Right" + name: ((x, -y, -z), (-loc[0], loc[1], loc[2]) if loc else None, size)}
+
+
+def carry(pose, body, child, at, to):
+    """つぶれる体に乗った、硬い部品の姿勢。child は body の子にせず（つぶれないように）、体の動きから位置と向きだけを受け取る。
+
+    at / to: 体と部品の付け根（全高 1 の単位）。child の姿勢は、体に乗った位置からのずれとして書く。
+    """
+    turn = lambda v: Euler([radians(q) for q in v], "XYZ").to_matrix()
+    rot, loc, size = pose.get(body, ((0, 0, 0), None, None))
+    own, off, big = pose.get(child, ((0, 0, 0), None, None))
+    B, H, arm = turn(rot), Vector(to), Vector(to) - Vector(at)
+    p = Vector(at) + Vector(loc or (0, 0, 0)) + B @ Vector([a * k for a, k in zip(arm, size or (1, 1, 1))])
+    return {**pose, child: (tuple(degrees(q) for q in (B @ turn(own)).to_euler("XYZ")), tuple(p - H + Vector(off or (0, 0, 0))), big)}
 
 
 def timetable(idle, wind, mid, strike, after, charge, burst, slam, spent, guard, hurt, droop, droop2, fall, lie, lie2):
