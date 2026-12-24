@@ -62,6 +62,8 @@ var _diorama: Diorama3D
 var _camp: CampScreen
 const EncounterStrip := preload("res://src/ui/run/encounter_strip.gd")
 var _strip: EncounterStrip
+## 幕の主を倒したあとの大宝物庫（D-089）。報酬の画面にいる間だけある。
+var _hall: TreasureHall3D
 ## リールカスタマイズの画面（src/ui/reelcustom/）。改造の対象選びと「いまのリール」。
 var reel_screen: ReelEditScreen
 ## 手に入れた絵柄の置き方を 1 回で決める窓。
@@ -218,6 +220,9 @@ func refresh() -> void:
 		return
 	_drop_strip()
 	var screen: int = run.screen
+	if _hall != null and (screen != RunState.Screen.REWARD or _title_shown or _prep):
+		_hall.queue_free()
+		_hall = null
 	visible = screen != RunState.Screen.BATTLE
 	if not visible:
 		_last_screen = screen
@@ -302,6 +307,8 @@ func _scene(theme: StringName) -> void:
 
 ## 数字キーの n 番目（0 始まり）を押す。押せたら true。テストからも使う。
 func press_hotkey(n: int) -> bool:
+	if _skip_hall_fx():
+		return true
 	if not visible or n < 0 or n >= _hotkeys.size() or _hotkeys[n].disabled:
 		return false
 	_hotkeys[n].pressed.emit()
@@ -314,6 +321,8 @@ func press_enter() -> bool:
 		return title_screen.activate()
 	if visible and _map != null and _map.visible:
 		return _map.confirm()
+	if _skip_hall_fx():
+		return true
 	if not visible or _enter_button == null or _enter_button.disabled:
 		return false
 	_enter_button.pressed.emit()
@@ -350,7 +359,14 @@ func press_cancel() -> bool:
 
 ## 「メニュー」のボタンを出してよい画面か（タイトル・主人公の選択・石板・手前の窓の間は隠す）。
 func shows_menu_button() -> bool:
-	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible)
+	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible
+			or (_hall != null and _hall.busy))
+
+
+## クリック: 宝物庫の演出を飛ばす（部品の無い所のクリックは、この画面そのものに届く）。
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not input_blocked and _skip_hall_fx():
+		accept_event()
 
 
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
@@ -399,6 +415,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif code == KEY_ESCAPE:
 		if not press_cancel():
 			settings_requested.emit()
+		handled = true
+	elif code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and _skip_hall_fx():
 		handled = true
 	elif code >= KEY_1 and code <= KEY_9:
 		handled = press_hotkey(code - KEY_1)
@@ -819,6 +837,9 @@ func _show_choices(index: int) -> void:
 
 func _build_reward() -> void:
 	var list: Array = run.rewards()
+	if _in_treasure_hall():
+		_build_treasure_hall(list)
+		return
 	var direct := list.size() == 1 and not bool(list[0].get("taken", false)) and not (list[0].get("choices", []) as Array).is_empty()
 	var index := 0 if direct else _open_reward
 	if index >= 0 and index < list.size() and not list[index].get("taken", false):
@@ -849,6 +870,84 @@ func _build_reward() -> void:
 		_hotkeys.append(_strip.choice(data, str(rw.kind), i + 1, not rw.get("taken", false), cb, list.size()))
 	_enter_button = _strip.finish("先へ進む" if not left else "残りを置いて進む", _skip_rewards,
 			"← →　選択　　　Enter　決定" if left else "")
+
+
+## 幕の主を倒したあとの報酬か。
+func _in_treasure_hall() -> bool:
+	return run.current_id >= 0 and run.map.node(run.current_id).get("type", &"") == &"boss" and not run.rewards().is_empty()
+
+
+## 大宝物庫: 報酬 1 つにつき宝箱 1 つ。箱を開けると、中身の選択肢が出る（中身と受け取り方はほかの報酬と同じ）。
+func _build_treasure_hall(list: Array) -> void:
+	_title.text = "大宝物庫"
+	_scene(&"")
+	_panel.visible = false
+	var fresh := _hall == null
+	if fresh:
+		_hall = TreasureHall3D.new()
+		add_child(_hall)
+		move_child(_hall, _diorama.get_index() + 1)
+		_hall.setup(list, run.act)
+		_hall.intro_finished.connect(refresh)
+		_hall.opened.connect(_show_choices)
+		if not map_instant and not FxSettings.skip_long_fx:
+			_hall.play_intro()
+	_hall.visible = true
+	for i in list.size():
+		if list[i].get("taken", false):
+			_hall.set_taken(i)
+	if _hall.busy:
+		return
+	if _open_reward >= 0 and _open_reward < list.size() and not list[_open_reward].get("taken", false):
+		_build_chest_choices(list[_open_reward])
+		return
+	if not fresh:
+		_hall.focus(-1, map_instant)
+	var left := list.filter(func(rw: Dictionary) -> bool: return not rw.get("taken", false)).size()
+	_encounter("宝箱　残り %d" % left if left else "すべて受け取りました")
+	_battle_haul()
+	var spots: Array[Button] = []
+	for i in list.size():
+		var spot := ChestSpot.make(_hall, i, str(list[i].kind), not list[i].get("taken", false))
+		spot.pressed.connect(_open_chest.bind(i))
+		_strip.add_child(spot)
+		_hotkeys.append(spot)
+		if not spot.disabled:
+			spots.append(spot)
+	_enter_button = _strip.finish("残りを置いて進む" if left else "先へ進む", _skip_rewards, "← →　選択　　　Enter　開ける" if left else "")
+	for k in spots.size():
+		spots[k].focus_neighbor_left = spots[k].get_path_to(spots[maxi(k - 1, 0)])
+		spots[k].focus_neighbor_right = spots[k].get_path_to(spots[mini(k + 1, spots.size() - 1)])
+		spots[k].focus_neighbor_bottom = spots[k].get_path_to(_enter_button)
+	if not spots.is_empty():
+		_enter_button.focus_neighbor_top = _enter_button.get_path_to(spots[0])
+		GameTheme.focus_later(spots[0])
+
+
+func _build_chest_choices(rw: Dictionary) -> void:
+	_hall.focus(_open_reward, map_instant)
+	var choices: Array = rw.get("choices", [])
+	_encounter("ひとつ選んで受け取る" if choices.size() > 1 else "受け取る")
+	_strip.line(str(rw.label), &"title", GameTheme.HILITE)
+	if choices.is_empty():
+		_hotkeys.append(_strip.choice(rw, str(rw.kind), 1, true, _take.bind(_open_reward, -1), 1))
+	for c in choices.size():
+		_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(_open_reward, c), choices.size()))
+	_enter_button = _strip.finish("ほかの箱を見る", _show_choices.bind(-1), "← →　選択　　　Enter　決定")
+
+
+## 宝箱を開ける。開く演出の間は選択肢を消し、終わると _show_choices が呼ばれる。
+func _open_chest(i: int) -> void:
+	_message.text = ""
+	_drop_strip()
+	_hotkeys.clear()
+	_enter_button = null
+	_hall.open(i, map_instant or FxSettings.skip_long_fx)
+
+
+## 扉や宝箱の演出の途中なら、終わりまで飛ばす。
+func _skip_hall_fx() -> bool:
+	return visible and _hall != null and _hall.visible and _hall.skip()
 
 
 ## 絵柄に関わる品へ、その絵柄の画像を添える。
@@ -1047,6 +1146,8 @@ func _build_end(won: bool) -> void:
 
 func _show_reel_screen(offer: Dictionary) -> void:
 	_panel.visible = false
+	if _hall != null:
+		_hall.visible = false
 	# 絵柄を足すときは、まず自動の置き方を選ぶ窓。手動を選んだときだけリールの画面を開く
 	if StringName(offer.get("op", &"")) == &"add" and not _place_by_hand:
 		_scene(&"forge")
