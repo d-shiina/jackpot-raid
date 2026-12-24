@@ -46,7 +46,7 @@ PROPS = {
     "wisp": {"wisp_lamp": (2.0, .7, 4.5, 13000), "wisp_flame": (2.0, -.6, 6.6, 14000), "wisp_face": (1.0, 1.7, 2.6, 2500), "wisp_hand_l": (2.0, 1.2, 2.2, 1600), "wisp_hand_r": (2.0, 1.2, 2.2, 1600), "wisp_orb": (.3, -.5, .6, 2100)},
     "guard": {"guard_body": (1.6, -.1, 5.4, 22000), "guard_arm_l": (1.9, -3.2, 1.3, 15000), "guard_arm_r": (1.9, -3.2, 1.3, 15000), "guard_halo": (2.2, -2.2, 2.2, 5000)},
 }
-KNOWN = {"af_stone", "af_metal", "af_leaf", "af_cloth", "af_glow", "af_crystal", "af_foliage", "af_enamel", "af_floor", "map_link"}
+KNOWN = {"af_stone", "af_metal", "af_leaf", "af_cloth", "af_glow", "af_crystal", "af_foliage", "af_enamel", "af_floor", "af_flame", "map_link"}
 
 pytestmark = [pytest.mark.blender, pytest.mark.skipif(not BLENDER.exists(), reason="Blender がない")]
 
