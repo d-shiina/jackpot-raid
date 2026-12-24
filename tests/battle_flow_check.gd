@@ -141,11 +141,29 @@ func _run() -> void:
 		await _shot("rush_win")
 	else:
 		_check(false, "RUSH 中に撃破できなかった（テストの前提が崩れた）")
+	await _check_stall(presenter)
 	await _check_rush_end(presenter)
 	await _check_tempo()
 	await _check_jackpot_dive(presenter)
 	print("battle_flow_check: %s" % ("すべて通過" if _fail == 0 else "%d 件失敗" % _fail))
 	get_tree().quit(1 if _fail > 0 else 0)
+
+
+## 演出が途中で途切れても、戦闘に取り残されない（敵を倒したとき・敵の番）。
+func _check_stall(presenter: BattlePresenter) -> void:
+	main._restart()
+	game.battle.enemy_hp = 1
+	await _three()
+	await _phase(SlotGame.Phase.PLAYER_BATTLE)
+	presenter.reset()   # 続きを見せるものがいなくなる
+	_check(game.phase == SlotGame.Phase.PLAYER_BATTLE and game.battle.outcome == Battle.Outcome.WIN, "敵を倒したところで演出が途切れる")
+	_check(await _until(func() -> bool: return game.phase == SlotGame.Phase.VICTORY, 10.0), "途切れても勝利へ進む")
+	main._restart()
+	game.battle.enemy_hp = 100000
+	await _three()
+	await _phase(SlotGame.Phase.ENEMY_PREPARING)
+	presenter.reset()
+	_check(await _until(func() -> bool: return game.phase == SlotGame.Phase.PLAYER_READY and _slot_view(), 10.0) and game.battle.turn == 2, "敵の番で途切れても、次のターンへ進む")
 
 
 ## RUSH が敵を倒さずに終わる: 締めの一撃を全画面で見せて筐体へ戻る。合計は見せるだけで、HP は減らない。

@@ -82,6 +82,9 @@ var _in_battle := false
 ## 真の間はセーブを書かない（タイトルで「つづきから」を選べる間、前のセーブを守る）。
 var _save_hold := false
 var _run_seq: Tween
+## 戦闘を見せる段階が進まないまま過ぎた秒（_watch_battle）。
+var _stalled := 0.0
+var _stalled_phase := -1
 var _demo_stage := 0
 var _demo_tier := -1
 var _demo_pattern := 0
@@ -308,7 +311,8 @@ func _ready() -> void:
 		_update_turn_ui()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_watch_battle(delta)
 	_sync_menu_button()
 	_place_role_list()
 	if _need_release and not presenter.active and not Input.is_action_pressed(&"lever_on"):
@@ -332,6 +336,35 @@ func _process(_delta: float) -> void:
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
 		_flag_label.text += "\n%s" % rush_fx.describe()
 		_flag_label.text += "\n%s（G 魔力を最大に、Y 予告、H 運命干渉→成功、N 失敗・元へ戻す、M 神域干渉）　PERFECT 魔法陣（Shift+1〜7、F5 プレビュー）　時間：世界 ×%.2f" % [fate.describe(), time_director.get_scale(TimeDirector.WORLD)]
+
+
+## 戦闘の演出が途中で途切れて段階が進まなくなったら、演出を片付けて先へ進める（計算は済んでいるので、結果は変わらない）。
+## ふつうは起きない保険。オンラインでは 1 人が止まると全員が進めなくなる。
+const STALL_IDLE := 3.0      # 演出が動いていないのに、段階だけ残っている
+const STALL_PLAYING := 120.0 # 演出中のまま終わらない（いちばん長い見せ場より十分に長い）
+
+
+func _watch_battle(delta: float) -> void:
+	var ours := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE]
+	var theirs := game.phase in [SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK, SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT]
+	var over := game.phase in [SlotGame.Phase.VICTORY, SlotGame.Phase.DEFEAT] and run != null and _in_battle and not (_run_seq and _run_seq.is_valid())
+	if game.phase != _stalled_phase or not (ours or theirs or over):
+		_stalled_phase = game.phase
+		_stalled = 0.0
+		return
+	_stalled += minf(delta / maxf(Engine.time_scale, 0.01), 0.5)
+	if _stalled < (STALL_PLAYING if presenter.active else STALL_IDLE):
+		return
+	_stalled = 0.0
+	push_warning("戦闘の演出が止まったので先へ進める（段階 %s）" % SlotGame.Phase.keys()[game.phase])
+	if over:
+		_finish_run_battle(game.phase == SlotGame.Phase.VICTORY)
+		return
+	presenter.reset()
+	if ours:
+		game.finish_player_battle()
+	else:
+		game.finish_enemy_turn()
 
 
 ## レバーを引いてよいか。キーボードもマウスも、筐体の pull_lever がここを通る。
