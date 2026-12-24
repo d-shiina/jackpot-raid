@@ -7,17 +7,20 @@ uniform vec3 rim : source_color = vec3(0.96, 0.36, 0.08);
 uniform vec3 tip : source_color = vec3(0.80, 0.16, 0.10);
 uniform float power = 1.0;
 uniform float sway = 1.0;
+uniform float unit = 1.0;            // 作ったときの 1 が、いまのモデルでいくつか（全高 1 に縮めた敵は 0.15）
 varying vec3 at;
 
 void vertex() {
-	at = VERTEX;
+	vec3 v = VERTEX / unit;
+	at = v;
 	float p = COLOR.b * 6.283;
 	float k = COLOR.g * COLOR.g * sway;
 	float t = TIME * 3.2;
-	VERTEX.x += k * (0.16 * sin(t - VERTEX.y * 2.1 + p) + 0.06 * sin(t * 2.3 - VERTEX.y * 4.7 + p * 2.0));
-	VERTEX.z += k * 0.10 * sin(t * 0.8 - VERTEX.y * 1.9 + p * 1.7);
-	VERTEX.y += k * 0.07 * sin(t * 1.7 + p);
-	VERTEX += NORMAL * 0.025 * COLOR.g * sin(t * 1.9 - VERTEX.y * 5.0 + p);   // 太さも脈打つ
+	v.x += k * (0.16 * sin(t - at.y * 2.1 + p) + 0.06 * sin(t * 2.3 - at.y * 4.7 + p * 2.0));
+	v.z += k * 0.10 * sin(t * 0.8 - at.y * 1.9 + p * 1.7);
+	v.y += k * 0.07 * sin(t * 1.7 + p);
+	v += NORMAL * 0.025 * COLOR.g * sin(t * 1.9 - at.y * 5.0 + p);   // 太さも脈打つ
+	VERTEX = v * unit;
 }
 void fragment() {
 	float f = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
