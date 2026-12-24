@@ -3,9 +3,9 @@
 
 global uniform float figure_studio;    // 必殺技などで場面を暗くするときに下げる
 
-uniform vec3 key_color = vec3(0.92, 0.89, 0.85);
+uniform vec3 key_color = vec3(0.80, 0.765, 0.71);
 uniform float band = 0.6;              // 陰の境目の、はっきりした度合い（0 = やわらかい）。敵と背景の塗りに合わせる
-uniform float lamp = 0.45;             // 場面の点光源の効き
+uniform float lamp = 0.36;             // 場面の点光源の効き
 
 vec3 studio_key(vec3 up) {
 	return normalize(vec3(-0.50, 0.0, 0.62) + up * 0.62);
