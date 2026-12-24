@@ -28,7 +28,9 @@ def available():
 def session():
     import onnxruntime as ort
     o = ort.SessionOptions()
-    o.intra_op_num_threads = max(1, (os.cpu_count() or 4) - 2)
+    # ほかの処理と取り合うと、待ち回りで何十倍も遅くなる。数を控え、待つ間は休ませる
+    o.intra_op_num_threads = max(1, (os.cpu_count() or 4) // 2)
+    o.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return ort.InferenceSession(str(MODEL), o, providers=["CPUExecutionProvider"])
 
 

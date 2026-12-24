@@ -24,3 +24,20 @@ def agreement(views, depth):
         return dict(color=1.0, overlap=0.0)
     t = np.array(rows)
     return dict(color=round(float((t[:, 0] * t[:, 1]).sum() / t[:, 1].sum()), 4), overlap=round(float(t[:, 1].mean()), 3))
+
+
+def reproject(views, depth, hits):
+    """できた形を 4 方向から見て、その点へ絵を貼ったときの色が、元の絵とどれだけ違うか。
+
+    hits[図] = (行, 列, 位置, 法線)。二重の目や、隣の部位の絵のはみ出しは、ここで差になって出る。
+    """
+    from . import texture
+    out = {}
+    for k, (zi, hi, p, n) in hits.items():
+        w, seen = texture.weights(views, depth, p, n)
+        c = texture.sample(views, views.color, w, p)
+        d = np.linalg.norm(detail.lab(np.clip(c, 0, 1)) - detail.lab(views.color[k][zi, hi]), axis=1)
+        d = np.where(seen > .5, d, .5)
+        out[k] = round(float(np.minimum(d, .5).mean()), 4)
+    out["mean"] = round(float(np.mean(list(out.values()))), 4)
+    return out

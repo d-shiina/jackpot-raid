@@ -4,6 +4,7 @@ blender -b --factory-startup -P engine/recon/pipeline.py -- <sheet.png> <出力�
 
 parts.json があれば、そこで点を打った部品を体と別の立体にし、spin の付いた部品は軸で回せる円筒にする。
 """
+import hashlib
 import json
 import os
 import resource
@@ -18,7 +19,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from recon import analyze, arrays, detail, evaluate, io, mesh, parts, relief, render, texture, volume
+from recon import analyze, arrays, detail, evaluate, io, mesh, parts, quality, relief, render, score, texture, volume
 
 
 def tri_count(o):
@@ -50,27 +51,44 @@ def drop_debris(v, q, keep=.002):
     return v[ok], idx[q[ok[q[:, 0]]]].astype(np.int32), int((cnt < max(60, keep * n)).sum())
 
 
-def helper(module, *args, limit=300, **env):
-    """学習モデルを使う処理を、別の Python（仮想環境）で始める。"""
-    py = os.environ.get("ASSETFORGE_PYTHON") or str(Path(__file__).resolve().parents[2] / ".venv/bin/python")
+CACHE = Path(__file__).resolve().parents[2] / "var/cache/recon"
+
+
+def helper(module, sheet, extra, order):
+    """学習モデルを使う処理を、別の Python（仮想環境）で始める。同じ絵・同じ指定・同じ処理なら前の結果を使う。"""
+    here = Path(__file__).resolve().parent
+    key = hashlib.sha256()
+    for p in (sheet, *extra, here / "analyze.py", here / "arrays.py", here / (module.split(".")[-1] + ".py")):
+        key.update(Path(p).read_bytes())
+    key.update(order.encode())
+    npz = CACHE / f"{module.split('.')[-1]}-{key.hexdigest()[:24]}.npz"
+    if npz.exists():
+        return None, npz
+    py = os.environ.get("ASSETFORGE_PYTHON") or str(here.parents[1] / ".venv/bin/python")
     if not Path(py).exists():
-        return None
-    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+        return "Python の仮想環境がない", npz
+    CACHE.mkdir(parents=True, exist_ok=True)
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(here.parent)}
     env.update({k: os.environ[k] for k in ("ASSETFORGE_DEPTH_MODEL", "ASSETFORGE_SEGMENT_MODEL") if k in os.environ})
-    return subprocess.Popen([py, "-m", module, *map(str, args)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    part = npz.with_name(f"{npz.stem}.{os.getpid()}.npz")
+    return subprocess.Popen([py, "-m", module, *map(str, (sheet, *extra, part)), f"order={order}"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True), npz
 
 
-def collect(job, npz, limit=300):
+def collect(job, limit=300):
     """別の Python の結果を待って読む。使えないときは理由を返す。"""
-    if job is None:
-        return None, "Python の仮想環境がない"
-    try:
-        _, err = job.communicate(timeout=limit)
-    except subprocess.TimeoutExpired:
-        job.kill(); job.communicate()
-        return None, "時間切れ"
-    if job.returncode:
-        return None, (err.strip().splitlines() or ["失敗"])[-1][:200]
+    run, npz = job
+    if isinstance(run, str):
+        return None, run
+    if run:
+        part = npz.with_name(f"{npz.stem}.{os.getpid()}.npz")
+        try:
+            _, err = run.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            run.kill(); run.communicate()
+            return None, "時間切れ"
+        if run.returncode:
+            return None, (err.strip().splitlines() or ["失敗"])[-1][:200]
+        part.replace(npz)
     d = np.load(npz)
     return {k: d[k] for k in d.files}, None
 
@@ -92,6 +110,22 @@ def solid(views, base, opt, seg, own=None, cut=None):
     v, q, debris = drop_debris(v, q)
     e, deg = mesh.adjacency(len(v), q)
     return mesh.smooth(v, e, deg, opt["smooth"]), q, depth, dict(debris=debris)
+
+
+def touch(v, tree, sink=.012, foot=False):
+    """部品が親から離れていたら、いちばん近い所へ寄せて付ける。(頂点, 動かした量) を返す。foot なら下の縁だけで測る。"""
+    at = v[v[:, 2] < v[:, 2].min() + 1e-4].mean(0, keepdims=True) if foot else v[::max(1, len(v) // 1500)]
+    best = None
+    for p in at:
+        p = Vector(p.tolist())
+        q, n, _, d = tree.find_nearest(p)
+        out = (p - q).dot(n) > 0
+        if not out and not foot:
+            return v, np.zeros(3, np.float32)
+        if best is None or d < best[0]:
+            best = d, q - p, n
+    move = np.array(best[1] - best[2] * sink, np.float32)
+    return v + move, move
 
 
 def root_of(v, body):
@@ -333,28 +367,28 @@ def run(sheet, out, **over):
     spec = json.loads(Path(opt["parts"]).read_text()) if opt["parts"] else None
     jobs = {}
     if opt["net"]:
-        jobs["net"] = helper("recon.depthnet", sheet, out / "net.npz", f"order={opt['order']}")
+        jobs["net"] = helper("recon.depthnet", sheet, (), opt["order"])
     if spec:
         ask = {p["name"]: p["points"] for p in spec["parts"]}
         ask.update({n: spec[n] for n in ("opening", "ignore") if spec.get(n)})
         (out / "points.json").write_text(json.dumps(ask))
-        jobs["seg"] = helper("recon.segment", sheet, out / "points.json", out / "masks.npz", f"order={opt['order']}")
+        jobs["seg"] = helper("recon.segment", sheet, (out / "points.json",), opt["order"])
     seg, centers = detail.clusters(views, opt["colors"])
     kinds = texture.classify(views, seg, centers)
     table = np.array([[k["rough"], k["metal"], k["glow"]] for k in kinds], np.float32)
     lap("解析")
-    net, why = collect(jobs["net"], out / "net.npz") if "net" in jobs else (None, "使わない設定")
+    net, why = collect(jobs["net"]) if "net" in jobs else (None, "使わない設定")
     whole, own, opening, plist, lost = views, views, {}, [], []
     if spec:
-        got, bad = collect(jobs["seg"], out / "masks.npz")
+        got, bad = collect(jobs["seg"])
         if got is None:
             raise RuntimeError("部品を見分けられません: " + bad)
         lost = json.loads(str(got.pop("lost")))
         plist, whole, own, opening = parts.split(views, {tuple(k.split("|")): m for k, m in got.items()}, spec)
     lap("学習モデル")
-    cand = relief.candidates(views, net)
+    cand = relief.candidates(views, net, opt["relief"].endswith("+keep"))
     trial = {n: evaluate.agreement(views, d) for n, (d, _) in cand.items()}
-    used = opt["relief"] if opt["relief"] in cand else min(trial, key=lambda n: trial[n]["color"])
+    used = opt["relief"] if opt["relief"] in cand else min((n for n in trial if not n.endswith("+keep")), key=lambda n: trial[n]["color"] + (net is not None and not n.startswith("net")) * .025)  # 色の一致は粗い目安なので、僅差なら奥行きモデルを優先
     rel, calib = cand[used]
     moved = []
     if plist:
@@ -366,11 +400,16 @@ def run(sheet, out, **over):
     below = parts.under(whole, own, rel) if plist else rel
     v, q, depth, rep = solid(whole, below, opt, seg, own, (lambda f, ax: parts.cavity(f, ax, views, cuts, opening)) if cuts else None)
     solids, looks, contact = [("Body", v, q)], [], {}
-    inside = BVHTree.FromPolygons(v.tolist(), q.tolist())
-    for p in fixed:
-        pv, pq, look = parts.solid(views, seg, table, p, rel, opt)
-        solids.append((p.name, pv, pq)); looks.append(look)
-        contact[p.name] = root_of(pv, inside)
+    trees = {"": BVHTree.FromPolygons(v.tolist(), q.tolist())}
+    # 絵を貼るときの「見える・見えない」は、できあがった形そのもので判定する
+    depth = score.visible(views, trees[""], depth)
+    for p in sorted(fixed, key=lambda p: bool(p.parent)):
+        pv, pq, look = parts.solid(views, seg, table, p, rel, below, opening, opt)
+        mum = trees.get(p.parent) or trees[""]
+        pv, slip = touch(pv, mum)
+        trees[p.name] = BVHTree.FromPolygons(pv.tolist(), pq.tolist())
+        solids.append((p.name, pv, pq)); looks.append(lambda a, n, f=look, d=slip: f(a - d, n))
+        contact[p.name] = root_of(pv, mum)
     lap("立体と彫り")
     render.reset()
     render.studio(64)
@@ -384,6 +423,7 @@ def run(sheet, out, **over):
     flat = []
     for p in cards:
         cv, cq, uv, im = parts.card(views, p, below)
+        cv, _ = touch(cv, trees[""], foot=True)
         c = np.array([cv[:, 0].mean(), cv[:, 1].mean(), cv[:, 2].min()], np.float32)
         o = render.add_mesh(p.name, cv - c, cq, card_material(out, p, im))
         o.data.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.reshape(-1))
@@ -412,6 +452,8 @@ def run(sheet, out, **over):
     if spun:
         spin_action(spun)
     lap("材質")
+    rep["quality"] = dict(quality.measure(obs["Body"], own, depth), parts={p.name: quality.health(obs[p.name]) for p in fixed})
+    lap("検査")
     bpy.ops.object.select_all(action="DESELECT")
     for o in obs.values():
         o.select_set(True)

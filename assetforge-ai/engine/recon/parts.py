@@ -112,7 +112,7 @@ def split(views, masks, spec):
                 # 小さい部品に隠れた分を補う（腕の上に爪が重なる所など）
                 # あわせて、となりの部品や体の側へ少し食い込ませ、つなぎ目のすき間をなくす
                 if not parts[n].spin and parts[n].form != "card":
-                    m = m | (grow(m, max(3, .3 * float(edt(m).max()))) & vm & ~np.isin(lab, np.arange(i + 1, len(names))))
+                    m = m | (grow(m, max(3, .3 * float(edt(m).max()))) & vm & np.isin(lab, [0] + [j for j, q in enumerate(names) if q == parts[n].parent and j]))
                 over = grow(here[i - 1][0], 3) & taken & ~m & np.isin(lab, np.arange(i + 1, len(names)))
                 if over.any():
                     f = harmonic(m.astype(np.float32), m | ~(m | over), over)
@@ -210,7 +210,7 @@ class Look:
         return out
 
 
-def solid(views, seg, table, part, base, opt, cells=100):
+def solid(views, seg, table, part, base, below, opening, opt, cells=100):
     """部品 1 つを閉じた立体にする。正面と側面の輪郭があれば両方に合わせ、片方しかなければ太さを推定する。"""
     boxes = {k: _world(views, k, _box(m)) for k, m in part.masks.items()}
     lead = [k for k in ("front", "back", "left", "right") if k in boxes]
@@ -253,7 +253,24 @@ def solid(views, seg, table, part, base, opt, cells=100):
         out = np.maximum(np.maximum(-h, h - 1) * size[i], np.maximum(-z, z - 1) * size[2])
         return np.where(out > 0, np.minimum(d, -out), d).astype(np.float32)
 
-    f = volume.round_field(outline(F, 0), outline(S, 1), step, 7. if part.form == "box" else 2.3)
+    lead = next((k for k in FRONTAL + LATERAL if k in use), None)
+    flush = part.form == "round" and all(enclosed(views, k, part.masks[k]) > .85 for k in use) and not (lead in opening and (grow(part.masks[lead], 3) & opening[lead]).any())
+    if flush:       # 体の面にはまった部品（目・宝石）。面の傾きに沿わせて、ふくらみだけを出す
+        i, j = (0, 1) if F else (1, 0)
+        sd = outline(F or S, i)
+        r = np.maximum(volume.medial(sd, step), step)
+        bulge = np.sqrt(np.clip(1 - np.clip(1 - sd / r, 0, 1) ** 2, 0, 1)) * r * .8
+        g = np.meshgrid(ax[i], ax[2], indexing="ij")
+        surf = bilinear(masked_blur(below[lead], grow(part.masks[lead], 6), 4), *views.grid(lead, g[0], g[1]))
+        s = -1 if AXIS[lead][1] else 1
+        lo[j], size[j] = float(surf[sd > 0].min() - r.max()), float(np.ptp(surf[sd > 0]) + 2 * r.max())
+        ax[j] = np.arange(-3, int(np.ceil(size[j] / step)) + 4) * step + lo[j]
+        D = (ax[j][None] - surf[..., None]) * s            # [横, z, 奥行き] 面からどれだけ手前か
+        deep = np.where(sd[..., None] > 0, np.minimum(bulge[..., None] - D, D + .5 * r[..., None]), sd[..., None])
+        f = np.minimum(deep, sd[..., None]).astype(np.float32)
+        f = f.transpose(0, 2, 1) if i == 0 else f.transpose(2, 0, 1)
+    else:
+        f = volume.round_field(outline(F, 0), outline(S, 1), step, 7. if part.form == "box" else 2.3)
     v, q = mesh.surface_nets(f, [a[0] for a in ax], step)
     e, deg = mesh.adjacency(len(v), q)
     v = mesh.smooth(v, e, deg, 8)
@@ -418,14 +435,15 @@ def cavity(f, ax, views, cuts, opening, clear=.022):
         drum = np.minimum(c["R"] + clear - np.hypot(D - c["depth"], Z - c["z"]), np.minimum(A - a0, a1 - A) + clear)
         f = np.minimum(f, -drum)
         for k, m in opening.items():
+            if k != c["view"]:      # 横の図は斜めから描かれがちなので、正面として見える図の口だけを開ける
+                continue
             sd = blur((edt(m) - edt(~m)).astype(np.float32), 1.5) / RES
             h = ax[0] if k in FRONTAL else ax[1]
             z, hh = np.meshgrid(ax[2], h, indexing="ij")
             s = bilinear(sd, *views.grid(k, hh, z)).T
             s = s[:, None, :] if k in FRONTAL else s[None, :, :]
             depth = Y if k in FRONTAL else X
-            same = (k in FRONTAL) == (c["axis"] == "x")
-            at = c["depth"] if same else (a0 if AXIS[k][1] else a1)
+            at = c["depth"]
             toward = at - depth if AXIS[k][1] else depth - at
             f = np.minimum(f, -np.minimum(s, toward))
     return f.astype(np.float32)

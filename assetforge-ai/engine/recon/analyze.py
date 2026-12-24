@@ -164,6 +164,12 @@ def without_plate(m, tint, k):
         if q.any() and not (tint[y, q].mean() < .08 and k[y, q].mean() > .55):
             break
         out[y] = False
+    # 足と足のあいだに残った、薄い横板
+    r = max(2, H // 90)
+    foot = np.pad(out[:top + 2 * r + 2], r + 2)
+    foot[:lo + r + 2] = False                                  # 底の行も縁として扱う
+    slim = edt(~(edt(foot) > r)) <= r
+    out[lo:top] &= slim[r + 2:-r - 2, r + 2:-r - 2][lo:top]
     return out if out.sum() > m.sum() * .9 else m
 
 

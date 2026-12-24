@@ -50,8 +50,12 @@ def weights(views, depth, pos, nor, power=7, eps=.03):
         inside = bilinear(views.mask[k].astype(np.float32), u, v)
         c = np.clip(nor[:, 0] * dx + nor[:, 1] * dy, 0, 1)
         w[k] = c ** power * np.clip(1.6 - gap / eps, 0, 1) * np.clip(inside * 2 - .8, 0, 1)
+    # 同じ所が正面（背面）の絵にも写っているなら、横の絵は使わない。目や口が横の絵からもう一度写るのを防ぐ
+    own = np.maximum(*(np.clip((np.clip(nor[:, 1] * DIR[k][1], 0, 1) - .3) / .25, 0, 1) * (w[k] > 1e-5) for k in ("front", "back")))
+    for k in ("left", "right"):
+        w[k] = w[k] * (1 - own)
     total = sum(w.values())
-    seen = np.clip(total / .02, 0, 1)
+    seen = np.clip(total / .0004, 0, 1)      # 上を向いた面も、見えていれば引き延ばして使う
     return {k: x / np.maximum(total, 1e-8) * seen for k, x in w.items()}, seen
 
 
