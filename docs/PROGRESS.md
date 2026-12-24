@@ -2,6 +2,12 @@
 
 最終更新: 2026-12-24
 
+## 試練と工房のマスを足し、出来事を減らした（2026-12-24、D-098、`docs/RUN_SYSTEM.md` の末尾）
+
+- 1 幕の道での出来事を約 3.8 回から約 2 回にし、「目押しの試練」と「工房」を約 1.2 回ずつ足した。戦闘は約 3.7 回のまま。
+- 確認済み（クラウド）: `test_run`・`test_net_party`・`test_party`・`test_rewards`・`test_rare_reel`・`test_characters`・`test_reelbuild`・`test_hunt`、`trial_look`（操作と静止画）・`run_walk`・`run_check`・`treasure_hall_check`・`map_route_check`・`rewards_check`・`cancel_check`・`event_look`・`net_session_check`・`scene_rest_check`・`restart_check`、`online_play.sh 3 2`。踏破率の試算は 240 ラン。
+- 未確認: 人間の試遊（試練の報酬の段階が合うか）、Mac での速さと目押しの感触、オンラインの実機。
+
 ## 幕の主を倒したあとを大宝物庫にした（2026-12-24、D-092、`docs/RUN_SYSTEM.md` の末尾）
 
 - 封印の扉が開き、報酬 1 つにつき宝箱 1 つが並ぶ。震えるたびに光の色が上がって開く。報酬の中身は変えていない。

@@ -25,6 +25,7 @@
 - **オンライン協力（D-054、`docs/MULTIPLAYER.md` 0.5 章）。** 部屋は `NetSession`、ゲーム本体とのつなぎは `OnlineRun`（`src/net/`）、戦闘は `NetParty`（`src/core/party/`）、画面は `src/ui/online/`。
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
   中継サーバー（`server/relay/`、Cloudflare）は公開済み。離れた 2 台では未確認。
+- **試練と工房のマス（D-098、`docs/RUN_SYSTEM.md` の末尾）。** 試練は `TrialScreen`（`src/ui/run/`）で 3 回転し、PERFECT の数の報酬（`RunRules.trial_tiers`）を `RunState.record_trial_spin()` が渡す。工房は `RunState.workshop()`。`RunState.Screen` はセーブに番号で残るので、足すときは末尾へ。確認は `tests/trial_look.tscn`。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。
 - **幕の主を倒したあとは大宝物庫（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
 - **マップの見渡しと書き込み（D-073、`docs/RUN_SYSTEM.md` の末尾）。** 線は `MapSketch`（`RunState.sketch`）、重ねて描くのは `MapInk`（`src/ui/run/`）。結果には関わらない。オンラインの行き先は多数決で、同票は自分で手を選ぶじゃんけん（`NetSession.duel`、画面は `RouteDuel`）。
@@ -137,6 +138,7 @@ $GODOT --headless --path . res://tests/cancel_check.tscn   # Esc の取り消し
 $GODOT --headless --path . res://tests/map_route_check.tscn   # マップのスクロール・全体表示・線の書き込みの操作（約 15 秒。画面つきで出力先を渡すと静止画、続けて duel でじゃんけんの画面）
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --fixed-fps 6 --resolution 1920x1080 res://tests/event_look.tscn -- <出力先> three_cards,iron_coffin   # 出来事の画面の操作と静止画（--headless なら操作だけ）
+$GODOT --path . --resolution 1920x1080 res://tests/trial_look.tscn -- <出力先>   # 試練と工房のマスの操作と静止画（--headless なら操作だけ、約 20 秒）
 python3 tools/data/gen_events.py              # 出来事を表から生成
 $GODOT --path . --resolution 1920x1080 res://tests/camp_look.tscn -- <出力先> <接尾辞>  # 野営地の静止画（解像度を変えて撮る）
 $GODOT --path . --resolution 1920x1080 res://tests/relic_look.tscn -- <出力先> <接尾辞> # レリックの一覧（Tab）の静止画
