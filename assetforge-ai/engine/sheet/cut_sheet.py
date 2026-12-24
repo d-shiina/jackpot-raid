@@ -5,7 +5,7 @@ im=bpy.data.images.load(D+"sheet.png"); W,H=im.size
 a=np.array(im.pixels[:],np.float32).reshape(H,W,4)[::-1,:,:3]
 V={"front":(60,0,810,475),"left":(860,0,1410,475),"back":(60,505,810,985),"right":(860,505,1410,985)}
 for n,(x0,y0,x1,y1) in V.items():
-    c=a[y0:y1,x0:x1]; bg=np.median(a[5:40,820:860].reshape(-1,3),0)
+    c=a[y0:y1,x0:x1]; bg=np.median(a[5:40,780:860].reshape(-1,3),0)
     sat=c.max(2)-c.min(2); d=np.abs(c-bg).max(2)
     m=d>.10
     # 床の影: 明るく、色味が背景と同じ
