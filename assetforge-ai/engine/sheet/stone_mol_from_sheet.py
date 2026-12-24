@@ -1,5 +1,7 @@
 """石のモルを四面図から組む（試作）。1 単位 = 絵の 100 画素。-y が正面。"""
 import sys, os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from afengine.projection import bind_projection
 A=os.path.join(os.path.dirname(os.path.abspath(__file__)),"mol_from_sheet.py")
 src=open(A).read(); exec(src[:src.index("# ---- 体: 断面")])            # 共通の部品（球、色など）
 h=src.index("def path("); exec(src[h:src.index("STRAPS=[]")])
@@ -50,7 +52,8 @@ for n,im in IMG.items():
 # ---- 材質: 絵を 3 方向から写す。写せない所は石の色
 def projmat():
     m=bpy.data.materials.new("proj"); m.use_nodes=True; t=m.node_tree; b=t.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value=.85; b.inputs["Specular IOR Level"].default_value=.2
-    N=t.nodes.new; L=t.links.new; sep=N("ShaderNodeSeparateXYZ"); L(N("ShaderNodeTexCoord").outputs["Object"],sep.inputs[0])
+    N=t.nodes.new; L=t.links.new; sep=N("ShaderNodeSeparateXYZ"); rest=N("ShaderNodeAttribute"); rest.attribute_name="af_rest"
+    L(rest.outputs["Vector"],sep.inputs[0])
     def ma(op,a,k,c=0):
         q=N("ShaderNodeMath"); q.operation=op
         for i,x in enumerate((a,k,c)):
@@ -220,12 +223,7 @@ for o in stone+solid:
             if tree.ray_cast(Vector(P[i])+Vector(NN[i])*(.05 if o.name not in SOL else .02)+Vector(dv[i])*.03,Vector(dv[i]))[0] is not None: w[i]=0
         out[wa]=(w,c)
         lum=sample(LUM[im],u,v) if "LUM" in globals() else None
-    # 正面・背面は、横より向いている所だけ
-    f,cf=out["wf"]; s,cs=out["ws"]; b,cb=out["wb"]
-    f=f*np.clip((cf-cs)/.25+.75,0,1); b=b*np.clip((cb-cs)/.25+.75,0,1)
-    k=6 if big else 2
-    for name,w in (("wf",blurw(me,f,k)*(f>0)),("ws",blurw(me,s,k)*(s>0)),("wb",blurw(me,b,k)*(b>0))):
-        at=me.attributes.new(name,"FLOAT","POINT"); at.data.foreach_set("value",w.astype(np.float32))
+    f,s,b=bind_projection(me,P,out,blurw,6 if big else 2)
     # 彫りの段差: 絵の、まわりより暗い所を内側へ
     disp=np.zeros(n,np.float32); left=np.ones(n,np.float32)
     for im,w in (("front",f),("back",b),("left",s)):
@@ -298,6 +296,7 @@ for i in range(4):
     a,b=pts[i],pts[(i+1)%4]; k=len(vs); vs+=[(a[0],2.44,2.19+a[1]),(b[0],2.44,2.19+b[1]),(0,2.62,2.19)]; co+=[ramp(G,.45+.3*math.sin(i*2.3+1))]*3; fs.append((k,k+1,k+2))
 obj("gem",vs,fs,co,smooth=False)
 print("頂点",sum(len(o.data.vertices) for o in sc.objects if o.type=="MESH"))
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=D+"stone.blend")
 r=src[src.index("# ---- 絵と同じ向きで撮る"):]; r=r[:r.index('shot("front"')]; exec(r)
 sc.cycles.samples=16; w.node_tree.nodes["Background"].inputs[1].default_value=.72; key.data.energy=1.55
@@ -307,3 +306,4 @@ exec(src[src.index('cam.data.type="PERSP"'):])
 clay=bpy.data.materials.new("clay"); clay.use_nodes=True; b=clay.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(.50,.47,.44,1); b.inputs["Roughness"].default_value=.75; bpy.context.view_layer.material_override=clay
 key.data.angle=.08; key.data.energy=2.6; w.node_tree.nodes["Background"].inputs[1].default_value=.42
 persp("ca",18,3.4); persp("cb",-150,4.0)
+

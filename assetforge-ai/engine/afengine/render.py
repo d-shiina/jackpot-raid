@@ -34,8 +34,10 @@ def setup_cycles(samples, force_cpu=False):
     sc.cycles.device = "CPU" if kind == "CPU" else "GPU"
     sc.cycles.samples = samples
     sc.cycles.use_adaptive_sampling = True
-    sc.cycles.use_denoising = True
-    sc.cycles.denoiser = "OPENIMAGEDENOISE"
+    import _cycles
+    sc.cycles.use_denoising = bool(getattr(_cycles, "with_openimagedenoise", False))
+    if sc.cycles.use_denoising:
+        sc.cycles.denoiser = "OPENIMAGEDENOISE"
     sc.cycles.max_bounces = 8
     sc.cycles.sample_clamp_indirect = 6
     sc.view_settings.view_transform = "Khronos PBR Neutral"   # three.js の NeutralToneMapping と同じ式
@@ -175,3 +177,4 @@ def glow_scale(k, reels=1.0):
         if "af_base" not in m:
             m["af_base"] = s.default_value
         s.default_value = m["af_base"] * (k if m.name.startswith("Glow_") else reels)
+

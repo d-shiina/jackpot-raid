@@ -59,6 +59,10 @@ def inspect(spec: dict, report: dict, glb: Path | None = None) -> dict:
     baked = {n: t for n, t in topo.items() if "M_core" in t["materials"] or "M_shell" in t["materials"] or n.startswith("Reel_")}
     bad_uv = [n for n, t in topo.items() if not n.startswith("Glow_") and (t["uv_range"] is None or t["uv_range"][0] < -.001 or t["uv_range"][1] > 1.001)]
     add("uv", "UV が 0〜1 に収まる", "pass" if not bad_uv else "fail", ", ".join(bad_uv) or f"{len(baked) or len(solid)} ノード", "発光部品はテクスチャを使わないので対象外")
+    measured = [t for n, t in topo.items() if not n.startswith("Glow_") and "collapsed_uv" in t]
+    collapsed = sum(t["collapsed_uv"] for t in measured)
+    add("uv_area", "UV が線や点につぶれた三角形", "warn" if collapsed else "pass" if measured else "skip",
+        collapsed if measured else "未計測", "座標が範囲内でも模様が伸びる原因になります")
     for name, a in report.get("atlas", {}).items():
         add(f"uv_fill_{name}", f"アトラス {name} の使用率", "pass" if a["uv_fill"] >= .45 else "info", round(a["uv_fill"], 2), f"{a['pixels']}px 角")
     imgs = imp["images"]
@@ -95,3 +99,4 @@ def inspect(spec: dict, report: dict, glb: Path | None = None) -> dict:
     order = ["fail", "warn", "info", "pass", "skip"]
     counts = {k: sum(c["level"] == k for c in out) for k in order}
     return dict(checks=out, counts=counts, usable=counts["fail"] == 0)
+

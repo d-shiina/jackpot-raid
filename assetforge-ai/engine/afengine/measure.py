@@ -41,13 +41,21 @@ def topology(nodes):
         bm.free()
         uv = me.uv_layers.active
         rng = None
-        if uv:
+        collapsed = 0
+        me.calc_loop_triangles()
+        if uv and len(me.loops):
             a = np.empty(len(me.loops) * 2, np.float32)
             uv.data.foreach_get("uv", a)
+            if not np.isfinite(a).all():
+                raise ValueError(f"{name}: UV に非有限値があります")
             rng = [round(float(a.min()), 4), round(float(a.max()), 4)]
-        me.calc_loop_triangles()
+            idx = np.empty(len(me.loop_triangles) * 3, np.int32)
+            me.loop_triangles.foreach_get("loops", idx)
+            x, y, z = a.reshape(-1, 2)[idx.reshape(-1, 3)].transpose(1, 0, 2)
+            u, v = y - x, z - x
+            collapsed = int(np.count_nonzero(np.abs(u[:, 0]*v[:, 1] - u[:, 1]*v[:, 0]) < 1e-14))
         out[name] = dict(vertices=verts, triangles=len(me.loop_triangles), boundary_edges=boundary, multi_face_edges=multi,
-                         loose_vertices=loose, flipped_edges=flipped, zero_area_faces=zero, duplicate_vertices=dup, uv_range=rng,
+                         loose_vertices=loose, flipped_edges=flipped, zero_area_faces=zero, duplicate_vertices=dup, uv_range=rng, collapsed_uv=collapsed,
                          materials=[m.name if m else None for m in me.materials])
     return out
 
@@ -72,7 +80,9 @@ def reimported(expected_nodes):
     mats = Counter(s.material.name for o in obs for s in o.material_slots if s.material)
     images = [dict(name=i.name, size=list(i.size)) for i in bpy.data.images if i.size[0] and i.name not in ("Render Result", "Viewer Node")]
     found = {o.name for o in bpy.context.scene.objects}
+    meshes = {o.name for o in obs if len(o.data.polygons)}
     return dict(triangles=tris, vertices=verts, dimensions=[round(v, 4) for v in (hi - lo)], min=[round(v, 4) for v in lo], max=[round(v, 4) for v in hi],
-                materials=sorted(mats), images=images, unapplied_scale=scales, missing_nodes=sorted(set(expected_nodes) - found),
+                materials=sorted(mats), images=images, unapplied_scale=scales, missing_nodes=sorted(set(expected_nodes) - meshes),
                 pivots={o.name: [round(v, 4) for v in o.matrix_world.translation] for o in obs},
                 sockets=sorted(n for n in found if n.startswith("Socket_")), animations=sorted(a.name for a in bpy.data.actions))
+

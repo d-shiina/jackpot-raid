@@ -304,7 +304,7 @@ def sun(rot,e,ang=.6):
     l=bpy.data.lights.new("s","SUN"); l.energy=e; l.angle=ang; o=bpy.data.objects.new("s",l); sc.collection.objects.link(o); return o
 key=sun(None,3.0,.25)
 cam=bpy.data.objects.new("c",bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera=cam; cam.data.type="ORTHO"
-sc.render.engine="CYCLES"; sc.cycles.samples=24; sc.cycles.use_denoising=True; sc.render.film_transparent=True; sc.view_settings.view_transform="Standard"
+sc.render.engine="CYCLES"; sc.cycles.samples=24; sc.cycles.use_denoising=bool(getattr(__import__("_cycles"),"with_openimagedenoise",False)); sc.render.film_transparent=True; sc.view_settings.view_transform="Standard"
 try:
     pr=bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type="METAL"; pr.get_devices(); [setattr(d,"use",True) for d in pr.devices]; sc.cycles.device="GPU"
 except Exception as e: print(e)
@@ -323,3 +323,4 @@ def persp(name,yaw,h,dist=15):
     a=math.radians(yaw); cam.location=(dist*math.sin(a),-dist*math.cos(a),h); d=Vector((0,0,2.1))-cam.location; cam.rotation_euler=d.to_track_quat("-Z","Y").to_euler(); key.rotation_euler=(math.radians(48),0,a-.5)
     sc.render.resolution_x,sc.render.resolution_y=1000,860; sc.render.filepath=D+"p_"+name+".png"; bpy.ops.render.render(write_still=True)
 persp("a",32,4.2); persp("b",-150,4.6)
+

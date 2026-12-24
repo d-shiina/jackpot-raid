@@ -18,6 +18,12 @@ def game_meshes(ctx):
     groups = {}
     for ob in ctx.objects:
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        # new_from_object returns local space. Pivots and joined meshes
+        # use world coordinates, including evaluated parent transforms.
+        world = ob.evaluated_get(dg).matrix_world
+        me.transform(world)
+        if world.to_3x3().determinant() < 0:
+            me.flip_normals()
         if not me.polygons:
             raise ValueError(f"{ob.name}: 面がありません")
         # 1 つの形状は 1 つの材質。ブーリアンなどが足した空のスロットを消す
@@ -69,7 +75,8 @@ def _grow_small_islands(obs, px, least=5.0):
             lo, hi = pts.min(0), pts.max(0)
             size = np.maximum(hi - lo, 1e-9)
             if size.min() < least_uv:
-                k = np.minimum(np.maximum(least_uv / size, 1), 60)
+                # Preserve aspect ratio. Cap long slivers to avoid starving the atlas.
+                k = min(least_uv / size.min(), 60, max(1, .125 / size.max()))
                 uv[loops] = (pts - (lo + hi) / 2) * k + (lo + hi) / 2
                 grown += 1
         layer.foreach_set("uv", uv.ravel())
@@ -110,7 +117,8 @@ def bake_atlas(name, obs, bakes, quality, out_dir, log, px=None):
     """obs を 1 枚のアトラスへ焼く。ゲーム用の材質を返す。"""
     px = px or ATLAS_PIXELS[quality]
     t = time.time()
-    unwrap(obs, 3.0 / px, px)
+    padding = max(2, px // 512)
+    unwrap(obs, (padding + 1) / px, px)
     log(f"{name}: UV 展開 {time.time() - t:.1f}s")
     # まとめた 1 つのメッシュで焼く（別々に焼くと、余白が隣の島を上書きするため）
     copies = []
@@ -127,7 +135,7 @@ def bake_atlas(name, obs, bakes, quality, out_dir, log, px=None):
     _select([target])
     sc = bpy.context.scene
     sc.cycles.samples = BAKE_SAMPLES[quality]
-    sc.render.bake.margin = max(2, px // 512)
+    sc.render.bake.margin = padding
     sc.render.bake.margin_type = "EXTEND"
     sc.render.bake.use_clear = True
     used = [m for m in {s.material for s in target.material_slots}]
@@ -171,7 +179,7 @@ def bake_atlas(name, obs, bakes, quality, out_dir, log, px=None):
     for b, n in zip(info, nodes):
         b["out"].id_data.nodes.remove(n)
 
-    one = np.ones((px, px))
+    one = np.ones((px, px), np.float32)
     base = np.clip(result["base"][..., :3], 0, 1)
     srgb = np.where(base <= .0031308, base * 12.92, 1.055 * np.power(np.maximum(base, 1e-8), 1 / 2.4) - .055)
     ao = np.clip(result["ao"][..., 0], 0, 1) ** .8
@@ -194,7 +202,7 @@ def bake_atlas(name, obs, bakes, quality, out_dir, log, px=None):
     bpy.data.objects.remove(target, do_unlink=True)
     for ob in obs:
         ob.hide_render = False
-    return pbr_material(f"M_{name}", files), dict(pixels=px, uv_fill=round(sum(uv_area(o.data) for o in obs), 3), files=files)
+    return pbr_material(f"M_{name}", files), dict(pixels=px, padding_px=padding, uv_fill=round(sum(uv_area(o.data) for o in obs), 3), files=files)
 
 
 def pbr_material(name, files):
@@ -259,7 +267,9 @@ def set_pivots(ctx, nodes):
     for name, ob in nodes.items():
         parent = ctx.nodes[name]["parent"]
         p = ctx.nodes[name]["pivot"]
-        if parent and parent in nodes:
+        if parent and parent not in nodes:
+            raise ValueError(f"{name}: 親ノード {parent} がありません")
+        if parent:
             ob.parent = nodes[parent]
             ob.location = p - ctx.nodes[parent]["pivot"]
         else:
@@ -271,3 +281,4 @@ def set_pivots(ctx, nodes):
         e.location, e.rotation_euler, e.parent = loc, rot, root
         bpy.context.scene.collection.objects.link(e)
     return root
+

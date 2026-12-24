@@ -149,8 +149,7 @@ for o in stone+[shell,tufts]:
         for i in np.where(w>0)[0]:
             if tree.ray_cast(Vector(P[i])+Vector(NN[i])*(.08 if green else .04)+Vector(dv[i])*.03,Vector(dv[i]))[0] is not None: w[i]=0
         out[wa]=(w,c)
-    f,cf=out["wf"]; s,cs=out["ws"]; b,cb=out["wb"]; f=f*np.clip((cf-cs)/.25+.75,0,1); b=b*np.clip((cb-cs)/.25+.75,0,1); k=4 if o is body else 1
-    for name,w in (("wf",blurw(me,f,k)*(f>0)),("ws",blurw(me,s,k)*(s>0)),("wb",blurw(me,b,k)*(b>0))): me.attributes.new(name,"FLOAT","POINT").data.foreach_set("value",w.astype(np.float32))
+    f,s,b=bind_projection(me,P,out,blurw,4 if o is body else 1)
     if o is not tufts:
         disp=np.zeros(n,np.float32); left=np.ones(n,np.float32)
         for im,w in (("front",f),("back",b),("left",s)): u,v=pix(im,P); w=np.minimum(w,left); left-=w; disp+=sample(REL[im],u,v)*w
@@ -254,6 +253,7 @@ def root(px,r0,r1):
     rod(pts,r0,r1,WOOD,9,.55,28)
 for px,a,b in ((((380,705),(370,740),(375,765),(357,787),(343,834)),.075,.022),(((357,787),(335,793),(322,812)),.045,.018),(((355,790),(362,805),(368,824)),.040,.016),(((472,705),(468,750),(490,770),(496,797),(485,828)),.080,.022),(((468,755),(462,787),(432,808),(434,843)),.050,.018),(((494,785),(515,795),(521,818)),.042,.016),(((488,768),(508,775),(525,785)),.030,.012)): root(px,a,b)
 print("頂点",sum(len(o.data.vertices) for o in sc.objects if o.type=="MESH"))
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=D+"moss.blend")
 r=src[src.index("# ---- 絵と同じ向きで撮る"):]; r=r[:r.index('shot("front"')]; exec(r)
 sc.cycles.samples=16; w.node_tree.nodes["Background"].inputs[1].default_value=.85; key.data.energy=1.75
@@ -263,3 +263,4 @@ exec(src[src.index('cam.data.type="PERSP"'):])
 clay=bpy.data.materials.new("clay"); clay.use_nodes=True; b=clay.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(.50,.47,.44,1); b.inputs["Roughness"].default_value=.75; bpy.context.view_layer.material_override=clay
 key.data.angle=.08; key.data.energy=2.6; w.node_tree.nodes["Background"].inputs[1].default_value=.42
 persp("ca",18,3.4); persp("cb",-150,4.0)
+
