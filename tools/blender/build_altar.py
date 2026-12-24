@@ -465,7 +465,7 @@ def arc_path(x, r, a0, a1, n=26):
 LCD_Z = .432
 WIN_X, WIN_HW, WIN_Y0, WIN_Y1 = .572, .232, .832, 1.672     # 3 コマと、上下に 0.5 コマずつ（Cabinet3D のリールの傾きと合わせて決めた高さ）
 MARK_Y = (WIN_Y0 + WIN_Y1) / 2            # 中段の中心
-HOUSE = .030                              # 3 つの窓をまとめて囲む筐体の枠の幅
+HOUSE = .030                              # 3 つの窓をまとめて囲むガラスの縁の幅（飾りを置く位置）
 
 
 def window_path(x, r, seg, hw=WIN_HW, grow=0.0):
@@ -482,20 +482,15 @@ def window_path(x, r, seg, hw=WIN_HW, grow=0.0):
 
 @part("reel", 21, ao=.02)
 def reel_frames(p, s, S):
-    """液晶に埋め込んだリールの筐体。3 つの窓を 1 つの枠でまとめる。
-    窓の間に仕切りは置かない。そこは液晶の面が続く（battle_lcd_window.gdshader、人間の指示、2026-12-24）。"""
-    t, c = S["trim"], S["tc"]
+    """液晶に埋め込んだリールの筐体。3 つの窓の側壁と、上の飾りだけ。
+    枠と仕切りは置かない（人間の指示、2026-12-24・25）。"""
     seg = 1 if s in ("thunder", "bastion") else 6
-    steel = (.20, .21, .23)   # シリーズによらない暗い鋼。3 本を 1 つの筐体に見せる
     for i in range(3):
         # 側壁: 奥のリールまで続く、光の届かない暗い面
-        sweep(p, window_path((i - 1) * WIN_X, .012, seg), [(.0, .0), (.0, -.330), (.006, -.330), (.006, .0)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
+        sweep(p, window_path((i - 1) * WIN_X, .012, seg), [(.0, -.002), (.0, -.330), (.006, -.330), (.006, -.002)][::-1], "a_dark", mul(S["dark"], .55), closed=True)
     h = WIN_Y1 - WIN_Y0
-    # 3 本に共通の枠: 暗い金属の面と、外側の細い金の縁
+    # 枠の面は作らない。窓のまわりは 1 枚につながったガラスで、ゲームの側で描く（battle_lcd_window.gdshader、D-106）
     half = WIN_X + WIN_HW
-    path = window_path(0, .012, seg, half)
-    sweep(p, path, [(-.001, -.030), (HOUSE, -.030), (HOUSE, .000), (HOUSE - .006, .006), (.006, .006), (-.001, -.002)], "iron", steel, closed=True)
-    sweep(p, window_path(0, .012 + HOUSE, seg, half, HOUSE), [(-.004, -.020), (.004, -.020), (.004, .006), (.001, .010), (-.004, .006)], t, c, closed=True)
     # 中段の印（白い三角とひし形）は付けない（人間の指示、2026-12-24）。中段は AimGuide3D の細い線で分かる
     if s == "blood":
         for i in range(3):
