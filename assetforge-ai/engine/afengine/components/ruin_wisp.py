@@ -1,50 +1,26 @@
-"""ランプウィスプ。古い風のランプ（笠と受け皿）をすみかにした、丸い火の精。
+"""ランプウィスプ。消し忘れられた古いランプに、火が住みついたもの。
 
-全高 5 で作り、ゲーム側で縮める。正面は -Y。炎は形そのものを作り、揺れと色はシェーダー（af_flame）が付ける。
-炎の頂点の色: R = 熱さ（1 芯 / 0 先）、G = 揺れの大きさ、B = 部品ごとの揺れのずれ。
+全高およそ 5 で作り、ゲーム側で縮める。正面は -Y。画風は石の番人と同じ: 筆むらのある石と緑青、金の縁、光は小さく、顔は丸く光る目だけ。
+炎は形を作らず、かがり火と同じゲーム側の炎（PropLib.flame）を、煙突とともしびの皿に立てる。
 """
-from math import atan, cos, pi, radians, sin
-
-from mathutils import Vector
+from math import cos, pi, radians, sin
 
 from .. import geo as G
 from .. import poly as P
 from ..geo import R, S, T
 from . import altar as A
-from .ruin_goods import radius_at, swirl_on
+from .ruin_goods import swirl_on
+from .ruin_guard import _egg
 
-GROUPS = {"wisp": ("wisp_lamp", "wisp_flame", "wisp_face", "wisp_hand_l", "wisp_hand_r", "wisp_orb")}
+GROUPS = {"wisp": ("wisp_lamp", "wisp_body", "wisp_eye_l", "wisp_eye_r", "wisp_tail", "wisp_hand_l", "wisp_hand_r", "wisp_orb")}
 
 
-def fire(ctx, name, path, rad, heat, sway, seg=28, ridge=0.0, twist=0.0, lobes=5, M=None, sc=(1, 1), slot="flame"):
-    """中心の線 path と太さ rad（同じ数の点）に沿う炎。ridge で、ねじれた炎の筋を付ける。"""
-    pts = [Vector(p) for p in P.spline(path, 6)]
-    rr = [max(r[0], .004) for r in P.spline([(r, 0) for r in rad], 6)]
-    n = len(pts)
-    ph = ctx.rng.uniform(0, 1)
-    rings, info = [], []
-    x = Vector((1, 0, 0))                                 # 輪の向きは前の輪から引き継ぐ（曲がりの途中でねじれないように）
-    for i, (p, r) in enumerate(zip(pts, rr)):
-        t = i / (n - 1)
-        d = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
-        x = (x - d * x.dot(d)).normalized()
-        y = d.cross(x)
-        ring = []
-        for j in range(seg):
-            a = 2 * pi * j / seg
-            k = 1 + ridge * min(1, t * 2.5) * (abs(sin(lobes * a / 2 + twist * t)) - .5)
-            ring.append(p + x * (cos(a) * r * k * sc[0]) + y * (sin(a) * r * k * sc[1]))
-        rings.append(ring)
-        info.append(t)
-    v, f = G._bridge(rings, False)
-    ob = G.from_pydata(ctx, name, v, f, slot, None, recalc=True)
-    at = ob.data.color_attributes.new("Shade", "FLOAT_COLOR", "POINT")
-    for i, q in enumerate(ob.data.vertices):
-        t = info[min(i // seg, n - 1)]                    # 頂点は輪の順に並ぶ（重なる点が無いので、整理されても順は変わらない）
-        at.data[i].color = (heat[0] + (heat[1] - heat[0]) * t, sway[0] + (sway[1] - sway[0]) * t, ph, 1)
-    if M is not None:
-        ob.data.transform(M)
-    return ob
+def glow_eye(ctx, name, M, k, slot, depth=.16):
+    """石の番人と同じ作りの目。金の縁の、くぼんだ暗い皿に、丸い光が 1 つ。"""
+    G.lathe(ctx, name + "_s", [(1.0 * k, -depth * 1.6), (1.0 * k, .05 * k), (.88 * k, .16 * k), (.76 * k, .06 * k), (.0004, .02 * k)], "dark", 32, M)
+    A.ring(ctx, name + "_g", .93 * k, .15 * k, "gold", M, .12 * k, .8, 32)
+    G.lathe(ctx, name, [(.46 * k, .02 * k), (.44 * k, .16 * k), (.30 * k, .28 * k), (.0004, .34 * k)], slot, 24, M)
+    A.ring(ctx, name + "_i", .60 * k, .07 * k, slot, M, .10 * k, .8, 24)
 
 
 def wisp_lamp(ctx):
@@ -77,60 +53,44 @@ def wisp_lamp(ctx):
         G.tube(ctx, f"rib{i}", [(r * c, r * s, z) for r, z in P.spline([(1.00, 1.58), (1.26, 1.95), (1.34, 2.40), (1.24, 3.04)], 6)], .048, "gold", 8)
 
 
-def wisp_flame(ctx):
-    # 体。しずく形の丸い火。上は笠の中へ細くなって入る
-    fire(ctx, "body", [(0, 0, 1.18), (0, 0, 1.40), (0, 0, 1.80), (0, 0, 2.25), (0, 0, 2.72), (0, 0, 3.15), (0, 0, 3.6)],
-         [.30, .78, 1.05, 1.10, .98, .74, .40], (1, .72), (.0, .10), 48, .0, 0, 5)
-    # 煙突から噴き出す火。前髪のように 1 回うねる
-    fire(ctx, "plume", [(0, 0, 4.10), (0, 0, 4.45), (.06, .02, 4.85), (.24, .06, 5.30), (.16, .10, 5.80), (-.12, .12, 6.22), (-.42, .12, 6.46)],
-         [.26, .46, .60, .54, .36, .17, .006], (1.2, .0), (.10, 1), 40, .42, 3.4, 5)
-    for i, (x, r, lean, h) in enumerate(((-.30, .22, -.42, 1.0), (.36, .20, .46, .82))):
-        fire(ctx, f"tuft{i}", [(x * .6, 0, 4.30), (x + lean * .3, 0, 4.62), (x + lean * .8, .04, 4.62 + h * .45), (x + lean * .6, .05, 4.62 + h * .9)],
-             [r * .8, r, r * .62, .01], (.75, .05), (.2, 1), 18, .2, 2, 3)
-    # ほおの火。柱のあいだから外へはねる
-    for s in (-1, 1):
-        for i, (z, L, r) in enumerate(((2.05, .72, .28), (2.56, .56, .22))):
-            fire(ctx, f"cheek{s}{i}", [(s * .80, .12, z - .10), (s * 1.12, .16, z), (s * (1.12 + L * .55), .20, z + L * .42), (s * (1.08 + L * .62), .22, z + L * 1.05)],
-                 [r * 1.2, r, r * .62, .01], (.7, .05), (.1, .9), 18, .16, 2, 3)
-    # しっぽ。受け皿の下から、くるりと巻く
-    fire(ctx, "tail", [(0, 0, 1.10), (.02, .04, .80), (.20, .10, .42), (.18, .14, .0), (-.14, .14, -.24), (-.54, .10, -.12), (-.68, .08, .22), (-.52, .07, .46)],
-         [.20, .31, .31, .26, .19, .13, .075, .006], (1.0, .05), (.0, .9), 24, .06, 1, 3)
+def wisp_body(ctx):
+    # 笠の下の暗がり。中の火の色が、下のほうだけに少し見える
+    G.lathe(ctx, "dark", P.spline([(.0004, 1.22), (.62, 1.28), (.96, 1.62), (1.04, 2.15), (.98, 2.70), (.74, 3.16), (.0004, 3.3)], 4), "trim", 48)
+    for i in range(7):                                    # 受け皿からのぞく熾き火
+        a = radians(-90 + 24 * (i - 3))
+        G.lathe(ctx, f"coal{i}", [(.0004, -.12), (.13, -.05), (.12, .07), (.0004, .13)], "ember" if i % 2 else "soot", 8, T(.93 * cos(a), .93 * sin(a), 1.60) @ R("X", 20 * (i % 3)))
 
 
-def _on_body(x, z, lift):
-    """体の表面（正面）の位置と向き。"""
-    prof = P.spline([(.78, 1.40), (1.05, 1.80), (1.10, 2.25), (.98, 2.72), (.74, 3.15)], 8)
-    r = radius_at(prof, z)
-    a = x / r
-    dz = (radius_at(prof, z + .05) - radius_at(prof, z - .05)) / .1
-    return T(r * sin(a), -r * cos(a), z) @ R("Z", math_deg(a)) @ R("X", 90 - math_deg(atan(-dz))) @ T(0, 0, lift)
+def _eye(ctx, s):
+    glow_eye(ctx, "eye", R("Z", s * 25) @ T(0, -1.00, 2.42) @ R("X", 88), .31, "ember")
 
 
-def math_deg(a):
-    return a * 180 / pi
+def wisp_eye_l(ctx):
+    _eye(ctx, 1)
 
 
-def _disc(ctx, name, M, w, h, slot, dome=.05, seg=32):
-    prof = [(1.0, -.6), (1.0, .0), (.86, .55), (.55, .88), (.0004, 1.0)]
-    G.lathe(ctx, name, prof, slot, seg, M @ S(w, h, dome))
+def wisp_eye_r(ctx):
+    _eye(ctx, -1)
 
 
-def wisp_face(ctx):
-    for s in (-1, 1):                                     # 大きな丸い目。光を 2 つ入れる
-        m = _on_body(s * .40, 2.20, 0)
-        _disc(ctx, f"eye{s}", m, .185, .275, "pupil", .07)
-        _disc(ctx, f"warm{s}", m @ T(0, -.12, .045), .115, .10, "amber", .03, 20)
-        _disc(ctx, f"hi{s}", m @ T(-.055, .10, .055), .066, .085, "spark", .03, 18)
-        _disc(ctx, f"hj{s}", m @ T(.07, -.06, .06), .028, .034, "spark", .02, 12)
-        _disc(ctx, f"blush{s}", _on_body(s * .72, 1.93, .0), .13, .07, "rouge", .02, 20)
-    pts = [(_on_body(x, 1.88 + 3.2 * x * x, .012).translation) for x in [-.15 + .30 * i / 10 for i in range(11)]]
-    G.tube(ctx, "mouth", pts, lambda t: .030 * (sin(pi * min(max(t, .06), .94)) ** .5), "pupil", 8)
+def wisp_tail(ctx):
+    """受け皿の下に連なって浮く、だんだん小さくなる石。"""
+    G.lathe(ctx, "core", [(.0004, -.62), (.07, -.55), (.10, .2), (.13, 1.0), (.0004, 1.06)], "ember", 12)
+    _egg(ctx, "t0", [(.24, .44), (.38, .50), (.47, .66), (.40, .84), (.26, .88)], "face", (1, .92, 1), None, 28, (60, -120))
+    A.ring(ctx, "t0_g", .44, .06, "gold", T(0, 0, .74) @ S(1, .92, 1), 0, .9, 28)
+    _egg(ctx, "t1", [(.15, .06), (.25, .10), (.31, .20), (.25, .32), (.15, .35)], "edge", (1, .92, 1), None, 22)
+    G.lathe(ctx, "tip", [(.0004, -.72), (.06, -.60), (.17, -.32), (.18, -.22), (.10, -.14), (.0004, -.14)], "trim", 18)
 
 
 def _hand(ctx, s):
-    """手。柱の外に浮く、しずく形の小さな火。手のひらを上へ向け、親指が内側に立つ。"""
-    fire(ctx, "palm", [(s * 1.46, -.42, 1.40), (s * 1.52, -.56, 1.46), (s * 1.62, -.74, 1.60), (s * 1.70, -.84, 1.84), (s * 1.74, -.84, 2.06)], [.10, .21, .22, .13, .01], (.95, .25), (.0, .35), 22, 0, 0, 3)
-    fire(ctx, "thumb", [(s * 1.52, -.62, 1.52), (s * 1.42, -.76, 1.68), (s * 1.40, -.80, 1.88)], [.12, .09, .01], (.85, .4), (.0, .3), 14, 0, 0, 3)
+    """柱の外に浮く石の手。緑青の爪が 3 本。"""
+    m = T(s * 1.86, -.46, 1.62) @ R("Y", -s * 14) @ R("X", 18)
+    _egg(ctx, "palm", [(.12, -.24), (.27, -.18), (.34, .0), (.29, .20), (.14, .28)], "face", (1, .9, 1), m, 24, (90,))
+    A.ring(ctx, "cuff", .27, .09, "trim", m @ S(1, .9, 1) @ T(0, 0, .20), 0, .9, 24)
+    A.ring(ctx, "cuff_g", .30, .035, "gold", m @ S(1, .9, 1) @ T(0, 0, .13), 0, .9, 24)
+    for i in (-1, 0, 1):
+        k = m @ T(i * .19, -.08, -.17) @ R("Y", -i * 16) @ R("X", -20)
+        _egg(ctx, f"claw{i + 1}", [(.008, -.44), (.055, -.30), (.105, -.12), (.09, .0), (.03, .04)], "trim", (1, 1, 1), k, 12)
 
 
 def wisp_hand_l(ctx):
@@ -142,8 +102,8 @@ def wisp_hand_r(ctx):
 
 
 def wisp_orb(ctx):
-    """まわりを漂う小さなともしび。仲間を癒やすたびに 1 つ飛んでいく。原点は中心。"""
-    G.lathe(ctx, "cup", [(.0004, -.30), (.07, -.27), (.10, -.20), (.20, -.13), (.25, -.02), (.21, -.02), (.0004, -.10)], "trim", 24)
-    A.ring(ctx, "cup_g", .235, .05, "gold", T(0, 0, -.02), 0, .9, 24)
-    G.lathe(ctx, "knob", [(.0004, -.42), (.05, -.38), (.05, -.33), (.0004, -.28)], "gold", 12)
-    fire(ctx, "light", [(0, 0, -.12), (0, 0, .0), (0, 0, .16), (.03, 0, .34), (-.02, 0, .52)], [.12, .20, .19, .10, .008], (1, .1), (.0, .7), 20, .12, 2, 3)
+    """まわりを漂う小さなともしびの皿。仲間を癒やすたびに 1 つ飛んでいく。原点は皿の中心。"""
+    G.lathe(ctx, "cup", [(.0004, -.30), (.07, -.27), (.10, -.20), (.22, -.13), (.27, .0), (.22, .0), (.0004, -.08)], "trim", 24)
+    A.ring(ctx, "cup_g", .25, .05, "gold", T(), 0, .9, 24)
+    G.lathe(ctx, "knob", [(.0004, -.44), (.05, -.40), (.05, -.33), (.0004, -.28)], "gold", 12)
+    G.lathe(ctx, "coal", [(.17, -.05), (.12, .03), (.0004, .06)], "ember", 10)

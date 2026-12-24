@@ -1,80 +1,102 @@
-"""モスリム。石畳の露に命が宿った、しずくの体。水車の軸石をかぶり、上に苔と双葉が生えている。
+"""モスリム。止まった水車の石に、苔と露の命が宿ったもの。
 
-全高およそ 5 で作り、ゲーム側で縮める。正面は -Y。体（jelly）の頂点の色: R = 高さ（0 下 / 1 上）。
+全高およそ 5 で作り、ゲーム側で縮める。正面は -Y。画風は石の番人と同じ: 離れて浮く丸い石、すき間から漏れる小さな光、顔は丸く光る目だけ。
 """
-from math import atan, cos, pi, radians, sin
-
-from mathutils import Vector
+from math import cos, pi, radians, sin
 
 from .. import geo as G
 from .. import poly as P
 from ..geo import R, S, T
 from . import altar as A
-from .ruin_goods import radius_at, swirl_on
-from .ruin_wisp import _disc, math_deg
+from .ruin import curl
+from .ruin_goods import band, radius_at, swirl_on
+from .ruin_guard import _egg
+from .ruin_wisp import glow_eye
 
-GROUPS = {"mosslim": ("mos_body", "mos_face", "mos_arm_l", "mos_arm_r", "mos_cap", "mos_leaf_l", "mos_leaf_r", "mos_flower")}
-BODY = P.spline([(.0, .0), (1.20, .0), (1.70, .10), (1.92, .38), (2.03, .84), (1.94, 1.34), (1.68, 1.84), (1.30, 2.28), (.80, 2.60), (.0, 2.72)], 5)
-
-
-def _blob(ctx, name, prof, z0, z1, seg=56, wob=0.0, M=None, sc=(1, 1)):
-    rings = []
-    ph = [ctx.rng.uniform(0, 6.28) for _ in range(3)]
-    for r, z in prof:
-        ring = []
-        for i in range(seg):
-            a = 2 * pi * i / seg
-            k = 1 + wob * (sin(3 * a + ph[0]) + .8 * sin(5 * a + ph[1]) + .5 * sin(7 * a + ph[2])) * max(0, 1 - z / 1.2)   # すそだけ波打つ
-            ring.append((max(r, .002) * k * cos(a) * sc[0], max(r, .002) * k * sin(a) * sc[1], z))
-        rings.append(ring)
-    v, f = G._bridge(rings, False)
-    ob = G.from_pydata(ctx, name, v, f, "jelly", None)
-    at = ob.data.color_attributes.new("Shade", "FLOAT_COLOR", "POINT")
-    for i, q in enumerate(ob.data.vertices):
-        at.data[i].color = (min(1, max(0, (q.co.z - z0) / (z1 - z0))), 0, 0, 1)
-    if M is not None:
-        ob.data.transform(M)
-    return ob
-
-
-def on_body(x, z, lift=0.0, prof=None):
-    prof = prof or BODY
-    r = radius_at(prof, z)
-    a = x / r
-    dz = (radius_at(prof, z + .05) - radius_at(prof, z - .05)) / .1
-    return T(r * sin(a), -r * cos(a), z) @ R("Z", math_deg(a)) @ R("X", 90 - math_deg(atan(-dz))) @ T(0, 0, lift)
+GROUPS = {"mosslim": ("mos_body", "mos_head", "mos_eye_l", "mos_eye_r", "mos_arm_l", "mos_arm_r", "mos_foot_l", "mos_foot_r", "mos_leaf_l", "mos_leaf_r", "mos_flower")}
+HEAD = [(.50, 2.26), (.98, 2.34), (1.30, 2.66), (1.36, 3.04), (1.16, 3.46), (.70, 3.76), (.0004, 3.86)]
 
 
 def mos_body(ctx):
-    _blob(ctx, "drop", BODY, 0, 2.7, 64, .022)
-    for i, (a, r, z, k) in enumerate(((-34, 1.82, .16, .34), (-52, 1.80, .10, .20), (40, 1.80, .13, .26), (150, 1.80, .18, .36), (205, 1.80, .13, .25))):   # すそに抱えこんだ石畳のかけら
-        m = R("Z", a) @ T(0, -r, z) @ R("X", ctx.rng.uniform(-14, 14)) @ R("Z", ctx.rng.uniform(-20, 20))
-        o = [(-1, -.7), (.2, -.9), (1, -.4), (.9, .6), (0, .85), (-.95, .5)]
-        G.prism(ctx, f"stone{i}", [(x * k, y * k * .8) for x, y in o], -k * .55, k * .55, "face" if i % 2 else "edge", (), .06, 3, m)
-
-
-def mos_face(ctx):
+    sc = (1, .92, 1)
+    p = _egg(ctx, "belly", [(.50, .30), (1.02, .38), (1.38, .74), (1.48, 1.18), (1.34, 1.64), (.98, 1.98), (.46, 2.08)], "face", sc, None, 56, (-62, 62, 128, -128, 180))
+    band(ctx, "belt", p, .50, .70, .06, "trim", 44, sc)
+    A.ring(ctx, "belt_g", radius_at(p, .74) + .03, .055, "gold", S(*sc) @ T(0, 0, .75), 0, .9, 44)
+    m = T(0, -1.30, 1.28) @ R("X", 88)                      # 腹の水車の印
+    G.lathe(ctx, "seal", [(.56, -.16), (.56, .05), (.48, .10), (.44, .05), (.0004, .05)], "trim", 36, m)
+    A.ring(ctx, "seal_g", .52, .08, "gold", m, .07, .8, 36)
+    curl(ctx, "seal_c", .29, m @ T(0, 0, .055), .085, "glow")
     for s in (-1, 1):
-        m = on_body(s * .66, 1.50)
-        _disc(ctx, f"eye{s}", m, .20, .30, "ink", .08)
-        _disc(ctx, f"cool{s}", m @ T(0, -.13, .05), .125, .11, "iris", .03, 20)
-        _disc(ctx, f"hi{s}", m @ T(-.06, .11, .06), .072, .094, "spark", .03, 18)
-        _disc(ctx, f"hj{s}", m @ T(.075, -.06, .065), .03, .036, "spark", .02, 12)
-        _disc(ctx, f"blush{s}", on_body(s * 1.12, 1.19), .17, .085, "petal", .025, 20)
-    m = on_body(0, 1.36)                                                # ぽかんと開いた口
-    for name, k, lift, slot in (("mouth", 1.0, .03, "ink"), ("tongue", .62, .045, "petal")):
-        o = [(.20 * k * cos(a), .19 * k * sin(a)) for a in [pi + pi * i / 14 for i in range(15)]]
-        if slot == "petal":
-            o = [(x, y * .8 - .055) for x, y in o]
-        G.prism(ctx, name, o, -lift, .02, slot, (), .012, 2, m @ R("X", -90))
-    curl = A.swirl(.29, 1.5, 90, .14, 30)                               # おなかに透ける、ためた力の渦
-    G.tube(ctx, "power", [on_body(x, .60 + z, -.005).translation for x, z in curl], lambda t: .046 * (1.1 - .6 * t), "glow", 8)
+        swirl_on(ctx, f"bs{s}", .22, 1.34, p, .075, "edge", 66 * s, -s, sc)
+    G.lathe(ctx, "core", [(.0004, 1.9), (.44, 1.96), (.50, 2.18), (.44, 2.40), (.0004, 2.46)], "glow", 28)
+
+
+def _over(head, sc, a, z, up=0.0):
+    r = radius_at(head, z) + up
+    return r * cos(a) * sc[0], r * sin(a) * sc[1], z
+
+
+def mos_head(ctx):
+    sc = (1, .94, 1)
+    head = _egg(ctx, "skull", HEAD, "edge", sc, None, 56, (90, -90, 150))
+    # 苔。頭の後ろから前へかぶさり、ふちが垂れる。3 枚を重ねて厚みを出す
+    for q, (drop, up, k) in enumerate(((0, .07, 1.0), (.26, .13, .8), (.50, .18, .62))):
+        n, rings = 72, []
+        ph = [ctx.rng.uniform(0, 6.28) for _ in range(3)]
+        for j in range(13):
+            t = j / 12
+            ring = []
+            for i in range(n):
+                a = 2 * pi * i / n
+                face = max(0, cos(a + pi / 2)) ** 1.5
+                low = 2.72 + drop + face * (.62 - .4 * drop) + k * (.13 * sin(5 * a + ph[0]) + .09 * sin(9 * a + ph[1]) + .05 * sin(14 * a + ph[2]))
+                z = 3.855 - (3.855 - min(low, 3.75)) * t ** 1.4
+                lift = up * (1 - max(0, (t - .80) / .20) ** 2) + .02 * sin(11 * a + 6 * t + ph[1]) * sin(pi * t)
+                x, y, zz = _over(head, sc, a, z, lift * min(1, t * 3)) if j else (0.0, 0.0, 3.86)
+                ring.append((x + (.0005 * cos(a) if not j else 0), y + (.0005 * sin(a) if not j else 0), zz + lift * (1 - t) * .9 - (.03 if j == 12 else 0)))
+            rings.append(ring)
+        v, f = G._bridge(rings, False, cap=False)
+        G.weighted(G.from_pydata(ctx, f"moss{q}", v, f, "leaf"))
+    for i in range(16):                                     # 苔のこぶ
+        a, z = radians(ctx.rng.uniform(25, 335) - 90), ctx.rng.uniform(3.05, 3.70)
+        k = ctx.rng.uniform(.09, .17)
+        G.lathe(ctx, f"tuft{i}", [(k, -.07), (k * 1.05, k * .3), (k * .7, k * .8), (.0004, k)], "leaf", 12, T(*_over(head, sc, a, z, .10)) @ R("Z", a * 180 / pi) @ R("Y", 40 * (3.86 - z)))
+    for i, (d, z, k) in enumerate(((62, 3.26, .25), (80, 2.98, .17))):   # きのこ
+        x, y, zz = _over(head, sc, radians(d - 90), z, .06)
+        M = T(x, y, zz) @ R("Z", d) @ R("X", 38)
+        G.lathe(ctx, f"stem{i}", [(k * .34, -.05), (k * .28, k * .8), (.0004, k)], "bone", 12, M)
+        G.lathe(ctx, f"cap{i}", [(.0004, k * .74), (k * .8, k * .70), (k, k * .84), (k * .86, k * 1.25), (k * .45, k * 1.55), (.0004, k * 1.62)], "madder", 20, M)
+    for s in (-1, 1):                                       # まゆのように張り出した石
+        A.front(ctx, f"brow{s}", A.feather(.62, .26, s * -.10, 7), .12, "trim", T(s * .20, -1.17, 3.24) @ R("Y", s * 74) @ R("X", -6), 0, .04, segs=2)
+
+
+def _eye(ctx, s):
+    glow_eye(ctx, "eye", R("Z", s * 25) @ T(0, -1.33, 2.94) @ R("X", 90), .33, "glow")
+
+
+def mos_eye_l(ctx):
+    _eye(ctx, 1)
+
+
+def mos_eye_r(ctx):
+    _eye(ctx, -1)
 
 
 def _arm(ctx, s):
-    """横へちょこんと出た、しずくの手。"""
-    prof = P.spline([(.0, -.05), (.26, .0), (.36, .22), (.34, .46), (.20, .70), (.0, .78)], 4)
-    _blob(ctx, "nub", prof, -.6, 1.4, 28, 0, T(s * 1.72, -.44, 1.02) @ R("Y", s * 112) @ R("X", 16))
+    """体の横に浮く、丸い石のこぶし。"""
+    m = T(s * 1.92, -.22, 1.22) @ R("Y", -s * 12)
+    p = _egg(ctx, "fist", [(.14, -.52), (.38, -.46), (.54, -.16), (.50, .20), (.32, .46), (.12, .54)], "face", (1, .95, 1), m, 32, (60, -60, 180))
+    A.ring(ctx, "cuff", .45, .11, "trim", m @ S(1, .95, 1) @ T(0, 0, .28), 0, .95, 28)
+    A.ring(ctx, "cuff_g", .49, .04, "gold", m @ S(1, .95, 1) @ T(0, 0, .19), 0, .9, 28)
+    c = [(p_r, z) for p_r, z in p]
+    out = []
+    for x, z in A.swirl(.20, 1.35, 90, .16, 24, flip=s):
+        r = radius_at(c, z - .10)
+        a = radians(s * 34 - 90) + x / max(r, .05)
+        out.append((m @ T(r * cos(a), r * sin(a) * .95, z - .10)).translation)
+    G.tube(ctx, "sw", out, lambda t: .036 * (1.1 - .55 * t), "trim", 6)
+    for i in (-1, 0, 1):
+        _egg(ctx, f"claw{i + 1}", [(.01, -.26), (.07, -.16), (.115, .0), (.08, .12), (.02, .15)], "trim", (1, 1, 1), m @ T(i * .24, -.26, -.42) @ R("X", -34) @ R("Y", -i * 14), 12)
 
 
 def mos_arm_l(ctx):
@@ -85,47 +107,24 @@ def mos_arm_r(ctx):
     _arm(ctx, -1)
 
 
-CAP = [(1.50, 2.02), (1.62, 2.10), (1.64, 2.30), (1.50, 2.64), (1.20, 2.98), (.74, 3.22), (.0, 3.32)]
+def _foot(ctx, s):
+    m = T(s * .72, -.20, 0) @ R("Z", s * 14)
+    _egg(ctx, "sole", [(.34, .0), (.50, .05), (.52, .18), (.38, .34), (.12, .40)], "edge", (.92, 1.18, 1), m, 28, (180,))
+    for i in (-1, 0, 1):
+        _egg(ctx, f"toe{i + 1}", [(.02, .0), (.12, .03), (.14, .11), (.08, .20), (.01, .22)], "trim", (1, 1.3, 1), m @ T(i * .24, -.54 + .06 * abs(i), 0), 12)
 
 
-def mos_cap(ctx):
-    # 軸石。前に渦の彫り、ふちに緑青の輪
-    cap = P.spline(CAP, 4)
-    G.lathe(ctx, "cap", [(.0, 2.44), (1.0, 2.30), (1.36, 2.10)] + [(max(r, .0004), z) for r, z in cap], "face", 60, T(0, 0, 0) @ S(1, .96, 1))
-    A.ring(ctx, "rim", 1.60, .17, "trim", S(1, .96, 1) @ T(0, 0, 2.14), 0, .95, 60)
-    A.ring(ctx, "rim_g", 1.625, .06, "gold", S(1, .96, 1) @ T(0, 0, 2.27), 0, .9, 60)
-    swirl_on(ctx, "cs", .235, 2.62, cap, .085, "trim", 0, 1, (1, .96), tail=[(.0, .235), (.40, .14), (.72, -.12)])
-    # 苔。上からかぶさり、ふちがしずくの形に垂れる
-    n, rings = 72, []
-    ph = [ctx.rng.uniform(0, 6.28) for _ in range(3)]
-    for j in range(13):
-        t = j / 12
-        ring = []
-        for i in range(n):
-            a = 2 * pi * i / n
-            front = max(0, cos(a + pi / 2)) ** 3                       # 前の渦は隠さない
-            low = 2.60 + .16 * sin(4 * a + ph[0]) + .10 * sin(7 * a + ph[1]) + .06 * sin(11 * a + ph[2]) + .40 * front
-            z = 3.36 - (3.36 - low) * t ** 1.25
-            r = radius_at(cap, min(z, 3.30)) if j else 0
-            up = .11 * (1 - max(0, (t - .82) / .18) ** 2) + .025 * sin(9 * a + 5 * t + ph[1]) * sin(pi * t)
-            r = max(r + up * (1.0 if t > .3 else t / .3), .002)
-            ring.append((r * cos(a), r * sin(a) * .96, z + up * (1 - t) * .9 - (.05 if j == 12 else 0)))
-        rings.append(ring)
-    v, f = G._bridge(rings, False, cap=False)
-    G.weighted(G.from_pydata(ctx, "moss", v, f, "leaf"))
-    for i in range(11):                                                 # 苔のこぶ
-        a, k = radians(ctx.rng.uniform(20, 340) - 90), ctx.rng.uniform(.10, .20)
-        r = ctx.rng.uniform(.45, 1.30)
-        z = 2.0
-        for (r0, z0), (r1, z1) in zip(cap, cap[1:]):
-            if r1 <= r <= r0:
-                z = z0 + (z1 - z0) * (r0 - r) / max(r0 - r1, 1e-6)
-        G.lathe(ctx, f"tuft{i}", [(k, -.05), (k * 1.05, k * .3), (k * .7, k * .8), (.0004, k)], "leaf", 14, T(r * cos(a), r * sin(a) * .96, z + .06))
+def mos_foot_l(ctx):
+    _foot(ctx, 1)
+
+
+def mos_foot_r(ctx):
+    _foot(ctx, -1)
 
 
 def _leaf(ctx, s, L, w):
     """双葉の 1 枚。軸から横へ弧をえがき、葉の面は正面を向く。"""
-    path = [(0, 0, 3.30), (s * .03, 0, 3.62), (s * .16, -.02, 3.95), (s * (.16 + .42 * L), -.06, 3.95 + .52 * L), (s * (.16 + .92 * L), -.12, 3.95 + .60 * L), (s * (.16 + 1.34 * L), -.16, 3.95 + .28 * L)]
+    path = [(0, 0, 3.84), (s * .03, 0, 4.10), (s * .16, -.02, 4.38), (s * (.16 + .42 * L), -.06, 4.38 + .52 * L), (s * (.16 + .92 * L), -.12, 4.38 + .60 * L), (s * (.16 + 1.34 * L), -.16, 4.38 + .28 * L)]
     pts = P.spline(path, 6)
     rad = [r for r, _ in P.spline([(.075, 0), (.065, 0), (.09, 0), (w, 0), (w * .82, 0), (.012, 0)], 6)]
     G.tube(ctx, "blade", pts, lambda t: rad[min(int(round(t * (len(rad) - 1))), len(rad) - 1)], "leaf", 16, False, .20)
@@ -141,7 +140,9 @@ def mos_leaf_r(ctx):
 
 
 def mos_flower(ctx):
-    m = T(.92, -.82, 2.98) @ R("Z", 40) @ R("X", 46)
-    for i in range(5):
-        A.front(ctx, f"p{i}", A.feather(.30, .24, 0, 6), .05, "bone", m @ R("Z", 72 * i) @ R("X", -78) @ T(0, 0, .05), 0, .018, segs=2)
-    G.lathe(ctx, "mid", [(.10, -.02), (.10, .05), (.06, .10), (.0004, .11)], "gold", 14, m)
+    for q, (d, z, k) in enumerate(((36, 3.50, 1.0), (-52, 3.20, .8))):
+        x, y, zz = _over(P.spline(HEAD, 4), (1, .94), radians(d - 90), z, .20)
+        m = T(x, y, zz) @ R("Z", d) @ R("X", 52) @ S(k, k, k)
+        for i in range(5):
+            A.front(ctx, f"p{q}{i}", A.feather(.28, .23, 0, 6), .05, "broth", m @ R("Z", 72 * i) @ R("X", -78) @ T(0, 0, .05), 0, .018, segs=2)
+        G.lathe(ctx, f"mid{q}", [(.10, -.02), (.10, .05), (.06, .10), (.0004, .11)], "madder", 14, m)
