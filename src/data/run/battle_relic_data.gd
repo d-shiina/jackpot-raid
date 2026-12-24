@@ -30,6 +30,8 @@ extends Resource
 @export var perfect_effect_add: int = 0
 
 @export_group("戦闘")
+## 3 スピンの組み合わせの一撃に足す（%）。{ TurnComboData.id: +% }（作戦札）
+@export var combo_strike_bonus: Dictionary = {}
 ## 最大 HP に足す（そのぶん回復もする）。
 @export var max_hp_add: int = 0
 ## 戦闘開始時のブロック（最初の敵の行動まで残る）。

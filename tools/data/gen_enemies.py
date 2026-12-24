@@ -2,7 +2,7 @@
 """敵データ（data/enemies/*.tres）を表から生成する。数値の調整はこの表を直して再実行する。
 使い方: python3 tools/data/gen_enemies.py
 行動: (種類, 値, 回数, 名前)。種類 = attack / multi_attack / charge / guard / buff / poison / jam ほか（enemy_action_data.gd）
-ROSTER = いま出てくる 13 体（固有能力つき、docs/ENEMIES.md）。ENEMIES = それ以前の敵（宵の番人のほかは編成に入れていない。セーブの互換と検証のために残す）。
+ROSTER = いま出てくる 17 体（固有能力つき、docs/ENEMIES.md）。ENEMIES = それ以前の敵（編成に入れていない。セーブの互換と検証のために残す）。
 ENCOUNTERS = 編成。data/encounters.tres に書き出す。
 """
 import os
@@ -28,13 +28,6 @@ ENEMIES = [
     ("rusty_counter", "錆びた計数機", "normal", [1], 72, True, (10, 16), (0.75, 0.62, 0.45), 0.85, (0, 0, 0, 0),
      "歯車の詰まった計数機。回転を狂わせてくる。",
      [("attack", 7, 1, ""), ("jam", 1, 1, "歯車噛み"), ("attack", 10, 1, ""), ("guard", 10, 1, "")]),
-    ("vault_colossus", "金庫番の巨像", "elite", [1], 130, False, (25, 35), (0.85, 0.75, 0.45), 1.15, (1.0, 0.85, 0.3, 0.6),
-     "大技の前に力を溜める。溜めを見たら防御回転。",
-     [("attack", 10, 1, ""), ("charge", 0, 1, ""), ("attack", 24, 1, "金庫落とし"), ("guard", 12, 1, ""), ("attack", 12, 1, "")]),
-    ("dusk_warden", "宵の番人", "boss", [1], 210, False, (60, 75), (1, 1, 1), 1.3, (0.9, 0.5, 1.0, 0.7),
-     "第 1 幕の主。連撃と大技を織り交ぜる。",
-     [("attack", 10, 1, ""), ("multi_attack", 4, 3, "三連の杖"), ("guard", 14, 1, ""), ("charge", 0, 1, ""),
-      ("attack", 28, 1, "宵の鉄槌"), ("buff", 15, 1, "宵闇")]),
     # 第 2 幕 沈む賭場
     ("poison_steward", "毒杯の給仕", "normal", [2], 96, True, (14, 22), (0.6, 0.9, 0.6), 0.85, (0.4, 1.0, 0.4, 0.5),
      "毒入りの杯を振る舞う。毒はブロックで防げない。",
@@ -49,10 +42,6 @@ ENEMIES = [
      "強化、毒、大技と手数が多い。",
      [("buff", 25, 1, "口上"), ("multi_attack", 5, 3, "札の雨"), ("poison", 3, 1, "甘い毒"), ("charge", 0, 1, ""),
       ("attack", 32, 1, "大勝負")]),
-    ("scale_inquisitor", "天秤の審問官", "boss", [2], 320, False, (80, 100), (1.0, 0.95, 0.75), 1.4, (1.0, 0.9, 0.4, 0.8),
-     "第 2 幕の主。天秤が傾くと大技が来る。",
-     [("guard", 20, 1, "天秤の盾"), ("attack", 15, 1, ""), ("poison", 4, 1, "裁きの毒"), ("charge", 0, 1, ""),
-      ("attack", 38, 1, "審判"), ("multi_attack", 6, 3, "罰の鎖")]),
     # 第 3 幕 神域の階
     ("halo_sentinel", "光輪の衛士", "normal", [3], 140, True, (18, 28), (1.0, 1.0, 0.85), 1.0, (1.0, 1.0, 0.7, 0.6),
      "硬い守りと重い一撃。",
@@ -63,10 +52,6 @@ ENEMIES = [
     ("seven_eyed_beast", "七つ目の守護獣", "elite", [3], 270, False, (45, 60), (0.9, 0.5, 0.5), 1.25, (1.0, 0.3, 0.3, 0.7),
      "七つの目で狙いを定め、大技を放つ。",
      [("attack", 18, 1, ""), ("charge", 0, 1, ""), ("attack", 42, 1, "七眼の光"), ("guard", 20, 1, ""), ("buff", 20, 1, "凝視")]),
-    ("moth_masked_lord", "蛾の仮面の主", "boss", [3], 440, False, (0, 0), (0.85, 0.8, 1.0), 1.6, (0.8, 0.6, 1.0, 0.9),
-     "地獄の賭場の主。最後の勝負。",
-     [("attack", 18, 1, ""), ("multi_attack", 7, 3, "鱗粉の嵐"), ("poison", 4, 1, "夜の毒"), ("guard", 25, 1, ""),
-      ("charge", 0, 1, ""), ("attack", 48, 1, "終の大勝負"), ("buff", 20, 1, "仮面の笑み")]),
 ]
 
 
@@ -136,7 +121,7 @@ ROSTER = {
         trait=("gluttony", "暴食", "役が成立するほど満腹度が増え（強い役ほど多く、RUSH 中は 2 倍）、100% で次のターンに大技。大技のあとは消化で被ダメージ 200%。HP 50% 以下で、最後に成立した図柄を奪う。",
                "満腹の前に盾を用意し、消化のターンに攻める。奪われた図柄は弱点の役（剣・雷）かブレイクで取り返せ、効果 +50% になる。放っておいても 2 ターンで戻る。",
                {"eat_role": 6, "eat_boost": 9, "eat_bonus": 24, "digest_percent": 200, "return_percent": 50, "seal_turns": 2, "seal_rest": 4}),
-        phase_hp=50,
+        phase_hp=50, omen="腹の虫が、床を揺らしている。",
         actions=[("attack", 20, 1, "かぶりつき"), ("multi_attack", 9, 2, "舌打ち"), ("guard", 18, 1, "腹の守り"), ("devour", 52, 1, ""), ("rest", 0, 1, "消化")],
         phase_actions=[("attack", 25, 1, "かぶりつき"), ("multi_attack", 10, 3, "暴れ食い"), ("devour", 62, 1, ""), ("rest", 0, 1, "消化")]),
     "ordia": dict(
@@ -145,14 +130,42 @@ ROSTER = {
         trait=("cores", "三相の核", "赤（攻撃 +30%）・青（被ダメージ −40%）・緑（自己修復）の核がターンごとに入れ替わる。HP 40% 以下で 2 つ同時に働く。",
                "働いている核にはダメージが通る。弱点の役（赤=剣、青=雷、緑=ドクロ）なら 2 倍。3 つとも壊すと中央の核が露出し、被ダメージ 200%。",
                {"red_percent": 30, "blue_percent": 40, "green_percent": 3, "bare_percent": 200, "bare_turns": 3, "fast_hp_percent": 40}),
+        omen="三つの光が、順に瞬いている。",
         parts=[("red", "赤の核", 10, "sword"), ("blue", "青の核", 10, "bolt"), ("green", "緑の核", 10, "skull")],
         actions=[("attack", 32, 1, "天輪"), ("multi_attack", 13, 3, "星の雨"), ("guard", 40, 1, "軌道の守り"), ("charge", 0, 1, "天球が揃う"), ("attack", 80, 1, "運命の裁定")]),
+    "dusk_warden": dict(
+        name="宵の番人", tier="boss", home=1, hp=378, gold=(60, 75), tint=(1, 1, 1), scale=1.3, glow=(.9, .5, 1, .7),
+        desc="第 1 幕の主。連撃と大技を織り交ぜる。", weak=["skull"], brk=52, start_random=False,
+        trait=("", "宵の刻", "三連の杖のあとに構えて力を溜め、宵の鉄槌を落とす。戦いが長引くほど攻撃力が上がる。", "溜めを見たら、次のターンは盾を集めるか、ブレイクで鉄槌を消す。", {}),
+        omen="杖の音が、三つ聞こえた。次に備えろ。",
+        actions=[("attack", 12, 1, ""), ("multi_attack", 5, 3, "三連の杖"), ("guard", 14, 1, ""), ("charge", 0, 1, ""), ("attack", 35, 1, "宵の鉄槌"), ("buff", 15, 1, "宵闇")]),
+    "vault_colossus": dict(
+        name="金庫番の巨像", tier="boss", home=1, hp=420, gold=(60, 75), tint=(.85, .75, .45), scale=1.35, glow=(1, .85, .3, .7),
+        desc="第 1 幕の主。三つの錠で身を守る、歩く金庫。", weak=["bolt"], brk=56, start_random=False,
+        trait=("locks", "三つの錠", "錠が閉じている間は被ダメージ −30%。違う種類の役が成立するたびに 1 つ開き、全部開くと 2 ターンの間 150% になる。", "剣・盾・雷のように、違う役を散らしてそろえる。ブレイクさせると一度に全部開く。",
+               {"locks": 3, "guard_percent": 30, "open_percent": 150, "open_turns": 2}),
+        omen="同じ鍵では、開かない扉だ。",
+        actions=[("attack", 14, 1, "錠前打ち"), ("multi_attack", 7, 2, "金貨の雨"), ("charge", 0, 1, ""), ("attack", 32, 1, "金庫落とし"), ("guard", 16, 1, "扉を閉ざす")]),
+    "scale_inquisitor": dict(
+        name="天秤の審問官", tier="boss", home=2, hp=1150, gold=(80, 100), tint=(1, .95, .75), scale=1.4, glow=(1, .9, .4, .8),
+        desc="第 2 幕の主。攻めと守りの釣り合いを量る裁き手。", weak=["bolt"], brk=58, start_random=False,
+        trait=("scales", "裁きの天秤", "攻撃の役で攻めへ、盾・ハート・宝石で守りへ、天秤が 1 つ傾く（最大 4）。傾き 1 つにつき攻撃力 +12%。", "ターンの終わりに天秤を水平へ戻すと、次のターンの被ダメージが 150% になる。ブレイクでも水平に戻る。",
+               {"per_tilt": 12, "max_tilt": 4, "bare_percent": 150}),
+        omen="攻めた数だけ、守ってみせろ。",
+        actions=[("attack", 20, 1, "量りの刃"), ("multi_attack", 8, 3, "罰の鎖"), ("guard", 24, 1, "天秤の盾"), ("charge", 0, 1, ""), ("attack", 46, 1, "審判")]),
+    "moth_masked_lord": dict(
+        name="蛾の仮面の主", tier="boss", home=3, hp=3000, gold=(0, 0), tint=(.72, .60, .95), scale=1.6, glow=(.8, .6, 1, .9),
+        desc="第 3 幕の主。痛みを覚え、仮面を替える賭場の主。", weak=["skull"], brk=64, start_random=False,
+        trait=("masks", "移ろう仮面", "ターンの終わりに、いちばんダメージを受けた役の仮面をかぶる。その役から受けるダメージは −60%。", "仮面を見て、次は別の役で攻める。ブレイクすると仮面が外れる。", {"mask_percent": 60}),
+        omen="同じ手は、二度と通らない。",
+        actions=[("attack", 34, 1, "燐の爪"), ("multi_attack", 13, 3, "鱗粉の嵐"), ("poison", 4, 1, "夜の毒"), ("guard", 40, 1, "翅の帳"), ("charge", 0, 1, ""), ("attack", 82, 1, "終の大勝負")]),
 }
 
 # 専用の 3D モデルがある敵。色は付けず、モデルの色のまま見せる
 OWN_MODEL = {"mosslim", "gear_rat", "float_eye", "moss_crab", "lamp_wisp", "scrap_golem", "clock_bird", "mimic", "fate_warden", "odds_eater", "time_executor", "mol", "ordia"}
 # ほかの敵のモデルを借りる敵 → (モデル, 体に重ねる色)
-BORROWED = {"golden_rat": ("gear_rat", (1.0, .84, .40)), "vault_keeper": ("fate_warden", (1.0, .88, .58)), "luck_wisp": ("lamp_wisp", (.82, 1.0, .80))}
+BORROWED = {"golden_rat": ("gear_rat", (1.0, .84, .40)), "vault_keeper": ("fate_warden", (1.0, .88, .58)), "luck_wisp": ("lamp_wisp", (.82, 1.0, .80)),
+            "vault_colossus": ("scrap_golem", (1.0, .86, .50)), "scale_inquisitor": ("fate_warden", (1.0, .95, .80)), "moth_masked_lord": ("time_executor", (.86, .74, 1.0))}
 
 # レア敵（乱入）。ROSTER と同じ書き方。home = 数値の基準の幕
 RARES = {
@@ -196,6 +209,9 @@ CODEX = {
     "mol": ("gluttony_core", 100, "運命機関のひとつを丸ごと飲みこんだ捕食者。腹の中で機関はまだ回り、飢えだけを生み続けている。"),
     "ordia": ("broken_fate_core", 100, "三つの核で世界の偶然を量っていた守護者。核のひとつが欠けた日から、量りはずっと傾いたまま。"),
     "dusk_warden": ("blood_crystal", 100, "宵の刻だけ目を覚ます回廊の主。杖の音が三つ続いたら、次の一撃に備えよと言い伝えられている。"),
+    "vault_colossus": ("blood_crystal", 100, "賭場の売り上げを守るために作られた金庫。守る金が無くなった今も、三つの錠だけは律儀に掛け直す。"),
+    "scale_inquisitor": ("thunder_core", 100, "攻めた分だけ守れ、守った分だけ攻めよ。釣り合わない者を裁き続けて、自分の天秤だけが傾いた。"),
+    "moth_masked_lord": ("broken_fate_core", 100, "仮面の下に顔は無い。負けた客の手口をひとつ覚えるたび、新しい仮面が一枚増えていく。"),
     "golden_rat": ("moth_dust", 100, "金庫の歯車をかじり続けたギアラットの成れの果て。捕まえた者は一晩で大金持ちになるという。"),
     "vault_keeper": ("moth_dust", 100, "鍵をなくした宝物庫が、自分で歩いて鍵を探している。中身はまだ、誰も見たことがない。"),
     "luck_wisp": ("moth_dust", 100, "大当たりの瞬間にだけ生まれる精霊。長くは留まれず、触れた者に残りの運を渡して消える。"),
@@ -234,8 +250,11 @@ ENCOUNTERS = [
     (["odds_eater"], [2, 3], "elite", 10, 22, 0, 125, 112),
     (["time_executor"], [3], "elite", 10, 24, 0, 125, 112),
     (["dusk_warden"], [1], "boss", 10, 40, 0, 140, 110),
+    (["vault_colossus"], [1], "boss", 10, 40, 0, 140, 110),
     (["mol"], [2], "boss", 10, 45, 0, 165, 125),
+    (["scale_inquisitor"], [2], "boss", 10, 45, 0, 165, 125),
     (["ordia"], [3], "boss", 10, 50, 0, 195, 135),
+    (["moth_masked_lord"], [3], "boss", 10, 50, 0, 195, 135),
 ]
 # 幕ごとの強さ（%）。home の幕の値を 100 としたときの比に直して掛ける。
 # 注意: 初出の幕で出る敵（モルやオルディアなど）には効かない。ボスと編成の強さは、上の編成の表の最後の 2 列（HP%・攻撃%）で変える。
@@ -285,6 +304,7 @@ def write_roster(out_dir):
                   *(['model = &"%s"' % BORROWED.get(eid, (eid,))[0]] if eid in OWN_MODEL or eid in BORROWED else []),
                   "tint = %s" % color((1, 1, 1) if eid in OWN_MODEL else BORROWED[eid][1] if eid in BORROWED else e["tint"]), "scale = %g" % e["scale"], "glow = %s" % color(e["glow"]), 'description = "%s"' % e["desc"]] + codex_fields(eid) + [
                   "rare = %s" % str(e.get("rare", False)).lower(), "flee_turns = %d" % e.get("flee", 0), "mutations = " + names(e.get("mutations", [])),
+                  *(['omen = "%s"' % e["omen"]] if "omen" in e else []),
                   "spoils = {%s}" % ", ".join('&"%s": %d' % kv for kv in e.get("spoils", {}).items()), ""]
         with open(os.path.join(out_dir, eid + ".tres"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines))

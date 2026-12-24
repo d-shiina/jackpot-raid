@@ -97,4 +97,5 @@ lore = "運命機関のひとつを丸ごと飲みこんだ捕食者。腹の中
 rare = false
 flee_turns = 0
 mutations = Array[StringName]([])
+omen = "腹の虫が、床を揺らしている。"
 spoils = {}

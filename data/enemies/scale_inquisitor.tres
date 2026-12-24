@@ -1,27 +1,28 @@
-[gd_resource type="Resource" script_class="EnemyData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="EnemyData" format=3]
 
 [ext_resource type="Script" path="res://src/data/run/enemy_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/data/run/enemy_action_data.gd" id="2"]
 
 [sub_resource type="Resource" id="a0"]
 script = ExtResource("2")
-kind = &"guard"
+kind = &"attack"
 value = 20
 hits = 1
-label = "天秤の盾"
+label = "量りの刃"
 
 [sub_resource type="Resource" id="a1"]
 script = ExtResource("2")
-kind = &"attack"
-value = 19
-hits = 1
+kind = &"multi_attack"
+value = 8
+hits = 3
+label = "罰の鎖"
 
 [sub_resource type="Resource" id="a2"]
 script = ExtResource("2")
-kind = &"poison"
-value = 4
+kind = &"guard"
+value = 24
 hits = 1
-label = "裁きの毒"
+label = "天秤の盾"
 
 [sub_resource type="Resource" id="a3"]
 script = ExtResource("2")
@@ -32,16 +33,9 @@ hits = 1
 [sub_resource type="Resource" id="a4"]
 script = ExtResource("2")
 kind = &"attack"
-value = 49
+value = 46
 hits = 1
 label = "審判"
-
-[sub_resource type="Resource" id="a5"]
-script = ExtResource("2")
-kind = &"multi_attack"
-value = 7
-hits = 3
-label = "罰の鎖"
 
 [resource]
 script = ExtResource("1")
@@ -49,12 +43,32 @@ id = &"scale_inquisitor"
 display_name = "天秤の審問官"
 tier = &"boss"
 acts = PackedInt32Array(2)
-max_hp = 512
-actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4"), SubResource("a5")])
+max_hp = 1150
+actions = Array[ExtResource("2")]([SubResource("a0"), SubResource("a1"), SubResource("a2"), SubResource("a3"), SubResource("a4")])
+phase_actions = Array[ExtResource("2")]([])
+phase_hp_percent = 0
 start_random = false
 gold_min = 80
 gold_max = 100
-tint = Color(1, 0.95, 0.75, 1)
+pattern = &"rotation"
+weak_roles = Array[StringName]([&"bolt"])
+break_max = 58
+trait_id = &"scales"
+trait_params = {&"per_tilt": 12, &"max_tilt": 4, &"bare_percent": 150}
+trait_name = "裁きの天秤"
+trait_text = "攻撃の役で攻めへ、盾・ハート・宝石で守りへ、天秤が 1 つ傾く（最大 4）。傾き 1 つにつき攻撃力 +12%。"
+counter_text = "ターンの終わりに天秤を水平へ戻すと、次のターンの被ダメージが 150% になる。ブレイクでも水平に戻る。"
+parts = Array[Dictionary]([])
+model = &"fate_warden"
+tint = Color(1, 0.95, 0.8, 1)
 scale = 1.4
 glow = Color(1, 0.9, 0.4, 0.8)
-description = "第 2 幕の主。天秤が傾くと大技が来る。"
+description = "第 2 幕の主。攻めと守りの釣り合いを量る裁き手。"
+material = &"thunder_core"
+material_percent = 100
+lore = "攻めた分だけ守れ、守った分だけ攻めよ。釣り合わない者を裁き続けて、自分の天秤だけが傾いた。"
+rare = false
+flee_turns = 0
+mutations = Array[StringName]([])
+omen = "攻めた数だけ、守ってみせろ。"
+spoils = {}

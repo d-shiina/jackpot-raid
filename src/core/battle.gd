@@ -124,6 +124,8 @@ var spin_penalty: int = 0
 var gem_bonus_add: int = 0
 var skull_self_add: int = 0
 var role_power_bonus: Dictionary = {}
+## 3 スピンの組み合わせの一撃に足す（%）{ TurnComboData.id: +% }（作戦札）。
+var combo_strike_bonus: Dictionary = {}
 ## 運命解放中の通常役の効果。{} なら無し。{ attack, guard, heal（%）, add（真なら目押し倍率へ増加分を足す。偽なら掛ける） }
 var release_effect: Dictionary = {}
 var _break_scale: int = 100
@@ -1071,7 +1073,7 @@ func _attack_enemies(amount: int, sym: StringName, line: int, events: Array[Dict
 
 func _attack_unit(u: EnemyUnit, amount: int, sym: StringName, line: int, events: Array[Dictionary]) -> void:
 	var weak := u.data.weak_roles.has(sym)
-	var pct := EnemyTraits.damage_percent(self, u) + u.statuses.power(&"vulnerable")
+	var pct := EnemyTraits.damage_percent(self, u, sym) + u.statuses.power(&"vulnerable")
 	if weak:
 		pct = pct * break_rules.weak_damage_percent / 100
 	if u.broken > 0:

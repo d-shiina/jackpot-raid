@@ -26,6 +26,23 @@ extends Resource
 ## どの道を通っても、続けて置く数の上限。battle は強敵も合わせて数える（宝箱・休憩などで途切れる）。
 @export var max_streak: Dictionary = {&"battle": 2, &"event": 2}
 
+@export_group("深度")
+## 踏破すると 1 つ先が開く難しさの段階（D-090）。0 がこれまでどおり。1 段ごとに敵の HP と攻撃が増える（%）。
+@export var depth_max: int = 10
+@export var depth_hp_percent: int = 8
+@export var depth_attack_percent: int = 5
+## この深度から加わる決まり { id: 深度 }。効き目の値は下。
+@export var depth_laws: Dictionary = {&"mutation": 2, &"scar": 4, &"price": 6, &"boss_mutation": 8, &"frail": 10}
+## mutation: 変異の確率に足す % と、1 戦で変異する敵の上限に足す数。
+@export var law_mutation_percent: int = 20
+@export var law_mutation_count: int = 1
+## scar: 幕のあとの回復が、この割合（%）になる。
+@export var law_scar_percent: int = 50
+## price: 店の値段に足す %。
+@export var law_price_percent: int = 25
+## frail: 最大 HP から引く %。
+@export var law_frail_percent: int = 15
+
 @export_group("敵")
 ## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
 @export var hp_growth_percent_per_battle: int = 4
@@ -33,12 +50,20 @@ extends Resource
 @export_group("報酬")
 ## 通常戦の「強化」の候補数。1 つ選ぶとその場で効き、リールの配置画面は開かない（BattleBoost）。
 @export var boost_choices: int = 3
-## 試作: 戦闘前の「賭け札」。{ 種類: 条件の値 }（swift = このターン数以内に倒す / clean = 受けるダメージの上限）。空なら出ない。
-@export var wagers: Dictionary = {}
+## 通常戦の 1 回転目までに張れる「賭け札」（D-089）。{ 種類: 条件の値 }（swift = このターン数以内に倒す / clean = 受けるダメージの上限）。空なら出ない。
+@export var wagers: Dictionary = {&"swift": 2, &"clean": 0}
+## 1 幕に張れる枚数。
+@export var wagers_per_act: int = 3
 ## 賭けに勝ったときに増える強化の数。負けると、その戦闘の強化は無くなる。
 @export var wager_win_boosts: int = 2
 ## 強化の種類の重み（upgrade は絵柄を変えて 2 つ以上並ぶことがある）。
-@export var boost_weights: Dictionary = {&"upgrade": 60, &"enchant": 16, &"forge": 12, &"material": 4, &"gold": 8}
+@export var boost_weights: Dictionary = {&"upgrade": 46, &"lean": 18, &"tactic": 16, &"enchant": 14, &"forge": 12, &"material": 3, &"gold": 7}
+## 「○○に懸ける」: まとめて +1 段階になるコマの数と、代わりに下がる別の役の効果（%。ランの間）、1 つの役が下がる上限。
+@export var lean_cells: int = 6
+@export var lean_cut_percent: int = 25
+@export var lean_cut_max: int = 50
+## 作戦札: 3 スピンの組み合わせの一撃に足す（%。ランの間）。
+@export var tactic_percent: int = 100
 ## 「○○を強化」で +1 段階になるコマの数。強化の少ないリールから 1 つずつ配る。
 @export var boost_upgrade_cells: int = 3
 @export var boost_forge_levels: int = 1

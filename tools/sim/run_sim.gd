@@ -56,7 +56,7 @@ var PATH_RAND := false
 var BOOST_NONE := false   # boost=none: 通常戦の強化を受け取らない（報酬そのものの重さを測る）
 ## chase を付けると、装備のシリーズと覚醒を最優先で追う打ち手になる（覚醒にどこまで届くかの上限を見る）。
 ## awaken=1〜3 は覚醒に要る強化段階、cells=N は「絵柄を強化」の対象コマ数、
-## depth=N は敵の HP と攻撃を 1 段につき 8%・5% 上げる、wager=swift / clean は毎回その賭け札を張る（wager=swift:2 で条件の値）。
+## depth=N はランの深度、wager=swift / clean は張れるだけその賭け札を張る（wager=swift:2 で条件の値も変える）。
 var CHASE := false
 var OVER := {}
 var _tally: Dictionary = {}
@@ -169,18 +169,14 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	if OVER.has("cells") or OVER.has("wager"):
 		run_rules = run_rules.duplicate()
 		run_rules.boost_upgrade_cells = int(OVER.get("cells", run_rules.boost_upgrade_cells))
-		if OVER.has("wager"):
+		if OVER.has("wager") and String(OVER.wager).contains(":"):
 			var w: PackedStringArray = String(OVER.wager).split(":")
 			run_rules.wagers = {StringName(w[0]): int(w[1])}
 	var run := RunState.new(run_rules)
 	run.equipment_rules = run.equipment_rules.duplicate()
 	run.equipment_rules.awaken_level = int(OVER.get("awaken", run.equipment_rules.awaken_level))
 	run.loadout = Loadout.new(run.equipment_rules)
-	if OVER.has("depth"):
-		run.encounters = run.encounters.duplicate(true)
-		for e in run.encounters.entries:
-			e.hp_percent = e.hp_percent * (100 + 8 * int(OVER.depth)) / 100
-			e.attack_percent = e.attack_percent * (100 + 5 * int(OVER.depth)) / 100
+	run.depth = int(OVER.get("depth", 0))
 	run.collection = Collection.new()   # 素材の数を数える（持ち込みはしない）
 	run.party_size = PARTY
 	run.character_id = HERO
@@ -353,7 +349,7 @@ func _take_rewards(run: RunState, g: SlotGame, profile: StringName) -> void:
 		run.skip_rewards()
 
 
-## その場で効く強化: 進化 → 得意な絵柄の強化 → 刻印 → 装備 → ほか。
+## その場で効く強化: 進化 → 得意な絵柄に懸ける・強化 → 刻印 → 装備 → ほか。
 func _boost_choice(choices: Array) -> int:
 	if CHASE:
 		for i in choices.size():
@@ -363,10 +359,14 @@ func _boost_choice(choices: Array) -> int:
 		return -1
 	if BOOST_RAND:
 		return _rng.randi_range(0, choices.size() - 1)
+	if TACTIC:   # tactic: 作戦札があれば選ぶ
+		for i in choices.size():
+			if choices[i].kind == &"tactic":
+				return i
 	for i in choices.size():
 		if choices[i].kind == &"evolve" and not NO_EVOLVE and (choices[i].arg == BUILD or (BUILD == &"" and (choices[i].rarity == &"rare" or FAVORS.has(choices[i].role)))):
 			return i
-	for want: Array in [[&"upgrade", true], [&"enchant", true], [&"forge", false], [&"upgrade", false]]:
+	for want: Array in [[&"lean", true], [&"upgrade", true], [&"enchant", true], [&"forge", false], [&"upgrade", false]]:
 		for i in choices.size():
 			if choices[i].kind == want[0] and (not want[1] or FAVORS.has(choices[i].role)):
 				return i

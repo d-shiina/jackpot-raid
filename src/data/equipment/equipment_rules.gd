@@ -5,7 +5,7 @@ extends Resource
 ## 部位強化の最大段階。
 @export var max_upgrade: int = 3
 ## 覚醒に必要な、各部位の強化段階（試作の比較用。いまの決まりは最大の 3）。
-@export var awaken_level: int = 3
+@export var awaken_level: int = 1
 ## 部位強化の費用（ゴールド）。[+1 にする, +2 にする, +3 にする]
 @export var upgrade_gold: PackedInt32Array = PackedInt32Array([60, 90, 130])
 ## 装備のスロット（並びは効果の適用順。EQUIPMENT_SYSTEM.md 8.3: 筐体 → 基板 → レバー → 左 → 中 → 右）。

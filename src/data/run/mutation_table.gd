@@ -20,15 +20,19 @@ func get_entry(id: StringName) -> MutationData:
 	return null
 
 
-## 敵 1 体ぶんの変異を選ぶ。enemies はいっしょに現れる敵の数。
-func roll(rng: RandomNumberGenerator, act: int, tier: StringName, enemies: int) -> Array[StringName]:
+## ボスに付いてよい変異（深度の決まり）。逃げるもの・仲間が要るものは入れない。
+@export var boss_ids: Array[StringName] = [&"frenzy", &"iron", &"rampage", &"charged", &"giant"]
+
+
+## 敵 1 体ぶんの変異を選ぶ。enemies はいっしょに現れる敵の数。more: 確率に足す %（深度）。
+func roll(rng: RandomNumberGenerator, act: int, tier: StringName, enemies: int, more: int = 0) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if tier == &"boss":
 		return out
 	var table := elite_percent if tier == &"elite" else normal_percent
 	var i := clampi(act - 1, 0, table.size() - 1)
 	for n in max_per_enemy[clampi(act - 1, 0, max_per_enemy.size() - 1)]:
-		if rng.randi_range(0, 99) >= table[i]:
+		if rng.randi_range(0, 99) >= table[i] + more:
 			break
 		var pool := entries.filter(func(m: MutationData) -> bool:
 			return m.min_act <= act and m.min_enemies <= enemies and not out.has(m.id) \
@@ -44,4 +48,13 @@ func roll(rng: RandomNumberGenerator, act: int, tier: StringName, enemies: int) 
 			if r < 0:
 				out.append(m.id)
 				break
+	return out
+
+
+## ボスに付く変異を 1 つ（深度の決まり）。
+func roll_boss(rng: RandomNumberGenerator, act: int) -> Array[StringName]:
+	var pool := entries.filter(func(m: MutationData) -> bool: return m.min_act <= act and boss_ids.has(m.id))
+	var out: Array[StringName] = []
+	if not pool.is_empty():
+		out.append((pool[rng.randi_range(0, pool.size() - 1)] as MutationData).id)
 	return out

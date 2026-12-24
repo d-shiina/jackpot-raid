@@ -3,6 +3,8 @@ extends RefCounted
 ## 敵の固有能力（docs/ENEMIES.md）。種類は EnemyData.trait_id、数値は trait_params、記憶は EnemyUnit.memo。
 ## Battle が決まった場面で呼ぶ。乱数もノードも使わない。起きたことは events へ足し、画面はそれを見せるだけ。
 
+## 「違う種類の役」を覚えるときの並び（memo には番号で入れる）。
+const ROLES: Array[StringName] = [&"sword", &"shield", &"heart", &"bolt", &"gem", &"skull", &"bar", &"seven"]
 const ROLE_WORTH := {&"attack": 1, &"guard": 1, &"heal": 1, &"boost": 2, &"bonus": 4}
 
 
@@ -68,9 +70,17 @@ static func setup(u: EnemyUnit) -> void:
 
 # ---------------------------------------------------------------- 数値
 
-## 受けるダメージの割合（%）。
-static func damage_percent(b: Battle, u: EnemyUnit) -> int:
+## 受けるダメージの割合（%）。sym は当てた役（役によって変わる敵のため）。
+static func damage_percent(b: Battle, u: EnemyUnit, sym: StringName = &"") -> int:
 	match u.data.trait_id:
+		&"locks":
+			return u.param(&"open_percent", 150) if u.note(&"open") > 0 else 100 - u.param(&"guard_percent", 30)
+		&"scales":
+			if u.note(&"bare") > 0:
+				return u.param(&"bare_percent", 150)
+		&"masks":
+			if u.broken == 0 and sym != &"" and u.note(&"mask") == ROLES.find(sym) + 1:
+				return 100 - u.param(&"mask_percent", 60)
 		&"shell":
 			if u.note(&"shell") > 0:
 				return 100 - u.param(&"guard_percent", 80)
@@ -95,6 +105,8 @@ static func attack_add(b: Battle, u: EnemyUnit) -> int:
 	match u.data.trait_id:
 		&"odds":
 			return u.note(&"energy") * u.param(&"per_energy", 8)
+		&"scales":
+			return absi(u.note(&"tilt")) * u.param(&"per_tilt", 12)
 		&"cores":
 			return u.param(&"red_percent", 40) if active_cores(b, u).has(0) else 0
 	return 0
@@ -130,6 +142,27 @@ static func on_action(b: Battle, u: EnemyUnit, action: SpinAction, rush: bool, e
 					b.reel_haste = {}
 					_tell(events, u, &"gaze_off", "視線を跳ね返した", true)
 					b.hurt_unit(u, u.max_hp * u.param(&"backfire_percent", 12) / 100, &"gaze", events)
+		&"locks":
+			if u.note(&"open") > 0:
+				return
+			for role in action.roles():
+				var bit := 1 << maxi(ROLES.find(role), 0)
+				if not ROLES.has(role) or u.note(&"keys") & bit:
+					continue
+				u.memo[&"keys"] = u.note(&"keys") | bit
+				var n := keys_open(u)
+				events.append({"type": &"trait_gauge", "unit": u.index, "key": &"keys", "value": n, "max": locks(b, u), "text": "錠が開いた"})
+				if n >= locks(b, u):
+					_open_vault(u, events)
+					return
+		&"scales":
+			var swing := 0
+			for role in action.roles():
+				swing += 1 if SpinAction.category(role) in [&"attack", &"bonus"] else -1
+			if swing != 0:
+				u.memo[&"moved"] = 1
+				u.memo[&"tilt"] = clampi(u.note(&"tilt") + swing, -u.param(&"max_tilt", 4), u.param(&"max_tilt", 4))
+				events.append({"type": &"trait_gauge", "unit": u.index, "key": &"tilt", "value": absi(u.note(&"tilt")), "max": u.param(&"max_tilt", 4), "text": "天秤が%sへ動いた" % ("攻め" if swing > 0 else "守り")})
 		&"odds":
 			var gain := 0
 			for role in action.roles():
@@ -167,6 +200,24 @@ static func on_action(b: Battle, u: EnemyUnit, action: SpinAction, rush: bool, e
 					if u.data.weak_roles.has(role):
 						_return_symbol(b, u, events)
 						break
+
+
+## 開いた錠の数と、開けるのに要る数（協力では役が増えるので、人数に合わせて少し増やす）。
+static func keys_open(u: EnemyUnit) -> int:
+	var n := 0
+	for i in ROLES.size():
+		n += (u.note(&"keys") >> i) & 1
+	return n
+
+
+static func locks(b: Battle, u: EnemyUnit) -> int:
+	return mini(u.param(&"locks", 3) + maxi(b.head_count, 1) - 1, 5)
+
+
+static func _open_vault(u: EnemyUnit, events: Array[Dictionary]) -> void:
+	u.memo[&"keys"] = 0
+	u.memo[&"open"] = u.param(&"open_turns", 2)
+	_tell(events, u, &"vault_open", "錠がすべて開いた　被ダメージ %d%%" % u.param(&"open_percent", 150), true)
 
 
 ## 協力では、成立役も目押しも人数ぶん増える。ゲージのたまる速さが 1 人のときと同じになるよう、人数で割る（余りは持ち越す）。
@@ -209,6 +260,11 @@ static func after_hit(b: Battle, u: EnemyUnit, dealt: int, role: StringName, eve
 			if u.note(&"counter") > 0:
 				u.memo[&"taken"] = u.note(&"taken") + dealt
 			_hit_part(b, u, 0, dealt, role, events)
+		&"masks":
+			var r := ROLES.find(role)
+			if r >= 0 and dealt > 0:
+				var key := StringName("hurt_%d" % r)
+				u.memo[key] = u.note(key) + dealt
 		&"cores":
 			if u.note(&"bare") == 0:
 				for i in active_cores(b, u):
@@ -246,6 +302,16 @@ static func _hit_part(b: Battle, u: EnemyUnit, i: int, dealt: int, role: StringN
 
 static func on_break(b: Battle, u: EnemyUnit, events: Array[Dictionary]) -> void:
 	match u.data.trait_id:
+		&"locks":
+			if u.note(&"open") == 0:
+				_open_vault(u, events)
+		&"scales":
+			u.memo[&"tilt"] = 0
+			_tell(events, u, &"scale_reset", "天秤が水平に戻った", true)
+		&"masks":
+			u.memo[&"mask"] = 0
+			_forget_hurt(u)
+			_tell(events, u, &"mask_off", "仮面が外れた", true)
 		&"accel":
 			u.memo[&"speed"] = 0
 		&"shell":
@@ -385,6 +451,19 @@ static func after_act(b: Battle, u: EnemyUnit, a: EnemyActionData, events: Array
 				u.memo[&"seal_rest"] = u.param(&"seal_rest", 4)
 				_tell(events, u, &"seal", "%sの図柄を奪った" % SpinAction.NAMES.get(b.last_role, ""), false)
 			u.memo[&"seal_rest"] = u.note(&"seal_rest") - 1
+		&"locks":
+			if u.note(&"open") > 0:
+				u.memo[&"open"] = u.note(&"open") - 1
+				if u.note(&"open") == 0:
+					_tell(events, u, &"vault_close", "金庫が閉じた　%d つの錠が掛かる" % locks(b, u), false)
+		&"scales":
+			var level := u.note(&"tilt") == 0 and u.note(&"moved") > 0
+			u.memo[&"bare"] = 1 if level else 0
+			u.memo[&"moved"] = 0
+			if level:
+				_tell(events, u, &"scale_level", "天秤が釣り合った　次のターン 被ダメージ %d%%" % u.param(&"bare_percent", 150), true)
+		&"masks":
+			_choose_mask(u, events)
 		&"cores":
 			if active_cores(b, u).has(2):
 				var n := mini(u.max_hp * u.param(&"green_percent", 3) / 100, u.max_hp - u.hp)
@@ -399,11 +478,35 @@ static func after_act(b: Battle, u: EnemyUnit, a: EnemyActionData, events: Array
 					_tell(events, u, &"core_close", "3 つの核が再び灯った", false)
 
 
+## このターンにいちばん痛かった役の仮面をかぶる。
+static func _choose_mask(u: EnemyUnit, events: Array[Dictionary]) -> void:
+	var best := -1
+	for i in ROLES.size():
+		if u.note(StringName("hurt_%d" % i)) > (u.note(StringName("hurt_%d" % best)) if best >= 0 else 0):
+			best = i
+	_forget_hurt(u)
+	if best < 0 or best + 1 == u.note(&"mask"):
+		return
+	u.memo[&"mask"] = best + 1
+	_tell(events, u, &"mask", "%sの仮面をかぶった　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[best], ""), SpinAction.NAMES.get(ROLES[best], ""), u.param(&"mask_percent", 60)], false)
+
+
+static func _forget_hurt(u: EnemyUnit) -> void:
+	for i in ROLES.size():
+		u.memo.erase(StringName("hurt_%d" % i))
+
+
 # ---------------------------------------------------------------- 画面に出す値
 
 ## 固有ゲージ。{} なら無し。{ name, value, max, text }
 static func gauge(b: Battle, u: EnemyUnit) -> Dictionary:
 	match u.data.trait_id:
+		&"locks":
+			if u.note(&"open") == 0:
+				return {"name": "開いた錠", "value": keys_open(u), "max": locks(b, u)}
+		&"scales":
+			var t := u.note(&"tilt")
+			return {"name": "天秤　%s" % ("水平" if t == 0 else "攻めへ" if t > 0 else "守りへ"), "value": absi(t), "max": u.param(&"max_tilt", 4)}
 		&"accel":
 			return {"name": "加速", "value": u.note(&"speed"), "max": u.param(&"max_hits", 5) - 1}
 		&"odds":
@@ -426,6 +529,17 @@ static func stance(b: Battle, u: EnemyUnit) -> String:
 	if u.broken > 0:
 		return "ブレイク中　被ダメージ %d%%" % b.break_rules.broken_damage_percent
 	match u.data.trait_id:
+		&"locks":
+			if u.note(&"open") > 0:
+				return "金庫が開いている　被ダメージ %d%%" % u.param(&"open_percent", 150)
+			return "施錠　被ダメージ −%d%%" % u.param(&"guard_percent", 30)
+		&"scales":
+			if u.note(&"bare") > 0:
+				return "天秤が釣り合った　被ダメージ %d%%" % u.param(&"bare_percent", 150)
+		&"masks":
+			if u.note(&"mask") > 0:
+				return "%sの仮面　%sのダメージ −%d%%" % [SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), SpinAction.NAMES.get(ROLES[u.note(&"mask") - 1], ""), u.param(&"mask_percent", 60)]
+			return "素顔"
 		&"shell":
 			if u.note(&"shell") > 0:
 				return "石殻　被ダメージ −%d%%" % u.param(&"guard_percent", 80)

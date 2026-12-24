@@ -730,6 +730,7 @@ func _push_battle_mods() -> void:
 	battle.gem_bonus_add = battle_mods.gem_bonus_add
 	battle.skull_self_add = battle_mods.skull_self_damage_add
 	battle.role_power_bonus = role_power_total()
+	battle.combo_strike_bonus = battle_mods.combo_strike_bonus.duplicate()
 	battle.counter_percent = synergy_mods.counter_percent
 	battle.awaken = awaken_pack()
 

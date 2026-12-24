@@ -3,7 +3,7 @@ extends RefCounted
 ## ふつうの戦闘の報酬「強化」。1 つ選ぶとその場で効き、リールの配置画面は開かない。
 ## どのコマに付くかは AutoPlacer が決める（乱数なし）。種類の重みと量は RunRules、抽選は RunState.rng。
 
-const KINDS: Array[StringName] = [&"upgrade", &"enchant", &"forge", &"material", &"gold"]
+const KINDS: Array[StringName] = [&"upgrade", &"lean", &"tactic", &"enchant", &"forge", &"material", &"gold"]
 
 
 ## いま選べる強化を count 個（同じ種類・同じ絵柄は重ねない）。[{ op: &"boost", kind, arg, role, label, description }]
@@ -37,6 +37,32 @@ static func _offer(run: RunState, kind: StringName, seen: Dictionary) -> Diction
 			var role: StringName = RunMap._weighted(pool, [], run.rng)
 			var at := AutoPlacer.upgrade_cells(g, g.build, role, rules.boost_upgrade_cells)
 			return _make(kind, &"", role, "%sを強化" % _name(g, role), "%sの%sを 1 コマずつ、効果 +%d%%" % [_where(at), _name(g, role), g.build_rules.upgrade_power_percent])
+		&"lean":
+			var ups := _roles(run, func(role: StringName) -> bool: return not run.leans.has(role) and AutoPlacer.upgrade_cells(g, g.build, role, rules.lean_cells).size() > rules.boost_upgrade_cells)
+			if ups.is_empty():
+				return {}
+			var up: StringName = RunMap._weighted(ups, [], run.rng)
+			# 代わりに弱くなるのは、まだ懸けていない別の役。攻めに懸ければ守りの役、守りに懸ければ攻めの役
+			var attack := up in PlacementAdvisor.ATTACK_ROLES
+			var downs := _roles(run, func(role: StringName) -> bool: return role != up and (role in PlacementAdvisor.ATTACK_ROLES) != attack and not run.leans.has(role) and run.lean_cut(role) + rules.lean_cut_percent <= rules.lean_cut_max)
+			if downs.is_empty():
+				return {}
+			var down: StringName = RunMap._weighted(downs, [], run.rng)
+			var at := AutoPlacer.upgrade_cells(g, g.build, up, rules.lean_cells)
+			return _make(kind, down, up, "%sに懸ける" % _name(g, up), "%s %d コマを効果 +%d%%。代わりに、このランの間%sの効果 −%d%%" % [_name(g, up), at.size(), g.build_rules.upgrade_power_percent, _name(g, down), rules.lean_cut_percent])
+		&"tactic":
+			if g == null:
+				return {}
+			var plans := {}
+			var have := _roles(run, func(_role: StringName) -> bool: return true)
+			for c in g.stock.rules.combos:
+				if c.is_finisher() and not run.tactics.has(c.id) and _reachable(c, have):
+					plans[c.id] = 1
+			if plans.is_empty():
+				return {}
+			var id: StringName = RunMap._weighted(plans, [], run.rng)
+			var t := g.stock.rules.combo(id)
+			return _make(kind, id, &"", "作戦「%s」" % t.label, "%s。このランの間、この一撃が +%d%%" % [t.description, rules.tactic_percent])
 		&"enchant":
 			var ens: Array = g.catalog.enchants.keys() if g != null else []
 			if ens.is_empty():
@@ -90,12 +116,17 @@ static func apply(run: RunState, o: Dictionary) -> Dictionary:
 				if run.loadout.can_upgrade(StringName(o.arg)):
 					run.loadout.upgrade(StringName(o.arg))
 			return run._with_awakening({"ok": true, "cells": []}, run._apply_equipment())
+		&"tactic":
+			run.tactics[StringName(o.arg)] = run.rules.tactic_percent
+			run._apply_equipment()
+			return {"ok": true, "cells": []}
 	if g == null:
 		return {"ok": false, "error": "リールが無い"}
 	var role := StringName(o.role)
 	var cells: Array[Vector2i] = []
 	match kind:
 		&"upgrade": cells = AutoPlacer.upgrade_cells(g, g.build, role, run.rules.boost_upgrade_cells)
+		&"lean": cells = AutoPlacer.upgrade_cells(g, g.build, role, run.rules.lean_cells)
 		&"enchant": cells = [AutoPlacer.enchant_cell(g.build, role)]
 		&"evolve": cells = [AutoPlacer.evolve_cell(g.build, StringName(o.arg))]
 	g.outside_battle = true
@@ -104,12 +135,21 @@ static func apply(run: RunState, o: Dictionary) -> Dictionary:
 		return {"ok": false, "error": "いまは改造できない"}
 	ed.ops_left = -1   # 1 つの報酬で複数のコマに付く
 	for c in cells:
-		var r := ReelEditSession.apply_op(ed, kind, StringName(o.arg), {"reel": c.x, "index": c.y})
+		var r := ReelEditSession.apply_op(ed, &"upgrade" if kind == &"lean" else kind, StringName(o.arg), {"reel": c.x, "index": c.y})
 		if not r.ok:
 			ed.cancel()
 			return r
 	var done := g.commit_reel_edit(ed)
+	if done.ok and kind == &"lean":
+		run.leans[role] = StringName(o.arg)
+		run._apply_equipment()
 	return {"ok": true, "cells": cells} if done.ok else done
+
+
+## いまのリールで、その組み合わせを起こせるか（役の名前で指定された絵柄がすべてある）。
+static func _reachable(c: TurnComboData, have: Dictionary) -> bool:
+	var need: Array = c.sequence + c.requires.keys()
+	return need.all(func(t: StringName) -> bool: return not SpinAction.ROLES.has(t) or int(have.get(t, 0)) >= 2)
 
 
 static func _make(kind: StringName, arg: StringName, role: StringName, label: String, description: String) -> Dictionary:
