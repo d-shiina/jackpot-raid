@@ -17,6 +17,19 @@ class Views:
     lo: np.ndarray      # (x0, y0) 画像の左端の座標
     size: tuple         # (幅 x, 奥行き y, 高さ z) 単位
     report: dict = field(default_factory=dict)
+    place: dict = field(default_factory=dict)       # 図ごとの、元の画像での枠 (下, 上, 左, 右)（下から数えた画素）
+    sheet: tuple = (0, 0)                           # 元の画像の (高さ, 幅)
+
+    def locate(self, px, py):
+        """元の画像の画素（左上が原点）を、(図の名前, 横の画素, z の画素) へ。どの図でもなければ None。"""
+        y = self.sheet[0] - 1 - py
+        for k, (a, b, c, d) in self.place.items():
+            if a <= y < b and c <= px < d:
+                t = (px - c + .5) / (d - c)
+                full = self.size[0] if k in ("front", "back") else self.size[1]
+                t = 1 - t if k in ("back", "right") else t
+                return k, int((t * full + PAD) * RES), int(((y - a + .5) / (b - a) * self.size[2] + PAD) * RES)
+        return None
 
     def grid(self, name, h, z):
         """世界座標（横, 高さ）を、画像の画素の位置へ。"""
@@ -53,7 +66,7 @@ def foreground(img):
     lab, area = label(mask)
     keep = area >= max(24, area[1:].max() * 4e-4) if len(area) > 1 else area > 0
     keep[0] = False
-    return keep[lab], likely, dict(background=bg.round(3).tolist(), tolerance=round(tol, 4), holes=len(holes))
+    return keep[lab], likely, tint, k, dict(background=bg.round(3).tolist(), tolerance=round(tol, 4), holes=len(holes))
 
 
 def split(mask):
@@ -134,13 +147,34 @@ def without_caption(m):
     return m
 
 
-def crop(img, mask, box, likely):
+def without_plate(m, tint, k):
+    """足もとに横へ広がった影の板を落とす。すぐ上の、本体だけの行の幅からはみ出した分と、地の色のまま暗いだけの底の行を捨てる。"""
+    ys = np.flatnonzero(m.any(1))
+    lo, H = ys[0], ys[-1] - ys[0] + 1
+    top = lo + max(6, H * 7 // 100)
+    wide = m[lo:top].sum(1)
+    base = wide[len(wide) // 3:].min()
+    clean = lo + int(np.flatnonzero(wide <= base * 1.06)[0]) if base else lo
+    out = m.copy()
+    if clean > lo and wide[:clean - lo].max() > base * 1.12:
+        ok = blur(m[clean][None].astype(np.float32), 2.0, (1,))[0] > .05
+        out[lo:clean] &= ok
+    for y in range(lo, top):
+        q = out[y]
+        if q.any() and not (tint[y, q].mean() < .08 and k[y, q].mean() > .55):
+            break
+        out[y] = False
+    return out if out.sum() > m.sum() * .9 else m
+
+
+def crop(img, mask, box, likely, tint, k):
     a, b, c, d = box
     m = without_floor(without_caption(mask[a:b, c:d]), likely[a:b, c:d])
+    m = without_plate(m, tint[a:b, c:d], k[a:b, c:d])
     mask = mask.copy(); mask[a:b, c:d] = m
     ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
     a, b, c, d = a + ys[0], a + ys[-1] + 1, c + xs[0], c + xs[-1] + 1
-    return img[a:b, c:d], mask[a:b, c:d]
+    return img[a:b, c:d], mask[a:b, c:d], (a, b, c, d)
 
 
 def _norm(m, n=128):
@@ -159,7 +193,7 @@ def assign(crops, order=None):
     """
     if order:
         return list(order), dict(pairing="指定")
-    small = [_norm(m) for _, m in crops]
+    small = [_norm(c[1]) for c in crops]
     score = {}
     for i in range(1, 4):
         a, b = [j for j in range(1, 4) if j != i]
@@ -171,7 +205,7 @@ def assign(crops, order=None):
     n = 96
 
     def rows(c, part):
-        img, m = c
+        img, m = c[:2]
         h, w = m.shape
         out = np.full((n, 3), np.nan, np.float32)
         for i in range(n):
@@ -201,11 +235,12 @@ def assign(crops, order=None):
 def analyze(img, order=None):
     """img: [上から下, 横, RGB] 0..1（sRGB のまま）。"""
     img = img[::-1, :, :3].astype(np.float32)
-    mask, likely, rep = foreground(img)
+    mask, likely, tint, k0, rep = foreground(img)
     boxes, layout = split(mask)
-    crops = [crop(img, mask, b, likely) for b in boxes]
+    crops = [crop(img, mask, b, likely, tint, k0) for b in boxes]
     names, how = assign(crops, order)
-    named = dict(zip(names, crops))
+    place = {k: c[2] for k, c in zip(names, crops)}
+    named = {k: c[:2] for k, c in zip(names, crops)}
     # 画面の右が、正面では +x の向き、背面では -x、left では +y、right では -y
     flip = dict(front=False, back=True, left=False, right=True)
     named = {k: (c[:, ::-1], m[:, ::-1]) if flip[k] else (c, m) for k, (c, m) in named.items()}
@@ -237,7 +272,7 @@ def analyze(img, order=None):
         masks[name] = (bilinear(mm, u, v) > .5) & inside
     agree = dict(front_back=round(iou(masks["front"], masks["back"]), 4), left_right=round(iou(masks["left"], masks["right"]), 4))
     rep.update(layout=layout, order=names, aspect={a: round(b, 4) for a, b in asp.items()}, agreement=agree, **how)
-    return Views(color, masks, lo, (W, D, H), rep)
+    return Views(color, masks, lo, (W, D, H), rep, place, img.shape[:2])
 
 
 def _bleed(c, m):

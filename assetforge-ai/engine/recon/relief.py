@@ -108,10 +108,6 @@ def candidates(views, net=None):
         one = {k: calibrate(views, k, net[k]) for k in views.color}
         out["net"] = ({k: x[0] for k, x in one.items()}, {k: x[1] for k, x in one.items()})
         out["netfit"] = fit(views, {k: net[k] for k in views.color}, rim=1.)
-        mixed = dict(out["net"][0])
-        for k, d in crossview.sections(views).items():
-            mixed[k] = mixed[k] + masked_blur(d - mixed[k], views.mask[k], 30)
-        out["netcross"] = (mixed, out["net"][1])
     return out
 
 

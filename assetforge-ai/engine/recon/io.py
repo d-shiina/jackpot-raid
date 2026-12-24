@@ -22,7 +22,7 @@ def save(path, a, color=True):
     h, w = a.shape[:2]
     px = np.ones((h, w, 4), np.float32)
     px[..., :a.shape[2]] = a
-    im = bpy.data.images.new("out", w, h)
+    im = bpy.data.images.new("out", w, h, alpha=a.shape[2] == 4)
     im.colorspace_settings.name = "Non-Color"
     im.pixels.foreach_set(px[::-1].ravel())
     im.filepath_raw = str(path)
