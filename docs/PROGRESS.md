@@ -5,7 +5,8 @@
 ## 敵の塗りと質感を主人公とそろえた（2026-12-24、D-101）
 
 - 敵 16 体と石の番人を塗り直し、陰・つや・縁の光を主人公と同じにした。
-- 確認済み（クラウド）: `test_enemies`・`enemies_check`・`enemy_forms_check`、全員を戦場で主人公と並べた静止画を目視。
+- 主人公の灯りを変えたので、HUD の顔も撮り直した。人間が確認して develop へ反映（12:25 JST）。
+- 確認済み（クラウド）: `test_enemies`・`test_characters`・`enemies_check`・`enemy_forms_check`・`hunt_check`・`bestiary_check`、`slot_view_look`（10 編成ではみ出し 0）、全員を戦場で主人公と並べた静止画を目視。
 - 未確認: Mac での速さと見え方。
 
 ## 主人公 2 人を、敵と同じ塗りのモデルに差し替えた（2026-12-24、D-100）
