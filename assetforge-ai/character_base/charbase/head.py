@@ -223,7 +223,7 @@ def under(P, N, neck_y, na=132, ne=92):
         curve = y0 + rise * t * t * (3 - 2 * t) + lead * t * (1 - t) ** 2
         low = (rho[:, i] < r0) & (y[:, i] < y0 + .01)
         y[:, i] = np.where(low, y[:, i] + (curve - y[:, i]) * w[i], y[:, i])
-        shade[:, i] = np.where(low, np.clip((r0 - rho[:, i] - .003) / .006, 0, 1), 0) * w[i]
+        shade[:, i] = np.where(low, np.clip((r0 - rho[:, i] - .002) / .016, 0, 1), 0) * w[i]
     # 首の中に隠れる、まん中の点。後ろの列も同じ高さに集めて、すき間を作らない
     t = np.clip((rho - .020) / .025, 0, 1)
     y += (neck_y - y) * (1 - t * t * (3 - 2 * t)) * (1 - w) * (y < neck_y)
