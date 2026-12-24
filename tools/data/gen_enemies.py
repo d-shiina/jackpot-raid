@@ -154,7 +154,7 @@ ROSTER = {
         omen="攻めた数だけ、守ってみせろ。",
         actions=[("attack", 20, 1, "量りの刃"), ("multi_attack", 8, 3, "罰の鎖"), ("guard", 24, 1, "天秤の盾"), ("charge", 0, 1, ""), ("attack", 46, 1, "審判")]),
     "moth_masked_lord": dict(
-        name="蛾の仮面の主", tier="boss", home=3, hp=3000, gold=(0, 0), tint=(.72, .60, .95), scale=1.6, glow=(.8, .6, 1, .9),
+        name="蛾の仮面の主", tier="boss", home=3, hp=2750, gold=(0, 0), tint=(.72, .60, .95), scale=1.6, glow=(.8, .6, 1, .9),
         desc="第 3 幕の主。痛みを覚え、仮面を替える賭場の主。", weak=["skull"], brk=64, start_random=False,
         trait=("masks", "移ろう仮面", "ターンの終わりに、いちばんダメージを受けた役の仮面をかぶる。その役から受けるダメージは −60%。", "仮面を見て、次は別の役で攻める。ブレイクすると仮面が外れる。", {"mask_percent": 60}),
         omen="同じ手は、二度と通らない。",

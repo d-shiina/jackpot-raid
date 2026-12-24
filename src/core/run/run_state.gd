@@ -1719,7 +1719,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 	r._awakening_type = r.loadout.awakening().type
 	if p_game != null:
 		p_game.awaken_styles = r.loadout.awaken_styles()
-		p_game.set_equipment_effects(r.loadout.active_effects())
+		p_game.set_equipment_effects(r.loadout.active_effects() + r._vow_effects())
 	r.max_hp = int(d.max_hp)
 	r.hp = int(d.hp)
 	r.screen = int(d.screen) as Screen

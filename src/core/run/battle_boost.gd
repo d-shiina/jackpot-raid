@@ -167,7 +167,8 @@ static func _roles(run: RunState, ok: Callable) -> Dictionary:
 		var n := 0
 		for r in run.game.build.reel_count():
 			n += int(run.game.build.role_counts(r).get(role, 0))
-		out[role] = n
+		if n > 0:
+			out[role] = n
 	return out
 
 
