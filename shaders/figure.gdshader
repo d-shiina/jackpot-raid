@@ -20,6 +20,7 @@ uniform float rim = 0.22;              // 輪郭の内側の淡い光
 
 uniform vec3 key_color = vec3(0.72, 0.69, 0.65);
 uniform vec3 shade_color = vec3(0.17, 0.19, 0.26);
+uniform float backlight = 0.55;        // 後ろの光が作る縁取り
 uniform float lamp = 0.45;             // 場面の点光源の効き
 
 global uniform float figure_studio;    // 必殺技などで場面を暗くするときに下げる（BattleField3D.set_dim）
@@ -71,6 +72,10 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	float wrap = smoothstep(-0.35, 1.0, d);
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * wrap * lamp / PI;
+	// 後ろから来る光は、体の縁だけを明るく縁取る
+	float behind = smoothstep(0.05, -0.75, dot(LIGHT, VIEW));
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5) * smoothstep(-0.1, 0.5, d);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * edge * behind * backlight / PI;
 	float nh = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(nh, mix(26.0, 7.0, ROUGHNESS)) * max(d, 0.0) * gloss * (1.25 - ROUGHNESS) * 0.25 / PI;
 }

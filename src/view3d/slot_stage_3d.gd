@@ -74,12 +74,14 @@ func _ready() -> void:
 	key_light.light_energy = BATTLE_CONFIG.moon_energy
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 40.0
+	key_light.light_cull_mask &= ~RuinHall.LAYER
 	add_child(key_light)
 	# 空からの照り返し（影の側を青く持ち上げる）
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.rotation_degrees = Vector3(-30.0, -150.0, 0.0)
 	sky_fill.light_color = BATTLE_CONFIG.fill_color
 	sky_fill.light_energy = BATTLE_CONFIG.fill_energy
+	sky_fill.light_cull_mask &= ~RuinHall.LAYER
 	add_child(sky_fill)
 
 	backdrop = Backdrop3D.new()

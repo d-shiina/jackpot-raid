@@ -41,18 +41,13 @@ var _intent: Label
 var _intent_pill: PanelContainer
 var _intent_icon: TextureRect
 var _enemy_block: Label
-var _block_pill: PanelContainer
-var _block_text: Label
-var _player_bar: HpBar
-var _player_text: Label
-var _status: Label
+var _player: PlayerPanel
 var _log_box: VBoxContainer
 var _over: PanelContainer
 var _over_title: Label
 var _over_sub: Label
 var _grade_layer: Control
 var _top: Control
-var _bottom: Control
 var _views: Array[Dictionary] = []   # 敵ごとの表示用の写し（EnemyText.snapshot）
 var _focus := 0                      # 上の大きな表示に出している敵
 var _target := 0
@@ -151,52 +146,9 @@ func _ready() -> void:
 	_info = EnemyInfoPanel.new()
 	_info.z_index = 20   # 魔力の輪より手前
 	add_child(_info)
-	# ---- 自分（左下）: 肖像と細い HP だけ。大きな板は敷かない ----
-	var bottom := HBoxContainer.new()
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.position = Vector2(26, -26)
-	bottom.add_theme_constant_override("separation", 12)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bottom = bottom
-	add_child(bottom)
-	var pic_frame := PortraitFrame.new()
-	pic_frame.custom_minimum_size = Vector2(108, 108)
-	pic_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(pic_frame)
-	var bv := VBoxContainer.new()
-	bv.alignment = BoxContainer.ALIGNMENT_CENTER
-	bv.add_theme_constant_override("separation", 4)
-	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(bv)
-	_player_text = _label("", 25)
-	bv.add_child(_player_text)
-	var pholder := _bar_holder(Color(0.36, 0.80, 0.60), Vector2(196, 17))
-	pholder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_player_bar = pholder.get_meta("front")
-	bv.add_child(pholder)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 8)
-	srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bv.add_child(srow)
-	_block_pill = _pill(GUARD_COLOR)
-	srow.add_child(_block_pill)
-	var bph := HBoxContainer.new()
-	bph.add_theme_constant_override("separation", 4)
-	_block_pill.add_child(bph)
-	bph.add_child(_icon(&"shield", 22))
-	_block_text = _label("", 20)
-	bph.add_child(_block_text)
-	_status = _label("", 18)
-	_status.add_theme_color_override("font_color", GOLD.lightened(0.55))
-	# 祭壇の金の線の上に来るので、小さい暗い札を敷いて読めるようにする
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.04, 0.09, 0.11, 0.86)
-	plate.set_corner_radius_all(4)
-	plate.content_margin_left = 8.0
-	plate.content_margin_right = 8.0
-	_status.add_theme_stylebox_override("normal", plate)
-	srow.add_child(_status)
+	# ---- 自分（左下）: 顔・HP・ブロック・攻撃力・異常 ----
+	_player = PlayerPanel.new()
+	add_child(_player)
 	# ---- 戦闘ログ（右側。ボスの顔に重ねない） ----
 	var log_panel := _panel()
 	log_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -261,18 +213,7 @@ func sync(battle: Battle, hold_player: bool = false) -> void:
 	focus_enemy(battle.target)
 	if hold_player:
 		return
-	_player_bar.max_value = battle.player_max_hp
-	if not _player_bar.has_meta("init"):
-		_init_bar(_player_bar, battle.player_hp)
-	_tween_bar(_player_bar, battle.player_hp)
-	_player_text.text = "HP %d / %d" % [battle.player_hp, battle.player_max_hp]
-	_block_pill.visible = battle.player_block > 0
-	_block_text.text = "%d" % battle.player_block
-	_status.text = "攻撃力 ×%.2f" % (battle.damage_percent() / 100.0)
-	if battle.player_poison > 0:
-		_status.text += "　毒 %d" % battle.player_poison
-	if battle.spin_penalty > 0:
-		_status.text += "　次の回転 −%d" % battle.spin_penalty
+	_player.apply(battle)
 	match battle.outcome:
 		Battle.Outcome.WIN: _show_over("勝利", ("%d ターンで %s を倒した" % [battle.turn, "・".join(battle.units.filter(func(u: EnemyUnit) -> bool: return not u.fled).map(func(u: EnemyUnit) -> String: return u.data.display_name))]) if battle.units.any(func(u: EnemyUnit) -> bool: return not u.fled) else "敵は逃げていった")
 		Battle.Outcome.LOSE: _show_over("敗北", "%d ターン目に力尽きた" % battle.turn)
@@ -285,7 +226,7 @@ func set_battle_view(field: bool, moving: bool) -> void:
 	_plate_layer.visible = field or not moving
 	_fielding = field
 	hide_info()
-	_bottom.visible = field or not moving
+	_player.visible = field or not moving
 	slot_only_changed.emit(not moving)
 
 
@@ -313,10 +254,10 @@ func _show_focus() -> void:
 		_init_bar(_enemy_bar, v.hp)
 		_init_bar(_break_bar, v.break)
 		_enemy_bar.set_meta("unit", _focus)
-	_tween_bar(_enemy_bar, v.hp)
+	slide_bar(_enemy_bar, v.hp)
 	_enemy_text.text = "%d / %d" % [v.hp, v.max_hp]
 	_break_holder.visible = int(v.break_max) > 0
-	_tween_bar(_break_bar, int(v.break_max) if v.broken else int(v.break))
+	slide_bar(_break_bar, int(v.break_max) if v.broken else int(v.break))
 	_break_text.text = "BREAK 中" if v.broken else "BREAK"
 	_break_text.add_theme_color_override("font_color", Color(1.0, 0.66, 0.26) if v.broken else GameTheme.SUB)
 	(_enemy_block.get_parent() as Control).visible = int(v.block) + int(v.barrier) > 0
@@ -448,10 +389,7 @@ func _refresh_info() -> void:
 
 ## 自分の HP とブロックだけを、見せている演出の進み具合に合わせる。
 func show_player(value: int, block: int) -> void:
-	_tween_bar(_player_bar, value)
-	_player_text.text = "HP %d / %d" % [value, int(_player_bar.max_value)]
-	_block_pill.visible = block > 0
-	_block_text.text = "%d" % block
+	_player.show_values(value, block)
 
 
 ## ターンの結果を数行の文にして、右側の戦闘ログへ足す。
@@ -648,7 +586,7 @@ func _set_intent(icon: StringName, text: String, color: Color) -> void:
 
 
 ## バーを動かす。手前のバーはすぐ、奥の白いバーは遅れて追いかける（減った量が見える）。
-func _tween_bar(bar: HpBar, value: int) -> void:
+static func slide_bar(bar: HpBar, value: int) -> void:
 	if is_equal_approx(bar.value, value):
 		return
 	if bar.tween:

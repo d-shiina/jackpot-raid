@@ -1,13 +1,39 @@
 class_name PropLib
 extends RefCounted
 ## 遺跡の小物の部品箱。見た目だけ。
-## 形は assets/models/props/props.glb（tools/blender/build_props.py で作る）。どの部品も足元の中心が原点、手前が +Z、単位は m。
+## 形は assets/models/ruin/<組>.glb、塗りは assets/art/ruin/<組>.png（assetforge-ai ブランチの engine/ で作る、D-089）。どの部品も足元の中心が原点、手前が +Z、単位は m。
+## 組に無い部品（つまみの 2 つ）だけは、以前の assets/models/props/props.glb（tools/blender/build_props.py）から出す。
 ##   PropLib.place(親, &"pillar", Vector3(0, 0, 0), 30.0)        … 名前で 1 つ置く（向きは Y の度、最後は拡大率）
 ##   PropLib.scatter(親, &"grass_tuft", [Transform3D…])           … 同じ部品を大量に並べる（MultiMesh）
 ##   PropLib.flame(親, 位置, 大きさ) / embers / leaves / motes     … 炎・火の粉・舞う葉・光の粒
 ## 材質は GLB の中の名前（stone・wood・brass …）から選ぶ。同じ材質は全部品で 1 つを共有する。
 
+const PAINT := preload("res://shaders/af_paint.gdshader")
 const LIB := "res://assets/models/props/props.glb"
+## 遺跡の部品の組。1 組が 1 枚の塗りを共有し、はじめて使うときに読む。
+const RUIN := {
+	"hall": [&"wall_arch", &"pillar", &"pillar_glyph"],
+	"relics": [&"gear_giant", &"gear_a", &"brazier", &"banner"],
+	"debris": [&"curb", &"pillar_broken", &"wall_low", &"rubble_a", &"rubble_b", &"rubble_c", &"crystal_teal", &"stele"],
+	"green": [&"ginkgo_tree", &"bush", &"ivy", &"grass_tuft"],
+	"nature": [&"round_tree", &"ginkgo_branch", &"flowers", &"moss_edge", &"fallen_leaves", &"rock_a", &"rock_b", &"pebbles", &"crystal_purple", &"crystal_shard"],
+	"walls": [&"wall_ruin", &"arch_gate", &"cliff_wall", &"floor_tile"],
+	"gate": [&"seal_gate", &"seal_disc", &"gear_b", &"steps", &"dais", &"plinth"],
+	"treasure": [&"chest_base", &"chest_lid", &"coin_pile", &"coins_scatter", &"vase_a", &"vase_b", &"goblet"],
+	"camp": [&"tent", &"campfire", &"pot_tripod", &"log_seat", &"backpack", &"bedroll", &"crate", &"barrel", &"lantern"],
+	"forge": [&"furnace", &"anvil", &"hammer", &"workbench", &"tools_set", &"tool_rack"],
+	"shop": [&"shop_shelf", &"shop_awning"],
+	"wares": [&"item_stand", &"item_potion", &"item_board", &"item_reel"],
+	"merchant": [&"merchant_body", &"merchant_head", &"merchant_arm"],
+	"map": [&"map_room", &"map_parapet", &"map_bridge", &"map_step", &"map_post"],
+	"marks": [&"marker_battle", &"marker_elite", &"marker_shop", &"marker_rest", &"marker_treasure", &"marker_event"],
+}
+## 組ごとの苔の量（書いていない組は 1.0）。小さく映る所と、道具や商品の並ぶ所は控えめ。
+const MOSS := {"map": 0.42, "marks": 0.5, "forge": 0.6, "gate": 0.62, "shop": 0.62, "walls": 0.8, "nature": 0.8}
+## 塗りの画像を貼る材質。番号は af_paint.gdshader の kind。
+const PAINTED: Array[String] = ["af_stone", "af_metal", "af_enamel", "af_leaf", "af_cloth"]
+## 塗りの画像を使わない材質（色は頂点か計算で決まる）。
+const PLAIN: Array[String] = ["af_glow", "af_crystal", "af_foliage", "af_floor"]
 const TEAL := Color(0.30, 0.95, 0.85)
 const WARM := Color(1.0, 0.62, 0.26)
 
@@ -46,24 +72,50 @@ static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
 
 
-## 部品の形。初めて呼んだときに GLB を読み、材質を差し替えておく。
+## 部品の形。初めて呼んだときに、その部品の組を読んで材質を差し替えておく。
 static func mesh_of(prop: StringName) -> Mesh:
-	if _meshes.is_empty():
-		var root: Node = (load(LIB) as PackedScene).instantiate()
-		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			for i in mi.mesh.get_surface_count():
-				var src := mi.mesh.surface_get_material(i)
-				if src != null:
-					mi.mesh.surface_set_material(i, material(src.resource_name))
-			_meshes[StringName(mi.name)] = mi.mesh
-		root.free()
+	if not _meshes.has(prop):
+		var group := ""
+		for g: String in RUIN:
+			if prop in RUIN[g]:
+				group = g
+		_load_parts(group)
 	assert(_meshes.has(prop), "部品がありません: %s" % prop)
 	return _meshes.get(prop)
 
 
+static func _load_parts(group: String) -> void:
+	var root: Node = (load(LIB if group == "" else "res://assets/models/ruin/%s.glb" % group) as PackedScene).instantiate()
+	var own := {}   # 塗りの材質は組ごとに 1 つずつ
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if _meshes.has(StringName(mi.name)):
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			if src == null:
+				continue
+			var key := src.resource_name
+			if not own.has(key):
+				own[key] = _painted(group, key) if key in PAINTED else material(key)
+			mi.mesh.surface_set_material(i, own[key])
+		_meshes[StringName(mi.name)] = mi.mesh
+	root.free()
+
+
+static func _painted(group: String, key: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	m.set_shader_parameter("paint", load("res://assets/art/ruin/%s.png" % group))
+	m.set_shader_parameter("kind", PAINTED.find(key))
+	m.set_shader_parameter("moss", MOSS.get(group, 1.0))
+	return m
+
+
 static func names() -> Array:
-	mesh_of(&"pillar")
-	return _meshes.keys()
+	var list: Array = []
+	for g: String in RUIN:
+		list.append_array(RUIN[g])
+	return list
 
 
 ## 共有の材質。1 か所だけ変えたいときは duplicate() して surface_override に入れる。
@@ -72,7 +124,9 @@ static func material(key: String) -> ShaderMaterial:
 		return _materials[key]
 	var m := ShaderMaterial.new()
 	var def: Dictionary
-	if LEAF.has(key):
+	if key in PLAIN:
+		m.shader = load("res://shaders/%s.gdshader" % key)
+	elif LEAF.has(key):
 		m.shader = preload("res://shaders/prop_leaf.gdshader")
 		def = LEAF[key]
 	else:
@@ -101,10 +155,17 @@ static func place(parent: Node3D, prop: StringName, pos: Vector3, yaw: float = 0
 	return mi
 
 
-## 部品のうち、名前が key の材質を mat に差し替える。
-static func use_material(mi: MeshInstance3D, key: String, mat: Material) -> void:
+## 部品のうち、名前が key の材質を mat に差し替える。"stone" は塗りの石にも効く（色の tint だけが mat のものになる）。
+static func use_material(mi: MeshInstance3D, key: String, mat: ShaderMaterial) -> void:
 	for i in mi.mesh.get_surface_count():
-		if mi.mesh.surface_get_material(i) == material(key):
+		var own := mi.mesh.surface_get_material(i) as ShaderMaterial
+		if own == material(key):
+			mi.set_surface_override_material(i, mat)
+		elif key == "stone" and own.shader == PAINT and int(own.get_shader_parameter("kind")) == 0:
+			if mat.shader != PAINT:
+				mat.shader = PAINT
+				for q: String in ["paint", "kind", "moss"]:
+					mat.set_shader_parameter(q, own.get_shader_parameter(q))
 			mi.set_surface_override_material(i, mat)
 
 
