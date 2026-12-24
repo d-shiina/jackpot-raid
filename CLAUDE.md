@@ -31,7 +31,7 @@
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
 - **主人公と敵の質感は `FigureLook`（`src/view3d/figure_look.gd`、`shaders/figure.gdshader`、D-085）。** GLB の標準の材質を、フィギュアのようなやわらかい陰と控えめなつやへ置き換える（モデルのファイルは変えない）。主役の光はシェーダーの中の撮影用の灯りで、場面を暗くするときは `FigureLook.set_studio()` も下げる。確認は `tests/surface_look.tscn`（末尾に plain で元の材質）。
 - **少年は部品に分かれたモデル（D-088）。** 材質と部品の出し入れは `HeroLook`（`src/view3d/hero_look.gd`、`shaders/hero_*.gdshader`）、肩・指・裾の骨は `HeroRig3D` が動かす。部品名は scarf・top・belt・arms・legs・boots・pack で、`HeroLook.wear(model, 外す部品)`。作り直すスクリプトはブランチ `claude/project-thread-w9mn0q` の `assetforge-ai/character_base/`。`build_character.py` で上書きしない。
-- **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。部品の一覧は `tools/blender/build_props.py`、空気（暗めの照明）は `PropLib.gloom()`。
+- **3D の背景と小物は `PropLib`（`src/view3d/prop_lib.gd`、D-045）。** `PropLib.place(親, &"pillar", 位置, 向き, 大きさ)` で置く。形は `assets/models/ruin/<組>.glb`、塗りは `assets/art/ruin/<組>.png`（D-089。`assetforge-ai` ブランチの `engine/` で作り、`export/godot/install_ruin.py` で置く）。部品の一覧は `PropLib.RUIN`、空気（暗めの照明）は `PropLib.gloom()`。
   画面に重ねる 3D は `SceneView3D` を継承する（実際の画素数で描き、輪郭をなめらかにする）。`SubViewportContainer` は使わない。
   メインの 3D は `RenderBudget`（autoload）が 300 万画素までに縮めて描く（目押しの 60fps のため。UI は縮めない）。
   `SceneView3D` が出ている間は、奥の戦闘の 3D と重なったほかの情景を描かない（`SceneView3D._rest_hidden()`）。情景は画面いっぱいで透けないものだけにする。

@@ -3,7 +3,7 @@ extends Node3D
 ## 3D の戦場（運命機関の遺跡の広場）。筐体と同じ World3D の離れた場所に置き、上部液晶（BattleLcd3D）と全画面の戦闘が同じものを映す。
 ## 見せ方だけで、戦闘の結果には関与しない。並びとカメラの構図は BattleStageConfig（data/battle_stage.tres）。
 
-const GROUND := preload("res://shaders/battle_ground.gdshader")
+const GROUND := preload("res://shaders/af_ground.gdshader")
 const MAX_ENEMIES := 3
 const LEAF_TEX := "res://assets/art/relics/relic_ginkgo.png"
 
@@ -295,15 +295,12 @@ func _build_ground() -> void:
 	disc.radial_segments = 64
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND
-	mat.set_shader_parameter("tex", load(RuinProps.STONE_TEX))
 	mat.set_shader_parameter("glyphs", load("res://assets/art/textures/glyph_sheet.png"))
 	RuinProps.add(self, disc, mat, Vector3(0, -2.5, 0)).name = "Ground"
 	# 味方側の低い段（奥行きを出す）
-	var step := RuinProps.stone(Color(0.78, 0.80, 0.78), 0.3)
 	for i in 14:
 		var a := deg_to_rad(200.0 + i * 11.0)
-		var at := Vector3(cos(a) * 12.6, 0.14, sin(a) * 12.6)
-		RuinProps.add(self, RuinProps.bevel_box(Vector3(2.3, 0.42, 1.0), 0.06), step, at, Vector3(0, -rad_to_deg(a) + 90.0, 0))
+		PropLib.place(self, &"curb", Vector3(cos(a) * 12.6, 0, sin(a) * 12.6), -rad_to_deg(a) + 90.0)
 
 
 ## 広間の壁・大歯車・崩れた柱や瓦礫。奥の右には、天井の穴の下で育った銀杏が 1 本。
