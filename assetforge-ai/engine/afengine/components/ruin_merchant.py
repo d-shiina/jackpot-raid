@@ -64,7 +64,7 @@ def owl_body(ctx):
     for row, (z, n, L) in enumerate(((.52, 9, .36), (.80, 9, .36), (1.08, 8, .36), (1.35, 7, .34))):
         for i in range(n):
             a = (i - (n - 1) / 2) * (13.5 + row)
-            r = radius_at(OWL, z) * .90
+            r = radius_at(OWL, z) / (sin(radians(a)) ** 2 + (cos(radians(a)) / .88) ** 2) ** .5 + .015 + .014 * (i % 2)    # 体はだ円。隣と同じ面に重ねない
             _plume(ctx, f"chest{row}{i}", L, .29, "bone" if (i + row) % 2 else "canvas", R("Z", a) @ T(0, -r - .01, z + .26) @ R("X", -6 + 5 * row) @ R("Y", 180), .05)
     # 羽織。前を開けて、背中と脇をつつむ
     def coat(u, v):
