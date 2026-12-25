@@ -1,0 +1,20 @@
+; 3D ならではのスロットの試作（本編とは別の、独立した小さなプロジェクト）
+config_version=5
+
+[application]
+config/name="Slot3D Lab"
+run/main_scene="res://lab/hub.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+theme/custom_font="res://font/ZenKakuGothicNew-Bold.ttf"
+
+[rendering]
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.02, 0.05, 0.05, 1)

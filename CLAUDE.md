@@ -48,6 +48,7 @@
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
 - **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。文字も記号も入れず、仮面（`ReactionFace`）の表情だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
+- **3D ならではのスロットの試作は `labs/slot3d/`（D-118）。** 自分の `project.godot` を持つ別プロジェクトで、本編から読まないし、本編を読まない。3 案（奔流・檻・坩堝）のどれを採るかは人間が決める。決まるまで本編へ組み込まない。動かし方は `labs/slot3d/README.md`。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
 - **タイトルは `TitleScreen`（`src/ui/run/`、D-057）。** 全面の 3D は `TitleStage3D`（月夜の雲海と、リールの埋まった塔。リールは飾りで抽選とは無関係）、メニューの 1 行は `TitleMenuItem`。
