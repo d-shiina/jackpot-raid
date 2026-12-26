@@ -163,7 +163,7 @@ func _build_slot(p: VBoxContainer) -> void:
 	for r in SpinAction.ROLES:
 		UiKit.button(grid, SpinAction.NAMES[r], func() -> void: room.spin_role(r))
 	UiKit.heading(p, "次のレバーで起こすこと（自分で止める）")
-	_drop(p, "内部成立", [NONE, "BAR", "紅の環", "虹の環"], 0, func(k: int) -> void: room.set_flag(&"" if k == 0 else DebugRoom.BONUS_ROLES[k - 1]))
+	_drop(p, "内部成立", [NONE, "紺の三角", "紅の環", "虹の環"], 0, func(k: int) -> void: room.set_flag(&"" if k == 0 else DebugRoom.BONUS_ROLES[k - 1]))
 	var omens := [NONE]
 	for o in OMENS:
 		omens.append(o[0])
@@ -204,7 +204,7 @@ func _build_look(p: VBoxContainer) -> void:
 	UiKit.heading(p, "技の再生（本番と同じ流れ）")
 	_buttons(p, [["剣 3 連", func() -> void: room.play_roles([&"sword", &"sword", &"sword"])], ["雷", func() -> void: room.play_roles([&"bolt"])],
 		["ドクロ", func() -> void: room.play_roles([&"skull"])]])
-	_buttons(p, [["BAR 必殺", func() -> void: room.play_roles([&"bar"])], ["紅の環 必殺", func() -> void: room.play_roles([&"seven"])],
+	_buttons(p, [["紺の三角 必殺", func() -> void: room.play_roles([&"bar"])], ["紅の環 必殺", func() -> void: room.play_roles([&"seven"])],
 		["虹の環 必殺", func() -> void: room.play_roles([&"rainbow_seven"])]])
 	UiKit.slider(p, "戦闘の速さ ×", 0.05, 2.0, 0.05, 1.0, room.set_battle_speed)
 	UiKit.heading(p, "カメラの構図")

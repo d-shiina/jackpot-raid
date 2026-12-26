@@ -203,7 +203,7 @@ ITEMS = [
     # 抽選を変える基板（7A.1）。抽選表の値と、抽選のあとの扱いだけを変える（LotteryRelicData）。
     ("reverse_board", "裏基板", "ボーナスの成立確率 3 倍。ボーナスが出なかった回転の与ダメージ半減。", "core_board", "epic", "",
      [("L", {"bonus_percent": 300, "normal_power_percent": 50})], [], {"odds_marrow": 2, "moth_dust": 1}),
-    ("ceiling_board", "天井基板", "通常時にフラグなしが 12 回転続くと、次の回転で BAR が確定する。", "core_board", "rare", "",
+    ("ceiling_board", "天井基板", "通常時にフラグなしが 12 回転続くと、次の回転で紺の三角が確定する。", "core_board", "rare", "",
      [("L", {"pity_spins": 12, "pity_role": "bar"})], [], {"watch_lens": 3, "moss_core": 2}),
     ("chain_board", "連鎖基板", "ボーナスが出るたび 50% で追加回転 +1。", "core_board", "rare", "",
      [("L", {"after_bonus_free_spin_bp": 5000})], [], {"worn_gear": 4, "moth_dust": 1}),

@@ -5,7 +5,7 @@ extends RefCounted
 
 const ROLES: Array[StringName] = [&"sword", &"bolt", &"skull", &"wild", &"shield", &"heart", &"gem", &"bar", &"seven", &"rainbow_seven"]
 const NAMES := {&"sword": "剣", &"bolt": "雷", &"skull": "ドクロ", &"wild": "ワイルド", &"shield": "盾", &"heart": "ハート",
-	&"gem": "宝石", &"bar": "BAR", &"seven": "紅の環", &"rainbow_seven": "虹の環", &"basic": "基本攻撃"}
+	&"gem": "宝石", &"bar": "紺の三角", &"seven": "紅の環", &"rainbow_seven": "虹の環", &"basic": "基本攻撃"}
 
 ## ターンの中での番号（1 始まり）。
 var number: int = 0
