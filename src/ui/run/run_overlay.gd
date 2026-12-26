@@ -837,7 +837,7 @@ func _play_awakening() -> void:
 	_map_hud.add_child(_fresh_chip)
 	_fresh_chip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_fresh_chip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_fresh_chip.position += Vector2(28, -28)
+	_fresh_chip.position += Vector2(28, -104)   # 下の道具の列に重ねない
 	if map_instant:
 		refresh.call_deferred()
 		return
