@@ -30,7 +30,7 @@ jobs:
           done
           # 版・大きさ・照合の値は変えず、文だけを替える
           gh release download v0.6.1 --pattern latest.json --output old.json
-          jq --rawfile n dist/windows/更新内容.txt '.notes = $n' old.json > latest.json
+          jq --rawfile n dist/release_fix/notes-0.6.1.txt '.notes = $n' old.json > latest.json
           test "$(jq -S 'del(.notes)' old.json)" = "$(jq -S 'del(.notes)' latest.json)"
           jq -e '.version == "0.6.1"' latest.json
           gh release upload v0.6.1 latest.json --clobber
