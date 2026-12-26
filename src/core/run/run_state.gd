@@ -649,14 +649,17 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
 			_offer_rare(rules.rare_reel_elite_percent)
 		&"boss":
-			_rewards.append(_relic_choice_reward())
 			var sid := _boss_set(enemy.id)
-			_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
+			if not final_boss():   # 最後の幕の主を倒すとランが終わるので、使う場面のないレリック・装備・改造は出さない（D-129）
+				_rewards.append(_relic_choice_reward())
+				_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
+				_offer_rare(100)
 			_gain_material(sid)
-			_offer_rare(100)
 	last_battle["gold"] = g
 	wager = &""
 	screen = Screen.REWARD
+	if final_boss():
+		_after_rewards()   # 選ぶものがないので、そのまま踏破の記録へ
 	changed.emit()
 	return {"ok": true, "outcome": b.outcome, "gold": g, "hp": hp}
 
@@ -794,6 +797,11 @@ func skip_rewards() -> void:
 		return
 	_after_rewards()
 	changed.emit()
+
+
+## いまのマスが、最後の幕の主か。
+func final_boss() -> bool:
+	return act >= rules.acts and current_id >= 0 and map.node(current_id).get("type", &"") == &"boss"
 
 
 func _after_rewards() -> void:
