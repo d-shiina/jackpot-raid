@@ -137,6 +137,10 @@ func _secret(main: Node, overlay: RunOverlay) -> void:
 	PlayerCharacter3D.secret_open = false
 	overlay.title_screen.secret_entered.emit()
 	await _frames(3)
+	_check(overlay.entrance != null, "コマンドのあと、登場シーンが流れる")
+	await _frames(20)
+	await _key(KEY_ENTER)
+	_check(overlay.entrance == null and overlay.title_screen.visible, "何か押すと飛ばせて、タイトルへ戻る")
 	await _shot("title_secret")
 	await _key(KEY_ENTER)
 	get_viewport().disable_3d = true

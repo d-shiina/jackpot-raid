@@ -49,6 +49,8 @@ var character_id: StringName = CharacterKit.DEFAULT
 var character_screen: CharacterSelectScreen
 ## タイトルの画面（起動直後と、ランをやめたあと）。
 var title_screen: TitleScreen
+## 隠しキャラの登場シーン。流している間だけある。
+var entrance: SecretEntrance
 
 var _title: Label
 var _stats: Label
@@ -222,10 +224,21 @@ func _ready() -> void:
 func _on_secret() -> void:
 	PlayerCharacter3D.secret_open = true
 	character_id = &"sakai"   # 「はじめから」で、最初に出る
-	AudioManager.play(&"altar_awaken")
 	if run != null and run.collection != null:
 		run.collection.secret = true
 		collection_changed.emit()
+	if entrance != null:
+		return
+	entrance = SecretEntrance.new()
+	add_child(entrance)
+	entrance.finished.connect(_on_entrance_done)
+
+
+## 登場シーンが終わった（または飛ばした）。タイトルへ戻して、選べることを伝える。
+func _on_entrance_done() -> void:
+	entrance.queue_free()
+	entrance.visible = false
+	entrance = null
 	title_screen.reveal_secret(_can_continue, "隠しキャラ「坂井孝信」が仲間になった。「%s」で選べる" % ("はじめから" if _can_continue else "はじめる"))
 
 
