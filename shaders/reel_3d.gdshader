@@ -302,13 +302,6 @@ void fragment() {
 		float tint = clamp(mark_level.z + mark.w * 0.3, 0.0, 1.0) * marked;
 		paper = mix(paper, mix(mark_back, mark_core, core) * mix(0.90, 1.0, mark_breath), tint);
 	}
-	// 虹7だけに菱形の台座。刻印時も外側の余白は刻印色を維持する。
-	{
-		float diamond = abs(UV.x - 0.5) / 0.47 + abs(dcell) / 0.49;
-		float edge = max(fwidth(diamond), 0.012);
-		vec3 badge = mix(vec3(0.008, 0.021, 0.062), vec3(0.48, 0.86, 0.99), smoothstep(0.91, 0.95, diamond));
-		paper = mix(paper, badge, rainbow ? 1.0 - smoothstep(1.0 - edge, 1.0 + edge, diamond) : 0.0);
-	}
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
 	col += vec3(1.0, 0.97, 0.90) * carve_light * 0.22 * lit;
