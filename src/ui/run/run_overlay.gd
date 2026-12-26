@@ -597,7 +597,7 @@ func _build_prep() -> void:
 	var any := false
 	for id: StringName in cat.ids:
 		var n: int = int(col.owned.get(id, 0))
-		if n <= 0:
+		if n <= 0 or not cat.open_to(id, character_id):
 			continue
 		any = true
 		var d: Dictionary = cat.describe(id)
@@ -608,7 +608,7 @@ func _build_prep() -> void:
 	var unknown := 0
 	for id: StringName in cat.ids:
 		var e: EquipmentData = cat.get_item(id)
-		if e.recipe.is_empty():
+		if e.recipe.is_empty() or not cat.open_to(id, character_id):
 			continue
 		if not col.blueprints.has(id):
 			unknown += 1

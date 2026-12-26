@@ -12,6 +12,8 @@ extends Resource
 @export var bonus_texts: PackedStringArray = PackedStringArray()
 ## このシリーズのボスが落とす素材の ID（永続の制作に使う）。
 @export var material_id: StringName = &""
+## この主人公で遊ぶときだけ選べる（鍛冶屋のシリーズ変更）。空なら誰でも。
+@export var hero: StringName = &""
 @export_group("覚醒（7 章）")
 ## 真覚醒（同じシリーズ 5 部位・全部位が最大強化）。
 @export var true_awaken_effects: Array[Resource] = []

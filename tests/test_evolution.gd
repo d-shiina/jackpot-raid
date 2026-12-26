@@ -315,6 +315,19 @@ func _test_awaken() -> void:
 	var d2: int = _resolve(g, [_action(g, &"sword"), _action(g, &"sword")]).damage
 	var g0 := _game()
 	_check(d2 < int(_resolve(g0, [_action(g0, &"sword"), _action(g0, &"sword")]).damage), "同じ役の連続は弱い")
+	# 海鮮丼: 具をのせて山盛り。次のターンの魔力が増える
+	g = _awakened("kaisen_don")
+	g.battle.player_hp = 20
+	plan = _resolve(g, [_action(g, &"sword"), _action(g, &"bolt"), _action(g, &"sword")])
+	_check(g.battle.awaken_gauge == 6 and g.battle.awaken_bursts == 0, "剣・雷で 2 ずつのる（%d）" % g.battle.awaken_gauge)
+	g.battle.resolve_enemy()
+	var eaten := g.battle.player_hp
+	plan = _resolve(g, [_action(g, &"bolt"), _action(g, &"heart"), _action(g, &"")])
+	_check(g.battle.awaken_bursts == 1 and _sum(plan.events, &"awaken_kaisen_don") >= 40, "山盛りで全部のせ（%d）" % _sum(plan.events, &"awaken_kaisen_don"))
+	_check(g.battle.player_hp >= eaten + 6 and g.battle.bonus_mana == 2, "回復と、次のターンの魔力 +2")
+	var mana := g.gauge.mana
+	g._begin_turn()
+	_check(g.gauge.mana == mana + 2 and g.battle.bonus_mana == 0, "次のターンの始めに魔力が入る（%d → %d）" % [mana, g.gauge.mana])
 	# RUSH の回転でも溜まり、その場で放つ
 	g = _awakened("orrery_core")
 	var got := 0
@@ -327,7 +340,7 @@ func _test_awaken() -> void:
 
 func _test_awaken_pack() -> void:
 	var sets := {}
-	for id in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core"]:
+	for id in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core", "kaisen_don"]:
 		var sd: EquipmentSetData = load("res://data/equipment/sets/%s.tres" % id)
 		sets[id] = sd.style
 		_check(sd.style != null and sd.style.id != &"" and not sd.style.passive.is_empty(), "%s に戦い方と代償がある" % id)
@@ -372,9 +385,9 @@ func _test_preview_matches() -> void:
 	var roles := [&"sword", &"bolt", &"skull", &"shield", &"heart", &"gem", &""]
 	var specials := {&"sword": [&"chase_blade", &"crimson_blade", &"cursed_sword"], &"bolt": [&"storm_core", &"shock_bolt", &"charged_bolt"], &"shield": [&"bastion_shield", &"oath_shield", &"reflect_shield"],
 		&"heart": [&"overflow_heart"], &"gem": [&"prism_gem"]}
-	var ids := ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core"]
+	var ids := ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core", "kaisen_don"]
 	for n in 300:
-		var g := _awakened(ids[n % 4])
+		var g := _awakened(ids[n % ids.size()])
 		g.battle.player_hp = 30 + n % 60
 		for turn in 3:
 			for i in 3:

@@ -575,15 +575,41 @@ func _test_determinism() -> void:
 	_check(a.enemy.id == b.enemy.id, "同じシードなら同じ敵")
 
 
+## 主人公専用のシリーズは、ほかの主人公の店・設計図・鍛冶屋に出ない。
+func _test_hero_set(cat: EquipmentCatalog) -> void:
+	var own := cat.ids.filter(func(id: StringName) -> bool: return cat.get_item(id).hero == &"sakai")
+	_check(own.size() == 3 and own.all(func(id: StringName) -> bool: return cat.get_item(id).set_id == &"kaisen_don"), "専用の装備は 3 種")
+	var weights: Dictionary = load("res://data/equipment_rules.tres").rarity_weights
+	for hero: StringName in [&"", &"explorer", &"mage", &"sakai"]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var seen := 0
+		for i in 1500:
+			if own.has(cat.pick(rng, weights, &"", &"", [], hero)):
+				seen += 1
+		_check((seen > 0) == (hero == &"sakai"), "専用の装備が出るのは本人だけ（%s %d / 1500）" % [hero, seen])
+		var col := Collection.new()
+		var got: Array[StringName] = []
+		while true:
+			var id := col.next_blueprint(cat, &"ancient_shell", hero)
+			if id == &"":
+				break
+			col.blueprints.append(id)
+			got.append(id)
+		_check(got.has(&"kaisen_cabinet") == (hero == &"sakai") and got.has(&"stone_button"), "設計図も本人だけ（%s）" % hero)
+		_check(cat.sets_for(hero).has(&"kaisen_don") == (hero == &"sakai"), "鍛冶屋のシリーズも本人だけ（%s）" % hero)
+
+
 func _test_equipment() -> void:
 	var cat := EquipmentCatalog.load_default()
-	_check(cat.ids.size() >= 15 and cat.sets.size() == 4, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
+	_check(cat.ids.size() >= 15 and cat.sets.size() == 5, "装備 %d 個・シリーズ %d 個を読める" % [cat.ids.size(), cat.sets.size()])
 	var kinds := {}
 	for id in cat.ids:
 		var e := cat.get_item(id)
 		kinds[e.slot_kind] = int(kinds.get(e.slot_kind, 0)) + 1
 		_check(e.base_effects.all(func(x: Resource) -> bool: return x is BattleRelicData or x is TimeRelicData or x is RushRelicData or x is LotteryRelicData), "%s の効果の型" % id)
 	_check(int(kinds.get(&"cabinet", 0)) >= 4 and kinds.has(&"lever") and kinds.has(&"button") and kinds.has(&"core_board"), "全部位に装備がある")
+	_test_hero_set(cat)
 	# 装備なしなら結果は同じ（空の効果を入れても変わらない）
 	var ga := _game(77)
 	var gb := _game(77)

@@ -114,6 +114,8 @@ var sealed: Dictionary = {}
 var role_boost: Dictionary = {}
 ## 次のターンの追加スピン（敵の能力を止めたごほうび）。SlotGame がターン開始時に読んで 0 に戻す。
 var bonus_spins: int = 0
+## 次のターンの始めに入る魔力（覚醒の一撃）。SlotGame が読んで 0 に戻す。
+var bonus_mana: int = 0
 ## spin_penalty が時間窃盗によるものか（RUSH 中に始まるターンには効かせない）。
 var time_stolen: bool = false
 ## プレイヤーの毒。敵のターンの終わりに、この量のダメージ（ブロック無視）を受けて 1 減る。

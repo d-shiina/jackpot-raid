@@ -36,6 +36,7 @@ func begin() -> void:
 	var b := game.battle   # ターンの始めに読む値は、その人の端末が使い終えている
 	b.spin_penalty = 0
 	b.bonus_spins = 0
+	b.bonus_mana = 0
 	b.time_stolen = false
 
 

@@ -145,7 +145,7 @@ static func _burst(b: Battle, events: Array[Dictionary], n: Array, rush: bool) -
 	var label := str(b.awaken.name)
 	var fx := StringName("awaken_" + str(b.awaken.id))
 	var pct := b.damage_percent() * (int((b.awaken.passive as Dictionary).get("rush_burst_percent", 100)) if rush else 100) / 100
-	var sym: StringName = {"thunder_legacy": &"bolt", "blood_pact": &"skull"}.get(b.awaken.id, &"wild")
+	var sym: StringName = {"thunder_legacy": &"bolt", "blood_pact": &"skull", "kaisen_don": &"sword"}.get(b.awaken.id, &"wild")
 	var from := events.size()
 	events.append({"type": &"awaken_burst", "id": StringName(b.awaken.id), "sub": StringName(b.awaken.sub), "text": label, "count": b.awaken_bursts})
 	if int(h.get("shock", 0)) > 0 and b.units[b.target].alive():
@@ -174,4 +174,5 @@ static func _burst(b: Battle, events: Array[Dictionary], n: Array, rush: bool) -
 		events.append(ev)
 	b.volt = mini(b.volt + int(h.get("volt", 0)), b.rules.volt_cap)
 	b.bonus_spins += int(h.get("spins", 0))
+	b.bonus_mana += int(h.get("mana", 0))
 	b._check_outcome(events)

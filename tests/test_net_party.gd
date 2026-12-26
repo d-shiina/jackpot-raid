@@ -195,7 +195,7 @@ func _test_codec() -> void:
 func _test_aid_and_awaken() -> void:
 	for seed_value in 4:
 		var r := _room(3, ["fate_warden", "gear_rat"], 50 + seed_value)
-		var sets := ["thunder_legacy", "blood_pact", "orrery_core"]
+		var sets := ["thunder_legacy", "blood_pact", "orrery_core"] if seed_value % 2 == 0 else ["kaisen_don", "maw_feast", "orrery_core"]
 		for s in 3:
 			var st: AwakenStyleData = load("res://data/equipment/sets/%s.tres" % sets[s]).style
 			for p in 3:   # 各端末が持つ、席 s の人の Battle

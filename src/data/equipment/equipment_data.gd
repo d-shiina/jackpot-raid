@@ -13,6 +13,8 @@ extends Resource
 @export var rarity: StringName = &"common"
 ## シリーズ（単品・特殊装備は空）。
 @export var set_id: StringName = &""
+## この主人公で遊ぶときだけ出る（店・報酬・設計図・制作の一覧）。空なら誰でも。
+@export var hero: StringName = &""
 ## 基本効果。
 @export var base_effects: Array[Resource] = []
 ## 部位強化 +1 / +2 / +3 で加わる効果（段階ごと。下の段階の効果も累積する）。

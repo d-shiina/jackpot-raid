@@ -714,7 +714,7 @@ func _add_material(id: StringName, n: int) -> void:
 
 ## 素材を使う設計図のうち、まだ持っていないものを 1 つ得る。
 func _gain_blueprint(material: StringName) -> void:
-	var bp := collection.next_blueprint(loadout.catalog, material)
+	var bp := collection.next_blueprint(loadout.catalog, material, character_id)
 	if bp == &"":
 		return
 	collection.blueprints.append(bp)
@@ -1069,7 +1069,7 @@ func _make_shop() -> void:
 		_shop.append(o)
 	var eq_picked: Array = []
 	for i in equipment_rules.shop_count:
-		var eid := loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", &"", eq_picked)
+		var eid := loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", &"", eq_picked, character_id)
 		if eid == &"":
 			break
 		eq_picked.append(eid)
@@ -1395,7 +1395,7 @@ func _apply_effects(eff: Dictionary, source: StringName) -> Dictionary:
 		var w := equipment_rules.rarity_weights.duplicate()
 		if StringName(eff.equipment) == &"rare":
 			w.erase(&"common")
-		var eid := loadout.catalog.pick(rng, w)
+		var eid := loadout.catalog.pick(rng, w, &"", &"", [], character_id)
 		if eid != &"":
 			_gain_equipment(eid)
 			res["equipment"] = eid
@@ -1499,7 +1499,7 @@ func equipment_view() -> Dictionary:
 	v["can_buy_upgrade"] = screen == Screen.SHOP
 	v["series_change_cost"] = equipment_rules.series_change_gold
 	var series := []
-	for sid in loadout.catalog.sets:
+	for sid in loadout.catalog.sets_for(character_id):
 		series.append({"id": sid, "label": (loadout.catalog.sets[sid] as EquipmentSetData).display_name})
 	v["series"] = series
 	return v
@@ -1533,6 +1533,8 @@ func change_series(index: int, set_id: StringName) -> Dictionary:
 	var cost := equipment_rules.series_change_gold
 	if gold < cost:
 		return {"ok": false, "error": "ゴールドが足りない"}
+	if loadout.catalog.sets.has(set_id) and not loadout.catalog.sets_for(character_id).has(set_id):
+		return {"ok": false, "error": "そのシリーズは選べない"}
 	var r := loadout.change_series(index, set_id)
 	if not r.ok:
 		return r
@@ -1661,9 +1663,9 @@ func _equipment_choice_reward(n: int, weights: Dictionary, prefer_set: StringNam
 	var choices := []
 	var picked: Array = []
 	for i in n:
-		var id := loadout.catalog.pick(rng, weights, &"", prefer_set, picked)
+		var id := loadout.catalog.pick(rng, weights, &"", prefer_set, picked, character_id)
 		if id == &"":
-			id = loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", prefer_set, picked)
+			id = loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", prefer_set, picked, character_id)
 		if id == &"":
 			break
 		picked.append(id)

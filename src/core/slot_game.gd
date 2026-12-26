@@ -633,6 +633,9 @@ func _begin_turn() -> void:
 	battle.spin_penalty = 0
 	free_spins += battle.bonus_spins
 	battle.bonus_spins = 0
+	if battle.bonus_mana > 0:
+		gauge.gain(battle.bonus_mana)
+		battle.bonus_mana = 0
 	stock.clear()
 	battle_log["turns"] = int(battle_log.get("turns", 0)) + 1
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す

@@ -106,7 +106,7 @@ func _finisher() -> void:
 
 
 func _awaken() -> void:
-	for id: String in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core"]:
+	for id: String in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core", "kaisen_don"]:
 		var st: AwakenStyleData = load("res://data/equipment/sets/%s.tres" % id).style
 		main.game.battle.awaken = AwakenStyleData.pack(st, null, &"")
 		main.game.battle.awaken_gauge = st.cap

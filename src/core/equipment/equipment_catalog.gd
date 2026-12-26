@@ -33,22 +33,38 @@ static func _files(dir: String) -> PackedStringArray:
 	return out
 
 
+## その主人公に出してよい装備か（主人公専用のものは、ほかの主人公には出さない）。
+func open_to(id: StringName, hero: StringName) -> bool:
+	var e := get_item(id)
+	return e != null and (e.hero == &"" or e.hero == hero)
+
+
+## その主人公が選べるシリーズ。
+func sets_for(hero: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for sid: StringName in sets:
+		var s: EquipmentSetData = sets[sid]
+		if s.hero == &"" or s.hero == hero:
+			out.append(sid)
+	return out
+
+
 func get_item(id: StringName) -> EquipmentData:
 	return items.get(id)
 
 
-## 条件に合う装備から 1 つ。slot_kind が空ならどの部位でも。prefer_set の装備は重みを 3 倍。無ければ &""。
+## 条件に合う装備から 1 つ。slot_kind が空ならどの部位でも。prefer_set と、hero（いまの主人公）専用の装備は重みを 3 倍。無ければ &""。
 func pick(rng: RandomNumberGenerator, rarity_weights: Dictionary, slot_kind: StringName = &"", prefer_set: StringName = &"",
-		exclude: Array = []) -> StringName:
+		exclude: Array = [], hero: StringName = &"") -> StringName:
 	var pool: Array[StringName] = []
 	var weights: Array[int] = []
 	var total := 0
 	for id in ids:
 		var e: EquipmentData = items[id]
-		if exclude.has(id) or (slot_kind != &"" and e.slot_kind != slot_kind):
+		if exclude.has(id) or not open_to(id, hero) or (slot_kind != &"" and e.slot_kind != slot_kind):
 			continue
 		var w := int(rarity_weights.get(e.rarity, 0))
-		if prefer_set != &"" and e.set_id == prefer_set:
+		if (prefer_set != &"" and e.set_id == prefer_set) or e.hero != &"":
 			w *= 3
 		if w <= 0:
 			continue

@@ -14,7 +14,7 @@ extends Resource
 ## / paid（払った HP 1）/ break（ブレイク）/ kill（撃破）/ distinct（まだ灯っていない役の種類）。
 @export var gain: Dictionary = {}
 ## 満ちたときの一撃 { power_all, power_one, hp_percent（狙った敵の最大 HP の %）, hp_cap, heal, block, lifesteal（与えたダメージの %）,
-##   lifesteal_cap, shock, volt, spins（次のターンの追加回転）, max_hp }
+##   lifesteal_cap, shock, volt, spins（次のターンの追加回転）, mana（次のターンの魔力）, max_hp }
 @export var burst: Dictionary = {}
 ## ふだんの効果と代償 { block_percent, wound_attack, pay_percent, hungry, repeat, rush_burst_percent }
 @export var passive: Dictionary = {}

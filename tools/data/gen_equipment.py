@@ -56,6 +56,12 @@ SET_AWAKEN = {
         ("天球が主: 違う役で「惑星直列」（威力 6 割）。同じ役の連続は攻撃 -25%", [("B", {"role_power_bonus": {"sword": 20, "bolt": 20, "skull": 20}})]),
         ("天球が副: 一撃のたびにブロック 10", [("B", {"start_block": 8})]),
     ),
+    "kaisen_don": (
+        ("海鮮丼の最終形態: 剣・雷・ハートと PERFECT で具がのり、山盛りで「特上・全部のせ」（回復と、次のターンの魔力 +2）。丼を持つので得るブロック -20%。剣・雷 +25%",
+         [("B", {"role_power_bonus": {"sword": 25, "bolt": 25}})]),
+        ("海鮮丼が主: 具をのせて「特上・全部のせ」（威力 6 割）。得るブロック -20%。剣・雷 +15%", [("B", {"role_power_bonus": {"sword": 15, "bolt": 15}})]),
+        ("海鮮丼が副: 一撃のたびに次のターンの魔力 +1。最大 HP +8", [("B", {"max_hp_add": 8})]),
+    ),
 }
 
 # 覚醒の戦い方（src/data/equipment/awaken_style_data.gd）
@@ -72,7 +78,13 @@ STYLES = {
     "orrery_core": dict(display_name="天球", burst_name="惑星直列", color=(.45, .82, 1.0), cap=4,
         gain={"distinct": 1, "rush": 1}, burst={"power_all": 28, "block": 12, "heal": 6, "spins": 1},
         passive={"repeat": -25, "rush_burst_percent": 120}, affinity="mage", affinity_cap=1, sub_flavor={"block": 10}),
+    "kaisen_don": dict(display_name="海鮮丼", burst_name="特上・全部のせ", color=(1.0, .50, .26), cap=10,
+        gain={"sword": 2, "bolt": 2, "heart": 2, "perfect": 1, "rush": 1}, burst={"power_one": 40, "heal": 6, "mana": 2},
+        passive={"block_percent": 80, "rush_burst_percent": 130}, affinity="sakai", affinity_cap=1, sub_flavor={"mana": 1}),
 }
+
+# その主人公で遊ぶときだけ出るシリーズ（店・報酬・設計図・鍛冶屋）。隠しキャラのもの（D-130）。
+SET_HERO = {"kaisen_don": "sakai"}
 
 # ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
 UNIQUE_AWAKEN_DEFAULT = ("単品が軸になる: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})])
@@ -108,6 +120,11 @@ SETS = [
         (2, "剣・雷・ドクロの効果 +15%", "B", {"role_power_bonus": {"sword": 15, "bolt": 15, "skull": 15}}),
         (3, "盾の効果 +40%", "B", {"role_power_bonus": {"shield": 40}}),
         (5, "宝石 1 段の増加 +5%、PERFECT のリールの効果 +15%", "B", {"gem_bonus_add": 5, "perfect_effect_add": 15}),
+    ]),
+    ("kaisen_don", "特上海鮮丼", "坂井孝信の好物。食べて、撃つ。", "ancient_shell", [], [
+        (2, "戦闘に勝つと HP を 6 回復", "B", {"heal_after_battle": 6}),
+        (3, "剣・雷の効果 +30%", "B", {"role_power_bonus": {"sword": 30, "bolt": 30}}),
+        (5, "最大 HP +20、PERFECT のリールの効果 +15%", "B", {"max_hp_add": 20, "perfect_effect_add": 15}),
     ]),
 ]
 
@@ -173,6 +190,19 @@ ITEMS = [
      [("B", {"role_power_bonus": {"sword": 7, "bolt": 7, "skull": 7}})],
      [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"shield": 10}}), (3, "B", {"role_power_bonus": {"sword": 5, "bolt": 5, "skull": 5}})],
      {"broken_fate_core": 1, "watch_lens": 1}),
+    # 特上海鮮丼（坂井孝信だけ）
+    ("kaisen_cabinet", "海鮮丼の祭壇", "剣・雷の効果 +20%、戦闘に勝つと HP を 4 回復。", "cabinet", "rare", "kaisen_don",
+     [("B", {"role_power_bonus": {"sword": 20, "bolt": 20}, "heal_after_battle": 4})],
+     [(1, "B", {"max_hp_add": 8}), (2, "B", {"role_power_bonus": {"sword": 15, "bolt": 15}}), (3, "B", {"heal_after_battle": 6})],
+     {"ancient_shell": 3, "wisp_ember": 1}),
+    ("kaisen_lever", "大トロの起動核", "剣・雷の効果 +12%、最大 HP +6。", "lever", "uncommon", "kaisen_don",
+     [("B", {"role_power_bonus": {"sword": 12, "bolt": 12}, "max_hp_add": 6})],
+     [(1, "B", {"max_hp_add": 6}), (2, "B", {"role_power_bonus": {"sword": 8, "bolt": 8}}), (3, "B", {"heal_after_battle": 5})],
+     {"ancient_shell": 2}),
+    ("kaisen_button", "いくらのボタン", "剣・雷の効果 +5%。", "button", "uncommon", "kaisen_don",
+     [("B", {"role_power_bonus": {"sword": 5, "bolt": 5}})],
+     [(1, "B", {"max_hp_add": 4}), (2, "B", {"perfect_effect_add": 4}), (3, "B", {"role_power_bonus": {"sword": 5, "bolt": 5}})],
+     {"ancient_shell": 2}),
     # 単品
     ("stone_button", "石のボタン", "盾の効果 +12%。", "button", "common", "",
      [("B", {"role_power_bonus": {"shield": 12}})],
@@ -272,7 +302,7 @@ def main():
             "bonus_counts = PackedInt32Array(%s)" % ", ".join(str(n) for n, *_ in bonus),
             "bonus_effects = Array[Resource]([%s])" % ", ".join(effs),
             "bonus_texts = PackedStringArray(%s)" % ", ".join('"%s"' % t for _, t, *_ in bonus),
-            'material_id = &"%s"' % mat, "boss_ids = %s" % val(bosses)] + awaken_fields(w, sid))
+            'material_id = &"%s"' % mat, "boss_ids = %s" % val(bosses)] + hero_field(sid) + awaken_fields(w, sid))
     for iid, name, desc, kind, rarity, set_id, base, ups, recipe in ITEMS:
         w = Writer("E")
         b = [w.sub("eq_%s" % iid, t, fl) for t, fl in base]
@@ -281,6 +311,7 @@ def main():
                   'rarity = &"%s"' % rarity, 'set_id = &"%s"' % set_id, "base_effects = Array[Resource]([%s])" % ", ".join(b),
                   "upgrade_effects = Array[Resource]([%s])" % ", ".join(u),
                   "upgrade_levels = PackedInt32Array(%s)" % ", ".join(str(lv) for lv, *_ in ups)]
+        fields += hero_field(set_id)
         if recipe:
             fields.append("recipe = %s" % val(recipe))
         if not set_id and kind != "core_board":
@@ -295,6 +326,10 @@ def main():
             ["enchant_awaken_effects = Array[Resource]([%s])" % ", ".join(ee), 'enchant_awaken_text = "%s"' % text,
              "material_names = {%s}" % ", ".join('&"%s": "%s"' % kv for kv in MATERIALS.items())])
     print("装備 %d 個、シリーズ %d 個を書き出した" % (len(ITEMS), len(SETS)))
+
+
+def hero_field(sid):
+    return ['hero = &"%s"' % SET_HERO[sid]] if sid in SET_HERO else []
 
 
 def awaken_fields(w, sid):

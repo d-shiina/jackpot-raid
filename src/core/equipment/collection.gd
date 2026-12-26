@@ -127,10 +127,10 @@ func to_dict() -> Dictionary:
 
 
 ## まだ持っていない設計図のうち、素材 material を使う最初の装備（ID 順）。無ければ &""。
-func next_blueprint(catalog: EquipmentCatalog, material: StringName) -> StringName:
+func next_blueprint(catalog: EquipmentCatalog, material: StringName, hero: StringName = &"") -> StringName:
 	for id in catalog.ids:
 		var e := catalog.get_item(id)
-		if e.recipe.has(material) and not blueprints.has(id):
+		if e.recipe.has(material) and not blueprints.has(id) and catalog.open_to(id, hero):
 			return id
 	return &""
 
