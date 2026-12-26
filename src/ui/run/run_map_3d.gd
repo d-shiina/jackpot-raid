@@ -30,7 +30,7 @@ const CAM_DIST := 38.2
 const PITCH_NEAR := 45.0
 const PITCH_FAR := 49.0
 const ZOOM_MIN := 0.75
-## この倍率より引くと、部屋の名前を出す。
+## この倍率より引くと、部屋の名前の札を小さくして部屋に重ね、道のつながりを線で出す。
 const ZOOM_LABELS := 1.45
 ## ホイール 1 目盛りで進む量（床の長さ）と、押したまま動かすときの速さ（毎秒）。
 const WHEEL_STEP := 4.0
@@ -42,8 +42,12 @@ const ERASE_RADIUS := 20.0
 const SEND_EVERY := 0.12
 enum Tool { HAND, PEN, ERASER }
 enum Drag { NONE, PRESS, PAN, DRAW, ERASE }
-const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "封印の間", &"shop": "行商人", &"rest": "野営地", &"event": "出来事", &"treasure": "宝物庫",
+const TYPE_NAMES := {&"battle": "戦闘", &"elite": "強敵", &"boss": "ボス", &"shop": "店", &"rest": "休憩", &"event": "出来事", &"treasure": "宝箱",
 	&"trial": "試練", &"workshop": "工房"}
+## そのマスで何ができるか（選んでいる部屋か、マウスを乗せた部屋の札の下に出す）。
+const TYPE_NOTES := {&"battle": "敵と戦う。勝つと強化を 1 つ選べる", &"elite": "手ごわい敵。勝つとレリックなど良い報酬", &"boss": "この幕の主との決戦",
+	&"shop": "ゴールドでレリックや装備、リールの改造を買う", &"rest": "回復するか、絵柄や装備を鍛えるか、1 つ選ぶ", &"event": "何が起きるかは着いてから。選んだ答えで結果が変わる",
+	&"treasure": "戦わずに宝を手に入れる", &"trial": "敵なしで 3 回転。目押しがうまいほど良い報酬", &"workshop": "無料で絵柄を強化・削る・複製から 1 つ"}
 
 var nodes: Array = []
 var order_ids: Array[int] = []
@@ -58,7 +62,7 @@ var _player_light: OmniLight3D
 ## 旅人の向き（Y の回転。ラジアン）。ここへ滑らかに向き直る。
 var _face := 0.0
 var _yaw := 0.0
-var _rooms: Dictionary = {}     # id -> { root, base_mat, circle_mat, prop, label, pos }
+var _rooms: Dictionary = {}     # id -> { root, base_mat, circle_mat, prop, pos }
 ## いまの場所から行ける先すべて { id: true }
 var _ahead: Dictionary = {}
 var _links: Array = []          # { a, b, mat, points }
@@ -151,6 +155,11 @@ func confirm() -> bool:
 		return false
 	travel_to(_sel)
 	return true
+
+
+## そのマスで何ができるかの 1 行。
+func note(id: int) -> String:
+	return TYPE_NOTES.get(_by_id(id).get("type", &""), "")
 
 
 func describe(id: int) -> String:
@@ -311,21 +320,10 @@ func _build_room(root: Node3D, n: Dictionary) -> void:
 	var prop := Node3D.new()
 	room.add_child(prop)
 	_build_prop(prop, n.type)
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.font_size = 96
-	label.outline_size = 24
-	label.pixel_size = 0.008
-	label.modulate = Color(1.0, 0.93, 0.62)
-	label.outline_modulate = Color(0.20, 0.12, 0.02)
-	label.position = Vector3(0, 0.5, r + 0.25)
-	label.visible = false
-	room.add_child(label)
 	# 進める部屋だけを金色に照らす灯り
 	var lamp := PropLib.omni(room, Color(1.0, 0.78, 0.40), 2.4, Vector3(0, 2.4, 1.0), 4.5)
 	lamp.visible = false
-	_rooms[id] = {"root": room, "base_mat": base_mat, "circle_mat": circle_mat, "prop": prop, "label": label, "pos": p, "lamp": lamp}
+	_rooms[id] = {"root": room, "base_mat": base_mat, "circle_mat": circle_mat, "prop": prop, "pos": p, "lamp": lamp}
 
 
 func _build_prop(prop: Node3D, type: StringName) -> void:
@@ -609,11 +607,7 @@ func _update_states() -> void:
 		circle.albedo_color = Color(GOLD, 0.95) if reach else (Color(TEAL, 0.75) if (seen or here) else Color(TEAL, 0.0 if blocked else 0.22))
 		circle.emission = GOLD if reach else TEAL
 		circle.emission_energy_multiplier = 0.9 if reach else (0.9 if (seen or here) else 0.3)
-		var label: Label3D = room.label
-		label.visible = reach
 		(room.lamp as OmniLight3D).visible = reach
-		if reach:
-			label.text = str(order_ids.find(id) + 1)
 	_update_links()
 	if not _busy and _player != null:
 		_player.position = _current_pos()
@@ -924,8 +918,11 @@ func _end_drag() -> void:
 
 # ---- マウス ----
 
-## pos に近い部屋。only_open なら進める部屋だけ。
+## pos にある札の部屋か、pos に近い部屋。only_open なら進める部屋だけ。
 func _node_at(pos: Vector2, only_open: bool = true) -> int:
+	var tagged := ink.tag_at(pos)
+	if tagged >= 0 and (not only_open or order_ids.has(tagged)):
+		return tagged
 	var best := -1
 	var best_d := 90.0 / maxf(_zoom, 1.0)
 	for id: int in (order_ids if only_open else _rooms.keys()):
