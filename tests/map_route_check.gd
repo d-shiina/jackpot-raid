@@ -129,6 +129,9 @@ func _run() -> void:
 		return
 	await _settle()
 	await _shot("1_start")
+	var ahead: Array = map._rooms.keys().filter(func(id: int) -> bool: return Rect2(Vector2.ZERO, map.size).has_point(_room(id)))
+	ok(ahead.size() > 8 and ahead.all(func(id: int) -> bool: return map.ink._tags.has(id)), "近くで見ても、見えている部屋すべてに種類の札が付く")
+	ok(RunMap3D.TYPE_NAMES.keys().all(func(t: StringName) -> bool: return RunMap3D.TYPE_NOTES.has(t) and MapInk.TYPE_TINTS.has(t) and GameTheme.icon("map_%s" % t) != null), "どの種類にも、印と色と説明がある")
 	var start := map._view
 	await _button(size_mid(), MOUSE_BUTTON_WHEEL_UP, true)
 	await _settle()
@@ -197,7 +200,7 @@ func _run() -> void:
 	await _key(KEY_C)
 	await _settle()
 	var goal := map.order_ids[0]
-	var at := _room(goal)
+	var at: Vector2 = (map.ink._tags[goal] as Rect2).get_center()   # 札を押しても進める
 	await _button(at, MOUSE_BUTTON_LEFT, true)
 	await _button(at, MOUSE_BUTTON_LEFT, false)
 	var limit := Time.get_ticks_msec() + 60000   # ソフトウェア描画では 1 コマに数秒かかることがある

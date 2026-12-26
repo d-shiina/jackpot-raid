@@ -156,6 +156,7 @@ $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/title_look.tsc
 python3 tools/blender/build_spire.py && python3 tools/art/build_title_logo.py   # タイトルの塔とロゴを作り直す（要 bpy numpy pillow scipy）。その後 --import
 $GODOT --headless --path . res://tests/cancel_check.tscn   # Esc の取り消しと「メニュー」ボタンの操作（画面つきで出力先を渡すと静止画）
 $GODOT --headless --path . res://tests/map_route_check.tscn   # マップのスクロール・全体表示・線の書き込みの操作（約 15 秒。画面つきで出力先を渡すと静止画、続けて duel でじゃんけんの画面）
+$GODOT --path . --resolution 1920x1080 res://tests/map_tags_look.tscn -- <出力先>    # マスの種類の札と説明の静止画（約 1 分）
 $GODOT --path . --resolution 1920x1080 res://tests/map_look.tscn -- <出力先>    # 立体マップとショップの静止画
 $GODOT --path . --fixed-fps 6 --resolution 1920x1080 res://tests/event_look.tscn -- <出力先> three_cards,iron_coffin   # 出来事の画面の操作と静止画（--headless なら操作だけ）
 $GODOT --path . --resolution 1920x1080 res://tests/trial_look.tscn -- <出力先>   # 試練と工房のマスの操作と静止画（--headless なら操作だけ、約 20 秒）
