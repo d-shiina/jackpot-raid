@@ -378,7 +378,7 @@ func choose_node(id: int) -> Dictionary:
 			_event_result = ""
 			screen = Screen.EVENT
 		&"trial":
-			_trial = {"symbols": _trial_symbols(), "grades": [], "reward": ""}
+			_trial = {"symbols": _trial_symbols(), "grades": [], "lined": [], "reward": ""}
 			screen = Screen.TRIAL
 		&"workshop":
 			screen = Screen.WORKSHOP
@@ -1234,7 +1234,7 @@ func _trial_symbols() -> Array:
 	return out
 
 
-## { spins, spin: 終えた回転の数, symbol: 次に狙う絵柄, grades, points, perfects, done, result_text, tiers: [{ need, text, reached }] }
+## { spins, spin: 終えた回転の数, symbol: 次に狙う絵柄, grades, lined: 回転ごとに狙った絵柄がそろったか, points, perfects, done, result_text, tiers: [{ need, text, reached }] }
 func trial_view() -> Dictionary:
 	if _trial.is_empty():
 		return {}
@@ -1244,7 +1244,7 @@ func trial_view() -> Dictionary:
 		tiers.append({"need": int(t.need), "text": trial_tier_text(t), "reached": points >= int(t.need)})
 	var spin: int = _trial.grades.size()
 	var symbols: Array = _trial.symbols
-	return {"spins": symbols.size(), "spin": spin, "symbol": StringName(symbols[mini(spin, symbols.size() - 1)]), "grades": _trial.grades.duplicate(true),
+	return {"spins": symbols.size(), "spin": spin, "symbol": StringName(symbols[mini(spin, symbols.size() - 1)]), "grades": _trial.grades.duplicate(true), "lined": _trial_lined(),
 		"points": points, "perfects": _trial_perfects(), "done": spin >= symbols.size(), "result_text": _trial.reward, "tiers": tiers}
 
 
@@ -1265,19 +1265,30 @@ func _trial_perfects() -> int:
 	return n
 
 
-## 止めた評価の点数の合計（RunRules.trial_points）。報酬はこれで決まる。
+## 回転ごとに、狙った絵柄がそろったか。以前のセーブの途中の試練には記録が無いので、そろわなかった扱いにする。
+func _trial_lined() -> Array:
+	var out: Array = _trial.get("lined", []).duplicate()
+	while out.size() < _trial.grades.size():
+		out.append(false)
+	return out
+
+
+## 止めた評価の点数（RunRules.trial_points）と、そろえた回転の点数（trial_line_points）の合計。報酬はこれで決まる。
 func _trial_points() -> int:
-	var n := 0
+	var n: int = _trial_lined().count(true) * rules.trial_line_points
 	for spin: Array in _trial.grades:
 		for g in spin:
 			n += rules.trial_points[clampi(int(g), 0, rules.trial_points.size() - 1)]
 	return n
 
 
-## 1 回転の結果（リールごとの評価。0 が PERFECT）を記録する。最後の回転なら、その場で報酬が入る。
-func record_trial_spin(grades: Array) -> Dictionary:
+## 1 回転の結果（リールごとの評価。0 が PERFECT）と、狙った絵柄が有効ラインにそろったかを記録する。最後の回転なら、その場で報酬が入る。
+func record_trial_spin(grades: Array, lined: bool = false) -> Dictionary:
 	if screen != Screen.TRIAL or _trial.is_empty() or trial_view().done:
 		return {"ok": false, "error": "試練は終わっている"}
+	var before := _trial_lined()
+	before.append(lined)
+	_trial.lined = before
 	_trial.grades.append(grades.duplicate())
 	var res := {"ok": true, "done": false}
 	if _trial.grades.size() >= _trial.symbols.size():
