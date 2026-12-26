@@ -299,16 +299,20 @@ func _test_hit_rate() -> void:
 		for a in 13:
 			for b in 13:
 				for c in 13:
-					var st := {}
-					for reel in 3:
-						st[reel] = posmod([a, b, c][reel] + ReelControl.choose_slip(cfg, g.rules, st, reel, [a, b, c][reel], &""), 13)
-					var n := 0
-					for w in LineJudge.evaluate_with(cfg, g.rules, PackedInt32Array([st[0], st[1], st[2]]), mods):
-						if not g.rules.is_bonus(w.symbol):
-							lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
-							n += 1
-					any += 1 if n > 0 else 0
-					total += 1
+					# 刻印なしの滑りは、中心から 0.5 コマより手前か先かでも変わる（ReelControl.near_bonus）
+					for half in 8:
+						var st := {}
+						for reel in 3:
+							var base: int = [a, b, c][reel]
+							var near := ReelControl.near_bonus(cfg.strips[reel], g.rules, base * 1000 - (750 if (half >> reel) & 1 else 250))
+							st[reel] = posmod(base + ReelControl.choose_slip(cfg, g.rules, st, reel, base, &"", &"", near), 13)
+						var n := 0
+						for w in LineJudge.evaluate_with(cfg, g.rules, PackedInt32Array([st[0], st[1], st[2]]), mods):
+							if not g.rules.is_bonus(w.symbol):
+								lines[w.symbol] = int(lines.get(w.symbol, 0)) + 1
+								n += 1
+						any += 1 if n > 0 else 0
+						total += 1
 		var ok: bool = absf(r.any - float(any) / total) < 0.0001
 		for s in lines:
 			ok = ok and absf(float(r.lines.get(s, 0.0)) - float(lines[s]) / total) < 0.0001

@@ -67,7 +67,7 @@
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
-- **滑り制御（D-111、`docs/SLOT_SPEC.md` 8.4 章）。** 刻印した絵柄が、ほかの役より必ず優先。外れたと決まったあとだけ、別の役を 4 コマまで拾う（フォロー役）。`ReelControl` を変えたら `HitRateSim` と `tools/sim/reel_layout_search.py` も合わせる。
+- **滑り制御（D-111、`docs/SLOT_SPEC.md` 8.4 章）。** 刻印した絵柄が、ほかの役より必ず優先。外れたと決まったあとだけ、別の役を 4 コマまで拾う（フォロー役）。狙った環・三角は、成立していなくても窓の外へ流さない（D-127）。`ReelControl` を変えたら `HitRateSim` と `tools/sim/reel_layout_search.py` も合わせる。
 - **初期リールは 16 コマ、追加と強化は 3 本まとめて、ワイルド 2 枚のラインは倍率に数えない（D-112・D-113）。** 難しさは `RunRules.enemy_hp_percent` / `enemy_attack_percent` でまとめて合わせる（`run_sim.gd` の `ehp=` `eatk=` で試せる）。
 - **狙い撃ち（D-074、`docs/FATE_RELEASE.md` 8 章）。** 刻印した絵柄を PERFECT 2〜3 本で止めたのに揃わなかった回転でも、その役の効果を出す。条件は `SlotGame._snipe`、計算は `Battle.snipe`、割合は `GameRules.snipe_percent`。`action.wins` が空でもハズレとは限らないので、絵柄を出すときは `SpinAction.shown()` を使う。
 - **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
