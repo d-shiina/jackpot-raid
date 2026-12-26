@@ -108,6 +108,7 @@ func _run() -> void:
 	# 装備と見た目
 	var run := RunState.new()
 	run.start(7)
+	cab.apply_equipment(run.loadout)   # はじめから持っている 5 部位
 	var fresh := cab.engine.looks.duplicate(true)
 	for slot: StringName in EQUIP:
 		var got: Dictionary = run.loadout.equip(run.loadout.add_item(EQUIP[slot]), slot)

@@ -89,8 +89,9 @@
 - **リールカスタマイズ（D-042、`docs/REEL_CUSTOMIZATION.md`）。** 隣接シナジー 9 種（`src/core/synergy/`、数値は `tools/data/gen_synergies.py` の表）、おすすめ配置・比較・成立率の試算・試し打ち（`src/core/reelcustom/`）、
   画面は `ReelEditScreen`（`src/ui/reelcustom/`、ランの改造と F1 → E から開く）。確定するまで本番の配列は変えない。同じ絵柄は 1 リール 4 枚まで（D-043）。
 - **リール構築（`docs/REEL_BUILD.md`）と予告・運命干渉・時間干渉（D-032、`docs/FATE_SYSTEM.md`）もロジック・テストまで実装済み。**
-- **装備システムはロジックを実装（D-037、`docs/EQUIPMENT_SYSTEM.md` 14 章）。** `Loadout`・`Collection`（`src/core/equipment/`）、装備 21 個・シリーズ 2 つ（`tools/data/gen_equipment.py` で生成）、覚醒、抽選を変える基板（`LotteryRelicData`）、設計図。
-  効果は既存のレリックの型を共有し、`SlotGame.set_equipment_effects()` で入る。装備画面は表示側。覚醒の演出・制作画面・3D の部位分けは未着手。推奨案で決めた U-xxx は人間の確認待ち。
+- **装備は永続（D-132、`docs/EQUIPMENT_SYSTEM.md` 16 章）。** 5 部位を付けて出発し（`LoadoutScreen`、編成 3 つ）、ランの中では入手も付け替えも強化もしない。覚醒は幕を越えると自動で開く（第 1 幕 2 部位・第 2 幕 3 部位・第 3 幕 5 部位、`Loadout.stage`、演出は `AwakenShow`）。
+  シリーズの効果は強さではなく遊び方を変える決まり（`BattleRelicData.play`、値は `tools/data/gen_equipment.py`）。毎回の確認や新しい操作は足さない。以前の決まりは比較用の旗（`staged`・`manual_forge`・`growth`・`RunRules.quick_rewards`）で動く。
+- **報酬は 1 戦に 1 回選ぶだけで、選ぶとマップへ戻る（D-133、`docs/RUN_SYSTEM.md`「報酬の流れ」）。** 戦闘の終わりから次のレバーまでの待ちを短く保つ。余韻・登場・覚醒の演出は Space / Enter / Esc で飛ばせる。測るのは `tests/tempo_check.tscn`。オンラインで人を待った時間は `OnlineRun.waits`。
 
 ## Windows 版の配布（D-056）
 
@@ -115,6 +116,9 @@ $GODOT --path . --fixed-fps 12 --resolution 1280x720 res://tests/snipe_look.tscn
 $GODOT --headless --path . -s tests/test_stakes.gd   # 賭け札・深度・懸ける札・作戦札・ボスの候補のテスト（必須・数秒）
 $GODOT --headless --path . res://tests/stakes_look.tscn   # 同じ、画面の操作の確認（画面つきで -- <出力先> [wager,reward,select,omen,end] を渡すと静止画）
 $GODOT --path . res://tests/boss_shadow.tscn -- $PWD/assets/art/omens   # マップの予兆に使うボスの影（assets/art/omens/）を撮り直す。その後 --import
+$GODOT --headless --path . -s tests/test_growth.gd   # 永続装備・段階的な覚醒・シリーズの効果・1 回で終わる報酬のテスト（必須・数秒）
+$GODOT --headless --path . --fixed-fps 60 res://tests/tempo_check.tscn   # 勝ってから次のレバーを引けるまでの秒数と操作の回数（選ぶ時間は 0 として、演出と遷移だけを測る）
+$GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/loadout_look.tscn -- <出力先> [prep,lobby,pick,awaken]   # 出発の準備・部屋の編成・報酬・覚醒の演出の操作と静止画（--headless なら操作だけ、数秒）
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入力の補正・判定の幅・ずれの表示・練習の記録のテスト（必須・数秒）
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
@@ -322,7 +326,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/BATTLE_PHASE.md` | 3 スピン → 3D 戦闘の 1 ターン（段階・組み合わせ・カメラ・実測・未実装） |
 | `docs/BATTLE_SYSTEM.md` | 戦闘の仕様（1 ターン 3 回転・行動予告・防御回転。未実装） |
 | `docs/MULTIPLAYER.md` | 協力プレイ。0 章が仲間はコンピューター、0.5 章がオンライン、1 章からは将来の仕様 |
-| `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様と統合方針（未実装） |
+| `docs/EQUIPMENT_SYSTEM.md` | 装備・強化・セット・覚醒・特殊装備の仕様（いまの決まりは 16 章） |
 | `docs/CELEBRATION.md` | 大当たり・RUSH 突入・昇格の祝福演出（フェーズ・格付け・音の層・プレビュー） |
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
 | `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |

@@ -83,7 +83,7 @@ func _run(main: Node) -> void:
 		_check(ov._strip == null, "%sの記録が残って重ならない" % label)
 		await _shot("select_" + label)
 		await _click(ov.character_screen, "この主人公で始める")
-		_check(not ov.character_screen.visible and main.run.screen == RunState.Screen.REWARD and main.run.hp == main.run.max_hp,
+		_check(not ov.character_screen.visible and main.run.screen == RunState.Screen.MAP and main.run.hp == main.run.max_hp,
 				"%sのあと、クリックで新しいランが始まる" % label)
 		await _shot("new_run_" + label)
 	await _end_run(main, RunState.Screen.RUN_LOST)
@@ -92,6 +92,6 @@ func _run(main: Node) -> void:
 	_check(not ov.character_screen.visible and ov._title_shown, "「もどる」でタイトルへ戻る")
 	_check(ov.press_enter(), "戻ったタイトルから始められる")
 	await _click(ov.character_screen, "この主人公で始める")
-	_check(main.run.screen == RunState.Screen.REWARD, "タイトルからも新しいランが始まる")
+	_check(main.run.screen == RunState.Screen.MAP, "タイトルからも新しいランが始まる")
 	print("restart_check: %d failed" % _fail)
 	get_tree().quit(_fail)

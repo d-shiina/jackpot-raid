@@ -45,8 +45,8 @@ extends Resource
 
 @export_group("敵")
 ## すべての敵の HP と攻撃に掛ける割合（%）。リールや報酬の強さを変えたときに、最初の難しさを合わせる（D-113）。
-@export var enemy_hp_percent: int = 230
-@export var enemy_attack_percent: int = 140
+@export var enemy_hp_percent: int = 270
+@export var enemy_attack_percent: int = 190
 ## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
 @export var hp_growth_percent_per_battle: int = 4
 
