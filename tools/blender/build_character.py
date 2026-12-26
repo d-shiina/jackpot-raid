@@ -1,6 +1,6 @@
 """Tripo Studio の人型 GLB（A ポーズ）を、骨と動きの付いたゲーム用 GLB にする。
 
-使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage> [三角形数=80000（髪を離すキャラは 88000）] [テクスチャ幅=2048]
+使い方: python3 tools/blender/build_character.py <入力.glb> <出力.glb> <explorer|mage|sakai> [三角形数=80000（髪を離すキャラは 88000）] [テクスチャ幅=2048]
 
 - 髪: 顔とつながっている髪を切り離して少し浮かせる（part_hair.py。少年だけ）。
 - 間引き: 頂点をつないでから Decimate。元は約 100 万三角形。
@@ -43,6 +43,15 @@ CHARACTERS = {
         # 瞳が動力石と同じ色なので、顔（高さの範囲と、それより手前の y）は発光から外す
         "pouch": (.05, .13, -.03, .385, .50),
         "leg_split": .05, "no_glow": (.70, .81, -.03),
+    },
+    # 隠し脱出ゲームの主人公（docs/ESCAPE_ROOM.md）。胴が太いので腕を開き、白い襟は頭に付いていかせない
+    "sakai": {
+        "hips": .36, "spine": .44, "chest": .53, "neck": .665, "head": .69, "center_y": .0,
+        "shoulder": (.135, .02, .63), "elbow": (.235, .015, .50), "wrist": (.288, -.005, .405), "hand": (.31, -.02, .34),
+        "leg": (.085, -.005, .33), "knee": (.12, -.01, .205), "ankle": (.13, .02, .09), "toe": (.15, -.13, .02),
+        "arm_sep": [(.29, .21), (.42, .212), (.47, .18), (.50, .165), (.66, .125)],
+        "arm_top": .69, "skirt": (.34, .25), "pack": None, "head_blend": (.675, .70),
+        "leg_split": .03, "no_glow": None, "pouch": None, "collar": (.60, .74), "arm_open": 15,
     },
 }
 
@@ -148,6 +157,23 @@ def build_armature(c):
     return arm
 
 
+def white_cloth(o, z0, z1):
+    """高さ z0〜z1 の、白い布（襟）の頂点。"""
+    me = o.data
+    px = pixels(bpy.data.images["basecolor"])
+    h, w = px.shape[:2]
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    vi = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    u = (uv.reshape(-1, 2) % 1.0 * (w, h)).astype(int)
+    rgb = px[u[:, 1], u[:, 0], :3]
+    out = np.zeros(len(me.vertices), bool)
+    out[vi[(rgb.min(1) > .5) & (rgb.max(1) - rgb.min(1) < .16)]] = True
+    z = np.array([v.co.z for v in me.vertices])
+    return out & (z > z0) & (z < z1)
+
+
 def skin(o, arm, c):
     P = np.array([v.co[:] for v in o.data.vertices])
     x, y, z = P.T
@@ -216,10 +242,17 @@ def skin(o, arm, c):
             W[n] *= 1 - pouch
         W["Hips"] += pouch
 
+    collar = np.zeros(len(P))
+    if c.get("collar"):
+        collar = white_cloth(o, *c["collar"]) * (1 - arm_w)
+        for n in ("Neck", "Head"):
+            W["Chest"] += W[n] * collar
+            W[n] *= 1 - collar
+
     M = np.stack(list(W.values()), 1)
     # 境目の段差をならす（頭と荷は固定のまま）
     E = np.array([e.vertices[:] for e in o.data.edges])
-    rigid = np.maximum.reduce([pack, pouch, (z > h1).astype(float)])[:, None]
+    rigid = np.maximum.reduce([pack, pouch, collar, (z > h1).astype(float)])[:, None]
     base = M.copy()
     for _ in range(4):
         acc, cnt = np.zeros_like(M), np.zeros(len(P))
@@ -384,7 +417,8 @@ def animations():
     }
 
 
-def bake(arm):
+def bake(arm, arm_open=0):
+    """arm_open: 上腕を外へ開く角度（胴の太いキャラで、手が体に入らないように）。"""
     sc = bpy.context.scene
     sc.render.fps = 30
     arm.animation_data_create()
@@ -398,6 +432,8 @@ def bake(arm):
         for f, p, hip in keys:
             for n in used:
                 e = p.get(n, (0, 0, 0))
+                if n.endswith("UpperArm"):
+                    e = (e[0], e[1] - math.copysign(arm_open, 1 if n[0] == "L" else -1), e[2])
                 R = Euler([math.radians(v) for v in e], "XYZ").to_matrix()
                 q = (rest[n].inverted() @ R @ rest[n]).to_quaternion()
                 pb = arm.pose.bones[n]
@@ -426,7 +462,7 @@ def main():
         build_material(o, "player_" + kind, tex, tmp, c["no_glow"])
         arm = build_armature(c)
         skin(o, arm, c)
-        bake(arm)
+        bake(arm, c.get("arm_open", 0))
         bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=97, export_image_quality=97,
                                   export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_yup=True,
                                   export_tangents=False, export_def_bones=False)

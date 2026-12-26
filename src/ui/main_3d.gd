@@ -11,6 +11,7 @@ const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
 const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
 const PRACTICE_SCENE := "res://scenes/aim_practice.tscn"
+const ESCAPE_SCENE := "res://scenes/escape_room.tscn"
 const DEBUG_ROOM_SCENE := "res://scenes/debug_room.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
@@ -283,6 +284,7 @@ func _ready() -> void:
 		run_overlay.online_requested.connect(online.open_lobby)
 		run_overlay.settings_requested.connect(open_menu)
 		run_overlay.practice_requested.connect(open_practice)
+		run_overlay.escape_requested.connect(open_escape)
 		run_overlay.voted.connect(online.vote)
 		run_overlay.sketched.connect(func(op: Dictionary) -> void:
 			if _online():
@@ -967,6 +969,13 @@ func open_menu() -> void:
 func open_practice() -> void:
 	AudioManager.stop_reel_spin()
 	get_tree().change_scene_to_file(PRACTICE_SCENE)
+
+
+## 隠し脱出ゲームへ移る（タイトルの隠しコマンド）。
+func open_escape() -> void:
+	AudioManager.stop_reel_spin()
+	AudioManager.play(&"altar_awaken")
+	get_tree().change_scene_to_file.call_deferred(ESCAPE_SCENE)   # キー入力の処理が終わってから移る
 
 
 ## 敵の図鑑を開く（タイトルとマップから。B）。

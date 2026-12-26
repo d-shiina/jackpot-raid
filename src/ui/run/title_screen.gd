@@ -11,6 +11,8 @@ signal bestiary_requested
 signal practice_requested
 signal settings_requested
 signal party_changed(count: int)
+## 隠しコマンドが入った。
+signal secret_entered
 
 const LOGO: Texture2D = preload("res://assets/art/ui/title_logo.png")
 const LOGO_WIDTH := 640.0
@@ -22,6 +24,7 @@ var party_size := 1
 var index := 0
 var items: Array[TitleMenuItem] = []
 
+var _secret := SecretCommand.new()
 var _logo: TextureRect
 var _tagline: Label
 var _menu: VBoxContainer
@@ -213,6 +216,8 @@ func _party_text() -> String:
 
 
 func press_key(code: Key) -> bool:
+	if _secret_step(SecretCommand.from_key(code)):
+		return true
 	match code:
 		KEY_UP, KEY_W: select(index - 1)
 		KEY_DOWN, KEY_S: select(index + 1)
@@ -222,7 +227,17 @@ func press_key(code: Key) -> bool:
 	return true
 
 
+## 隠しコマンドを 1 つ進める。最後の B と A は、ほかの操作（図鑑・決定）に使わせない。
+func _secret_step(step: StringName) -> bool:
+	var got := _secret.feed(step)
+	if got == SecretCommand.DONE:
+		secret_entered.emit()
+	return got != SecretCommand.PASS
+
+
 func press_pad(button: JoyButton) -> bool:
+	if _secret_step(SecretCommand.from_pad(button)):
+		return true
 	match button:
 		JOY_BUTTON_DPAD_UP: select(index - 1)
 		JOY_BUTTON_DPAD_DOWN: select(index + 1)
