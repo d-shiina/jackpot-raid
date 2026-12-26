@@ -7,9 +7,10 @@
 - 装備は永続。5 部位を付けて出発し、ランの中では管理しない。覚醒は幕を越えると自動で開く。シリーズの効果は遊び方を変えるものへ替えた（`docs/EQUIPMENT_SYSTEM.md` 16 章）。
 - 報酬は 1 戦に 1 回選ぶだけで、そのままマップへ戻る（`docs/RUN_SYSTEM.md`「報酬の流れ」）。
 - 勝ってから次のレバーを引けるまで、演出と画面の切り替えだけで 5.15 → 2.89 秒（通常戦、`tempo_check`、各 4 回の平均。選ぶ時間は 0 としたもので、人が遊んだ時間ではない）。幕の主は 5.95 → 2.77 秒。
-- 敵は HP 270%・攻撃 190%。試算は `docs/reports/GROWTH_REPORT.md`。
+- 敵は HP 270%・攻撃 190%。踏破率の試算は 8 通りの装備の平均で剣士 49%・魔法使い 59%（計算上の打ち手、各 100 ラン）。魔法使いの天球 5 部位は 77% と高い。くわしくは `docs/reports/GROWTH_REPORT.md`。
 - 確認済み（クラウド）: ロジックのテスト 25 本（オンラインの一致を含む）。画面の操作は `loadout_look`・`run_check`・`run_walk`・`input_check`・`marking_check`・`cancel_check`・`treasure_hall_check`・`restart_check`・`stakes_look`・`trial_look`・`rewards_check`・`debug_room_check`・`battle_flow_check`・`hunt_check`・`enemies_check`・`release_check`・`altar_check`・`map_route_check`・`scene_rest_check`・`net_session_check`。出発の準備・部屋の編成・大宝物庫・覚醒の演出・野営地・店の静止画。
 - 未確認: 人間の試遊（楽しさ・操作の時間）、Mac での速さ、離れた 2 台のオンライン、オンラインで人を待つ時間の実測（測る仕組みだけある）。
+- オンライン 3 人の自動の通し（`online_play.sh 3 2`）は一致した。1 人が RUSH の間、ほかの人は待つ（自動の打ち手で 2 戦 72〜78 秒）。これを縮める工夫はまだ無い。
 - 残り: 真覚醒に専用の一枚絵は無い（既にある祭壇の冠と魔法陣を使った）。特上海鮮丼（D-131、別のブランチ）を取り込むとき、専用装備と永続の編成の持ち方を合わせる。
 
 ## 最後のボスのあとの、使えない報酬をなくした（2026-12-27、D-129）

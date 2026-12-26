@@ -331,6 +331,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/SYMBOL_MARKING.md` | 絵柄マーキング（操作・見た目・責務の分離・将来の能力・既存仕様との矛盾） |
 | `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |
 | `docs/reports/DEPTH_REPORT.md` | 進化・締めの一撃・覚醒・武器と心得の試算 |
+| `docs/reports/GROWTH_REPORT.md` | 育成の再設計の比較（A〜F・育て方 3 案・装備ごとの踏破率） |
 | `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
 | `docs/UPDATE.md` | ゲームの中からの更新のしくみと、新しい版の出し方 |
 | `docs/ESCAPE_ROOM.md` | 隠し脱出ゲーム（入り方・操作・謎と答え・構成・モデル） |
