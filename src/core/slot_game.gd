@@ -345,6 +345,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	_resonance_stock = 0
 	_formation_spin_used = false
 	_full_boards = 0
+	_feed = 0
 	_prepare_next_spin()
 	battle_started.emit()
 	mana_changed.emit(gauge.snapshot())
@@ -392,15 +393,18 @@ func release_fate() -> bool:
 
 ## 必殺技を予約できるか。自分のターンのレバーオン前で、このターンにまだ予約していないときだけ。
 func can_use_ultimate() -> bool:
-	return can_play() and hero.kit != null and hero.kit.ultimate != null and hero.paid == 0 and gauge.mana >= hero.cost(gauge.rules.gauge_max)
+	return can_play() and hero.kit != null and hero.kit.ultimate != null and hero.paid == 0 and (gauge.mana >= hero.cost(gauge.rules.gauge_max) or _blood_price() > 0)
 
 
 ## 必殺技を予約する。魔力はここで払い、技はターンの最後の攻撃として出る。
 func use_ultimate() -> bool:
 	if not can_use_ultimate():
 		return false
+	var price := _blood_price() if gauge.mana < hero.cost(gauge.rules.gauge_max) else 0
 	hero.paid = hero.cost(gauge.rules.gauge_max)
-	gauge.mana -= hero.paid
+	gauge.mana = maxi(gauge.mana - hero.paid, 0)
+	if price > 0:
+		battle.pay_hp(price)
 	stock.pending = _ultimate_action()
 	_tell_ultimate()
 	return true
@@ -415,6 +419,16 @@ func cancel_ultimate() -> bool:
 	stock.pending = null
 	_tell_ultimate()
 	return true
+
+
+## 足りない魔力を HP で払うときの量。払えない・決まりが無いときは 0。
+func _blood_price() -> int:
+	var per := int(battle.play.get("hp_for_mana", 0))
+	var lack := hero.cost(gauge.rules.gauge_max) - gauge.mana
+	if per <= 0 or lack <= 0:
+		return 0
+	var price := battle.player_max_hp * per * lack / 100
+	return price if price < battle.player_hp else 0
 
 
 func _tell_ultimate() -> void:
@@ -639,6 +653,8 @@ func _begin_turn() -> void:
 	if rush.is_active():
 		rush_phase.begin([0])
 	hero.begin_turn()
+	_feed_spin = false
+	_seen_roles = []
 	_resonance_mana = 0
 	_haste_cleared = false
 	_apply_haste()
@@ -678,6 +694,34 @@ func _start_enemy_turn() -> void:
 	enemy_turn_resolved.emit(events)
 	if auto_advance:
 		finish_enemy_turn()
+
+
+## 戦い方の決まりのうち、回転の結果ですぐ決まるもの（ハズレの餌・新しい役の魔力）。
+var _feed: int = 0
+var _feed_spin: bool = false
+var _seen_roles: Array = []
+func _play_spin(wins: Array[Dictionary], snipe: Dictionary, result: Dictionary) -> void:
+	var p := battle.play
+	if p.is_empty():
+		return
+	if wins.is_empty() and snipe.is_empty():
+		if p.has("miss_block"):
+			battle.miss_block += int(p.miss_block)
+		if p.has("feed_spin"):
+			_feed += 1
+			if _feed >= int(p.feed_spin) and not _feed_spin:
+				_feed = 0
+				_feed_spin = true
+				free_spins += 1
+				result.player_events.append({"type": &"free_spin", "amount": 1, "source": &"maw_feast"})
+	if p.has("new_role_mana") and not _released_spin:
+		var fresh := false
+		for w in wins:
+			if not _seen_roles.has(w.symbol):
+				_seen_roles.append(w.symbol)
+				fresh = true
+		if fresh and _seen_roles.size() >= 2:
+			gauge.gain(int(p.new_role_mana))
 
 
 ## いまの設定・RUSH 状態・補正での内部抽選の確率（ppm）。[役] の並び（BonusLotteryRules.roles）。
@@ -733,6 +777,7 @@ func _push_battle_mods() -> void:
 	battle.combo_strike_bonus = battle_mods.combo_strike_bonus.duplicate()
 	battle.counter_percent = synergy_mods.counter_percent
 	battle.awaken = awaken_pack()
+	battle.play = battle_mods.play.duplicate()
 
 
 ## 覚醒の戦い方を、いまのキャラクターに合わせた値にする（AwakenStyleData.pack）。
@@ -839,7 +884,7 @@ func player_max_hp() -> int:
 
 ## 次のレバーオンを防御回転にするか（Shift+Space）。
 func set_guard_spin(on: bool) -> void:
-	guard_spin = on
+	guard_spin = on and not battle.play.has("no_guard_spin")
 
 
 ## 内部抽選を変えるレリックを得る。
@@ -1354,6 +1399,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false
 	result.attack_percent = attack
+	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
+		_play_spin(wins, snipe, result)
 	# この回転で確定した行動。通常の回転は貯めておき、ターンの終わりにまとめて反映する。RUSH の回転はその場で反映する
 	var action := SpinAction.new()
 	action.flag = _flag_at_lever

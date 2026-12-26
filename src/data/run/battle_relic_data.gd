@@ -29,6 +29,10 @@ extends Resource
 ## 目押しが PERFECT だったリールの効果に足す（%。通常役の効果の平均に入る）。
 @export var perfect_effect_add: int = 0
 
+@export_group("戦い方（シリーズの試作）")
+## 遊び方を変える決まり { 名前: 値 }。中身は Battle.play を読むところ。同じ名前は足す。
+@export var play: Dictionary = {}
+
 @export_group("戦闘")
 ## 3 スピンの組み合わせの一撃に足す（%）。{ TurnComboData.id: +% }（作戦札）
 @export var combo_strike_bonus: Dictionary = {}

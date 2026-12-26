@@ -116,9 +116,31 @@ func _settle(battle: Battle, plan: Dictionary) -> void:
 	BattleFinishers.settle_turn(battle, plan.active, plan.events)
 
 
+## 天球: 違う役を 3 つ出したターンは、1 回転目の役がもう一度出る。
+func _echo_first(battle: Battle, plan: Dictionary) -> void:
+	if not battle.play.has("echo_first") or battle.outcome != Battle.Outcome.ONGOING:
+		return
+	var list: Array = (plan.actions as Array).filter(func(a: SpinAction) -> bool: return not a.rush and a.ultimate.is_empty() and not a.roles().is_empty())
+	var seen := {}
+	for a: SpinAction in list:
+		for r in a.roles():
+			seen[r] = true
+	if list.size() < 3 or seen.size() < 3:
+		return
+	var c := (list[0] as SpinAction).copy_for_preview()
+	c.grade_percent = c.grade_percent * int(battle.play.echo_first) / 100
+	c.resonances = []
+	c.triggers = []
+	c.follows = []
+	c.support_done = false
+	c.guard_spin = false
+	plan.events.append_array(BattleResolver.resolve_support(battle, c, {}))
+	plan.events.append_array(BattleResolver.resolve_attack(battle, c, {}))
+
+
 ## 前半: 支援（宝石・盾・回復）と反撃の準備。協力では、全員の前半を済ませてから後半へ進む（PartyResolver）。
 func begin_plan(battle: Battle, list: Array[SpinAction]) -> Dictionary:
-	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush))
+	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush), battle.play)
 	var bonus := _bonus(active)
 	var events: Array[Dictionary] = []
 	for a in list:
@@ -156,6 +178,7 @@ func finish_plan(battle: Battle, plan: Dictionary, with_basic: bool = true) -> v
 			events.append_array(BattleResolver.salvage(battle, a))
 	if not settled:
 		_settle(battle, plan)
+	_echo_first(battle, plan)
 	plan.basic = with_basic and not has_attack and rules.basic_attack_power > 0
 	if plan.basic:
 		for e in battle.strike(rules.basic_attack_power, &"basic"):

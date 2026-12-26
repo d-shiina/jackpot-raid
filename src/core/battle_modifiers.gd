@@ -28,11 +28,14 @@ var formation_free_spin: bool = false
 var resonance_sight: bool = false
 var gold_percent: int = 0
 var shop_price_percent: int = 0
+var play: Dictionary = {}
 var relic_ids: Array[StringName] = []
 
 
 func add_relic(r: BattleRelicData) -> void:
 	relic_ids.append(r.id)
+	for k in r.play:
+		play[k] = int(play.get(k, 0)) + int(r.play[k])
 	if r.min_match > 0:
 		min_match = mini(min_match, r.min_match)
 	for s in r.extra_wild_symbols:

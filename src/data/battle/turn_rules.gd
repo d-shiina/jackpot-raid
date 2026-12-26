@@ -19,7 +19,7 @@ func combo(id: StringName) -> TurnComboData:
 
 
 ## 成立している組み合わせ。戻り値 [{ "data": TurnComboData, "role": 同じ役の組み合わせのときの役 }]
-func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
+func active_combos(actions: Array[SpinAction], play: Dictionary = {}) -> Array[Dictionary]:
 	var count := {}
 	for a in actions:
 		for t: StringName in a.tags():
@@ -34,7 +34,9 @@ func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
 			ok = ok and int(count.get(t, 0)) >= int(c.requires[t])
 		for t in c.excludes:
 			ok = ok and not count.has(t)
-		ok = ok and _left_in(c, actions).is_empty()
+		if play.has("free_order"):
+			ok = ok and _any_order(c, actions)
+		ok = ok and (play.has("free_order") or _left_in(c, actions).is_empty())
 		if not ok:
 			continue
 		if c.same_role > 0:
@@ -47,6 +49,16 @@ func active_combos(actions: Array[SpinAction]) -> Array[Dictionary]:
 		out.append({"data": c, "role": &""})
 		used[c.group] = true
 	return out
+
+
+## 順番を問わずに、1 スピンに 1 つずつ割り当てて満たせるか。
+func _any_order(c: TurnComboData, actions: Array[SpinAction], step: int = 0, used: Array = []) -> bool:
+	if step >= c.sequence.size():
+		return true
+	for i in actions.size():
+		if not used.has(i) and TurnComboData.fits(actions[i].tags(), c.sequence[step]) and _any_order(c, actions, step + 1, used + [i]):
+			return true
+	return false
 
 
 ## 順番のある条件の、まだ満たしていない残り。

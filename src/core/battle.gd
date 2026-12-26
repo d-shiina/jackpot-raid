@@ -102,6 +102,10 @@ var awaken_prev: Array = []
 var _action_add: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
+## 戦い方の決まり（BattleRelicData.play）と、ハズレで貯めたブロック・放電で回転を得たか。
+var play: Dictionary = {}
+var miss_block: int = 0
+var discharge_spin: bool = false
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
 var player_status := StatusSet.new()
 ## 最後に成立した役（模倣・図柄を奪う能力が見る）。
@@ -373,6 +377,10 @@ func on_action(action: SpinAction, rush: bool) -> Array[Dictionary]:
 		for b in everyone():
 			b.last_role = r
 	_awaken_action(action, rush, events)
+	if play.has("bolt_volt") and action.roles().has(&"bolt"):
+		volt_gain(int(play.bolt_volt), events)
+	if play.has("perfect_volt") and action.grades.count(0) >= 2:
+		volt_gain(int(play.perfect_volt), events)
 	for u in units:
 		if u.alive():
 			EnemyTraits.on_action(self, u, action, rush, events)
@@ -431,6 +439,25 @@ func _awaken_on(what: String, events: Array[Dictionary], times: int = 1) -> void
 		awaken_gain(int((awaken.gain as Dictionary).get(what, 0)) * times, events)
 
 
+## 暴食: 敵を崩すか倒すと、次のターンの回転 +1（1 ターンに 1 回）。
+func _hunt_spin() -> void:
+	if play.has("hunt_spin") and not discharge_spin:
+		discharge_spin = true
+		bonus_spins += 1
+
+
+## ドクロで払う HP。血族は、払うだけでは倒れない（HP 1 で止まる）。
+func _blood_toll(n: int) -> int:
+	n = maxi(n, 0)
+	return mini(n, maxi(player_hp - 1, 0)) if play.has("skull_drain") else n
+
+
+## HP を払う（必殺技の代わりの支払い）。
+func pay_hp(n: int) -> void:
+	player_hp = maxi(player_hp - n, 1)
+	turn_paid += n
+
+
 ## 電力をためる。
 func volt_gain(n: int, events: Array[Dictionary]) -> void:
 	volt = mini(volt + n, rules.volt_cap)
@@ -457,6 +484,7 @@ func add_break(points: int, events: Array[Dictionary], u: EnemyUnit = null) -> v
 	u.barrier = 0
 	events.append({"type": &"enemy_break", "unit": u.index, "cancelled": label})
 	EnemyTraits.on_break(self, u, events)
+	_hunt_spin()
 	_awaken_on("break", events)
 
 
@@ -535,16 +563,27 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				for h in hits:
 					_attack_enemies(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
 			&"bolt":
+				if play.has("bolt_volt"):
+					amount = amount * (100 - int(play.bolt_cut)) / 100
 				for h in hits:
 					_attack_enemies(amount * maxi(bolt_count, 3) * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
 			&"skull":
 				for h in hits:
 					_attack_enemies(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
-				events.append(_hit_player(maxi(rules.skull_self_damage + skull_self_add, 0), true))
+				events.append(_hit_player(_blood_toll(rules.skull_self_damage + skull_self_add), true))
+				if play.has("skull_drain") and standing():
+					var drained := 0
+					for e in events:
+						if e.type == &"damage_enemy" and e.symbol == &"skull" and e.line == w.line:
+							drained += int(e.amount)
+					var from_hp := player_hp
+					player_hp = mini(player_hp + mini(drained * int(play.skull_drain) / 100, player_max_hp * 15 / 100), player_max_hp)
+					events.append({"type": &"heal", "amount": player_hp - from_hp, "symbol": &"heart", "line": -1, "source": &"lifesteal"})
 			&"shield":
-				amount = _gain_block(amount)
+				amount = _gain_block(amount * (100 - int(play.get("shield_cut", 0))) / 100)
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
 			&"heart":
+				amount = amount * (100 - int(play.get("heart_cut", 0))) / 100
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
 				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before)})
@@ -607,7 +646,7 @@ func resonate(r: Dictionary, bolt_count: int, attack_percent: int, support: bool
 			events.append({"type": &"gem", "amount": int(r.gem), "symbol": &"gem", "line": -1, "source": &"resonance"})
 	if attack:
 		if e.self_damage > 0:
-			events.append(_hit_player(maxi(e.self_damage + skull_self_add, 0), true))
+			events.append(_hit_player(_blood_toll(e.self_damage + skull_self_add), true))
 			var rage := mini(int(r.get("rage", 0)), resonance_rules.rage_battle_cap - resonance_rage)
 			if rage > 0:
 				resonance_rage += rage
@@ -924,6 +963,8 @@ func _end_player_turn(events: Array[Dictionary]) -> void:
 	banked_strike = 0
 	turn_splash = 0
 	turn_paid = 0
+	miss_block = 0
+	discharge_spin = false
 	turn_roles = {}
 	turn_start_gauge = awaken_gauge
 	for d: Dictionary in [sealed, role_boost]:
@@ -1102,6 +1143,7 @@ func _retarget(events: Array[Dictionary]) -> void:
 			for b in everyone():
 				b.last_down = u.index
 			events.append({"type": &"enemy_down", "unit": u.index})
+			_hunt_spin()
 			_awaken_on("kill", events)
 			release_holds(u)
 			EnemyMutations.on_ally_down(self, u, events)

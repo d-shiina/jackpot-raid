@@ -43,6 +43,10 @@ var BUILD: StringName = &""
 var GEAR_IDS: PackedStringArray = []
 var SET: StringName = &""
 var NO_STYLE := false
+## bring=シリーズ:数 で、その数だけ部位を持ち込んで始める（強化なし。1 = 筐体、2 = ＋起動核、3〜5 = ＋ボタン）。持ち込める数の比較用。
+## noset を付けると、シリーズの 2・3・5 部位の効果を切る（装備そのものの値だけを見る）。
+var BRING := PackedStringArray()
+var NO_SET := false
 ## place=even / cluster / hand で、足す絵柄の置き方と整備所の使い方を変える（省くと以前と同じ、適当なリールの先頭近く）。
 ## hand は、縦役がいちばん増える場所を全部の場所から選ぶ（手で突き詰める人の代わり）。
 ## noarrange を付けると、整備所の並べ替えを使わない。
@@ -96,6 +100,7 @@ func _initialize() -> void:
 	EVENTS = args.has("events")
 	NO_EVOLVE = args.has("noevolve")
 	NO_STYLE = args.has("nostyle")
+	NO_SET = args.has("noset")
 	BUY = args.has("buy")
 	MONO = args.has("mono")
 	SHUFFLE = args.has("shuffle")
@@ -108,6 +113,15 @@ func _initialize() -> void:
 		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow", "ehp", "eatk"]:
 			if a.begins_with(k + "="):
 				OVER[k] = a.trim_prefix(k + "=")
+	for a in args:
+		if a.begins_with("p."):
+			OVER[a.get_slice("=", 0)] = a.get_slice("=", 1)
+		if a == "proto":
+			OVER["proto"] = 1
+		if a.begins_with("aim="):   # 回転ごとに狙う役を順に指定（例 aim=bolt,bolt,sword）
+			FAVORS = []
+			for x in a.trim_prefix("aim=").split(","):
+				FAVORS.append(StringName(x))
 	for a in args:
 		if a.begins_with("strips="):   # 初期リールを差し替える（配列の比較用。文字は tools/data/gen_characters.py と同じ。例 strips=7剣盾…/7…/7…）
 			_kit = CharacterKit.load_id(HERO)   # 持っていないと、差し替えたものが捨てられる
@@ -126,6 +140,8 @@ func _initialize() -> void:
 			PLACE = StringName(a.trim_prefix("place="))
 		if a.begins_with("set="):   # 5 部位をそろえて始める（真覚醒の比較用。例 set=blood_pact、nostyle で以前の倍率だけの覚醒）
 			SET = StringName(a.trim_prefix("set="))
+		if a.begins_with("bring="):
+			BRING = a.trim_prefix("bring=").split(":")
 		if a.begins_with("build="):
 			BUILD = StringName(a.trim_prefix("build="))
 			var role := _catalog.role_of(BUILD)
@@ -165,6 +181,43 @@ func _equip_set(run: RunState) -> void:
 	for slot in run.loadout.rules.upgradable_slots:
 		run.loadout.upgrades[slot] = run.loadout.rules.max_upgrade
 	run._apply_equipment()
+
+
+## 持ち込み: 同じシリーズを筐体・起動核・ボタンの順に、数だけ付ける。
+## proto=1 で、シリーズの 2・3・5 部位の効果を「遊び方が変わる」試作に差し替える。値は p.名前=値 で変えられる。
+const PROTO := {
+	&"thunder_legacy": [{"bolt_volt": 3, "bolt_cut": 30}, {"perfect_volt": 2}, {"discharge_spin": 1}],
+	&"blood_pact": [{"skull_drain": 60, "heart_cut": 50}, {"paid_block": 400, "shield_cut": 30}, {"hp_for_mana": 3}],
+	&"maw_feast": [{"miss_block": 6}, {"feed_spin": 3}, {"heart_cut": 50, "hunt_spin": 1}],
+	&"orrery_core": [{"new_role_mana": 2}, {"echo_first": 100}, {"free_order": 1}],
+}
+func _proto(run: RunState) -> void:
+	for sid: StringName in PROTO:
+		var sd: EquipmentSetData = run.loadout.catalog.sets[sid]
+		var list: Array[Resource] = []
+		for d: Dictionary in PROTO[sid]:
+			var r := BattleRelicData.new()
+			r.id = sid
+			r.play = d.duplicate()
+			for k in r.play:
+				if OVER.has("p." + k):
+					r.play[k] = int(OVER["p." + k])
+			list.append(r)
+		sd.bonus_effects = list
+
+
+func _bring(run: RunState) -> void:
+	var left := int(BRING[1])
+	for kind: StringName in [&"cabinet", &"lever", &"button"]:
+		for e: EquipmentData in run.loadout.catalog.items.values():
+			if e.set_id != StringName(BRING[0]) or e.slot_kind != kind:
+				continue
+			for slot in run.loadout.rules.upgradable_slots:
+				if left > 0 and run.loadout.rules.slot_kind_of(slot) == kind:
+					run.loadout.equip(run.loadout.add_item(e.id, &"brought"), slot)
+					left -= 1
+	run._apply_equipment()
+	run.hp = run.max_hp
 
 
 func _run_once(profile: StringName, seed_value: int) -> Dictionary:
@@ -213,7 +266,14 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	for id in GEAR_IDS:
 		run.collection.gear.append(StringName(id))
 		run.collection.choose_gear(HERO, CharacterGearTable.table().get_item(StringName(id)).slot, StringName(id))
+	if NO_SET:
+		for sd: EquipmentSetData in run.loadout.catalog.sets.values():
+			sd.bonus_counts = PackedInt32Array()
+	if OVER.has("proto"):
+		_proto(run)
 	run.start(seed_value, g)
+	if not BRING.is_empty():
+		_bring(run)
 	if SET != &"":
 		_equip_set(run)
 	if CHASE:
@@ -711,7 +771,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 			var fate_first: bool = FATE == &"first" or (FATE == &"mix" and g.hero.kit != null and g.hero.cost(g.gauge.rules.gauge_max) >= g.gauge.cost())
 			if fate_first and g.release_fate():
 				_stat.releases += 1
-			elif not fate_first:
+			elif not fate_first and (g._blood_price() == 0 or g.gauge.mana >= g.hero.cost(g.gauge.rules.gauge_max) or g.battle.player_hp * 100 >= g.battle.player_max_hp * 85):   # HP で払うのは余裕があるときだけ
 				g.use_ultimate()
 		var target_normal: StringName = FAVORS[g.stock.actions.size() % FAVORS.size()]
 		if profile != &"random":
@@ -732,9 +792,9 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 						target_normal = {&"attack": FAVORS[-1], &"guard": &"shield", &"heal": &"heart", &"boost": &"gem", &"miss": target_normal}.get(step, step)
 						break
 			if int(pv.damage) > 0 and big:
-				target_normal = &"shield"
+				target_normal = &"skull" if g.battle.play.has("paid_block") else &"shield"   # 血族は払った HP で守る
 			if hp * 100 < g.battle.player_max_hp * 35 and int(pv.damage) == 0:
-				target_normal = &"heart"
+				target_normal = &"skull" if g.battle.play.has("skull_drain") else &"heart"   # 血族はドクロで回復する
 			if MONO:
 				target_normal = FAVORS[-1]
 				g.set_guard_spin(false)
