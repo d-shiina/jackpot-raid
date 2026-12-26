@@ -305,6 +305,8 @@ func _strike_run(job: Dictionary, k: int, token: int) -> bool:
 		AudioManager.play(&"battle_thunder", -8.0)
 		_land(job, unit, at + Vector3(side * 0.6, 0, 0.8), color, total, big, k)
 		return await p._wait(0.35, token)
+	if who.is_gunner():
+		return await _volley(job, who, unit, at + Vector3((k - 1) * 0.7, 0, 0.8), color, total, big, k, 1, token)
 	# 敵の手前で、横に広がって斬る（重ならないように）
 	var dir := (goal - home).normalized()
 	var near := home.lerp(goal, 0.70) + Vector3(-dir.z, 0, dir.x) * ((k - 1) * 0.8)
@@ -321,6 +323,29 @@ func _strike_run(job: Dictionary, k: int, token: int) -> bool:
 	BattleVfx.slash(layer, at - facing.normalized() * 1.8 + Vector3(0, 0.1, 0), facing.normalized(), 2.2 + (0.8 if big else 0.0), BattleHitFx.ROLL.get(move, 60.0), color, 0.38)
 	AudioManager.play(&"battle_slash_heavy" if big else &"battle_slash", -6.0)
 	_land(job, unit, at + Vector3((k - 1) * 0.7, 0, 0.8), color, total, big, k)
+	return await p._wait(0.35, token)
+
+
+## 銃の仲間: その場から 3 発ずつ、rounds 回撃つ。
+func _volley(job: Dictionary, who: PlayerCharacter3D, unit: int, at: Vector3, color: Color, total: int, big: bool, k: int, rounds: int, token: int) -> bool:
+	var layer := p.stage.field.fx_layer
+	var speed := maxf(p.director.rate * p.stage.BATTLE_CONFIG.speed, 0.01)
+	who.play_battle(&"gun_aim")
+	if not await p._wait(0.18, token):
+		return false
+	for i in 3 * rounds:
+		var gun := who.socket(&"hand_r").get_child(0) as Node3D
+		var tip: Vector3 = gun.global_transform * (gun.get_meta(&"tip") as Vector3)
+		var to := at + Vector3(0.3 * sin(i * 2.1), 0.3 * cos(i * 1.7), 0)
+		var way := (to - tip).normalized()
+		who.kick(0.7)
+		GunFx.muzzle(layer, tip, way, way.cross(Vector3.UP), 0.6)
+		GunFx.tracer(layer, tip, to, color, 0.05 / speed, 0.8)
+		AudioManager.play(&"gun_shot", -9.0, 0.96 + 0.03 * (i % 3))
+		if not await p._wait(0.045, token):
+			return false
+		GunFx.hit(layer, to, -way, color, 0.4)
+	_land(job, unit, at, color, total, big, k)
 	return await p._wait(0.35, token)
 
 
@@ -347,6 +372,8 @@ func _ultimate(job: Dictionary, who: PlayerCharacter3D, u: UltimateData, unit: i
 		AudioManager.play(&"meteor_impact", -6.0)
 		_land(job, unit, at + Vector3(0, 0, 0.8), UltimateFx.FIRE, total, true, k)
 		return await p._wait(0.45, token)
+	if u.style == &"gun":
+		return await _volley(job, who, unit, at + Vector3(0, 0, 0.8), color, total, true, k, 5, token)
 	var goal := field.enemy_markers[unit].position
 	var near := home.lerp(goal, 0.72)
 	near.y = 0.0

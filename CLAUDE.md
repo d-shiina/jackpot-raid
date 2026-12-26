@@ -48,6 +48,8 @@
 - **戦闘への入りは「筐体の力が主人公へ渡る」（D-082、`docs/BATTLE_PHASE.md`）。** `PowerTransfer`（`src/ui/battle/`）が起動核を開き、`PowerStream3D` の帯を主人公へ伸ばし、武器に光を宿す。時間は `data/battle_stage.tres` の `power_*`。
 - **キャラクターの吹き出しは `ReactionBubbles`（`src/fx/reaction/`、D-084、`docs/REACTIONS.md`）。** 場面を足すときは `tools/data/gen_reactions.py` の表に 1 行足し、画面に見せた瞬間に `presenter.reactions.say(&"場面")` を呼ぶ。まだ見せていない結果では呼ばない。文字も記号も入れず、仮面（`ReactionFace`）の表情だけ。
 - **デバッグルームは F7（D-052、`docs/DEBUG_ROOM.md`）。** `DebugRoom`（`src/debug/`、`scenes/debug_room.tscn`）が本番の画面を動かし、敵・役・RUSH・人数・カメラを指定する。F1〜F7 は開発用の起動だけで効く。大規模アップデート全体のまとめ・必要な素材・未実装は `docs/BATTLE_UPDATE.md`。
+- **隠しキャラ「坂井孝信」（職業名も「坂井孝信」、武器は M4A1、D-120、`docs/CHARACTERS.md` 8 章）。** 同じコマンドで主人公に加わる（`Collection.secret`、`PlayerCharacter3D.secret_open`）。コマンドのあとの登場シーンは `SecretEntrance`（`src/ui/run/`、D-121、時刻表は `_plan()`、カメラは `SHOTS`、確認は `tests/entrance_look.tscn`）。銃の構えは `GunRig3D`、演出は `GunFx`。主人公を数えるときは `ROSTER.size()` ではなく `PlayerCharacter3D.open_count()`。
+- **隠し脱出ゲーム（D-119、`docs/ESCAPE_ROOM.md`）。** タイトルで ↑↑↓↓←→←→BA（`SecretCommand`）→ メニューの「脱出ゲーム」→ `scenes/escape_room.tscn`（`src/escape/`）。本編のランとは無関係。部屋の壺・木箱・樽・歯車は数が謎の答えなので、足すときは `EscapeLogic.COUNTS` も合わせる。
 - 未着手: 以前からの敵の 3D モデル、ラン踏破の演出、ランをまたぐ解放要素。
 - **変異・レア敵・オーバーキル・素材・図鑑（D-050、`docs/ENEMIES.md` 9〜14 章）。** 変異は `EnemyMutations`、見た目は `EnemyAura3D`、乱入は `BattlePresenter.play_intro(…, true)`、図鑑は `BestiaryScreen`（タイトルとマップで B）。値は `tools/data/gen_enemies.py` の表から生成。
 - **タイトルは `TitleScreen`（`src/ui/run/`、D-057）。** 全面の 3D は `TitleStage3D`（月夜の雲海と、リールの埋まった塔。リールは飾りで抽選とは無関係）、メニューの 1 行は `TitleMenuItem`。
@@ -92,6 +94,7 @@
 ## Windows 版の配布（D-056）
 
 `project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。タイトルは「Slot the Spire Ⅱ」だが、セーブの場所（`config/custom_user_dir_name`）は以前の名前のまま変えない（D-109）。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
+**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` も書き換える。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド
@@ -116,6 +119,10 @@ $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入�
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/aim_look.tscn -- <出力先> spin,grade,menu sword   # 目押しの見え方の静止画
 for p in 0 1 2; do $GODOT --headless --path . -s tools/sim/aim_speed_sim.gd -- 5000 /tmp/spd$p.json $p/3 & done; wait   # 速さ × 幅 × 打ち手の試算（数分）→ python3 tools/sim/aim_speed_report.py docs/reports/AIM_SPEED_REPORT.md /tmp/spd?.json
+$GODOT --headless --path . -s tests/test_update.gd    # 版の比べ方と実行ファイルの入れ替えのテスト（必須・数秒）
+$GODOT --path . --resolution 1920x1080 res://tests/update_look.tscn -- <出力先>   # 更新の窓の操作と静止画（--headless なら操作だけ）
+$GODOT --headless --path . -s tests/test_escape.gd    # 隠しコマンドと脱出ゲームの謎のテスト（必須・数秒）
+$GODOT --headless --path . --fixed-fps 20 res://tests/escape_look.tscn   # 脱出ゲームをタイトルからクリアまで操作（画面つきで -- <出力先> [room|play|end] を渡すと静止画）
 $GODOT --headless --path . -s tests/test_role_table.gd   # 役の一覧の数字が本番の結果と同じことのテスト（必須・約 1 分）
 $GODOT --headless --path . -s tests/test_marking.gd  # 絵柄マーキングのテスト（必須・約 10 秒。有無で結果が変わらないことの比較を含む）
 $GODOT --headless --path . -s tests/test_battle_turn.gd  # 3 スピン制の 1 ターンの決まりごとのテスト（必須・数秒）
@@ -187,6 +194,8 @@ python3 tools/audio/synergy_sfx.py            # リール編集とシナジー�
 python3 tools/audio/rainbow_sfx.py            # 虹 7 の音 3 つを合成して audio/sfx/ へ。その後 --import
 $GODOT --path . --fixed-fps 6 --resolution 1920x1080 res://tests/rainbow_seven_look.tscn -- <出力先> still,spin,mark,grain,reach,win   # 虹 7 の見た目の静止画
 $GODOT --path . --resolution 960x540 --write-movie <出力.avi> --fixed-fps 30 res://tests/rainbow_seven_movie.tscn -- upper   # 虹 7 の回転から成立までの動画
+python3 tools/audio/sakibare.py               # 先バレの音を合成して audio/sfx/ へ（RUSH の節目の候補は build/rush_whirl/ へ）。その後 --import
+$GODOT --headless --path . res://tests/sakibare_check.tscn   # 先バレが回し始めの確定告知だけで鳴るかの確認（約 10 秒）
 python3 tools/audio/marking_sfx.py            # マーキングの操作音 2 つを合成して audio/sfx/ へ
 $GODOT --path . res://tests/capture.tscn -- <出力先> [main|fx|main2d|fx2d]  # スクリーンショット撮影
 python3 tools/blender/build_altar.py          # 祭壇の部品 108 個を作り直す（要 bpy numpy、数秒）。その後 --import
@@ -316,6 +325,8 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |
 | `docs/reports/DEPTH_REPORT.md` | 進化・締めの一撃・覚醒・武器と心得の試算 |
 | `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
+| `docs/UPDATE.md` | ゲームの中からの更新のしくみと、新しい版の出し方 |
+| `docs/ESCAPE_ROOM.md` | 隠し脱出ゲーム（入り方・操作・謎と答え・構成・モデル） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |
 | `docs/ROADMAP.md` | フェーズ計画 |

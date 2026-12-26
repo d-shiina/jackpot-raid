@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CharacterKit" format=3]
+
+[ext_resource type="Script" path="res://src/data/character_kit.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/character_ability.gd" id="2"]
+[ext_resource type="Script" path="res://src/data/ultimate_data.gd" id="3"]
+[ext_resource type="Script" path="res://src/data/reel_strip.gd" id="4"]
+
+[sub_resource type="Resource" id="ability"]
+script = ExtResource("2")
+id = &"triple_tap"
+display_name = "三点射"
+chain_percent = PackedInt32Array(0, 5, 40)
+chain_perfect_steps = 1
+chain_mana = PackedInt32Array(1, 1, 1)
+chase_role = &"sword"
+chase_percent = 50
+formation_chain_steps = 1
+perfect_resonance_mana = 1
+description = "同じターンの 3 回目の攻撃役で、攻撃力が大きく上がる（0→+5%→+40%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
+
+[sub_resource type="Resource" id="ultimate"]
+script = ExtResource("3")
+id = &"full_auto"
+display_name = "フルオート"
+style = &"gun"
+cost = 5
+cost_step = 3
+role = &"sword"
+power = 5
+hits = 6
+hits_per_chain = 2
+break_points = 2
+description = "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。6 発当たり、三点射の段階が高いほど命中が増える。倒したら次の敵へ続く。"
+
+[sub_resource type="Resource" id="strip0"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"sword", &"shield", &"rainbow_seven", &"gem", &"heart", &"wild", &"sword", &"bolt", &"shield", &"heart", &"bolt", &"bar", &"sword", &"bar", &"bolt"])
+
+[sub_resource type="Resource" id="strip1"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"wild", &"sword", &"rainbow_seven", &"shield", &"bolt", &"heart", &"bar", &"bolt", &"shield", &"bar", &"sword", &"gem", &"bolt", &"heart", &"sword"])
+
+[sub_resource type="Resource" id="strip2"]
+script = ExtResource("4")
+symbols = Array[StringName]([&"seven", &"shield", &"bar", &"sword", &"bolt", &"shield", &"heart", &"sword", &"rainbow_seven", &"bolt", &"bar", &"heart", &"gem", &"wild", &"bolt", &"sword"])
+
+[resource]
+script = ExtResource("1")
+id = &"sakai"
+job = "坂井孝信"
+difficulty = 2
+max_hp = 60
+role_power = Dictionary[StringName, int]({&"shield": 5})
+strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), SubResource("strip2")])
+ability = SubResource("ability")
+ultimate = SubResource("ultimate")
+favored = Array[StringName]([&"sword", &"bolt"])
+build_name = "三点射ビルド"
+build_text = "3 回転とも攻撃役を狙い、最後の 1 回転に大きい役を合わせる。剣と雷の両方を強める装備と好相性。"
+perfect_text = "攻撃役の ALL PERFECT で三点射が 2 段進む"
+play_text = "離れて撃つ。3 回目の攻撃に大きい役を合わせて、一気に撃ち抜く"

@@ -11,6 +11,7 @@ const PREVIEW_SCENE := "res://scenes/celebration_preview.tscn"
 const SIGIL_PREVIEW_SCENE := "res://scenes/perfect_sigil_preview.tscn"
 const SIGIL := preload("res://scenes/fx/perfect_sigil.tscn")
 const PRACTICE_SCENE := "res://scenes/aim_practice.tscn"
+const ESCAPE_SCENE := "res://scenes/escape_room.tscn"
 const DEBUG_ROOM_SCENE := "res://scenes/debug_room.tscn"
 const RULES := preload("res://data/game_rules.tres")
 const RUSH_RULES := preload("res://data/rush_rules.tres")
@@ -283,6 +284,7 @@ func _ready() -> void:
 		run_overlay.online_requested.connect(online.open_lobby)
 		run_overlay.settings_requested.connect(open_menu)
 		run_overlay.practice_requested.connect(open_practice)
+		run_overlay.escape_requested.connect(open_escape)
 		run_overlay.voted.connect(online.vote)
 		run_overlay.sketched.connect(func(op: Dictionary) -> void:
 			if _online():
@@ -969,6 +971,13 @@ func open_practice() -> void:
 	get_tree().change_scene_to_file(PRACTICE_SCENE)
 
 
+## 隠し脱出ゲームへ移る（タイトルの隠しコマンド）。
+func open_escape() -> void:
+	AudioManager.stop_reel_spin()
+	AudioManager.play(&"altar_awaken")
+	get_tree().change_scene_to_file.call_deferred(ESCAPE_SCENE)   # キー入力の処理が終わってから移る
+
+
 ## 敵の図鑑を開く（タイトルとマップから。B）。
 func open_bestiary() -> void:
 	if run == null or pause_menu.visible or relic_list.is_open():
@@ -1328,11 +1337,23 @@ func _on_announce_cue(c: Dictionary) -> void:
 		else:
 			# 確定告知: 告知ランプ（筐体の宝石）が強く光り、文字で知らせる
 			stage.cabinet.flash_gems(2.2)
-			AudioManager.play(&"announce_strong")
+			if c.get("timing", &"") in [&"lever", &"reel_start"]:
+				_play_sakibare()
+			else:
+				AudioManager.play(&"announce_strong")
 		_show_notice("ボーナス確定！", Color(1.0, 0.86, 0.42), 1.6)
 	elif kind == &"foresight":
 		stage.cabinet.flash_gems(1.2)
 		_show_notice("未来視", Color(0.62, 0.92, 1.0), 0.9)
+
+
+## 先バレ: 回し始めの確定告知だけの音。鳴ったら必ずボーナスが成立している（ほかの場面では鳴らさない）。
+## 起動の音と重ならないよう、BGM を消して一拍おいてから鳴らす。BGM は鳴り終わると自動で戻る。
+func _play_sakibare() -> void:
+	AudioManager.duck_bgm(-60.0, 0.03)
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_interval(ANNOUNCE.sakibare_delay)
+	tw.tween_callback(func() -> void: AudioManager.play(&"sakibare"))
 
 
 ## 「狙え！」: 告知済みのフラグを持ち越している回転のレバーオン。

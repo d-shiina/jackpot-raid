@@ -39,6 +39,8 @@ const MODES: Array[StringName] = [&"normal", &"pre", &"complete", &"post", &"odd
 	&"oddity": PackedInt32Array([0, 0]),
 	&"simple": PackedInt32Array([0, 0]),
 }
+## 先バレ（レバーオン・リール始動の確定告知）の音を、起動の音から何秒あとに鳴らすか。その間 BGM を消しておく。
+@export var sakibare_delay: float = 0.12
 ## 確定演出の部品（成立時だけ出る）。
 @export var confirm_cues: Array[StringName] = [&"confirm_sound", &"long_freeze", &"announce_lamp", &"glyph_glow"]
 ## 期待演出の部品（成立・非成立どちらでも出る）。

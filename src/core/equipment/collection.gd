@@ -22,6 +22,8 @@ var runs: int = 0
 var clears: int = 0
 ## 踏破した深度 { キャラクター: いちばん深い段階 }（踏破していなければ無い）。
 var depths: Dictionary = {}
+## 隠しコマンドを入れたか（隠しキャラと脱出ゲームがタイトルに出る）。
+var secret: bool = false
 
 
 ## 選べるいちばん深い深度（誰かが踏破した段階の 1 つ先まで）。
@@ -121,7 +123,7 @@ func to_dict() -> Dictionary:
 			"mutations": r.mutations.keys().map(func(x: StringName) -> String: return String(x)), "parts": r.parts.keys().map(func(x: StringName) -> String: return String(x))}
 	return {"version": 1, "bestiary": b, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
 		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears,
-		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true), "depths": depths.duplicate()}
+		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true), "depths": depths.duplicate(), "secret": secret}
 
 
 ## まだ持っていない設計図のうち、素材 material を使う最初の装備（ID 順）。無ければ &""。
@@ -160,6 +162,7 @@ static func from_dict(d: Dictionary) -> Collection:
 	c.clears = int(d.get("clears", 0))
 	for k in d.get("depths", {}):
 		c.depths[String(k)] = int(d.depths[k])
+	c.secret = bool(d.get("secret", false))
 	if not d.has("depths") and c.clears > 0:   # 深度ができる前に踏破していた人は、深度 1 から選べる
 		c.depths[""] = 0
 	return c

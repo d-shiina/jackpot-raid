@@ -4,7 +4,7 @@ extends SubViewport
 ## はじめて出す瞬間は、描画の準備（シェーダーとパイプライン）や読み込みで画面が引っかかるため。
 ## 画面には出ない小さな画面に描き、終わると自分で消える。見た目だけで、結果には関与しない。
 
-const WEAPONS: Array[String] = ["wind_sword", "astral_staff", "skull_hammer"]
+const WEAPONS: Array[String] = ["wind_sword", "astral_staff", "skull_hammer", "m4a1"]
 ## 先に読んでおく音（名前の先頭）。
 const SOUNDS: Array[String] = ["battle_", "power_", "magic_", "impact", "overkill", "fate_enter", "glow"]
 ## 出した VFX が消えるまで待つ秒数。
@@ -64,6 +64,8 @@ func _build(presenter: BattlePresenter) -> void:
 		func() -> void: UltimateFx.sigil(_field, at, 1.0, c, 0.3),
 		func() -> void: UltimateFx.meteor(_field, at + Vector3.UP * 2.0, at, 0.5, 0.2),
 		func() -> void: UltimateFx.shot(_field, at + Vector3.LEFT, at, c, 0.15),
+		func() -> void: GunFx.muzzle(_field, at, Vector3.RIGHT, Vector3.UP),
+		func() -> void: GunFx.tracer(_field, at + Vector3.LEFT, at, c, 0.15),
 		_trail,
 		_stream,
 		_slab,

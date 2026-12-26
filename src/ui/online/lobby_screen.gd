@@ -6,7 +6,7 @@ extends Control
 signal closed
 
 const PATH := "user://online.cfg"
-const CHARACTERS: Array[String] = ["explorer", "mage"]
+const CHARACTERS: Array[String] = ["explorer", "mage", "sakai"]   # 並びは PlayerCharacter3D.ROSTER と同じ
 
 var session: NetSession
 ## 部屋の主として選べる深度の上限（自分の到達段階）。
@@ -44,7 +44,7 @@ func _ready() -> void:
 		_player_name = NetSession.clean_name(str(cfg.get_value("me", "name", "")))
 		_last_code = str(cfg.get_value("me", "code", ""))
 		_character = str(cfg.get_value("me", "character", "explorer"))
-	if not _character in CHARACTERS:
+	if not _character in CHARACTERS.slice(0, PlayerCharacter3D.open_count()):
 		_character = "explorer"
 
 
@@ -162,7 +162,7 @@ func _door(title: String, text: String) -> Array:
 func _characters() -> void:
 	var h := _row()
 	h.add_child(GameTheme.label("主人公", &"body", GameTheme.SUB))
-	for id in CHARACTERS:
+	for id in CHARACTERS.slice(0, PlayerCharacter3D.open_count()):
 		var d: CharacterData = load("res://data/characters/%s.tres" % id)
 		h.add_child(FantasyButton.make(CharacterKit.load_id(d.id).job, _pick.bind(id), id == _character))
 	var kit := CharacterKit.load_id(StringName(_character))

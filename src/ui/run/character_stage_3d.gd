@@ -64,7 +64,7 @@ func _ready() -> void:
 	_rim = PropLib.omni(world, Color.WHITE, 1.6, FRONT + Vector3(0.9, 1.9, -1.3), 2.6)
 	_fx = Node3D.new()
 	world.add_child(_fx)
-	for path in PlayerCharacter3D.ROSTER:
+	for path in PlayerCharacter3D.ROSTER.slice(0, PlayerCharacter3D.open_count()):
 		var c: PlayerCharacter3D = (load(PlayerCharacter3D.SCENE) as PackedScene).instantiate()
 		c.follows_selection = false
 		c.data = load(path)
@@ -168,6 +168,8 @@ func show_ultimate(style: StringName) -> void:
 	h.rotation.y = _yaw_to(TARGET, h.position)
 	if style == &"meteor":
 		await _meteor(h, token)
+	elif style == &"gun":
+		await _gun(h, token)
 	else:
 		await _blade(h, token)
 	if token == _token:
@@ -262,6 +264,37 @@ func _meteor(h: PlayerCharacter3D, token: int) -> void:
 	AudioManager.play(&"meteor_impact", -2.0)
 	_struck(1.0, 1.0)
 	await _wait(1.3, token)
+
+
+func _gun(h: PlayerCharacter3D, token: int) -> void:
+	var color := h.data.color
+	h.play_battle(&"gun_up")
+	AudioManager.play(&"gun_load", -3.0)
+	if not await _wait(0.70, token):
+		return
+	h.play_battle(&"gun_aim")
+	if not await _wait(0.30, token):
+		return
+	var gun := h.socket(&"hand_r").get_child(0) as Node3D
+	for i in 26:
+		var tip: Vector3 = gun.global_transform * (gun.get_meta(&"tip") as Vector3)
+		var last := i == 25
+		var to := TARGET + Vector3(FxSettings.rng.randf_range(-0.45, 0.45), 1.35 + FxSettings.rng.randf_range(-0.6, 0.6), 0.3)
+		var way := (to - tip).normalized()
+		h.kick(1.6 if last else 0.8)
+		GunFx.muzzle(_fx, tip, way, way.cross(Vector3.UP), 1.6 if last else 0.7)
+		GunFx.tracer(_fx, tip, to, color, 0.05, 1.6 if last else 0.8)
+		AudioManager.play(&"gun_blast" if last else &"gun_shot", -5.0, 1.0 if last else FxSettings.rng.randf_range(0.94, 1.06))
+		if not await _wait(0.05, token):
+			return
+		GunFx.hit(_fx, to, -way, color, 1.0 if last else 0.4)
+		if last:
+			UltimateFx.impact(_fx, TARGET, 2.2, true)
+			AudioManager.play(&"gun_shells", -5.0)
+		_struck(1.0 if last else 0.18, 1.0 if i % 2 == 0 else -1.0)
+		if i == 24 and not await _wait(0.25, token):
+			return
+	await _wait(1.0, token)
 
 
 ## 的の石碑が揺れる。

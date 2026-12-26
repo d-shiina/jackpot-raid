@@ -1,6 +1,37 @@
 # 進捗
 
-最終更新: 2026-12-24
+最終更新: 2026-12-26
+
+## ゲームの中から更新できるようにした（2026-12-26、D-122、版 0.6.0）
+
+- タイトルの「新しい版に更新」→ ダウンロード → 照合 → 入れ替えて開き直す。
+- 確認済み（クラウド）: `test_update`、`update_look`（操作と静止画）、`title_look`、`cancel_check`。本物の Windows（GitHub の計算機、画面なし）で、古い版 → 0.6.0 の入れ替えと、公開した v0.6.0 の Release からの更新が通った（Actions の `update`・`verify`。版を上げるたびに確かめる）。
+- 未確認: 画面のある Windows の実機での更新、ウイルス対策ソフトの反応。
+
+## 隠しキャラの登場シーンを足した（2026-12-26、D-121）
+
+- コマンドのあとに約 13 秒の専用シーン（`SecretEntrance`）。職業名も「坂井孝信」にした。
+- 確認済み（クラウド）: `entrance_look`（最後まで流れて終わる、静止画の目視）、`character_select_look sakai`（途中で飛ばす）、`escape_look`、`title_look`、`cancel_check`、`test_characters`。
+- 未確認: 音の聴き心地と絵との合い方、Mac での速さと出だしの引っかかり。
+
+## 隠しキャラ「坂井孝信」を本編で使えるようにした（2026-12-26、D-120）
+
+- 隠しコマンドで主人公に加わる。武器は M4A1、固有能力は三点射、必殺技はフルオート。脱出ゲームはタイトルのメニューへ移した。わきの下の裂けと、服のギザギザの影も直した。
+- 踏破率の試算（`run_sim.gd`、casual、1 人、各 200 ラン、計算上の打ち手）: 剣士 58.5%、魔法使い 55.5%、坂井 55%（調整前 48.5%）。標準誤差は約 3.5。
+- 確認済み（クラウド）: `test_characters`・`test_role_table`・`test_net_party`（坂井を足した）、`test_logic`・`test_battle_turn`・`test_party`・`test_run`・`test_release`・`test_escape`、`character_select_look sakai`・`ultimate_check sakai`・`escape_look`・`title_look`・`cancel_check`・`battle_flow_check`・`debug_room_check`、攻撃の静止画の目視。
+- 未確認: 人間の試遊、銃声の聴き心地、Mac での速さ、離れた 2 台のオンライン。
+
+## 隠し脱出ゲームを足した（2026-12-26、D-119、`docs/ESCAPE_ROOM.md`）
+
+- タイトルで ↑↑↓↓←→←→BA → 新しいキャラクター「坂井孝信」の脱出ゲーム。
+- 確認済み（クラウド）: `test_escape`、`escape_look`（タイトルのコマンドからクリアまでを、マウスとキーで通し）、`title_look`・`cancel_check`・`test_characters`、静止画の目視。
+- 未確認: 人間の試遊（謎の難しさ、かかる時間）、曲の聴き心地、ゲームパッドの実機、Mac での速さ。
+
+## 先バレの音を足した（2026-12-25、D-114）
+
+- 回し始めの「ボーナス確定！」だけで鳴る専用の音 `sakibare` を足した。以前は期待度 50% の強予告と同じ音だった。抽選・確率・告知の出やすさは変えていない。
+- 済: ロジックのテスト 22 本、`sakibare_check`（鳴る場面・鳴らない場面・BGM が消えて戻ること）、`sound_check`、`celebration_check`。
+- 未: 耳での聴き心地と音量の釣り合い（実機）、RUSH の曲の上での聞こえ方。RUSH の節目用の音は候補の試聴待ち（`tools/audio/sakibare.py` の `RUSH`、本編では未使用）。
 
 ## リールの絵柄を見やすくした（2026-12-25、D-115、ブランチのみ。人間の選択待ち）
 

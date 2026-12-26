@@ -9,6 +9,9 @@ const PLAIN := {"glow": preload("res://shaders/af_glow.gdshader"), "crystal": pr
 ## 刃先（杖の頭）までの長さ。振った跡の帯の幅になる。
 const REACH := {"wind_sword": 0.76, "astral_staff": 0.74}
 
+## 銃: 銃口の位置と、左手を添える所（握りから見た位置）。ここにある武器は GunRig3D が両手で構えさせる。
+const GUNS := {"m4a1": {"muzzle": Vector3(0.0, 0.338, -0.0647), "fore": Vector3(0.0, 0.142, -0.036)}}
+
 ## 体をよけるときの武器の形: 線分の両端（+Y が刃先、+Z が刃の向き、原点が握り）と太さの半分。
 const CORE := {
 	"wind_sword": [[Vector3(0.0, 0.05, 0.0), Vector3(0.0, 0.74, 0.0), 0.040], [Vector3(0.0, 0.07, -0.10), Vector3(0.0, 0.07, 0.10), 0.018], [Vector3(0.0, -0.10, 0.0), Vector3(0.0, 0.05, 0.0), 0.022]],
@@ -27,6 +30,9 @@ static func spawn(name: String) -> Node3D:
 	var w: Node3D = _scenes[name].instantiate()
 	w.set_meta(&"reach", REACH.get(name, 0.64))
 	w.set_meta(&"core", CORE.get(name, []))
+	w.set_meta(&"tip", GUNS[name].muzzle if GUNS.has(name) else Vector3(0.0, 0.6, 0.0))
+	if GUNS.has(name):
+		w.set_meta(&"gun", GUNS[name])
 	for mi: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := _material(name, mi.mesh.surface_get_material(i) as BaseMaterial3D)

@@ -4,6 +4,7 @@
   bgm_battle  通常戦闘（D ドリア、116BPM、謎めいた遺跡の賭場）
   bgm_rush    JACKPOT RUSH（D メジャー、140BPM、硬い四つ打ち・16 分の連打・歪んだリード。残響ほぼなし）
   bgm_heavens HEAVEN'S GATE（D メジャー、140BPM、サイレンとシンバルを足した上位）
+  bgm_escape  隠し脱出ゲーム（A マイナー、96BPM、とぼけた低音と爪弾き。考えごとの邪魔をしない）
   bgm_gods    GOD'S DOMAIN（D リディア、148BPM、重低音と 2 本の歪んだリード）
 既存曲のメロディ・音源は使っていない。曲はここで決めた和音進行と音型から合成する。
 """
@@ -245,8 +246,26 @@ def gods():
     return _rush_raw(148, 8, [(50, "lyd"), (52, "maj"), (47, "min"), (45, "maj")], lead, top=2, seed=3000)
 
 
+def escape():
+    s = Song(96, 8)
+    prog = [(45, "min7"), (45, "min7"), (41, "maj7"), (40, "min7"), (45, "min7"), (43, "maj"), (41, "maj7"), (40, "min")]
+    lead = [(0, 76, 1), (1.5, 72, 0.5), (2, 71, 1), (5, 69, 1), (8, 72, 1), (9.5, 76, 0.5), (10, 77, 1), (12, 74, 0.5), (12.5, 71, 0.5), (13, 67, 2),
+            (16, 76, 1), (17.5, 81, 0.5), (18, 79, 1), (20, 74, 1), (21.5, 71, 0.5), (24, 72, 0.5), (24.5, 71, 0.5), (25, 69, 1), (28, 68, 1), (30, 71, 1)]
+    for bar, (root, q) in enumerate(prog):
+        tones = chord_tones(root + 12, q)
+        for beat, m in [(0, root), (1.5, root + 7), (2, root), (3.5, root + 7)]:   # 忍び足の低音
+            s.add(s.at(bar, beat), bass(mf(m), 0.28), 0.30)
+        for i, beat in enumerate([0.5, 1.0, 2.5, 3.0]):
+            s.add(s.at(bar, beat), pluck(mf(tones[i % len(tones)] + 12), 0.4, seed=bar * 7 + i, bright=0.6), 0.16, -0.3 if i % 2 else 0.3)
+        for beat in [1, 3]:
+            s.add(s.at(bar, beat), hat(seed=bar * 4 + beat), 0.05, 0.2)
+    for beat, m, ln in lead:
+        s.add(s.at(0, beat), pluck(mf(m), 0.5 * ln + 0.4, seed=m, bright=0.9), 0.26, 0.1)
+    return s.render(0.22, 1.4)
+
+
 SONGS = {"bgm_battle": (battle, -20.0), "bgm_rush": (rush, -15.0), "bgm_heavens": (heavens, -15.0),
-         "bgm_gods": (gods, -14.5)}
+         "bgm_gods": (gods, -14.5), "bgm_escape": (escape, -23.0)}
 
 
 def finish(x: np.ndarray, target_rms: float) -> np.ndarray:

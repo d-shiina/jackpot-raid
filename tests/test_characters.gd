@@ -127,7 +127,7 @@ func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 
 
 func _test_start() -> void:
-	for x: Array in [[&"explorer", 60], [&"mage", 50]]:
+	for x: Array in [[&"explorer", 60], [&"mage", 50], [&"sakai", 60]]:
 		var r := _run(x[0])
 		_check(r.game.battle.player_max_hp == x[1] and r.max_hp == x[1] and r.hp == x[1], "%s の初期 HP が %d" % x)
 		_check(r.game.machine.config.strips[0].symbols == CharacterKit.load_id(x[0]).strips[0].symbols, "%s の初期リールで始まる" % x[0])
@@ -198,7 +198,7 @@ func _test_reserve() -> void:
 
 
 func _test_resolve() -> void:
-	for id: StringName in [&"explorer", &"mage"]:
+	for id: StringName in [&"explorer", &"mage", &"sakai"]:
 		var g := _game(id, 3)
 		g.battle.units[0].max_hp = 100000
 		g.battle.units[0].hp = 100000
@@ -341,11 +341,11 @@ func _test_allies() -> void:
 
 func _test_gear() -> void:
 	var t := CharacterGearTable.table()
-	for id: StringName in [&"explorer", &"mage"]:
+	for id: StringName in [&"explorer", &"mage", &"sakai"]:
 		var kit := CharacterKit.load_id(id)
 		for slot: StringName in [CharacterGear.WEAPON, CharacterGear.CREED]:
 			var list := t.list(id, slot)
-			_check(list.size() >= 3 and list[0].unlock.is_empty(), "%s の %s は 3 つ以上あり、先頭は最初から持っている" % [id, slot])
+			_check(list.size() >= (1 if id == &"sakai" else 3) and list[0].unlock.is_empty(), "%s の %s がそろっていて（隠しキャラは 1 つでよい）、先頭は最初から持っている" % [id, slot])
 			for g in list:
 				_check(g.display_name != "" and g.gain_text != "" and g.cost_text != "" and (g.unlock.is_empty() == (g.unlock_text == "")), "%s の説明と条件がある" % g.id)
 				for key: String in g.ability:
@@ -434,4 +434,5 @@ func _test_gear_run() -> void:
 	_check(names.call(&"explorer", {"win": 1, "tier_boss": 1}, []) == [&"twin_fang"], "剣士でボスを倒すと双牙の剣")
 	_check(names.call(&"mage", {"win": 1, "tier_boss": 1}, []) == [&"storm_rod"], "魔法使いでボスを倒すと避雷の杖")
 	_check(names.call(&"mage", {"win": 1, "tier_boss": 1}, [&"storm_rod"]) == [], "持っているものは二重に解放しない")
+	_check(Collection.from_dict({"runs": 3}).secret == false and Collection.from_dict({"secret": true}).to_dict().secret == true, "隠しキャラを見つけたことが残る")
 	_check(names.call(&"mage", {"unhurt": 1}, []) == [], "条件が 2 つなら、両方満たしたときだけ")

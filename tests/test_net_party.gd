@@ -77,7 +77,7 @@ func _room(n: int, enemies: Array, seed_value: int) -> Room:
 		relic.max_hp_add = 5 * s
 		g.add_battle_relic(relic)
 		games.append(g)
-		profiles[s] = {"name": "P%d" % (s + 1), "character": "mage" if s % 2 else "explorer", "profile": NetProfile.of(g, 80 - s * 7)}
+		profiles[s] = {"name": "P%d" % (s + 1), "character": ["explorer", "mage", "sakai"][s % 3], "profile": NetProfile.of(g, 80 - s * 7)}
 	var seats: Array[int] = []
 	seats.assign(range(n))
 	r.host.start(1, seats)

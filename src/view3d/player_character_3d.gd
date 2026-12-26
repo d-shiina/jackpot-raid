@@ -12,6 +12,7 @@ const SCENE := "res://scenes/characters/player_character.tscn"
 const ROSTER: Array[String] = [
 	"res://data/characters/explorer.tres",
 	"res://data/characters/mage.tres",
+	"res://data/characters/sakai.tres",   # 隠しキャラ（D-120）。いつも末尾に置く
 ]
 const GROUP := &"player_character"
 
@@ -30,6 +31,19 @@ const SOCKETS := {
 const WALK_SPEED := 1.05
 const RUN_SPEED := 2.2
 const BLEND := 0.15
+
+## 銃を持つ人の動きの読み替え: 呼ばれた動き → [体の動き, 銃の構え]。呼ぶ側（演出）は剣か杖の動きの名前のままでよい。
+const GUN_MOVES := {
+	&"stance": [&"gun_stance", &"low"], &"staff": [&"gun_stance", &"low"],
+	&"iai_ready": [&"gun_aim", &"aim"], &"gather": [&"gun_aim", &"aim"], &"gun_aim": [&"gun_aim", &"aim"],
+	&"chant": [&"gun_up", &"up"], &"rise": [&"gun_up", &"up"], &"gun_up": [&"gun_up", &"up"],
+	&"guard": [&"guard", &"block"], &"blown": [&"blown", &"block"],
+}
+## 隠しキャラを含めた人数のうち、隠しコマンドを入れるまで選べる人数。
+const OPEN_COUNT := 2
+
+## 隠しキャラを選べるか（Collection.secret の写し）。
+static var secret_open := false
 
 ## いま表示しているキャラクター（ROSTER の番号）。見た目だけの状態で、セーブには入れない。
 static var selected := 0
@@ -55,6 +69,8 @@ var time_scale := 1.0:
 		time_scale = value
 		if _anim != null:
 			_anim.speed_scale = value
+		if _gun != null:
+			_gun.rate = value
 
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -66,6 +82,7 @@ var _base_rate := 1.0
 var _action: StringName = &""
 var _glow_tween: Tween
 var _rig: HeroRig3D
+var _gun: GunRig3D
 
 
 ## いま選ばれているキャラクターを作る。
@@ -76,9 +93,14 @@ static func create(p_height: float) -> PlayerCharacter3D:
 	return c
 
 
+## いま選べる人数（ROSTER の先頭から）。
+static func open_count() -> int:
+	return ROSTER.size() if secret_open else OPEN_COUNT
+
+
 ## 次のキャラクターに切り替え、画面に出ているぶんも差し替える。
 static func cycle(tree: SceneTree) -> void:
-	show_as(tree, (selected + 1) % ROSTER.size())
+	show_as(tree, (selected + 1) % open_count())
 
 
 ## i 番のキャラクターの見た目にする。
@@ -101,6 +123,7 @@ func _build() -> void:
 	_anim = null
 	_skeleton = null
 	_rig = null
+	_gun = null
 	_materials.clear()
 	_sockets.clear()
 	_action = &""
@@ -208,6 +231,14 @@ func play_battle(move: StringName, blend: float = 0.03) -> void:
 		return
 	_base = _stance()
 	_base_rate = 1.0
+	if is_gunner():
+		var plan: Array = GUN_MOVES.get(move, [&"gun_fire", &"aim"])
+		var shots: Array[float] = []
+		if plan[0] == &"gun_fire":
+			shots.append(BattleMoves.hit_time(move))   # 当たる時刻は、呼ばれた動きに合わせる
+		if _gun != null:
+			_gun.play(plan[1], shots)
+		move = plan[0]
 	_action = StringName("battle/" + move)
 	_anim.stop(true)
 	_anim.play(_action, blend)
@@ -219,12 +250,28 @@ func play_stance() -> void:
 
 
 func _stance() -> StringName:
-	return &"battle/staff" if is_magic() else &"battle/stance"
+	return &"battle/staff" if is_magic() else &"battle/gun_stance" if is_gunner() else &"battle/stance"
 
 
 ## 通常攻撃が、その場から撃つ魔法か（CharacterData.attack_style）。
 func is_magic() -> bool:
 	return data != null and data.attack_style == &"magic"
+
+
+## 銃で戦うか。
+func is_gunner() -> bool:
+	return data != null and data.attack_style == &"gun"
+
+
+## 敵に駆け寄らず、その場から攻撃するか（魔法か銃）。
+func is_ranged() -> bool:
+	return is_magic() or is_gunner()
+
+
+## 銃の反動を 1 発ぶん足す（連射の演出から）。
+func kick(power: float = 1.0) -> void:
+	if _gun != null:
+		_gun.kick(power)
 
 
 ## ふだんの武器を持たせて、そのノードを返す。
@@ -246,6 +293,8 @@ func _set_base(anim: StringName, rate: float) -> void:
 
 
 func _play_base(blend: float) -> void:
+	if _gun != null:
+		_gun.play(&"low")
 	if _anim != null and _anim.has_animation(_base):
 		_anim.play(_base, blend, _base_rate)
 
@@ -287,7 +336,19 @@ func hold(weapon: Node3D) -> void:
 		_rig.grip_right = 0.28 if weapon == null else 1.0
 		_rig.grasp.clear()
 		_rig.weapon.clear()
+	if _gun != null:
+		_skeleton.remove_child(_gun)
+		_gun.queue_free()
+		_gun = null
 	if weapon == null:
+		return
+	if weapon.has_meta(&"gun"):
+		_gun = GunRig3D.new()
+		_gun.rate = time_scale
+		_gun.setup(weapon.get_meta(&"gun"))
+		_skeleton.add_child(_gun)
+		weapon.transform = GunRig3D.in_hand(_skeleton)
+		at.add_child(weapon)
 		return
 	# 腕を下ろした基本の姿で、刃先が前、刃が下を向く握り
 	var hand := _skeleton.get_bone_global_rest(_skeleton.find_bone("RightHand"))
