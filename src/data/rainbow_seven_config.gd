@@ -31,7 +31,7 @@ extends Resource
 @export var stop_volume_db: float = -9.0
 
 @export_group("テンパイ")
-@export var reach_text: String = "虹7 リーチ！"
+@export var reach_text: String = "虹の環 リーチ！"
 @export var reach_volume_db: float = -2.0
 @export var reach_loop_db: float = -6.0
 ## 画面の縁だけに出る虹の光の濃さ（リールの上には出さない）と、鼓動の長さ（秒。ループ音の拍に合わせる）。

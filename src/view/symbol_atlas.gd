@@ -1,6 +1,6 @@
 class_name SymbolAtlas
 extends RefCounted
-## SymbolSet の絵柄テクスチャ（SymbolData.texture = assets/symbols/）を1枚のアトラス（ミップマップ付き）にまとめる。
+## SymbolSet の絵柄テクスチャ（SymbolData.reel_texture、無ければ texture）を1枚のアトラス（ミップマップ付き）にまとめる。
 ## リールシェーダーはこのアトラスと配列テクスチャから帯を描く。
 
 const CELL := 256
@@ -24,7 +24,8 @@ static func build(symbol_set: SymbolSet) -> SymbolAtlas:
 	var img := Image.create(cols * CELL, rows * CELL, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for i in symbol_set.symbols.size():
-		var tex := symbol_set.symbols[i].texture
+		var sym := symbol_set.symbols[i]
+		var tex := sym.reel_texture if sym.reel_texture != null else sym.texture
 		if tex == null:
 			continue
 		var src := tex.get_image()

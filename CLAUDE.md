@@ -81,6 +81,8 @@
 - **役の一覧は `RoleTable`（`src/core/role_table.gd`、D-108）。** 次の回転でそろえたときの数字を、本番と同じ計算（`TurnActionBuffer.preview_action`）で出す。左の小さな表が `RoleListPanel`、Y で開くくわしい表が `RoleSheet`（`src/ui/battle/`）。攻撃力の掛け方（`SlotGame._on_all_stopped`）を変えたら `RoleTable._action` も合わせ、`test_role_table` を通す。確認は `tests/role_list_look.tscn`。
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
   帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
+- **リールの絵柄の見せ方（D-115）。** 大きさと横幅は `ReelFxConfig.symbol_scale` / `symbol_wide`。剣は `tools/art/build_reel_symbols.py` が元の絵から整えた `assets/symbols/reel/` を使う（`SymbolData.reel_texture`）。元の絵は変えない。
+- **赤 7・虹 7 は「紅の環」「虹の環」（運命の環、D-125）。** 画面に出す名前と絵だけを替えた。内部の ID は `seven` / `rainbow_seven` のままで、文書やコメントの「赤 7・虹 7」はこの 2 つを指す。画面の文に 7 や 777 を使わない。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。

@@ -326,7 +326,7 @@ func _process(_delta: float) -> void:
 	if _flag_label.visible:
 		var snap := game.rush.hud_snapshot()
 		var rush_text := "%s　継続率 %d%%　連 %d　ストック %d/%d　累計 %d　攻撃 ×%.1f　SW %s" % [snap.rush_name, snap.continue_bp / 100, snap.chain, snap.stock, snap.stock_max, snap.total_damage, snap.attack_percent / 100.0, "可" if snap.second_wind_available else "済"] if snap.active else "RUSH なし"
-		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで赤7成立）　カメラ：%s（1〜4 で切替、F6 戦場と行き来）" % [
+		_flag_label.text = "内部状態　ボーナス：%s　設定 %d　%s　シード：%d　（F3：次ゲームで紅の環成立）　カメラ：%s（1〜4 で切替、F6 戦場と行き来）" % [
 				String(game.bonus_flag) if game.bonus_flag != &"" else "なし", snap.setting, rush_text, rng.seed_value, BattleCameraController.state_name(stage.battle_camera.state)]
 		_flag_label.text += "\n装備の見た目：%s（U 強化、I 系統、O 覚醒、P 攻撃の見た目、E リール編集）" % equip_vfx.describe()
 		_flag_label.text += "\n%s" % rush_fx.describe()
@@ -548,7 +548,7 @@ func _debug_key(code: Key) -> void:
 		_demo_wind = false
 		rush_world.set_stage(_demo_stage, 0.8)
 	elif code == KEY_F10:
-		# 祝福演出を順に: 通常 → BAR → 赤7 → 虹7 → RUSH → 上位 → 最上位（くわしい調整は F4 のプレビュー画面）
+		# 祝福演出を順に: 通常 → BAR → 紅の環 → 虹の環 → RUSH → 上位 → 最上位（くわしい調整は F4 のプレビュー画面）
 		if game.phase == SlotGame.Phase.PLAYER_READY:
 			_demo_tier = (_demo_tier + 1) % CelebrationScore.TIERS.size()
 			celebration.play(CelebrationScore.TIERS[_demo_tier])

@@ -7,6 +7,8 @@ extends Resource
 @export var id: StringName
 @export var display_name: String = ""
 @export var texture: Texture2D
+## リールと一覧に貼るときの絵（tools/art/build_reel_symbols.py が texture から整えたもの）。無ければ texture のまま。
+@export var reel_texture: Texture2D
 ## 発光演出で使う色。
 @export var glow_color: Color = Color(1.0, 0.85, 0.4)
 

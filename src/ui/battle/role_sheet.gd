@@ -108,7 +108,7 @@ func show_table(game: SlotGame) -> void:
 	var extra := PackedStringArray(["雷は盤面に見えている数だけ強くなる",
 		"ドクロは自分も %d 受ける" % maxi(game.rules.skull_self_damage + game.battle.skull_self_add, 0), "ワイルドは通常の絵柄の代わりになる"])
 	_note("そのほか", "　".join(extra))
-	_note("", "BAR・赤7・虹7 は、内部で当たっているときだけそろう。赤7 で RUSH、虹7 で上位 RUSH に入る。強化・進化したコマがあると、さらに強くなる")
+	_note("", "BAR・紅の環・虹の環 は、内部で当たっているときだけそろう。紅の環 で RUSH、虹の環 で上位 RUSH に入る。強化・進化したコマがあると、さらに強くなる")
 
 
 func _note(title: String, body: String) -> void:

@@ -11,12 +11,12 @@ const PANEL_WIDTH := 600.0
 const ENTRIES: Array[Array] = [
 	["通常当たり", &"normal", &"", -1],
 	["BAR", &"bar", &"", -1],
-	["赤7", &"seven", &"", -1],
-	["虹7", &"rainbow", &"", -1],
+	["紅の環", &"seven", &"", -1],
+	["虹の環", &"rainbow", &"", -1],
 	["RUSH 突入", &"rush", &"", 0],
-	["赤7 → RUSH 突入", &"rush", &"seven", 0],
+	["紅の環 → RUSH 突入", &"rush", &"seven", 0],
 	["上位 RUSH", &"upper", &"", 1],
-	["虹7 → 上位 RUSH", &"upper", &"rainbow", 1],
+	["虹の環 → 上位 RUSH", &"upper", &"rainbow", 1],
 	["最上位 RUSH", &"top", &"", 2],
 ]
 const SPEEDS: Array[float] = [1.0, 0.5, 0.25, 0.1]
