@@ -26,7 +26,7 @@
 
 ## 新しい版の出し方
 
-1. `dist/windows/更新内容.txt` を書き換える（更新の窓と Release の両方に出る）。
+1. `dist/windows/更新内容.txt`（ゲームの更新の窓に出る短い文）と、`dist/release_notes.md`（Release のページのいちばん上に出るリリースノート。1 行目は `## v<版> リリースノート（日付）`。違う版のままだと Actions が止まる）を書き換える。
 2. `project.godot` の `config/version` を上げて（数字と点だけ）、develop へ push する。
 3. Actions が作成 → Windows で起動 → 古い版からの更新を通しで確認 → Release → 公開した Release からの更新を確認、まで行う。`claude/**` への push では確認まで。
 

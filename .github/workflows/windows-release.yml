@@ -34,7 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: project.godot
+          sparse-checkout: |
+            project.godot
+            dist/release_notes.md
           sparse-checkout-cone-mode: false
       - id: tag
         env:
@@ -43,6 +45,8 @@ jobs:
           version=$(sed -n 's/^config\/version="\([0-9A-Za-z._-]*\)"$/\1/p' project.godot)
           test -n "$version"
           tag="v$version"
+          # リリースノートの書き忘れを、作り始める前に止める
+          head -n 1 dist/release_notes.md | grep -qF "## $tag " || { echo "::error::dist/release_notes.md の 1 行目が $tag になっていません"; exit 1; }
           build=true
           existing=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
           if grep -qxF "$tag" <<< "$existing"; then
@@ -234,6 +238,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          path: repo
+          sparse-checkout: dist/release_notes.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -247,7 +256,11 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           zip -qr "SlotTheSpire2-$TAG-windows.zip" SlotTheSpire2
-          cat > notes.md <<'N'
+          cp repo/dist/release_notes.md notes.md   # リリースノートを、ページのいちばん上に出す
+          cat >> notes.md <<'N'
+
+          ## 入れかた
+
           Windows 10 / 11（64bit）用のテスト版です。
 
           **はじめての人と、v0.5.0 までを使っている人**
@@ -260,11 +273,7 @@ jobs:
 
           **v0.6.0 以降を使っている人** は、タイトルの「新しい版に更新」で入れ替わります。ここから落とす必要はありません。
           （`…-update.exe` と `latest.json` は、ゲームが自動で使うファイルです）
-
-          ## 変わったところ
-
           N
-          cat SlotTheSpire2/更新内容.txt >> notes.md
           latest=true
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then latest=false; fi   # 作り直しを、全員への更新として配らない
           gh release create "$TAG" "SlotTheSpire2-$TAG-windows.zip" update/* --latest=$latest --repo "$GITHUB_REPOSITORY" \

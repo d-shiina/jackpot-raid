@@ -95,7 +95,7 @@
 ## Windows 版の配布（D-056）
 
 `project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。タイトルは「Slot the Spire Ⅱ」だが、セーブの場所（`config/custom_user_dir_name`）は以前の名前のまま変えない（D-109）。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
-**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` も書き換える。
+**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` と `dist/release_notes.md`（Release のページのリリースノート）も書き換える。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド
