@@ -2,6 +2,7 @@
 #
 # 動くとき:
 #   - project.godot の config/version を上げて develop へ push したとき（同じ版の Release がすでにあれば何もしない）
+#   - claude/** へ push したときは、作って試すところまで（Release はゲームの中から全員へ届くので、develop からだけ出す）
 #   - Actions の画面で「Run workflow」を押したとき（既定ブランチに、このファイルが入ってから使える）
 name: Windows版をReleaseに出す
 
@@ -28,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
       build: ${{ steps.tag.outputs.build }}
     steps:
       - uses: actions/checkout@v7
@@ -52,6 +54,7 @@ jobs:
             fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
   build:
@@ -104,6 +107,40 @@ jobs:
           name: windows
           path: build/windows
           retention-days: 1
+          compression-level: 1
+
+      - name: ゲームの中からの更新に使うファイルを作る   # docs/UPDATE.md
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir -p build/update
+          exe="SlotTheSpire2-v$VERSION-update.exe"
+          cp build/windows/SlotTheSpire2.exe "build/update/$exe"
+          jq -n --arg version "$VERSION" --arg file "$exe" --argjson size "$(stat -c %s "build/update/$exe")" \
+            --arg sha256 "$(sha256sum "build/update/$exe" | cut -d' ' -f1)" --rawfile notes dist/windows/更新内容.txt \
+            '{version: $version, file: $file, size: $size, sha256: $sha256, notes: $notes}' > build/update/latest.json
+          cat build/update/latest.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update
+          path: build/update
+          retention-days: 1
+          compression-level: 1
+
+      - name: 更新を試すための「古い版」を書き出す
+        run: |
+          sed -i 's/^config\/version=.*/config\/version="0.0.1"/' project.godot
+          mkdir -p build/old
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/old/SlotTheSpire2.exe 2>&1 | tail -3
+          test "$(stat -c %s build/old/SlotTheSpire2.exe)" -gt 200000000
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old
+          path: build/old
+          retention-days: 1
+          compression-level: 1
 
   smoke:
     # 本物の Windows で exe を起動する。GPU が無いので画面は出さず、起動とスクリプトの読み込みだけを見る。
@@ -126,8 +163,72 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "終了コード $($p.ExitCode)" }
           if ($log -match 'SCRIPT ERROR|Parse Error|Failed loading resource|Cannot open file') { throw '起動時にエラーが出ています' }
 
+  update:
+    # 本物の Windows で、古い版から新しい版への入れ替えを通しで試す（配布の代わりに、この PC の中のサーバーから落とす）。
+    needs: [check, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: update
+          path: update
+      - uses: actions/download-artifact@v8
+        with:
+          name: old
+          path: old
+      - shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $info = Get-Content -Raw update/latest.json | ConvertFrom-Json
+          New-Item -ItemType Directory -Force site/latest/download, "site/download/v$env:VERSION" | Out-Null
+          Move-Item "update/$($info.file)" "site/download/v$env:VERSION/"
+          $server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', 'site' -PassThru
+          Start-Sleep 2
+          # 日本語と空白の入ったフォルダに置く
+          $dir = Join-Path $env:RUNNER_TEMP "$([char]0x904A)$([char]0x3076) game"
+          New-Item -ItemType Directory $dir | Out-Null
+          $exe = Join-Path $dir 'SlotTheSpire2.exe'
+          Copy-Item old/SlotTheSpire2.exe $exe
+          $before = (Get-FileHash $exe).Hash
+          $data = "$env:APPDATA/Godot/app_userdata/Slot the Spire"
+          $play = @('--headless', '--', '--update-auto', '--update-feed=http://127.0.0.1:8123/')
+          function Run-Old {
+            $p = Start-Process -FilePath $exe -ArgumentList $play -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); Get-Content "$data/logs/godot.log"; throw '更新が終わりません' }
+            Get-Content "$data/logs/godot.log" | Write-Host
+            return $p.ExitCode
+          }
+
+          Write-Host '--- 壊れたファイルなら、入れ替えない'
+          $bad = $info.PSObject.Copy(); $bad.sha256 = 'ab' * 32
+          $bad | ConvertTo-Json | Set-Content site/latest/download/latest.json
+          if ((Run-Old) -ne 1) { throw '壊れたファイルを受け入れました' }
+          if ((Get-FileHash $exe).Hash -ne $before) { throw '元のゲームが変わりました' }
+
+          Write-Host '--- 正しいファイルなら、入れ替えて開き直す'
+          Copy-Item update/latest.json site/latest/download/latest.json
+          if ((Run-Old) -ne 0) { throw '更新に失敗しました' }
+          $done = $false
+          foreach ($i in 1..90) {
+            Start-Sleep 1
+            if (Get-Process SlotTheSpire2* -ErrorAction SilentlyContinue) { continue }
+            $done = $true; break
+          }
+          Get-Content "$data/update/apply.log" | Write-Host
+          $log = Get-Content -Raw "$data/logs/godot.log"
+          Write-Host $log
+          if (-not $done) { throw '入れ替えか、開き直したゲームが終わりません' }
+          if ((Get-FileHash $exe).Hash -ne $info.sha256) { throw 'exe が新しくなっていません' }
+          if ($log -notmatch "ver $([regex]::Escape($env:VERSION)) ") { throw '新しい版が開き直していません' }
+          if (Get-ChildItem $dir | Where-Object Name -ne 'SlotTheSpire2.exe') { throw '途中のファイルが残っています' }
+          Stop-Process $server
+
   release:
-    needs: [check, build, smoke]
+    if: github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch'
+    needs: [check, build, smoke, update]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -137,6 +238,10 @@ jobs:
         with:
           name: windows
           path: SlotTheSpire2
+      - uses: actions/download-artifact@v8
+        with:
+          name: update
+          path: update
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
@@ -145,11 +250,49 @@ jobs:
           cat > notes.md <<'N'
           Windows 10 / 11（64bit）用のテスト版です。
 
+          **はじめての人と、v0.5.0 までを使っている人**
+
           1. 下の `SlotTheSpire2-…-windows.zip` をダウンロードして「すべて展開」する
           2. `SlotTheSpire2.exe` をダブルクリックする
           3. 「Windows によって PC が保護されました」と出たら「詳細情報」→「実行」
 
           操作は、同じフォルダの「あそびかた.txt」にあります。
+
+          **v0.6.0 以降を使っている人** は、タイトルの「新しい版に更新」で入れ替わります。ここから落とす必要はありません。
+          （`…-update.exe` と `latest.json` は、ゲームが自動で使うファイルです）
+
+          ## 変わったところ
+
           N
-          gh release create "$TAG" "SlotTheSpire2-$TAG-windows.zip" --repo "$GITHUB_REPOSITORY" \
+          cat SlotTheSpire2/更新内容.txt >> notes.md
+          latest=true
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then latest=false; fi   # 作り直しを、全員への更新として配らない
+          gh release create "$TAG" "SlotTheSpire2-$TAG-windows.zip" update/* --latest=$latest --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Slot the Spire Ⅱ $TAG" --notes-file notes.md
+
+  verify:
+    # 出したばかりの Release から、本当に更新できるか（ゲームと同じ道で GitHub から落とす）。
+    needs: [check, release]
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: old
+          path: game
+      - shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $info = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/latest.json"
+          if ($info -is [string]) { $info = $info | ConvertFrom-Json }
+          $p = Start-Process -FilePath game/SlotTheSpire2.exe -ArgumentList '--headless', '--', '--update-auto' -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(480000)) { $p.Kill() }
+          Get-Content "$env:APPDATA/Godot/app_userdata/Slot the Spire/logs/godot.log" | Write-Host
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            if (-not (Get-Process SlotTheSpire2* -ErrorAction SilentlyContinue)) { break }
+          }
+          if ((Get-FileHash game/SlotTheSpire2.exe).Hash -ne $info.sha256) { throw '公開した Release から更新できません' }

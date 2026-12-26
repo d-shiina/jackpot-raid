@@ -105,6 +105,10 @@ const SOUND_BUS := {
 	&"meteor_impact": &"Battle",
 	&"magic_shot": &"Battle",
 	&"magic_hit": &"Battle",
+	&"gun_shot": &"Battle",   # 隠しキャラの銃
+	&"gun_load": &"Battle",
+	&"gun_shells": &"Battle",
+	&"gun_blast": &"Battle",
 }
 ## 以前の音ID → 新しい音ID（ゲーム側の呼び出しを書き換えなくても本番の音で鳴る）。
 const ALIASES := {

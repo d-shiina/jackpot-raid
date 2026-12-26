@@ -1,6 +1,6 @@
 extends Node
 ## 攻撃の種類ごとの構図と効果を、決まったコマ間隔の連続写真で撮る（ロジックは通らない）。
-## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy,dive7,ult] [mage] [brief]
+## 使い方: godot --path . --fixed-fps 12 --resolution 960x540 res://tests/attack_look.tscn -- <出力先> [sword,bolt,skull,combo,seven,rush0,rush2,heavy,dive7,ult] [mage|sakai] [brief]
 
 var main: Node
 var out := "/tmp/attack"
@@ -14,7 +14,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	PlayerCharacter3D.selected = 1 if args.has("mage") else 0
+	PlayerCharacter3D.selected = 2 if args.has("sakai") else 1 if args.has("mage") else 0
 	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.run_enabled = false
 	main.play_intro = false
@@ -45,7 +45,7 @@ func _play(clip: String) -> void:
 	match clip:
 		"ult":
 			# 選んだキャラクターの必殺技。数字は Battle.cast_ultimate と同じ形で作る
-			var kit := CharacterKit.load_id(&"mage" if PlayerCharacter3D.selected == 1 else &"explorer")
+			var kit := CharacterKit.load_id([&"explorer", &"mage", &"sakai"][PlayerCharacter3D.selected])
 			var act := SpinAction.new()
 			act.number = 1
 			act.ultimate = kit.ultimate.pack(2)

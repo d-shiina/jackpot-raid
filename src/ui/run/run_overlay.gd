@@ -21,6 +21,7 @@ signal online_requested
 ## タイトルで「設定」を選んだ。
 signal settings_requested
 signal practice_requested
+signal escape_requested
 ## オンライン: マップで行きたいマスを選んだ（全員の票がそろうと go が呼ばれる）。
 signal voted(node: int)
 ## マップに書き込んだ（オンラインでは仲間へ送る）。
@@ -48,6 +49,8 @@ var character_id: StringName = CharacterKit.DEFAULT
 var character_screen: CharacterSelectScreen
 ## タイトルの画面（起動直後と、ランをやめたあと）。
 var title_screen: TitleScreen
+## 隠しキャラの登場シーン。流している間だけある。
+var entrance: SecretEntrance
 
 var _title: Label
 var _stats: Label
@@ -163,6 +166,8 @@ func _ready() -> void:
 	title_screen.bestiary_requested.connect(func() -> void: bestiary_requested.emit())
 	title_screen.settings_requested.connect(func() -> void: settings_requested.emit())
 	title_screen.practice_requested.connect(func() -> void: practice_requested.emit())
+	title_screen.escape_requested.connect(func() -> void: escape_requested.emit())
+	title_screen.secret_entered.connect(_on_secret)
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
@@ -215,11 +220,35 @@ func _ready() -> void:
 	add_child(character_screen)   # 主人公の選択は、どの画面よりも前
 
 
+## 隠しコマンド: 隠しキャラを選べるようにして、次からも残す。
+func _on_secret() -> void:
+	PlayerCharacter3D.secret_open = true
+	character_id = &"sakai"   # 「はじめから」で、最初に出る
+	if run != null and run.collection != null:
+		run.collection.secret = true
+		collection_changed.emit()
+	if entrance != null:
+		return
+	entrance = SecretEntrance.new()
+	add_child(entrance)
+	entrance.finished.connect(_on_entrance_done)
+
+
+## 登場シーンが終わった（または飛ばした）。タイトルへ戻して、選べることを伝える。
+func _on_entrance_done() -> void:
+	entrance.queue_free()
+	entrance.visible = false
+	entrance = null
+	title_screen.reveal_secret(_can_continue, "隠しキャラ「坂井孝信」が仲間になった。「%s」で選べる" % ("はじめから" if _can_continue else "はじめる"))
+
+
 func bind(p_run: RunState, p_game: SlotGame) -> void:
 	if run != null and run.changed.is_connected(refresh):
 		run.changed.disconnect(refresh)
 	run = p_run
 	game = p_game
+	if run.collection != null and run.collection.secret:
+		PlayerCharacter3D.secret_open = true
 	party_size = run.party_size
 	run.changed.connect(refresh)
 	refresh()

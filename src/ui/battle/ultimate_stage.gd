@@ -13,7 +13,7 @@ func _init(presenter: BattlePresenter) -> void:
 	p = presenter
 
 
-## u: SpinAction.ultimate。戻り値は続けてよいか。終わったとき、剣士は敵の手前、魔法使いは元の位置にいる。
+## u: SpinAction.ultimate。戻り値は続けてよいか。終わったとき、剣士は敵の手前、魔法使いと銃の人は元の位置にいる。
 func play(u: Dictionary, events: Array, token: int) -> bool:
 	var hits: Array[Dictionary] = []   # 1 発ごとの { unit, amount, rest: ほかに見せる出来事 }
 	var loud: Array[Dictionary] = []
@@ -40,6 +40,8 @@ func play(u: Dictionary, events: Array, token: int) -> bool:
 	match [StringName(str(u.style)), full]:
 		[&"meteor", true]: ok = await _meteor(u, hits, token)
 		[&"meteor", false]: ok = await _meteor_brief(u, hits, token)
+		[&"gun", true]: ok = await _gun(u, hits, token)
+		[&"gun", false]: ok = await _gun_brief(u, hits, token)
 		[_, true]: ok = await _blade(u, hits, token)
 		_: ok = await _blade_brief(u, hits, token)
 	if not ok:
@@ -296,6 +298,101 @@ func _meteor_brief(u: Dictionary, hits: Array[Dictionary], token: int) -> bool:
 		return false
 	_hit(u, hits[0], field.enemy_center(), goal)
 	if not await p._wait(0.45, token):
+		return false
+	field.reset_ally()
+	return true
+
+
+# ---------------------------------------------------------------- フルオート
+
+## 弾を込めて構え、弾倉が空になるまで撃ちつづける。最後の 1 発で吹き飛ばす。
+func _gun(u: Dictionary, hits: Array[Dictionary], token: int) -> bool:
+	var field := p.stage.field
+	var ally := field.ally
+	var color := ally.data.color
+	var layer := field.fx_layer
+	var symbol := StringName(str(u.role))
+	_begin(0.50)
+	p.director.shot(&"FACE", 0.0)
+	ally.play_battle(&"gun_up")
+	AudioManager.play(&"gun_load")
+	if not await p._wait(0.52, token):
+		return false
+	ally.kick(0.7)
+	BattleVfx.star(layer, p.fx.weapon_tip(), 1.4, color, 0.25)
+	if not await p._wait(0.22, token):
+		return false
+	p.director.shot(&"SIDE", 0.0)
+	ally.play_battle(&"gun_aim")
+	p.fx.charge(color, 2, 0.4)
+	p._show_title(str(u.name), 1.1, color.lerp(Color.WHITE, 0.45))
+	if not await p._wait(0.40, token):
+		return false
+	# 連射。当たり 1 つにつき 3 発の弾を見せ、途中で構図を替える
+	var cuts := hits.slice(0, hits.size() - 1)
+	var shots: Array[StringName] = [&"GUN", &"SLASH_L", &"BEHIND", &"SLASH_LOW"]
+	for i in cuts.size():
+		var h: Dictionary = cuts[i]
+		_aim(h.unit)
+		ally.rotation.y = field.ally_yaw()
+		if i % 3 == 0:
+			p.director.shot(shots[i / 3 % shots.size()], 0.0)
+		for s in 3:
+			var at := p.fx.contact_point(FxSettings.rng.randf_range(-0.6, 0.7)) + p.stage.camera.global_basis.x * FxSettings.rng.randf_range(-0.7, 0.7)
+			p.gun_shot(color, 0.8, at)
+			if not await p._wait(0.034, token):
+				return false
+			GunFx.hit(layer, at, -p.fx.forward(), color, 0.35 + 0.05 * i)
+		_land(h, symbol, minf(0.30 + 0.05 * i, 0.7), false, 0.6, 1.0 if i % 2 == 0 else -1.0)
+	# 一瞬の間 → 最後の 1 発
+	var last: Dictionary = hits[-1]
+	_aim(last.unit)
+	ally.rotation.y = field.ally_yaw()
+	p.director.shot(&"FINISH", 0.0)
+	AudioManager.play(&"gun_shells", -4.0)
+	if not await p._wait(0.30, token):
+		return false
+	p.gun_shot(color, 2.0, p.fx.contact_point())
+	_end()
+	if not await p._wait(0.05, token):
+		return false
+	_blast(last, symbol, color)
+	if not await p._wait(0.60, token):
+		return false
+	p.director.shot(&"WIDE", 0.40)
+	if not await p._wait(0.45, token):
+		return false
+	p._set_special(false)
+	field.reset_ally()
+	return true
+
+
+func _blast(h: Dictionary, symbol: StringName, color: Color) -> void:
+	var field := p.stage.field
+	UltimateFx.impact(field.fx_layer, p.fx.enemy_foot(), field.enemy_size(), true)
+	GunFx.hit(field.fx_layer, p.fx.contact_point(), -p.fx.forward(), color, 1.0)
+	AudioManager.play(&"gun_blast")
+	_land(h, symbol, 1.0, true, 1.5, 0.0, true)
+	p.stage.flash.flash(color.lerp(Color.WHITE, 0.3), FxSettings.flash_amount(0.20), 0.3)
+
+
+func _gun_brief(u: Dictionary, hits: Array[Dictionary], token: int) -> bool:
+	var field := p.stage.field
+	var color := field.ally.data.color
+	p._show_title(str(u.name), 0.6, color.lerp(Color.WHITE, 0.45))
+	p.director.shot(&"BEHIND", 0.0)
+	field.ally.play_battle(&"gun_aim")
+	if not await p._wait(0.14, token):
+		return false
+	for i in 8:
+		var at := p.fx.contact_point(0.5 * sin(i * 2.4)) + p.stage.camera.global_basis.x * (0.5 * cos(i * 1.7))
+		p.gun_shot(color, 0.8, at)
+		if not await p._wait(0.035, token):
+			return false
+		GunFx.hit(field.fx_layer, at, -p.fx.forward(), color, 0.4)
+	p.director.shot(&"IMPACT", 0.0)
+	AudioManager.play(&"gun_blast", -3.0)
+	if not await _land_all(hits, StringName(str(u.role)), token):
 		return false
 	field.reset_ally()
 	return true

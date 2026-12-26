@@ -625,7 +625,7 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			if not await ultimate.play(ult, hits, token):
 				return false
 			near = _near_point()
-			closed = not ally.is_magic()
+			closed = not ally.is_ranged()
 			if closed:
 				ally.position = near
 			continue
@@ -689,10 +689,10 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 				closed = false
 			if not await _play_special(symbol, total, name_text, token):
 				return false
-			closed = not ally.is_magic()
+			closed = not ally.is_ranged()
 		else:
 			var p := PRESENTATIONS.pick(symbol)
-			var cast := p.style == AttackPresentation.Style.CAST or ally.is_magic()
+			var cast := p.style == AttackPresentation.Style.CAST or ally.is_ranged()
 			if cast and closed:
 				# 唱える技は間合いを取り直す（構図が切り替わる瞬間に戻す）
 				field.reset_ally()
@@ -979,6 +979,8 @@ func _play_hit(p: AttackPresentation, symbol: StringName, amounts: Array[int], n
 	_show_title(name_text, 0.6)
 	if ally.is_magic() and p.style != AttackPresentation.Style.CAST:
 		return await _play_magic(p, symbol, hits, color, shot, n, token)
+	if ally.is_gunner():
+		return await _play_gun(p, symbol, hits, color, shot, n, token)
 	match p.style:
 		AttackPresentation.Style.CAST:
 			var hit := BattleMoves.hit_time(&"cast")
@@ -1090,6 +1092,58 @@ func _play_magic(p: AttackPresentation, symbol: StringName, hits: Array[int], co
 		if not await _wait(0.12 if not end else p.recover * 0.8, token):
 			return false
 	return true
+
+
+## 銃の通常攻撃: その場から 3 発ずつ撃つ。雷の役は弾に稲妻が落ち、叩きつける役（ドクロ）は重い 1 発で吹き飛ばす。
+func _play_gun(p: AttackPresentation, symbol: StringName, hits: Array[int], color: Color, shot: StringName, n: int, token: int) -> bool:
+	var field := stage.field
+	var ally := field.ally
+	var heavy := p.style == AttackPresentation.Style.HEAVY
+	director.shot(&"GUN", 0.0)
+	ally.play_battle(&"gun_aim")
+	if not await _wait(0.16, token):
+		return false
+	for i in hits.size():
+		var end := i == hits.size() - 1
+		var power := _power(hits[i], n)
+		if heavy:
+			gun_shot(color, 1.6, fx.contact_point(0.1))
+			AudioManager.play(&"gun_blast", -5.0)
+			director.shot(shot, 0.0)
+			if not await _wait(0.06, token):
+				return false
+			fx.smash(color, maxf(power, 0.5), _symbol_texture(symbol))
+			AudioManager.play(&"battle_smash", -5.0)
+		else:
+			for s in 3:   # 三点射
+				var at := fx.contact_point(0.28 * (s - 1)) + stage.camera.global_basis.x * (0.22 * (s - 1))
+				gun_shot(color, 0.7, at)
+				if s == 1 and i > 0:
+					director.shot(shot, 0.0)
+				if not await _wait(0.055, token):
+					return false
+				GunFx.hit(field.fx_layer, at, -fx.forward(), color, 0.25 + 0.6 * power)
+			director.shot(shot, 0.0)
+			if p.style == AttackPresentation.Style.CAST:
+				fx.thunder(color, power, i == 0)
+				AudioManager.play(&"battle_thunder", -7.0 + 4.0 * power)
+		_land(symbol, hits[i], power, heavy, p.shake, 1.0 if i % 2 == 0 else -1.0)
+		if not await _wait(0.13 if not end else p.recover * 0.8, token):
+			return false
+	AudioManager.play(&"gun_shells", -10.0)
+	ally.play_stance()
+	return true
+
+
+## 1 発撃つ: 発射炎・曳光弾・薬莢・反動・音。at は当たる所。
+func gun_shot(color: Color, power: float, at: Vector3) -> void:
+	var field := stage.field
+	var tip := fx.weapon_tip()
+	var way := (at - tip).normalized()
+	field.ally.kick(0.6 + 0.4 * power)
+	GunFx.muzzle(field.fx_layer, tip, way, way.cross(Vector3.UP), power)
+	GunFx.tracer(field.fx_layer, tip, at, color, 0.05 / maxf(director.rate * stage.BATTLE_CONFIG.speed, 0.01), power)
+	AudioManager.play(&"gun_shot", -5.0 + 2.0 * power, FxSettings.rng.randf_range(0.94, 1.06))
 
 
 ## この番号の行動が必殺技なら、その中身（違えば空）。
@@ -1220,6 +1274,17 @@ func _strike_finale(symbol: StringName, total: int, color: Color, cuts: int, tok
 		director.shot(&"FINISH", 0.0)
 		UltimateFx.shot_hit(field.fx_layer, fx.contact_point(), fx.enemy_foot(), color, 1.0)
 		AudioManager.play(&"magic_hit")
+	elif ally.is_gunner():
+		# 銃は、狙いを定めて重い 1 発
+		ally.play_battle(&"gun_aim")
+		if not await _wait(0.10, token):
+			return false
+		gun_shot(color, 2.0, fx.contact_point())
+		AudioManager.play(&"gun_blast", -2.0)
+		if not await _wait(0.05, token):
+			return false
+		director.shot(&"FINISH", 0.0)
+		GunFx.hit(field.fx_layer, fx.contact_point(), -fx.forward(), color, 1.0)
 	else:
 		fx.dash(color)
 		AudioManager.play(&"battle_dash", 0.0)

@@ -46,7 +46,7 @@ func contact_point(height: float = 0.0) -> Vector3:
 
 
 func weapon_tip() -> Vector3:
-	return field.weapon.global_transform * Vector3(0, 0.6, 0) if is_instance_valid(field.weapon) else field.ally_center()
+	return field.weapon.global_transform * (field.weapon.get_meta(&"tip", Vector3(0, 0.6, 0)) as Vector3) if is_instance_valid(field.weapon) else field.ally_center()
 
 
 func _punch(at: Vector3, power: float, lines: float, color: Color, seconds: float = 0.24) -> void:

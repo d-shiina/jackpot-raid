@@ -89,6 +89,20 @@ creed = {}
 
 [sub_resource type="Resource" id="g6"]
 script = ExtResource("2")
+id = &"m4a1"
+hero = &"sakai"
+slot = &"weapon"
+display_name = "M4A1"
+gain_text = "いつもの三点射とフルオート"
+cost_text = "なし"
+unlock = {}
+unlock_text = ""
+ability = {}
+ultimate = {}
+creed = {}
+
+[sub_resource type="Resource" id="g7"]
+script = ExtResource("2")
 id = &"calm"
 hero = &""
 slot = &"creed"
@@ -101,7 +115,7 @@ ability = {}
 ultimate = {}
 creed = {"kind": "calm", "percent": 25}
 
-[sub_resource type="Resource" id="g7"]
+[sub_resource type="Resource" id="g8"]
 script = ExtResource("2")
 id = &"closing"
 hero = &""
@@ -115,7 +129,7 @@ ability = {}
 ultimate = {}
 creed = {"kind": "closing", "percent": 15}
 
-[sub_resource type="Resource" id="g8"]
+[sub_resource type="Resource" id="g9"]
 script = ExtResource("2")
 id = &"backs"
 hero = &""
@@ -129,7 +143,7 @@ ability = {}
 ultimate = {}
 creed = {"kind": "backs", "percent": 10}
 
-[sub_resource type="Resource" id="g9"]
+[sub_resource type="Resource" id="g10"]
 script = ExtResource("2")
 id = &"breath"
 hero = &""
@@ -143,7 +157,7 @@ ability = {}
 ultimate = {}
 creed = {"kind": "breath", "percent": 25}
 
-[sub_resource type="Resource" id="g10"]
+[sub_resource type="Resource" id="g11"]
 script = ExtResource("2")
 id = &"focus"
 hero = &""
@@ -157,7 +171,7 @@ ability = {}
 ultimate = {}
 creed = {"kind": "focus", "percent": 15}
 
-[sub_resource type="Resource" id="g11"]
+[sub_resource type="Resource" id="g12"]
 script = ExtResource("2")
 id = &"variety"
 hero = &""
@@ -173,4 +187,4 @@ creed = {"kind": "variety", "percent": 15}
 
 [resource]
 script = ExtResource("1")
-items = Array[ExtResource("2")]([SubResource("g0"), SubResource("g1"), SubResource("g2"), SubResource("g3"), SubResource("g4"), SubResource("g5"), SubResource("g6"), SubResource("g7"), SubResource("g8"), SubResource("g9"), SubResource("g10"), SubResource("g11")])
+items = Array[ExtResource("2")]([SubResource("g0"), SubResource("g1"), SubResource("g2"), SubResource("g3"), SubResource("g4"), SubResource("g5"), SubResource("g6"), SubResource("g7"), SubResource("g8"), SubResource("g9"), SubResource("g10"), SubResource("g11"), SubResource("g12")])

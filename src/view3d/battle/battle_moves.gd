@@ -92,7 +92,20 @@ static func moves() -> Dictionary:
 	# 空中: 跳び上がって、脚をたたんだまま斬る
 	var tuck := {"LeftUpperLeg": [-62, 4, 0], "LeftLowerLeg": [98, 0, 0], "LeftFoot": [24, 0, 0], "RightUpperLeg": [6, -6, 0], "RightLowerLeg": [88, 0, 0], "RightFoot": [28, 0, 0]}
 	var soar := _with(sweep, {"Head": [16, 0, 60], "LeftUpperLeg": [-20, 4, 0], "LeftLowerLeg": [48, 0, 0], "RightUpperLeg": [16, -4, 0], "RightLowerLeg": [30, 0, 0], "RightFoot": [30, 0, 0]})
+	# 銃（腕は GunRig3D が上書きするので、体と脚だけ）: 左肩を少し前に出して構える → 撃つ反動でのけぞる
+	var gun := _p({"Hips": [3, 0, -16], "Spine": [4, 0, -6], "Chest": [4, 0, -10], "Head": [-6, 0, 28],
+		"LeftUpperLeg": [-20, 7, 0], "LeftLowerLeg": [24, 0, 0], "LeftFoot": [-4, 0, 0], "RightUpperLeg": [14, -9, 0], "RightLowerLeg": [18, 0, 0], "RightFoot": [-12, 0, 0]})
+	var gun_in := _with(gun, {"Spine": [6, 0, -6], "Chest": [2, 0, -10]})
+	var sight := _with(gun, {"Hips": [8, 0, -20], "Spine": [8, 0, -8], "Chest": [6, 0, -12], "Head": [-14, 0, 36],
+		"LeftUpperLeg": [-36, 8, 0], "LeftLowerLeg": [40, 0, 0], "RightUpperLeg": [24, -10, 0], "RightLowerLeg": [20, 0, 0], "RightFoot": [-2, 0, 0]})
+	var recoil := _with(sight, {"Spine": [2, 0, -10], "Chest": [-2, 0, -16], "Head": [-8, 0, 42]})
+	var boast := _with(gun, {"Hips": [-3, 0, -10], "Spine": [-4, 0, -4], "Chest": [-6, 0, -6], "Head": [4, 0, 16]})
 	_moves = {
+		&"gun_stance": {"hit": 0.0, "loop": true, "keys": [[0.0, gun, Vector3(0, -0.012, 0), ""], [1.0, gun_in, Vector3(0, -0.020, 0), "soft"], [2.0, gun, Vector3(0, -0.012, 0), "soft"]]},
+		&"gun_aim": {"hit": 0.0, "stay": true, "keys": [[0.0, gun, Vector3(0, -0.012, 0), ""], [0.14, sight, Vector3(0, -0.040, 0.02), "out"], [1.2, sight, Vector3(0, -0.046, 0.02), "soft"]]},
+		&"gun_fire": {"hit": 0.16, "keys": [[0.0, gun, Vector3(0, -0.012, 0), ""], [0.12, sight, Vector3(0, -0.040, 0.02), "out"], [0.16, sight, Vector3(0, -0.040, 0.02), "hold"], [0.20, recoil, Vector3(0, -0.036, -0.015), "in"],
+			[0.42, sight, Vector3(0, -0.040, 0.01), "soft"], [0.62, sight, Vector3(0, -0.040, 0.01), "hold"], [0.90, gun, Vector3(0, -0.012, 0), "soft"]]},
+		&"gun_up": {"hit": 0.0, "stay": true, "keys": [[0.0, gun, Vector3(0, -0.012, 0), ""], [0.20, boast, Vector3(0, 0.0, 0), "out"], [1.4, _with(boast, {"Chest": [-9, 0, -6]}), Vector3(0, 0.006, 0), "soft"]]},
 		&"staff": {"hit": 0.0, "loop": true, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [1.1, staff_in, Vector3(0, -0.014, 0), "soft"], [2.2, staff, Vector3(0, -0.006, 0), "soft"]]},
 		&"spell_a": {"hit": 0.22, "keys": [[0.0, staff, Vector3(0, -0.006, 0), ""], [0.13, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.02, -0.05), "out"], [0.17, _with(coil, {"LeftUpperLeg": [-24, 4, 0], "LeftLowerLeg": [30, 0, 0]}), Vector3(0, -0.022, -0.055), "hold"],
 			[0.22, shoot, Vector3(0, -0.05, 0.10), "in"], [0.38, shoot, Vector3(0, -0.05, 0.10), "hold"], [0.66, staff, Vector3(0, -0.006, 0), "soft"]]},

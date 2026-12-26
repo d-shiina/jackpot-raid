@@ -202,7 +202,7 @@ func _build_ledge(world: Node3D) -> void:
 	PropLib.scatter(world, &"grass_tuft", grass)
 	# 塔を見上げる 2 人（後ろ姿。少しだけ顔が見える向き）
 	var places := [[Vector3(1.75, 0, -8.5), 168.0], [Vector3(2.95, 0, -8.5), 204.0]]
-	for i in mini(PlayerCharacter3D.ROSTER.size(), places.size()):
+	for i in mini(PlayerCharacter3D.OPEN_COUNT, places.size()):
 		var c: PlayerCharacter3D = (load(PlayerCharacter3D.SCENE) as PackedScene).instantiate()
 		c.follows_selection = false
 		c.data = load(PlayerCharacter3D.ROSTER[i])
