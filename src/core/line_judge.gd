@@ -55,17 +55,17 @@ static func evaluate(config: SlotConfig, rules: GameRules, indices: PackedInt32A
 	return wins
 
 
-## 成立したライン 1 本。ワイルドを 2 枚以上使ったラインには "wilds" を付ける。
+## 成立したライン 1 本。ワイルドを 2 枚以上使ったラインには "wilds"（枚数）を付ける。
 static func _win(li: int, symbol: StringName, wilds: int) -> Dictionary:
 	return {"line": li, "symbol": symbol, "wilds": wilds} if wilds >= 2 else {"line": li, "symbol": symbol}
 
 
-## 同時成立の倍率に数えるライン数（D-112）。ワイルドを 2 枚以上使ったラインは、役としては成立するが、本数には数えない。
-## 数えると、ワイルドを隣どうしに置いただけで 4〜5 ラインが必ず成立し、最大の倍率（25 倍）が毎回つく。
-static func bonus_lines(wins: Array[Dictionary]) -> int:
+## 同時成立の倍率に数えるライン数（D-112・D-128）。ワイルドだけのラインは、役としては成立するが、本数には数えない
+## （GameRules.line_bonus_max_wild）。数えると、絵柄を狙わなくても大きい倍率がつく。
+static func bonus_lines(wins: Array[Dictionary], rules: GameRules) -> int:
 	if wins.is_empty():
 		return 0
-	return maxi(wins.filter(func(w: Dictionary) -> bool: return not w.has("wilds")).size(), 1)
+	return maxi(wins.filter(func(w: Dictionary) -> bool: return int(w.get("wilds", 0)) <= rules.line_bonus_max_wild).size(), 1)
 
 
 ## レリックで成立条件を変えた判定（BattleModifiers.judge_mods()）。mods が空なら evaluate と同じ。

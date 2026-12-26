@@ -45,8 +45,8 @@ extends Resource
 
 @export_group("敵")
 ## すべての敵の HP と攻撃に掛ける割合（%）。リールや報酬の強さを変えたときに、最初の難しさを合わせる（D-113）。
-@export var enemy_hp_percent: int = 180
-@export var enemy_attack_percent: int = 125
+@export var enemy_hp_percent: int = 230
+@export var enemy_attack_percent: int = 140
 ## 戦闘ごとの敵の HP の伸び（%）。同じ幕で戦うほど少し強くなる。[n 戦目] の加算。
 @export var hp_growth_percent_per_battle: int = 4
 
@@ -130,10 +130,12 @@ extends Resource
 @export var trial_spins: int = 3
 ## 停止 1 回の点数。並びは [PERFECT, GREAT, GOOD, MISS]。
 @export var trial_points: PackedInt32Array = PackedInt32Array([2, 1, 1, 0])
+## 狙った絵柄が有効ラインにそろった回転に足す点。3 回転ともそろえば、止めた評価によらずレリックの段階に届く値にする。
+@export var trial_line_points: int = 3
 ## 点数の合計ごとの報酬 { need: この点から, gold, relic: なし / &"random" / &"rare" }。need の小さい順。届いたうちのいちばん上だけを受け取る。
 @export var trial_tiers: Array[Dictionary] = [
 	{"need": 0, "gold": 25}, {"need": 4, "gold": 55}, {"need": 8, "gold": 20, "relic": &"random"},
-	{"need": 12, "gold": 60, "relic": &"random"}, {"need": 16, "gold": 80, "relic": &"rare"}]
+	{"need": 14, "gold": 60, "relic": &"random"}, {"need": 22, "gold": 80, "relic": &"rare"}]
 
 @export_group("工房")
 ## 工房の「強化」で続けて強化できるコマの数。

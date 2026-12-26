@@ -271,7 +271,7 @@ static func _new_cell(before: ReelBuild, after: ReelBuild, reel: int) -> int:
 ## 下書きに施したあとは番号がずれるので、施す前のリールで場所の名前を作る。
 func _where(c: Dictionary) -> String:
 	var at := PlacementAdvisor.describe(_session.before, &"add", c.reel, c.slot)
-	return at + "と、ほかの 2 本" if _session.editor.spread else at
+	return at + "と、ほかの 2 本" if _session.editor.spreads(_session.arg()) else at
 
 
 ## すすめる置き方の、いちばん強い理由（もう一方の置き方には無いもの）。

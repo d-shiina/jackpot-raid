@@ -80,6 +80,11 @@ func advance(t: int) -> void:
 	machine.advance(t)
 
 
+## 直前の回転で、その絵柄が有効ラインにそろったか（ワイルドで補ったものも含む）。
+func lined_up(symbol: StringName) -> bool:
+	return last.get("wins", []).any(func(w: Dictionary) -> bool: return w.symbol == symbol)
+
+
 func is_spinning() -> bool:
 	return machine.state != SlotMachine.State.IDLE
 

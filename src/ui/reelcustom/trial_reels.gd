@@ -87,7 +87,7 @@ func _draw() -> void:
 		draw_rect(f, Color("E9E2CF"))
 		var pos := _trial.machine.reels[r].pos_mk_at(now) / float(ReelModel.MK)
 		var n: int = _tex[r].size()
-		var marks := _marking.symbols_for(r)
+		var marks := _marking.glow_for(r, _trial.game.rules)
 		var dim := _trial.is_spinning() and not marks.is_empty()
 		var s := minf(cell * 0.86, f.size.x * 0.62)
 		for k in range(floori(pos) - 2, floori(pos) + 4):

@@ -1,6 +1,6 @@
 class_name TrialScreen
 extends Control
-## 目押しの試練（マップの「試練」のマス）。いまのリールを数回転だけ回し、止めた評価の点数（RunRules.trial_points）で報酬が決まる。
+## 目押しの試練（マップの「試練」のマス）。いまのリールを数回転だけ回し、止めた評価と、狙った絵柄がそろったかの点数（RunRules.trial_points・trial_line_points）で報酬が決まる。
 ## 回すのは TrialPlay（本番と同じ速さ・判定・引き込みの、別の SlotGame）で、本番のストックや抽選には触れない。
 ## 数えるのと報酬は RunState（record_trial_spin）。ここは見せて、評価を渡すだけ。
 
@@ -112,7 +112,7 @@ func close() -> void:
 
 func _refresh() -> void:
 	_view = run.trial_view()
-	_hud.set_title("目押しの試練", "第 %d 幕　　%d 回転で点を集める。PERFECT %d 点、GREAT・GOOD %d 点" % [run.act, _view.spins, run.rules.trial_points[0], run.rules.trial_points[2]])
+	_hud.set_title("目押しの試練", "第 %d 幕　　%d 回転で点を集める。狙った絵柄がそろうと %d 点、PERFECT で止めると %d 点、GREAT・GOOD は %d 点" % [run.act, _view.spins, run.rules.trial_line_points, run.rules.trial_points[0], run.rules.trial_points[2]])
 	_hud.set_stats(run.hp, run.max_hp, run.gold)
 	if not trial.is_spinning():
 		_aim_next()
@@ -158,13 +158,15 @@ func _aim_next() -> void:
 	trial.game.aim_target = marking.basis
 
 
-## 回転 × リールの評価。大きい丸が PERFECT、中くらいの丸が GREAT と GOOD、点が MISS。
+## 回転 × リールの評価。大きい丸が PERFECT、中くらいの丸が GREAT と GOOD、点が MISS。右の数字は、狙った絵柄がそろった回転の点。
 func _draw_pips() -> void:
 	var done: Array = _view.get("grades", [])
 	var font := GameTheme.sans(true)
 	for spin in int(_view.get("spins", 0)):
 		var y := 24.0 + 50.0 * spin
 		_pips.draw_string(font, Vector2(0, y + 7), "%d 回転目" % (spin + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GameTheme.SUB)
+		if spin < done.size() and _view.lined[spin]:
+			_pips.draw_string(font, Vector2(288, y + 8), "+%d" % run.rules.trial_line_points, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GameTheme.HILITE)
 		for r in 3:
 			var at := Vector2(150.0 + 58.0 * r, y)
 			if spin < done.size():
@@ -221,13 +223,13 @@ func _on_result(r: Dictionary) -> void:
 	if grades.has(0):
 		AudioManager.play(&"win_normal")
 	# リールが止まりきってから数える（この合図は止まる処理の途中で来る）
-	_count.call_deferred(grades.duplicate())
+	_count.call_deferred(grades.duplicate(), trial.lined_up(_view.symbol))
 
 
-func _count(grades: Array) -> void:
+func _count(grades: Array, lined: bool) -> void:
 	if trial != null:
 		spinning.emit(false)
-		run.record_trial_spin(grades)
+		run.record_trial_spin(grades, lined)
 
 
 ## 本番の筐体やほかの画面より先に受け取り、表示中はすべて止める。

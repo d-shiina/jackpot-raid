@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_modifiers()
 	_test_same_reward()
 	_test_offset()
+	_test_wild_press()
 	_test_relaxed()
 	_test_free_never_all_perfect()
 	_test_texts()
@@ -158,30 +159,40 @@ func _test_same_reward() -> void:
 func _test_offset() -> void:
 	for speed in SlotConfig.SPEED_MODES:
 		var g := _game(speed)
-		g.aim_target = &"sword"
+		g.aim_target = &"seven"
 		var t := [0]
-		var late := _spin(g, t, &"sword", 40.0)
+		var late := _spin(g, t, &"seven", 40.0)
 		_check(late.all(func(a: Dictionary) -> bool: return absi(int(a.error_mk) + roundi(40 * speed)) <= 2), "40ms 遅い（%d コマ/秒）%s" % [speed, late.map(func(a: Dictionary) -> int: return a.error_mk)])
 		g.aim_offset_usec = 40000
-		var fixed := _spin(g, t, &"sword", 40.0)
+		var fixed := _spin(g, t, &"seven", 40.0)
 		_check(fixed.all(func(a: Dictionary) -> bool: return a.grade == 0 and absi(a.error_mk) <= 2), "補正 +40ms で、40ms 遅い入力が中心になる")
 		g.aim_offset_usec = -40000
-		fixed = _spin(g, t, &"sword", -40.0)
+		fixed = _spin(g, t, &"seven", -40.0)
 		_check(fixed.all(func(a: Dictionary) -> bool: return a.grade == 0 and absi(a.error_mk) <= 2), "補正 -40ms で、40ms 早い入力が中心になる")
 	# 補正は評価だけ。停止位置・ボーナスの報酬の判定は同じ
 	var logs := []
 	for off: int in [0, 60000, -100000]:
 		var g := _game(18.0, 9)
-		g.aim_target = &"sword"
+		g.aim_target = &"seven"
 		g.aim_offset_usec = off
 		var t := [0]
 		var rows := []
 		for i in 60:
-			for a: Dictionary in _spin(g, t, &"sword", (i * 7) % 120 - 60):
+			for a: Dictionary in _spin(g, t, &"seven", (i * 7) % 120 - 60):
 				rows.append([a.slip, a.stop_grade, a.stop_distance_mk])
 			rows.append(g.machine.result_indices())
 		logs.append(rows)
 	_check(logs[0] == logs[1] and logs[0] == logs[2], "補正を変えても、停止位置と報酬の判定は同じ")
+
+
+## 通常の役を狙っているときは、代わりになるワイルドを狙って押しても同じ評価（D-128）。ボーナスを狙っているときは数えない。
+func _test_wild_press() -> void:
+	var g := _game(18.0)
+	for r in 3:
+		var at := g.machine.config.strips[r].symbols.find(&"wild")
+		var a := g.judge_press(r, at * 1000 + 200, &"sword")
+		_check(a.grade == 0 and a.error_mk == -200 and a.aim_symbol == &"sword", "剣を狙ってワイルドを押すと PERFECT %s" % a)
+		_check(g.judge_press(r, at * 1000, &"seven").distance_mk >= 1000, "赤 7 を狙っているときは、ワイルドは代わりにならない")
 
 
 func _test_relaxed() -> void:

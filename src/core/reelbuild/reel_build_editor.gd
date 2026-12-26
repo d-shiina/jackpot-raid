@@ -63,7 +63,7 @@ func add(reel: int, at: int, symbol: StringName) -> Dictionary:
 	var cells: Array = draft.reels[reel]
 	at = clampi(at, 0, cells.size())
 	cells.insert(at, draft.new_cell(symbol))
-	if spread:
+	if spreads(symbol):
 		var near := _touches(reel, at)
 		for r in draft.reel_count():
 			if r != reel and has_room(r, symbol):
@@ -222,12 +222,17 @@ func transplant(from_reel: int, from_index: int, reel: int, at: int) -> Dictiona
 const LAST_BONUS := "このリールで最後のボーナス絵柄なので、抜くと大当たりが揃わなくなる"
 
 
+## 絵柄 symbol を足すとき、ほかの 2 本にも 1 コマずつ入るか。ワイルドは選んだリールにだけ入る（D-128）。
+func spreads(symbol: StringName) -> bool:
+	return spread and draft.catalog.role_of(symbol) != game_rules.wild_symbol
+
+
 ## リール reel に、絵柄 symbol をもう 1 枚入れられるか。
 func has_room(reel: int, symbol: StringName) -> bool:
 	var role := draft.catalog.role_of(symbol)
 	var cap := rules.max_same_symbol
 	if role == game_rules.wild_symbol:
-		cap = mini(cap, rules.max_wild)
+		cap = rules.wild_cap(reel)
 	elif game_rules.is_bonus(role):
 		cap = rules.rare_bonus_cap
 	elif role == game_rules.blank_symbol:
@@ -475,8 +480,8 @@ func _after(reel: int, h: Dictionary) -> Dictionary:
 ## その絵柄を足せるリールが 1 本でもあるか（どこにも置けない品を報酬や店に出さないため）。
 static func can_add(build: ReelBuild, p_rules: ReelBuildRules, p_game_rules: GameRules, symbol: StringName) -> bool:
 	var role := build.catalog.role_of(symbol)
-	var cap := mini(p_rules.max_same_symbol, p_rules.max_wild) if role == p_game_rules.wild_symbol else p_rules.max_same_symbol
 	for r in build.reel_count():
+		var cap := p_rules.wild_cap(r) if role == p_game_rules.wild_symbol else p_rules.max_same_symbol
 		if build.length(r) < p_rules.max_cells and int(build.role_counts(r).get(role, 0)) < cap:
 			return true
 	return false
@@ -498,8 +503,8 @@ func _limits(reel: int) -> Dictionary:
 			if int(counts[role]) > rules.rare_bonus_cap:
 				return _err("%sのボーナス絵柄が上限の %d 枚を超える" % [REEL_NAMES[reel], rules.rare_bonus_cap])
 			continue
-		if role == game_rules.wild_symbol and int(counts[role]) > rules.max_wild:
-			return _err("%sのワイルドが上限の %d 枚を超える" % [REEL_NAMES[reel], rules.max_wild])
+		if role == game_rules.wild_symbol and int(counts[role]) > rules.wild_cap(reel):
+			return _err("%sのワイルドが上限の %d 枚を超える" % [REEL_NAMES[reel], rules.wild_cap(reel)])
 		if int(counts[role]) > rules.max_same_symbol:
 			var def := draft.catalog.get_symbol(role) if draft.catalog != null else null
 			return _err("%sの%sが上限の %d 枚を超える" % [REEL_NAMES[reel], def.display_name if def != null else String(role), rules.max_same_symbol])

@@ -76,7 +76,8 @@ func _test_boost() -> void:
 		var b := run.game.build
 		match c.kind:
 			&"upgrade":
-				_check(_levels(b) == run.rules.boost_upgrade_cells and _symbols(b) == _symbols(before), "%s: 段階の合計 %d" % [c.label, _levels(b)])
+				var room := AutoPlacer.upgrade_cells(run.game, before, c.role, 99).size()   # 少ない絵柄は、あるコマの数だけ
+				_check(_levels(b) == mini(run.rules.boost_upgrade_cells, room) and _symbols(b) == _symbols(before), "%s: 段階の合計 %d" % [c.label, _levels(b)])
 				var per := b.reels.map(func(x: Array) -> int: return x.filter(func(q: ReelCell) -> bool: return q.upgrade_level > 0).size())
 				_check(per.max() - per.min() <= 1, "%s: リールに均等に配る（%s）" % [c.label, str(per)])
 			&"enchant":

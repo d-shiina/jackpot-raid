@@ -13,7 +13,7 @@ EFFECTS = [
     ("shield", "盾の役の 40% の追加ブロック", {"block_percent": 40}, {"block": 360}),
     ("heart", "最大 HP の 8% を回復", {"heal_percent": 8}, {"heal_percent": 100, "block": 60}),
     ("gem", "この戦闘で得るゴールド +4%", {"gold_percent": 4}, {"gem": 50, "gold_percent": 40, "attack": 60}),
-    ("wild", "次に成立する通常役の威力 +30%", {"next_role_percent": 30}, {}),
+    ("wild", "次に成立する通常役の威力 +30%、魔力 +1", {"next_role_percent": 30, "mana": 1}, {}),
     ("bar", "この回転の攻撃力 +50%", {"spin_attack_percent": 50}, {"attack": 800}),
     ("seven", "RUSH 中はストック +1、通常時は次の RUSH をストック 1 つで始める", {"rush_stock": 1}, {"attack": 1200}),
     ("rainbow_seven", "威力 60 の虹の一撃、魔力 +3", {"strike_power": 60, "mana": 3}, {"attack": 1600, "others_percent": 100}),
@@ -30,7 +30,7 @@ FORMATIONS = [
     ("double", "DOUBLE LINE", "同じ絵柄が 2 ライン", 120, {"min_lines": 2}),
 ]
 RULES = {
-    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 3,
+    "perfect_add_percent": 50, "perfect_mana": 1, "vertical_max_wild": 1, "full_max_wild": 5,
     "mana_turn_cap": 3, "heal_turn_cap_percent": 30, "gold_battle_cap": 40, "rush_stock_battle_cap": 2,
     "full_repeat_percent": "PackedInt32Array(100, 80)",
 }

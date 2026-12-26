@@ -352,7 +352,7 @@ func _test_hit_rate() -> void:
 			var pos := model.pos_mk_at(t)
 			var best := 1 << 30
 			for idx in 13:
-				if g.machine.config.strips[reel].symbols[idx] == &"sword":
+				if g.machine.config.strips[reel].symbols[idx] in [&"sword", &"wild"]:   # ワイルドも狙う（D-128）
 					best = mini(best, posmod(idx * 1000 - pos, 13000))
 			# 次に来る剣の中心を基準に、0〜2000mk 手前で押す（足りなければ 1 周待つ）
 			var d := best - rng.randi_range(0, 1999)
