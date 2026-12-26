@@ -19,6 +19,7 @@ const LOOKS := {
 	&"awaken_blood_pact": {"color": Color(1.0, 0.16, 0.26), "ready": &"battle_summon", "hit": &"battle_slash_heavy", "shape": &"feast", "shout": "流した血を、力に"},
 	&"awaken_maw_feast": {"color": Color(0.66, 0.26, 1.0), "ready": &"battle_summon", "hit": &"battle_smash", "shape": &"maw", "shout": "喰らい尽くせ"},
 	&"awaken_orrery_core": {"color": Color(0.36, 0.76, 1.0), "ready": &"meteor_chant", "hit": &"battle_finale", "shape": &"planets", "shout": "星々よ、一列に"},
+	&"awaken_kaisen_don": {"color": Color(1.0, 0.50, 0.20), "ready": &"battle_summon", "hit": &"battle_smash", "shape": &"bowl", "shout": "いただきます！"},
 }
 const DEFAULT := {"color": Color(0.90, 0.80, 0.42), "ready": &"battle_swing_heavy", "hit": &"battle_slash_heavy", "shape": &"cut"}
 
@@ -99,9 +100,9 @@ func _ready_up(look: Dictionary, label: String, full: bool, token: int) -> bool:
 			return false
 	p._show_title(label, 1.0 if full else 0.6, color.lerp(Color.WHITE, 0.4))
 	AudioManager.play(look.ready, -4.0)
-	field.ally.play_battle(&"cast" if field.ally.is_magic() or look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bloom", &"maw"] else &"slash_c")
+	field.ally.play_battle(&"cast" if field.ally.is_magic() or look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bloom", &"maw", &"bowl"] else &"slash_c")
 	p.fx.charge(color, 2 if full else 1, 0.25)
-	p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets"] else &"IMPACT", 0.0 if full else 0.18)
+	p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bowl"] else &"IMPACT", 0.0 if full else 0.18)
 	return await p._wait(0.42 if full else 0.24, token)
 
 
@@ -128,6 +129,17 @@ func _strike(look: Dictionary, hits: Dictionary, full: bool, burst: bool, token:
 					AudioManager.play(&"battle_charge", -10.0, 1.2 + 0.2 * k)
 					if not await p._wait(0.12, token):
 						return false
+			&"bowl":   # 具が集まり、大きな丼が落ちてくる
+				var sky := p.fx.enemy_foot() + Vector3(0, 6.5, 0)
+				BattleVfx.gather(field.fx_layer, sky, 3.0, 90, color, 0.30)
+				for k in 3:
+					AudioManager.play(&"synergy_tick_%d" % (k + 1), -4.0)
+					if not await p._wait(0.10, token):
+						return false
+				var tall := field.enemy_size(field.focus)
+				bowl(field.fx_layer, field.enemy_center() + Vector3(0, tall * 0.24, 0), tall * 0.38, 0.34)
+				if not await p._wait(0.34, token):
+					return false
 			&"feast":
 				for k in 2:
 					BattleVfx.slash(field.fx_layer, field.enemy_center(), p.fx.forward(), 3.2, 40.0 if k == 0 else 140.0, color, 0.35)
@@ -199,6 +211,12 @@ func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 				BattleVfx.ring(layer, at, 4.0 + 2.5 * k, color.lerp(Color(1.0, 0.75, 0.4), 0.4 * k), 0.5 + 0.1 * k)
 			BattleVfx.column(layer, foot, 1.5, 12.0, color, 0.9)
 			BattleVfx.motes(layer, foot, 2.4, 80, color, 1.6, 3.6)
+		&"bowl":
+			BattleVfx.ring(layer, foot + Vector3(0, 0.3, 0), 7.0, color, 0.5)
+			BattleVfx.crack(layer, foot, 4.2, color, 2.0)
+			BattleVfx.sparks(layer, at, Vector3.UP, 110, 10.0, color, 80.0, 0.8, 1.5)
+			BattleVfx.motes(layer, foot, 2.2, 70, Color(1.0, 0.97, 0.90), 1.4, 3.2)   # 米粒
+			BattleVfx.dust(layer, foot, 1.8, 12, Color(1.0, 0.95, 0.88), 1.2, 1.2)    # 湯気
 		&"aurora":
 			for k in 3:
 				BattleVfx.column(layer, foot + Vector3(0.9 * (k - 1), 0, -0.4 * k), 0.7, 7.0, [Color(0.3, 1.0, 0.7), Color(0.3, 0.75, 1.0), Color(0.9, 0.45, 1.0)][k], 0.8)
@@ -208,6 +226,22 @@ func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 		_:
 			BattleVfx.slash(layer, at, p.fx.forward(), 3.4, 65.0, color, 0.42)
 			BattleVfx.sparks(layer, at, Vector3.UP, 50, 8.0, color, 70.0)
+
+
+## 大きな海鮮丼が at へ落ちてきて、弾み、湯気を残して消える。size は口の半径、fall は落ちる秒数。
+static func bowl(parent: Node3D, at: Vector3, size: float, fall: float) -> void:
+	var mi := AltarLib.place(parent, "Bowl", "kaisen_bowl")
+	mi.global_position = at + Vector3(0, 9.0, 0)
+	mi.scale = Vector3.ONE * size
+	mi.rotation = Vector3(0.35, 0.0, 0.25)
+	var t := mi.create_tween()
+	t.tween_property(mi, "global_position", at, fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(mi, "rotation", Vector3(0.30, 0.3, 0.0), fall)
+	t.tween_property(mi, "scale", Vector3(1.12, 0.80, 1.12) * size, 0.05)
+	t.tween_property(mi, "scale", Vector3.ONE * size, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.55)
+	t.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.tween_callback(mi.queue_free)
 
 
 ## 吸った命が主人公へ戻る。

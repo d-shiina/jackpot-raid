@@ -1,6 +1,6 @@
 extends Node
 ## 図柄の進化・3 スピンの組み合わせの案内・真覚醒の見え方の静止画と、案内が計算と合うかの確認。
-## 使い方: godot --path . --fixed-fps 12 --resolution 1920x1080 res://tests/evolution_look.tscn -- <出力先> [guide,edit,finisher,awaken]   （--headless なら確認だけ）
+## 使い方: godot --path . --fixed-fps 12 --resolution 1920x1080 res://tests/evolution_look.tscn -- <出力先> [guide,edit,finisher,awaken] [シリーズの id …] [sakai]   （--headless なら確認だけ）
 
 var main: Node
 var _out := ""
@@ -15,6 +15,8 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(_out)
 	if args.size() > 1:
 		what = args[1].split(",")
+	if args.has("sakai"):
+		PlayerCharacter3D.selected = 2
 	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.run_enabled = false
 	main.play_intro = false
@@ -106,7 +108,8 @@ func _finisher() -> void:
 
 
 func _awaken() -> void:
-	for id: String in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core", "kaisen_don"]:
+	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(a: String) -> bool: return a != "sakai")
+	for id: String in only if not only.is_empty() else ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core", "kaisen_don"]:
 		var st: AwakenStyleData = load("res://data/equipment/sets/%s.tres" % id).style
 		main.game.battle.awaken = AwakenStyleData.pack(st, null, &"")
 		main.game.battle.awaken_gauge = st.cap
@@ -139,10 +142,13 @@ func _play_turn(rolls: Array, name: String) -> void:
 	var t := Time.get_ticks_msec()
 	while (shown[0] as Array).is_empty() and Time.get_ticks_msec() - t < 240000:
 		await get_tree().process_frame
-		if main.presenter._title.visible and main.presenter.finishers.busy:
+		# 撮らない間は描かない（--fixed-fps が前提。GPU の粒を撮るところでは必ず描く）
+		RenderingServer.render_loop_enabled = main.presenter.finishers.busy or _out == ""
+		if main.presenter.finishers.busy:
 			n += 1
 			if n % 2 == 1 and n < 40:
 				await _shot("%s_%02d" % [name, n])
+	RenderingServer.render_loop_enabled = true
 	var s: Array = shown[0]
 	_check(not s.is_empty() and s[0] == s[1] and s[2] == s[3], "%s　表示の HP が計算と合う %s" % [name, str(s)])
 	t = Time.get_ticks_msec()

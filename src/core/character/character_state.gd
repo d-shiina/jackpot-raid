@@ -142,8 +142,8 @@ func mana_for(roles: Array, all_perfect: bool) -> int:
 	return out
 
 
-## 次の必殺技に要る魔力。
-func cost(gauge_max: int) -> int:
+## 次の必殺技に要る魔力。flat なら、使った回数で増えない。
+func cost(gauge_max: int, flat: bool = false) -> int:
 	if kit == null or kit.ultimate == null:
 		return 0
-	return mini(kit.ultimate.cost + kit.ultimate.cost_step * used, gauge_max)
+	return mini(kit.ultimate.cost + kit.ultimate.cost_step * (0 if flat else used), gauge_max)

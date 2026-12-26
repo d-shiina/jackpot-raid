@@ -57,9 +57,9 @@ SET_AWAKEN = {
         ("天球が副: 一撃のたびにブロック 10", [("B", {"start_block": 8})]),
     ),
     "kaisen_don": (
-        ("海鮮丼の最終形態: 剣・雷・ハートと PERFECT で具がのり、山盛りで「特上・全部のせ」（回復と、次のターンの魔力 +2）。丼を持つので得るブロック -20%。剣・雷 +25%",
-         [("B", {"role_power_bonus": {"sword": 25, "bolt": 25}})]),
-        ("海鮮丼が主: 具をのせて「特上・全部のせ」（威力 6 割）。得るブロック -20%。剣・雷 +15%", [("B", {"role_power_bonus": {"sword": 15, "bolt": 15}})]),
+        ("海鮮丼の最終形態: 役と PERFECT で具がのり（ハートと盾は 2 つ）、山盛りで「特上・全部のせ」（回復と、次のターンの魔力 +2）。丼を持つので得るブロック -50%",
+         [("B", {"max_hp_add": 10})]),
+        ("海鮮丼が主: 具をのせて「特上・全部のせ」（威力 6 割）。得るブロック -50%", [("B", {"max_hp_add": 5})]),
         ("海鮮丼が副: 一撃のたびに次のターンの魔力 +1。最大 HP +8", [("B", {"max_hp_add": 8})]),
     ),
 }
@@ -79,11 +79,11 @@ STYLES = {
         gain={"distinct": 1, "rush": 1}, burst={"power_all": 28, "block": 12, "heal": 6, "spins": 1},
         passive={"repeat": -25, "rush_burst_percent": 120}, affinity="mage", affinity_cap=1, sub_flavor={"block": 10}),
     "kaisen_don": dict(display_name="海鮮丼", burst_name="特上・全部のせ", color=(1.0, .50, .26), cap=10,
-        gain={"sword": 2, "bolt": 2, "heart": 2, "perfect": 1, "rush": 1}, burst={"power_one": 40, "heal": 6, "mana": 2},
-        passive={"block_percent": 80, "rush_burst_percent": 130}, affinity="sakai", affinity_cap=1, sub_flavor={"mana": 1}),
+        gain={"heart": 2, "shield": 2, "sword": 1, "bolt": 1, "perfect": 1, "rush": 1}, burst={"power_one": 40, "heal": 6, "mana": 2},
+        passive={"block_percent": 50, "rush_burst_percent": 130}, affinity="sakai", affinity_cap=1, sub_flavor={"mana": 1}),
 }
 
-# その主人公で遊ぶときだけ出るシリーズ（店・報酬・設計図・鍛冶屋）。隠しキャラのもの（D-130）。
+# その主人公で遊ぶときだけ出るシリーズ（店・報酬・設計図・鍛冶屋）。隠しキャラのもの（D-131）。
 SET_HERO = {"kaisen_don": "sakai"}
 
 # ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
@@ -121,10 +121,10 @@ SETS = [
         (3, "盾の効果 +40%", "B", {"role_power_bonus": {"shield": 40}}),
         (5, "宝石 1 段の増加 +5%、PERFECT のリールの効果 +15%", "B", {"gem_bonus_add": 5, "perfect_effect_add": 15}),
     ]),
-    ("kaisen_don", "特上海鮮丼", "坂井孝信の好物。食べて、撃つ。", "ancient_shell", [], [
-        (2, "戦闘に勝つと HP を 6 回復", "B", {"heal_after_battle": 6}),
-        (3, "剣・雷の効果 +30%", "B", {"role_power_bonus": {"sword": 30, "bolt": 30}}),
-        (5, "最大 HP +20、PERFECT のリールの効果 +15%", "B", {"max_hp_add": 20, "perfect_effect_add": 15}),
+    ("kaisen_don", "特上海鮮丼", "坂井孝信の好物。食べて弾を込め、食べて耐える。", "ancient_shell", [], [
+        (2, "いくらで給弾: ハートが揃うと魔力 +2。ハートの回復は半分", "B", {"heart_mana": 2, "role_power_bonus": {"heart": -50}}),
+        (3, "わんこ撃ち: 必殺技を撃っても、次に要る魔力が増えない。必殺技の威力 -25%", "B", {"ultimate_flat_cost": True, "ultimate_power_percent": -25}),
+        (5, "食べて耐える: 盾がブロックではなく、同じ量の回復になる", "B", {"shield_eat_percent": 100}),
     ]),
 ]
 

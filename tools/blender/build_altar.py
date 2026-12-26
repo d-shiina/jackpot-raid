@@ -3,7 +3,7 @@
 使い方: python3 tools/blender/build_altar.py [出力.glb] [名前 名前 …]   （要 bpy numpy。名前を渡すとその部品だけ）
 既定の出力は assets/models/altar/altar.glb。その後 Godot で --import。
 
-部品の名前は「部位_シリーズ」（例 core_base_thunder）。シリーズは shrine・thunder・blood・bastion・maw（暴食の顎）・orrery（天球の機構）の 6 つで、
+部品の名前は「部位_シリーズ」（例 core_base_thunder）。シリーズは shrine・thunder・blood・bastion・maw（暴食の顎）・orrery（天球の機構）・kaisen（特上海鮮丼）の 7 つで、
 どのシリーズも同じ位置・同じ大きさなので、装備の部位ごとに混ぜて使える（docs/FATE_ENGINE.md）。
 座標は Godot と同じ（Y が上、手前が +Z）。単位は筐体のローカル座標（画面では 1.30 倍）。
 操作台の面（deck）は手前へ 38.5 度傾いた平面で、部品は「面の上」の座標（x, 高さ, 手前向き）で書く。
@@ -31,7 +31,7 @@ RACK = (-.90, .842, .400)                 # 装填部の台の上面の中心
 SOCKET_DX = .128
 
 prop_kit.WEAR.update({"a_stone": .26, "a_armor": .5, "a_obsid": .7, "a_steel": .45, "a_dark": .1, "gold": .3, "gem": .3})
-prop_kit.WEAR.update({"ascend": .2})
+prop_kit.WEAR.update({"ascend": .2, "a_wood": .2, "a_food": .0})
 prop_kit.FLAT |= {"circuit", "rune", "shell", "gem", "emblem"}
 
 SERIES = {
@@ -42,6 +42,8 @@ SERIES = {
     "bastion": dict(mat="a_steel", face=(.46, .50, .55), edge=(.62, .66, .70), dark=(.18, .20, .23), trim="brass", tc=(.86, .70, .42), metal="iron", mc=(.40, .44, .50), gem=(.62, .84, 1.0), sides=0),
     "maw": dict(mat="a_obsid", face=(.23, .10, .10), edge=(.34, .15, .13), dark=(.09, .03, .03), trim="brass", tc=(.80, .52, .26), metal="iron", mc=(.36, .25, .20), gem=(1.0, .58, .12), sides=0),
     "orrery": dict(mat="a_stone", face=(.30, .30, .46), edge=(.90, .87, .80), dark=(.10, .10, .22), trim="gold", tc=(1.0, .84, .48), metal="gold", mc=(.86, .78, .60), gem=(.42, .42, .84), sides=0),
+    # 白木のカウンターと朱塗りの縁。宝石はいくら
+    "kaisen": dict(mat="a_wood", face=(.88, .70, .47), edge=(.66, .15, .09), dark=(.09, .13, .11), trim="gold", tc=(1.0, .80, .38), metal="gold", mc=(.30, .33, .30), gem=(1.0, .42, .12), sides=0),
 }
 BONE = (.90, .82, .64)                    # 暴食の顎の牙
 CORES = ((.98, .26, .20), (.30, .56, 1.0), (.34, .92, .50))   # オルディアの三つの核（赤・青・緑）
@@ -198,6 +200,147 @@ def orbit(p, r, tilt, yaw, S, beads=(), w=.0034, at=(0, 0, 0)):
     p.pop()
 
 
+# ---- 海鮮（特上海鮮丼） ----
+
+TUNA, TORO, SALMON = (.80, .10, .13), (.98, .52, .50), (1.0, .46, .20)
+IKURA, NORI, SHISO, RICE = (1.0, .36, .08), (.045, .075, .055), (.22, .50, .16), (.98, .96, .90)
+
+
+def neta(p, at, rot, size, color, lines=4):
+    """刺身の一切れ。長さは X、手前が Z。白い筋が斜めに入り、両端が垂れる。"""
+    L, H, W = size
+    p.push(at, rot)
+    droop = lambda x: -H * 1.1 * (abs(x) / (L * .5)) ** 2.4
+    n = 9
+    xs = [L * (i / (n - 1) - .5) for i in range(n)]
+    ring = [(-.50, -.25), (-.42, .32), (-.18, .5), (.18, .5), (.42, .32), (.50, -.25), (.34, -.5), (-.34, -.5)]
+    vs, fs, k = [], [], len(ring)
+    for x in xs:
+        s = (1 - (abs(x) / (L * .5)) ** 5 * .35)
+        vs += [(x, droop(x) + H * y, W * z * s) for z, y in ring]
+    for i in range(n - 1):
+        for j in range(k):
+            a, b = i * k + j, i * k + (j + 1) % k
+            fs.append([a, b, b + k, a + k])
+    fs += [list(reversed(range(k))), [(n - 1) * k + j for j in range(k)]]
+    top = lerp(color, (1, .9, .85), .16)
+    p.add(vs, fs, "a_food", lambda i: top if i % k in (2, 3) else vary(p, color, .05))
+    for i in range(lines):                         # 白い筋
+        x = L * (-.36 + .72 * i / max(lines - 1, 1))
+        q = [(x + W * .30 * u, droop(x + W * .30 * u) + H * (.52 if abs(u) < .6 else .36), W * .40 * u) for u in (-1, -.5, 0, .5, 1)]
+        p.tube(q, [H * .03, H * .08, H * .09, H * .08, H * .03], 5, "a_food", lerp(color, (1, .93, .88), .72))
+    p.pop()
+
+
+def ikura(p, at, r, mat="gem", q=(7, 12)):
+    """いくら 1 粒。中に濃い核が見える。"""
+    x, y, z = at
+    p.ball(r, at, (1, .95, 1), *q, mat=mat, color=lambda a, t: lerp(vary(p, IKURA, .03), (1, .74, .40), .5 * t))
+    p.ball(r * .34, (x + r * .22, y + r * .70, z + r * .42), (1, .8, 1), 4, 6, mat="a_food", color=(.86, .10, .03))
+
+
+def shrimp(p, at, rot, L, r, curl=165):
+    """エビ。付け根から上へ伸びて前（-Z）へ丸まり（curl 度）、先に尾びれが開く。"""
+    p.push(at, rot)
+    n = 13
+    pts, rad = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        a = math.radians(-10 + curl * t)
+        pts.append((0, L * .46 * math.sin(a) / math.sin(math.radians(90)) + L * .10 * t, L * .34 * (math.cos(a) - 1)))
+        rad.append(r * (1.0 - .55 * t) * (1.08 if i % 2 == 0 else .92))
+    p.tube(pts, rad, 9, "a_food", lambda i: (1.0, .36, .17) if (i // 9) % 2 == 0 else (1.0, .86, .77))   # 赤と白の縞
+    end, d = Vector(pts[-1]), (Vector(pts[-1]) - Vector(pts[-2])).normalized()
+    for s in (-1, 0, 1):                           # 尾びれ
+        tip = end + d * r * 2.4 + Vector((s * r * 1.5, 0, 0))
+        p.tube([end, (end + tip) / 2 + Vector((s * r * .3, 0, 0)), tip], [r * .30, r * .46, r * .08], 6, "a_food", (.95, .20, .10))
+    p.pop()
+
+
+def shiso(p, at, rot, L):
+    """大葉。"""
+    p.push(at, rot)
+    n = 9
+    side = [(math.sin(math.pi * (i / n) ** .8) * L * .36 * (1.0 if i % 2 else .86), L * (i / n)) for i in range(n + 1)]
+    vs, cs, fs = [], [], []
+    for x, z in side:
+        for u in (-1, 0, 1):
+            vs.append((x * u, .10 * abs(x) + .10 * L * math.sin(z / L * 3), z))
+            cs.append(lerp(SHISO, (.45, .72, .30), .5 if u == 0 else 0))
+    for i in range(n):
+        for u in (0, 1):
+            a = i * 3 + u
+            fs.append([a, a + 3, a + 4, a + 1])
+    p.add(vs, fs, "a_food", lambda i: cs[i])       # 表と裏
+    p.add(vs, [f[::-1] for f in fs], "a_food", lambda i: cs[i])
+    p.pop()
+
+
+def rice(p, at, r, h, grains=60):
+    """ごはんの山。表面に米粒が並ぶ。"""
+    x, y, z = at
+    p.lathe([(r, 0), (r * .92, h * .5), (r * .62, h * .88), (0, h)], 24, at, mat="a_food", color=mul(RICE, .94), cap=False)
+    for i in range(grains):
+        a, q = i * 2.39996, math.sqrt((i + .5) / grains)
+        hh = h * (1 - q * q * .62)
+        k = r * .075
+        p.push((x + math.cos(a) * q * r * .95, y + hh, z + math.sin(a) * q * r * .95), (0, p.rng.random() * 360, 0))
+        p.ball(k, (0, 0, 0), (1.9, .8, .8), 3, 5, mat="a_food", color=vary(p, RICE, .04))
+        p.pop()
+
+
+def toppings(p, r, y, lit="gem"):
+    """丼の上の具。上から見て、奥にエビ、左にマグロ、右にサーモン、手前にいくら。"""
+    for i in range(4):                             # マグロと大トロ
+        a = 200 + 30 * i
+        b = math.radians(a)
+        neta(p, (math.sin(b) * -r * .52, y + r * .13 + .02 * r * i, math.cos(b) * r * .50), (12, 90 - a + 180, 0), (r * .74, r * .15, r * .36), TUNA if i % 2 == 0 else TORO, 4)
+    for i in range(3):                             # サーモン
+        a = math.radians(38 + 34 * i)
+        neta(p, (math.sin(a) * r * .55, y + r * .13 + .02 * r * i, -math.cos(a) * r * .34), (10, 90 - math.degrees(a), 0), (r * .70, r * .15, r * .36), SALMON, 5)
+    for i, s in enumerate((-1, 0, 1)):
+        shiso(p, (s * r * .30, y + r * .10, -r * .55), (-30, 180 + s * 34, 0), r * .52)
+    shrimp(p, (-r * .10, y + r * .08, -r * .30), (0, 25, 0), r * .92, r * .125)
+    shrimp(p, (r * .20, y + r * .08, -r * .26), (0, -20, 0), r * .92, r * .125)
+    k = r * .105                                   # いくら
+    for i in range(15):
+        a, q = i * 2.39996, math.sqrt(i / 15)
+        ikura(p, (math.cos(a) * q * r * .34, y + r * .22 + k * (1.7 - 1.9 * q * q), r * .42 + math.sin(a) * q * r * .30), k, lit)
+    p.ball(r * .10, (-r * .44, y + r * .24, r * .52), (1.2, .8, 1), 6, 10, mat="a_food", color=(.58, .78, .32))   # わさび
+
+
+def donburi(p, at, r, S, food=True):
+    """海鮮丼 1 杯。r は口の半径。朱塗りの椀に金の口。"""
+    p.push(at)
+    t, c = S["trim"], S["tc"]
+    p.lathe([(0, .0), (r * .46, 0), (r * .46, r * .10), (r * .52, r * .12), (r * .84, r * .36), (r * 1.0, r * .72)], 36, mat="a_food", color=(.50, .06, .045), cap=False)
+    p.lathe([(r * .96, r * .72), (r * .90, r * .56), (r * .70, r * .40)], 36, mat="a_food", color=(.10, .03, .03), cap=False)
+    p.ring(r * .98, r * .030, (0, r * .72, 0), n=36, sides=6, mat=t, color=c)
+    p.ring(r * .74, r * .014, (0, r * .285, 0), n=36, sides=5, mat=t, color=c)
+    if food:
+        rice(p, (0, r * .50, 0), r * .90, r * .26, 40)
+        toppings(p, r * .94, r * .70)
+    p.pop()
+
+
+def nigiri(p, at, L, color, yaw=0):
+    """握り 1 貫。"""
+    p.push(at, (0, yaw, 0))
+    p.ball(L * .5, (0, L * .16, 0), (.86, .34, .44), 8, 14, mat="a_food", color=RICE)
+    neta(p, (0, L * .36, 0), (0, 0, 0), (L, L * .15, L * .46), color, 5)
+    p.pop()
+
+
+def gunkan(p, at, L):
+    """いくらの軍艦巻き。"""
+    p.push(at)
+    p.lathe([(L * .5, 0), (L * .5, L * .52), (L * .46, L * .52), (L * .46, L * .36), (0, L * .36)], 24, mat="a_food", color=NORI, cap=False, scale=(1, .62))
+    for i in range(9):
+        a, q = i * 2.39996, math.sqrt(i / 9)
+        ikura(p, (math.cos(a) * q * L * .36, L * (.56 - .10 * q), math.sin(a) * q * L * .20), L * .115, q=(5, 9))
+    p.pop()
+
+
 def deck(p):
     p.push(*DECK)
 
@@ -285,6 +428,14 @@ def wing(p, s, S, side):
             fang(p, (x, .004, .118 if up else -.118), (-74 if up else 74, 0, 0), .135 + .02 * p.rng.random(), .20)
         for z in (-.118, .118):
             p.tube([(x0, .006, z), (x1, .006, z)], .015, 8, S["mat"], S["edge"], lump=.2)
+    elif s == "kaisen":                       # 青海波の金の波
+        for j in range(3):
+            for i in range(13):
+                x = side * (1.40 + .105 * i + (.0525 if j % 2 else 0))
+                if abs(x) > 2.66 or (side > 0 and x < 1.82):
+                    continue
+                for k, r in enumerate((.050, .034, .018)):
+                    ribbon(p, [(x + math.cos(a) * r, .088 - .060 * j - math.sin(a) * r) for a in [math.pi * u / 10 for u in range(11)]], .0055 - .001 * k, S["trim"], S["tc"], .0045, .001 * (2 - j))
     elif s == "orrery":                       # 軌道の図と三つの核
         for i in range(3):
             x = side * (1.52 + .33 * i)
@@ -390,6 +541,19 @@ def body(p, s, S):
             for sx in (-1, 1):
                 x = sx * (1.30 + .092 * i)
                 fang(p, (x, .822, .420), (0, 90, sx * p.rng.uniform(4, 12)), .10 + .05 * abs(math.sin(i * 1.3)), .24)
+    elif s == "kaisen":
+        for sx in (-1, 1):                           # 奥の縁に、丼と握りの下駄
+            donburi(p, (sx * 1.50, .815, .415), .125, S)
+            for k, x in enumerate((1.86, 2.34)):
+                p.block((.42, .020, .130), (sx * x, .842, .420), mat=m, color=vary(p, S["face"], .04), bevel=.005, seg=2, jitter=0)
+                for d in (-1, 1):
+                    p.block((.030, .026, .120), (sx * x + d * .13, .824, .420), mat=m, color=mul(S["face"], .8), bevel=.004, jitter=0)
+                for i, kind in enumerate((TUNA, None, SALMON) if k == 0 else (TORO, SALMON, None)):
+                    at = (sx * (x + (i - 1) * .130), .852, .420)
+                    if kind is None:
+                        gunkan(p, at, .100)
+                    else:
+                        nigiri(p, at, .112, kind, 62)
     elif s == "orrery":
         for sx in (-1, 1):                           # 奥の縁に立つ小さな天球儀
             for i, r in enumerate((.105, .078, .060)):
@@ -514,6 +678,10 @@ def reel_frames(p, s, S):
     elif s == "orrery":
         for i in range(3):
             p.ball(.0085, ((i - 1) * WIN_X, WIN_Y1 + HOUSE * .5, LCD_Z + .006), (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
+    elif s == "kaisen":
+        for i in range(3):
+            for k in range(-2, 3):
+                ikura(p, ((i - 1) * WIN_X + k * .017, WIN_Y1 + HOUSE * .5, LCD_Z + .006), .0082)
     elif s == "bastion":
         for sx in (-1, 1):
             for k in range(6):
@@ -556,6 +724,14 @@ def crest(p, s, S):
             for k in range(-2, 3):
                 fang(p, (k * .021, .008, sg * (.034 - .003 * abs(k)) - .014), (-sg * 80, 0, 0), .026, .24, 6)
         jewel(p, 0, .002, -.014, .012, S["gem"], t, c, sides=8, h=.8)
+    elif s == "kaisen":         # 海鮮丼と箸
+        p.push((0, 0, 0), (-90, 0, 0))
+        p.push((0, -.012, .020), (14, 0, 0))
+        donburi(p, (0, 0, 0), .078, S)
+        p.pop()
+        for d in (-1, 1):
+            p.tube([(-.150, .012 + d * .006, .030), (.150, .030 + d * .010, .030)], [.0032, .0050], 6, S["mat"], S["edge"])
+        p.pop()
     elif s == "orrery":         # 三つの核の軌道
         p.push((0, 0, -.016))
         for r in (.050, .034):
@@ -596,6 +772,8 @@ def reel_awaken(p, s, S):
                 p.block((.030, L * .5, .008), (base[0], L * .4, .012), (0, 0, -lean * .5), mat=t, color=c, bevel=.003, jitter=0)
             elif s == "maw":
                 fang(p, base, (0, 90, -lean), L * 1.05, .13)
+            elif s == "kaisen":
+                shrimp(p, base, (0, -90 if u > 0 else 90, 0), L * 1.7, L * .125, 85) if k != 2 else shiso(p, base, (-84, 0, 0), L * 1.15)
             elif s == "orrery":
                 p.tube([base, (base[0] + u * .02, L * .5, .012), (base[0] + u * .06, L, 0)], [.006, .005, .002], 6, t, c)
                 p.ball(.011, (base[0] + u * .06, L, 0), (1, 1, 1), 8, 14, mat="gem", color=CORES[k % 3])
@@ -745,6 +923,13 @@ def core_base(p, s, S):
             p.push((0, 0, 0), (0, 20 * i, 0))
             fang(p, (0, .012, .214), (-46 if i % 2 == 0 else 58, 0, 0), .072 if i % 2 == 0 else .056, .24)
             p.pop()
+    elif s == "kaisen":                                # 丼のふち。外に波、間にいくら
+        for r, h in ((.206, .016), (.226, .004)):
+            p.ring(r, .0075, (0, h, 0), n=64, sides=8, mat="a_food", color=(.50, .06, .045))
+        p.ring(.236, .0036, (0, .006, 0), n=72, sides=6, mat=t, color=c)
+        for i in range(24):
+            a = math.tau * i / 24
+            ikura(p, (math.sin(a) * .2165, .018, math.cos(a) * .2165), .0085 if i % 2 else .0105)
     elif s == "orrery":                                # 二重の軌道と三つの核
         for r in (.222, .240):
             p.ring(r, .0036, (0, .008, 0), n=72, sides=6, mat=t, color=c)
@@ -853,6 +1038,10 @@ def core_emblem(p, s, S):
                 z = sg * (.066 - .0036 * k * k)
                 p.tube([(k * .020, .006, z), (k * .019, .009, z - sg * (.034 - .002 * abs(k)))], [.0085, .0008], 6, "emblem", (1.0, .92, .70))
         p.ball(.017, (0, .004, 0), (1.3, .7, .8), 8, 16, mat="emblem", color=(1.0, .50, .14))
+    elif s == "kaisen":                            # 具だくさんの丼を上から
+        rice(p, (0, -.022, 0), .100, .016, 70)
+        p.ring(.101, .0035, (0, -.014, 0), n=48, sides=6, mat="emblem", color=c)
+        toppings(p, .094, -.012, "emblem")
     elif s == "orrery":
         for i in range(3):
             orbit(p, .078, 24, 120 * i, dict(trim="emblem", tc=c), [], .0032, (0, .010, 0))
@@ -903,6 +1092,8 @@ def core_crystal(p, s, S):
         facet_dome(p, [(.124, .006), (.128, .030), (.106, .060), (.066, .082), (.024, .094)], 9, "shell", g)
     elif s == "maw":
         facet_dome(p, [(.122, .006), (.128, .034), (.118, .062), (.082, .086), (.030, .098)], 7, "shell", g)
+    elif s == "kaisen":                            # 丼にかぶせた、つゆのようにすんだ球面
+        p.lathe([(.126, .004), (.128, .024), (.121, .050), (.103, .074), (.072, .092), (.036, .100), (.001, .102)], 48, mat="shell", color=(1.0, .80, .58), cap=False)
     elif s == "orrery":                            # 磨いた球面
         p.lathe([(.126, .004), (.127, .020), (.118, .042), (.098, .060), (.068, .073), (.034, .080), (.001, .082)], 48, mat="shell", color=g, cap=False)
     elif s == "bastion":
@@ -932,6 +1123,8 @@ def core_petal(p, s, S):
         p.block((.060, .034, .026), (0, .010, .008), (-8, 0, 0), mat=S["mat"], color=S["edge"], bevel=.009, seg=2, jitter=0)
         for d, L in ((-1, .062), (0, .092), (1, .062)):
             fang(p, (d * .021, .020, .010), (-34, 0, -d * 6), L, .16)
+    elif s == "kaisen":                            # 殻を抱えるエビ
+        shrimp(p, (0, .006, .012), (0, 0, 0), .105, .0155)
     elif s == "orrery":
         p.tube([(0, -.004, .008), (0, .030, .014), (0, .058, -.004), (0, .066, -.034)], [.007, .0065, .005, .003], 8, t, c)
         for r in (.026, .017):
@@ -988,6 +1181,9 @@ def button_base(p, s, S):
                 p.push((0, 0, 0), (0, d * 24, 0))
                 fang(p, (0, .008, .120), (-14, 0, 0), .030, .26, 6)
                 p.pop()
+        elif s == "kaisen":
+            claw(p, .094, .032, S, .0065)
+            ikura(p, (0, .022, .121), .0110)
         elif s == "orrery":
             claw(p, .094, .030, S, .0060)
             p.ball(.0105, (0, .020, .122), (1, 1, 1), 8, 14, mat="gem", color=(CORES + ((.80, .78, 1.0),))[i])
@@ -1007,6 +1203,9 @@ def button_base(p, s, S):
             L = .152 if i % 4 == 0 else .144
             d, e = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
             poly(p, [tuple(d * .131 - e * .0085), tuple(d * L), tuple(d * .131 + e * .0085)], .008, 0, t, c, .002)
+    elif s == "kaisen":                           # 軍艦の海苔
+        p.lathe([(.1285, .012), (.1290, .030), (.1255, .033), (.1225, .030)], 48, mat="a_food", color=NORI, cap=False)
+        p.ring(.143, .0026, (0, .005, 0), n=56, sides=6, mat=t, color=c)
     elif s == "orrery":
         p.ring(.143, .0026, (0, .005, 0), n=56, sides=6, mat=t, color=c)
     elif s == "thunder":
@@ -1029,6 +1228,10 @@ def button_cap(p, s, S):
     if s == "bastion":
         prof = [(r * .98, .002), (r * .98, .020), (r * .90, .032), (r * .84, .0345), (r * .6, .037), (r * .3, .038), (.001, .038)]
     p.lathe(prof, 48, mat="shell", color=g, shape=sh, cap=False)
+    if s == "kaisen":                             # 中に見える粒
+        for i in range(11):                       # 中央は文字のために空ける
+            a = math.tau * i / 11
+            ikura(p, (math.cos(a) * r * .74, .014, math.sin(a) * r * .74), r * .185)
 
 
 # ---- 欠片と装填部 ----
@@ -1058,6 +1261,16 @@ def shard(p, s, S):
     """運命の欠片（高さ 0.205）。縦長の六角の結晶。底の尖った所が受けに刺さる。"""
     n = {"thunder": 6, "blood": 5, "bastion": 4, "maw": 3, "orrery": 8}.get(s, 6)
     g = S["gem"]
+    if s == "kaisen":                             # 弁当のたい形しょうゆ差し
+        q = [(.007, 0), (.010, .010), (.026, .034), (.040, .070), (.041, .100), (.030, .135), (.013, .162), (.011, .170)]
+        p.lathe(q, 14, mat="shell", color=lambda a, t: lerp((1.0, .56, .34), (1.0, .86, .70), t), cap=False, scale=(1, .55))
+        for d in (-1, 1):
+            f = [(0, .160), (d * .036, .205), (d * .030, .176), (d * .010, .158)]
+            fv = [(x, y, z) for z in (-.004, .004) for x, y in f]
+            fs = [[0, 1, 2, 3], [7, 6, 5, 4]] + [[i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4] for i in range(4)]
+            for q in (fs, [x[::-1] for x in fs]):
+                p.add(fv, q, "shell", (1.0, .60, .38))
+        return
     rows = [(.004, .0), (.036, .046), (.040, .118), (.026, .168), (.003, .205)]
     if s == "bastion":
         rows = [(.010, .0), (.040, .036), (.042, .140), (.026, .182), (.010, .194)]
@@ -1074,7 +1287,7 @@ def shard(p, s, S):
 def shard_glyph(p, s, S):
     """欠片の芯の古代文字（手前を向いた板）。"""
     p.push((0, .098, 0), (90, 0, 0))
-    glyph(p, {"shrine": 0, "thunder": 3, "blood": 4, "bastion": 11, "maw": 7, "orrery": 13}[s], (0, 0, 0), .042, 0)
+    glyph(p, {"shrine": 0, "thunder": 3, "blood": 4, "bastion": 11, "maw": 7, "orrery": 13, "kaisen": 9}[s], (0, 0, 0), .042, 0)
     p.pop()
 
 
@@ -1127,6 +1340,12 @@ def circuit(name):
         PARTS[name] = make
         return fn
     return deco
+
+
+@common("kaisen_bowl", 73)
+def kaisen_bowl(p):
+    """覚醒の一撃「特上・全部のせ」で空から落ちてくる丼（口の半径 1）。"""
+    donburi(p, (0, 0, 0), 1.0, SERIES["kaisen"])
 
 
 @circuit("circuit_shard")

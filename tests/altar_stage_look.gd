@@ -1,6 +1,6 @@
 extends Node
 ## 実際の戦闘画面での祭壇の確認。静止画を撮る。
-## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> [idle,press,spin,stock,gain,shrine,thunder,blood,bastion,mix,awaken,push,dive,rush,gate,god,cel]
+## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/altar_stage_look.tscn -- <出力先> [idle,press,spin,stock,gain,shrine,thunder,blood,bastion,mix,awaken,push,dive,rush,gate,god,cel,kaisen] [sakai]
 
 var main: Node
 var out := "/tmp/altar"
@@ -12,6 +12,8 @@ func _ready() -> void:
 		out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	var want := (args[1] if args.size() > 1 else "idle,press,spin,stock").split(",")
+	if args.has("sakai"):
+		PlayerCharacter3D.selected = 2
 	main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.run_enabled = false
 	main.play_intro = false

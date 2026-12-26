@@ -126,6 +126,8 @@ var spin_penalty: int = 0
 var gem_bonus_add: int = 0
 var skull_self_add: int = 0
 var role_power_bonus: Dictionary = {}
+## 盾の役が、ブロックの代わりにこの割合（%）の回復になる（0 なら通常どおり）。
+var shield_eat_percent: int = 0
 ## 3 スピンの組み合わせの一撃に足す（%）{ TurnComboData.id: +% }（作戦札）。
 var combo_strike_bonus: Dictionary = {}
 ## 運命解放中の通常役の効果。{} なら無し。{ attack, guard, heal（%）, add（真なら目押し倍率へ増加分を足す。偽なら掛ける） }
@@ -543,6 +545,11 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				for h in hits:
 					_attack_enemies(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
 				events.append(_hit_player(maxi(rules.skull_self_damage + skull_self_add, 0), true))
+			&"shield" when shield_eat_percent > 0:
+				var was := player_hp
+				amount = amount * shield_eat_percent / 100
+				player_hp = mini(player_hp + amount, player_max_hp)
+				events.append({"type": &"heal", "amount": player_hp - was, "symbol": sym, "line": w.line, "over": amount - (player_hp - was)})
 			&"shield":
 				amount = _gain_block(amount)
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})

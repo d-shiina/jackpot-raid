@@ -96,7 +96,7 @@ func set_look(look: Dictionary, skin: Dictionary) -> void:
 		AltarLib.swap(p, "core_petal_%s" % s)
 	_shell = AltarLib.own(crystal, "shell")
 	_shell.set_shader_parameter("tint", AltarLib.vec(look.tint))
-	_shell.set_shader_parameter("clarity", 0.30)
+	_shell.set_shader_parameter("clarity", 0.30 * float(_skin.get("heart", 1.0)))
 	_shell.set_shader_parameter("center", Vector3(0, 0.030, 0))
 	_shell.set_shader_parameter("core_size", 0.055)
 	_emblem_mat = AltarLib.own(_emblem, "emblem")
@@ -198,8 +198,8 @@ func _process(delta: float) -> void:
 		flick = 0.5 * AltarLib.since(0.93, FxSettings.rng.randf()) if not FxSettings.reduce_flashing else 0.0
 	var pulse := (0.5 + 0.5 * sin(_time * 3.0)) * _lit
 	var energy := 0.16 + 0.60 * _lit + 0.18 * pulse + 0.35 * _beat * _lit + 0.8 * _charge + 0.4 * _push + 0.15 * release
-	_shell.set_shader_parameter("energy", energy)
-	_shell.set_shader_parameter("core", 0.35 + 0.35 * _lit + 1.1 * gather + 0.5 * _push + 0.25 * _beat)
+	_shell.set_shader_parameter("energy", energy * lerpf(float(_skin.get("heart", 1.0)), 1.0, 0.4))
+	_shell.set_shader_parameter("core", (0.35 + 0.35 * _lit) * float(_skin.get("heart", 1.0)) + 1.1 * gather + 0.5 * _push + 0.25 * _beat)
 	_shell.set_shader_parameter("core_size", lerpf(0.055, 0.030, gather) * (1.0 + 0.8 * burst))
 	_shell.set_shader_parameter("swirl", clampf(gather + _push, 0.0, 1.0))
 	_shell.set_shader_parameter("flash", FxSettings.flash_amount(0.55 * burst + 0.35 * _charge + 0.3 * flick * _lit))

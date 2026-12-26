@@ -94,4 +94,5 @@
 - 構えは `GunRig3D`（`src/view3d/`）が両腕を銃に合わせる。姿勢は low・aim・up・block、反動は `kick()`。銃口は模型の `tip` から取る。
 - 演出は `GunFx`（`src/fx/battle/`）、撃つ場面は `BattlePresenter._play_gun`、必殺技は `UltimateStage._gun`、カメラは `GUN`。音は `tools/audio/gun_sfx.py`。
 - モデルの作り直し: `python3 tools/blender/build_character.py <Tripo の GLB> assets/models/sakai.glb sakai 200000`（わきの下は `split_pit.py`）。銃は `python3 tools/blender/build_rifle.py`。その後 `--import`。
+- 専用のセット装備は「特上海鮮丼」（D-131、`docs/EQUIPMENT_SYSTEM.md` 14.2）。祭壇の形は `build_altar.py` の `kaisen`、覚醒の一撃で落ちてくる丼は `kaisen_bowl`（`FinisherStage.bowl`）。
 - 確認: `tests/character_select_look.tscn -- <出力先> "" sakai`、`tests/attack_look.tscn -- <出力先> sword,bolt,ult sakai`。

@@ -35,7 +35,7 @@ static func line(game: SlotGame, symbol: StringName, grade_percent: int = 100, s
 		base *= bolts
 	elif symbol == &"gem":
 		base *= game.rules.gem_bonus_percent
-	return {"symbol": symbol, "kind": kind(symbol), "base": base,
+	return {"symbol": symbol, "kind": kind_in(game, symbol), "base": base,
 		"value": _sum(game, symbol, events, func(e: Dictionary) -> bool: return int(e.get("line", -1)) == 0),
 		"sealed": game.battle.sealed.get("role", &"") == symbol}
 
@@ -86,6 +86,11 @@ static func kind(symbol: StringName) -> StringName:
 	return &"attack" if c == &"bonus" else c
 
 
+## いまの装備での種類（盾が回復になるセット効果、D-131）。
+static func kind_in(game: SlotGame, symbol: StringName) -> StringName:
+	return &"heal" if symbol == &"shield" and game.battle.shield_eat_percent > 0 else kind(symbol)
+
+
 ## 「攻撃 6」「防御 6」「回復 5」「攻撃力 +25%」。
 static func text(row: Dictionary) -> String:
 	if row.sealed:
@@ -123,7 +128,7 @@ static func _action(game: SlotGame, symbol: StringName, grade_percent: int, skil
 
 static func _text(game: SlotGame, symbol: StringName, a: SpinAction, source: StringName) -> String:
 	var events := game.stock.preview_action(game.battle, a)
-	var row := {"symbol": &"", "kind": kind(symbol), "sealed": game.battle.sealed.get("role", &"") == symbol,
+	var row := {"symbol": &"", "kind": kind_in(game, symbol), "sealed": game.battle.sealed.get("role", &"") == symbol,
 		"value": _sum(game, symbol, events, func(e: Dictionary) -> bool: return e.get("source", &"") == source)}
 	return text(row)
 
@@ -134,7 +139,7 @@ static func _sum(game: SlotGame, symbol: StringName, events: Array[Dictionary], 
 	for e in events:
 		if e.get("symbol", symbol) != symbol and e.type != &"block" or not pick.call(e):
 			continue
-		match [kind(symbol), e.type]:
+		match [kind_in(game, symbol), e.type]:
 			[&"attack", &"damage_enemy"]: out += int(e.amount) + int(e.blocked)
 			[&"guard", &"block"]: out += int(e.amount)
 			[&"heal", &"heal"]: out += int(e.amount) + int(e.get("over", 0))

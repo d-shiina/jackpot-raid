@@ -66,6 +66,7 @@ func _build(presenter: BattlePresenter) -> void:
 		func() -> void: UltimateFx.shot(_field, at + Vector3.LEFT, at, c, 0.15),
 		func() -> void: GunFx.muzzle(_field, at, Vector3.RIGHT, Vector3.UP),
 		func() -> void: GunFx.tracer(_field, at + Vector3.LEFT, at, c, 0.15),
+		func() -> void: FinisherStage.bowl(_field, at, 0.5, 0.2),
 		_trail,
 		_stream,
 		_slab,

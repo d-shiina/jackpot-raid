@@ -392,14 +392,14 @@ func release_fate() -> bool:
 
 ## 必殺技を予約できるか。自分のターンのレバーオン前で、このターンにまだ予約していないときだけ。
 func can_use_ultimate() -> bool:
-	return can_play() and hero.kit != null and hero.kit.ultimate != null and hero.paid == 0 and gauge.mana >= hero.cost(gauge.rules.gauge_max)
+	return can_play() and hero.kit != null and hero.kit.ultimate != null and hero.paid == 0 and gauge.mana >= hero.cost(gauge.rules.gauge_max, battle_mods.ultimate_flat_cost)
 
 
 ## 必殺技を予約する。魔力はここで払い、技はターンの最後の攻撃として出る。
 func use_ultimate() -> bool:
 	if not can_use_ultimate():
 		return false
-	hero.paid = hero.cost(gauge.rules.gauge_max)
+	hero.paid = hero.cost(gauge.rules.gauge_max, battle_mods.ultimate_flat_cost)
 	gauge.mana -= hero.paid
 	stock.pending = _ultimate_action()
 	_tell_ultimate()
@@ -427,7 +427,7 @@ func _tell_ultimate() -> void:
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
 	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage, hero.spread())
-	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
+	a.ultimate["power"] = int(a.ultimate.power) * maxi(100 + hero.ultimate_boost + battle_mods.ultimate_power_percent, 10) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	return a
 
@@ -449,7 +449,7 @@ func character_snapshot() -> Dictionary:
 		return {"id": &""}
 	var k := hero.kit
 	return {"id": k.id, "ready": can_use_ultimate(), "reserved": hero.paid > 0,
-		"cost": hero.paid if hero.paid > 0 else hero.cost(gauge.rules.gauge_max), "name": k.ultimate.display_name if k.ultimate != null else "",
+		"cost": hero.paid if hero.paid > 0 else hero.cost(gauge.rules.gauge_max, battle_mods.ultimate_flat_cost), "name": k.ultimate.display_name if k.ultimate != null else "",
 		"ability": k.ability.display_name if k.ability != null else "", "chain": hero.chain_stage, "chain_percent": hero.chain_bonus(),
 		"chain_max": hero.max_stage(), "resonance": hero.resonance, "resonance_max": k.ability.mana_turn_cap if k.ability != null else 0}
 
@@ -732,6 +732,7 @@ func add_battle_relic(relic: BattleRelicData) -> void:
 func _push_battle_mods() -> void:
 	battle.gem_bonus_add = battle_mods.gem_bonus_add
 	battle.skull_self_add = battle_mods.skull_self_damage_add
+	battle.shield_eat_percent = battle_mods.shield_eat_percent
 	battle.role_power_bonus = role_power_total()
 	battle.combo_strike_bonus = battle_mods.combo_strike_bonus.duplicate()
 	battle.counter_percent = synergy_mods.counter_percent
@@ -1348,7 +1349,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		var creed := hero.creed_percent(roles, _guard_this_spin, battle.player_hp, battle.player_max_hp)
 		attack = attack * (100 + creed) / 100
 		var was_ready := gauge.is_ready()
-		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled))
+		var got := 0 if _released_spin else gauge.gain(hero.mana_for(roles, skilled) + (battle_mods.heart_mana if roles.has(&"heart") else 0))
 		if pct > 0 or got > 0 or creed > 0:
 			ability = {"creed": creed, "chain": hero.chain_stage, "percent": pct, "mana": got, "roles": roles, "became_ready": not was_ready and gauge.is_ready()}
 	result["ability"] = ability

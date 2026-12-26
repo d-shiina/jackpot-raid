@@ -318,16 +318,35 @@ func _test_awaken() -> void:
 	# 海鮮丼: 具をのせて山盛り。次のターンの魔力が増える
 	g = _awakened("kaisen_don")
 	g.battle.player_hp = 20
-	plan = _resolve(g, [_action(g, &"sword"), _action(g, &"bolt"), _action(g, &"sword")])
-	_check(g.battle.awaken_gauge == 6 and g.battle.awaken_bursts == 0, "剣・雷で 2 ずつのる（%d）" % g.battle.awaken_gauge)
+	plan = _resolve(g, [_action(g, &"heart"), _action(g, &"shield"), _action(g, &"heart")])
+	_check(g.battle.awaken_gauge == 6 and g.battle.awaken_bursts == 0, "ハートと盾は 2 つずつのる（%d）" % g.battle.awaken_gauge)
 	g.battle.resolve_enemy()
 	var eaten := g.battle.player_hp
-	plan = _resolve(g, [_action(g, &"bolt"), _action(g, &"heart"), _action(g, &"")])
+	plan = _resolve(g, [_action(g, &"heart"), _action(g, &"shield"), _action(g, &"sword")])
 	_check(g.battle.awaken_bursts == 1 and _sum(plan.events, &"awaken_kaisen_don") >= 40, "山盛りで全部のせ（%d）" % _sum(plan.events, &"awaken_kaisen_don"))
 	_check(g.battle.player_hp >= eaten + 6 and g.battle.bonus_mana == 2, "回復と、次のターンの魔力 +2")
 	var mana := g.gauge.mana
 	g._begin_turn()
 	_check(g.gauge.mana == mana + 2 and g.battle.bonus_mana == 0, "次のターンの始めに魔力が入る（%d → %d）" % [mana, g.gauge.mana])
+	# 海鮮丼のセット効果: 盾は食べて回復、必殺技の魔力は増えない
+	var kit := CharacterKit.load_id(&"sakai")
+	g = _game()
+	g.set_character(kit)
+	var fx: Array[Resource] = []
+	fx.assign((load("res://data/equipment/sets/kaisen_don.tres") as EquipmentSetData).bonus_effects)
+	g.set_equipment_effects(fx)
+	g.battle.player_hp = 20
+	g.battle.player_block = 0
+	_resolve(g, [_action(g, &"shield")])
+	_check(g.battle.player_hp > 20 and g.battle.player_block == 0, "盾の役はブロックの代わりに回復（HP %d）" % g.battle.player_hp)
+	var row := RoleTable.line(g, &"shield")
+	_check(row.kind == &"heal" and int(row.value) > 0, "役の一覧でも盾は回復（%s）" % RoleTable.text(row))
+	var first := int(g._ultimate_action().ultimate.power)
+	_check(first == kit.ultimate.pack(0, 0).power * 75 / 100, "必殺技の威力は 7 割 5 分（%d）" % first)
+	g.gauge.mana = g.gauge.rules.gauge_max
+	_check(g.hero.cost(10, true) == kit.ultimate.cost, "はじめに要る魔力")
+	g.hero.used = 2
+	_check(g.hero.cost(10, g.battle_mods.ultimate_flat_cost) == kit.ultimate.cost and g.hero.cost(10) > kit.ultimate.cost, "何度撃っても、要る魔力は増えない")
 	# RUSH の回転でも溜まり、その場で放つ
 	g = _awakened("orrery_core")
 	var got := 0

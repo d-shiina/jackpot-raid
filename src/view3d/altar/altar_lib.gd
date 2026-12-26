@@ -10,7 +10,7 @@ const RUNE := preload("res://shaders/altar_rune.gdshader")
 const CIRCLE := preload("res://shaders/altar_circle.gdshader")
 const RIPPLE := preload("res://shaders/altar_ripple.gdshader")
 const SHEET := preload("res://assets/art/textures/glyph_sheet.png")
-const SERIES: Array[StringName] = [&"shrine", &"thunder", &"blood", &"bastion", &"maw", &"orrery"]
+const SERIES: Array[StringName] = [&"shrine", &"thunder", &"blood", &"bastion", &"maw", &"orrery", &"kaisen"]
 ## 操作台の面（build_altar.py の DECK）。部品はこの上に、面の向きに合わせて載る。
 const DECK_POS := Vector3(0.0, 0.6675, 0.605)
 const DECK_DEG := 38.5
@@ -28,6 +28,8 @@ const SOLID := {
 	"a_dark": {"detail": "stone", "detail_mix": 0.4, "detail_scale": 2.0},
 	"a_moss": {"detail": "stone", "detail_mix": 0.6, "detail_scale": 5.0, "rim": 0.3},
 	"gold": {"detail": "stone", "detail_mix": 0.30, "detail_scale": 2.4, "metal": 1.0, "gloss": 1.0, "glow": 0.10},
+	"a_wood": {"detail": "wood", "detail_mix": 0.75, "detail_scale": 1.6, "gloss": 0.4, "rim": 0.30},
+	"a_food": {"gloss": 0.9, "rim": 0.35, "inner": 0.10, "glow": 0.10},
 	"ascend": {"metal": 0.35, "gloss": 1.3, "rim": 0.8, "glow": 0.06},
 	"brass": {"detail": "stone", "detail_mix": 0.55, "detail_scale": 2.4, "metal": 1.0, "gloss": 0.7},
 	"iron": {"detail": "stone", "detail_mix": 0.5, "detail_scale": 2.4, "metal": 0.9, "gloss": 0.7},

@@ -66,6 +66,16 @@ extends Resource
 ## 縦役を育てていないランで、効果の出ないレリックが選択肢をふさぐのを防ぐ。
 @export var needs_vertical: StringName = &""
 
+@export_group("遊び方を変えるもの（セット効果、D-131）")
+## ハートの役が揃った通常の回転で得る魔力。
+@export var heart_mana: int = 0
+## 必殺技を使っても、次に要る魔力が増えない。
+@export var ultimate_flat_cost: bool = false
+## 必殺技の威力に足す（%）。
+@export var ultimate_power_percent: int = 0
+## 盾の役が、ブロックの代わりにこの割合（%）の回復になる（0 なら通常どおり）。
+@export var shield_eat_percent: int = 0
+
 @export_group("ラン")
 ## 戦闘で得るゴールドに足す（%）。
 @export var gold_percent: int = 0

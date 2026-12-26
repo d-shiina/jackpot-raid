@@ -26,6 +26,10 @@ var heart_overflow_block: int = 0
 var skull_rage_percent: int = 0
 var formation_free_spin: bool = false
 var resonance_sight: bool = false
+var heart_mana: int = 0
+var ultimate_flat_cost: bool = false
+var ultimate_power_percent: int = 0
+var shield_eat_percent: int = 0
 var gold_percent: int = 0
 var shop_price_percent: int = 0
 var relic_ids: Array[StringName] = []
@@ -63,6 +67,10 @@ func add_relic(r: BattleRelicData) -> void:
 	skull_rage_percent += r.skull_rage_percent
 	formation_free_spin = formation_free_spin or r.formation_free_spin
 	resonance_sight = resonance_sight or r.resonance_sight
+	heart_mana += r.heart_mana
+	ultimate_flat_cost = ultimate_flat_cost or r.ultimate_flat_cost
+	ultimate_power_percent += r.ultimate_power_percent
+	shield_eat_percent = maxi(shield_eat_percent, r.shield_eat_percent)
 	gold_percent += r.gold_percent
 	shop_price_percent += r.shop_price_percent
 
