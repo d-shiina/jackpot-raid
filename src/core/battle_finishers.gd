@@ -21,10 +21,6 @@ static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dict
 		b.bash_percent = 0
 	_volts(b, events, n)
 	_awaken(b, events, n, false)
-	if b.play.has("paid_block") and b.turn_paid > 0 and _on(b):   # 払った HP をブロックに
-		events.append(b.add_block(b.turn_paid * int(b.play.paid_block) / 100, &"play"))
-	if b.miss_block > 0 and _on(b):
-		events.append(b.add_block(b.miss_block, &"play"))
 
 
 ## RUSH の 1 回転のあと: たまりきった電力と覚醒ゲージだけを放つ。
@@ -81,8 +77,8 @@ static func discharge(b: Battle, extra: int, label: String, events: Array[Dictio
 		return
 	var from := events.size()
 	b.volt = 0
-	if b.play.has("discharge_spin") and not b.discharge_spin:
-		b.discharge_spin = true
+	if b.play.has("discharge_spin") and not b.play_spin:
+		b.play_spin = true
 		b.bonus_spins += 1
 	events.append({"type": &"volt", "value": 0, "max": b.rules.volt_cap, "used": v})
 	_wave(b, b._role_scaled(v * b.rules.volt_power, &"bolt") * b.damage_percent() / 100, &"bolt", events)

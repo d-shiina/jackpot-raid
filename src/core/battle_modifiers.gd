@@ -82,3 +82,10 @@ func judge_mods() -> Dictionary:
 	if copy_left_to_right:
 		d["copy_left_to_right"] = true
 	return d
+
+
+## 目押しの評価 grade のリール 1 本ぶんの効果（%）。雷神の賭け（perfect_up / loose_cut）もここで足し引きする。
+func aim_effect(rules: GameRules, grade: int) -> int:
+	if grade == 0:
+		return rules.aim_effect(grade) + perfect_effect_add + int(play.get("perfect_up", 0))
+	return maxi(rules.aim_effect(grade) - int(play.get("loose_cut", 0)), 10)

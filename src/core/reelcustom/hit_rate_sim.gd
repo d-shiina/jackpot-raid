@@ -78,7 +78,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	var effect := PackedInt32Array()
 	var uniq: Array[int] = []
 	for g in rules.aim_grade_names.size():
-		var v := rules.aim_effect(g) + (bm.perfect_effect_add if g == 0 else 0)
+		var v := bm.aim_effect(rules, g)
 		if not uniq.has(v):
 			uniq.append(v)
 		effect.append(uniq.find(v))

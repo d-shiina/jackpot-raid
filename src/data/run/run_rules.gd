@@ -51,6 +51,14 @@ extends Resource
 @export var hp_growth_percent_per_battle: int = 4
 
 @export_group("報酬")
+## 真なら、強敵・宝箱・幕の主の報酬は、レリックと改造を並べた中から 1 つ選んで終わり（D-133）。偽は以前の、1 件ずつ受け取る報酬。比較用。
+@export var quick_rewards: bool = true
+## そのときの候補の数 [レリック, リールの改造]。幕の主は、さらに魔導基板が 1 つ並ぶ。
+@export var elite_pick: PackedInt32Array = PackedInt32Array([2, 1])
+@export var treasure_pick: PackedInt32Array = PackedInt32Array([2, 1])
+@export var boss_pick: PackedInt32Array = PackedInt32Array([2, 1])
+## 強敵を倒すと、魔導基板の制作に使う素材が自動で手に入る数。
+@export var elite_dust: int = 1
 ## 通常戦の「強化」の候補数。1 つ選ぶとその場で効き、リールの配置画面は開かない（BattleBoost）。
 @export var boost_choices: int = 3
 ## 通常戦の 1 回転目までに張れる「賭け札」（D-089）。{ 種類: 条件の値 }（swift = このターン数以内に倒す / clean = 受けるダメージの上限）。空なら出ない。

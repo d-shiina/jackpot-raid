@@ -140,7 +140,7 @@ func _echo_first(battle: Battle, plan: Dictionary) -> void:
 
 ## 前半: 支援（宝石・盾・回復）と反撃の準備。協力では、全員の前半を済ませてから後半へ進む（PartyResolver）。
 func begin_plan(battle: Battle, list: Array[SpinAction]) -> Dictionary:
-	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush), battle.play)
+	var active := rules.active_combos(list.filter(func(a: SpinAction) -> bool: return not a.rush))
 	var bonus := _bonus(active)
 	var events: Array[Dictionary] = []
 	for a in list:

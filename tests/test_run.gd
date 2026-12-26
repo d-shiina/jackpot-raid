@@ -18,11 +18,23 @@ func _initialize() -> void:
 	_test_offers_fit()
 	_test_save_load()
 	_test_determinism()
+	_classic(true)
 	_test_equipment()
 	_test_awakening()
+	_classic(false)
 	_test_lottery_boards()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
+
+
+## 以前の決まり（持ち込み 1 つ・部位の強化・1 件ずつ受け取る報酬）。比較用に残してあるので、切り替えて確かめる。
+var _held: Array = []   # 持っていないと、切り替えた値ごと読み直される
+func _classic(on: bool) -> void:
+	var eq: EquipmentRules = load("res://data/equipment_rules.tres")
+	_held = [eq, load("res://data/run_rules.tres")]
+	eq.staged = not on
+	eq.manual_forge = on
+	(load("res://data/run_rules.tres") as RunRules).quick_rewards = not on
 
 
 func _check(cond: bool, what: String) -> void:
@@ -382,7 +394,7 @@ func _test_shop_rest_event() -> void:
 	run.screen = RunState.Screen.SHOP
 	run._make_shop()
 	var items := run.shop_items()
-	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_kinds.size() + run.equipment_rules.shop_count + 2, "ショップの品数 %d" % items.size())
+	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_kinds.size() + 2, "ショップの品数 %d" % items.size())
 	run.gold = 0
 	_check(not run.buy(0).ok, "お金が足りなければ買えない")
 	run.gold = 9999
@@ -550,14 +562,14 @@ func _test_event_pages() -> void:
 	_check(run.gold == 60 and run.event_view().result_text != "", "倍がけの台: 降りると 60 ゴールド")
 	run._event = run._event_by_id(&"iron_coffin")
 	run._event_result = ""
-	var n := run.loadout.items.size()
+	var n := run.relic_ids.size()
 	var res := run.choose_event(0)
-	_check(run.loadout.items.size() == n + 1 and String(res.result_text).contains("装備「"), "出来事で装備が手に入り、名前が出る")
+	_check(run.relic_ids.size() == n + 1 and String(res.result_text).contains("レリック「"), "出来事でレリックが手に入り、名前が出る")
 	run._event = run._event_by_id(&"broken_cabinet")
 	run._event_result = ""
-	var before: int = run.loadout.upgrades.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
 	run.choose_event(0)
-	_check(run.loadout.upgrades.values().reduce(func(a: int, b: int) -> int: return a + b, 0) == before + 1, "出来事で部位が 1 段鍛えられる")
+	_check(run.pending_reel_edit().get("op", &"") == &"duplicate", "出来事でコマを複製できる")
+	run.cancel_reel_edit()
 
 
 func _test_save_load() -> void:
@@ -789,7 +801,7 @@ func _test_awakening() -> void:
 		for k in run.equipment_rules.awaken_level:
 			last = run.buy_upgrade(s)
 	_check(last.has("awakening") and last.awakening.type == &"true", "最後の強化で真覚醒が結果に載る")
-	_check(g.battle_mods.spins_per_turn_add == 1 and run.equipment_view().awakening.type == &"true", "回転権 +1 はセット 5 部位のぶんだけ（真覚醒では増えない、D-091）")
+	_check(int(g.battle_mods.play.get("discharge_spin", 0)) == 1 and run.equipment_view().awakening.type == &"true", "セット 5 部位の決まり（放電で回転 +1）が 1 つだけ入る")
 	var ok := run.change_series(1, &"blood_pact")
 	_check(ok.ok and run.gold == 100000 - 60 * 5 - run.equipment_rules.series_change_gold, "ショップでシリーズ変更")
 

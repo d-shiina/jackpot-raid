@@ -88,26 +88,29 @@ UNIQUE_AWAKEN = {
 }
 
 # シリーズ: id, 名前, 説明, 素材, ボス, [(部位数, 説明, 型, {効果})]
+# 効果は強さの足し算ではなく、回し方が変わる決まり（BattleRelicData.play）にする（D-132）。値の意味は play を読むところ。
+#   perfect_up / loose_cut … BattleModifiers.aim_effect、perfect_volt・hunt_spin・heart_strike・skull_drain … Battle、
+#   discharge_spin … BattleFinishers、feed_spin・eat_cells・new_role_mana・reverse・hp_for_mana … SlotGame、echo_first … TurnActionBuffer
 SETS = [
-    ("thunder_legacy", "雷神の遺産", "雷と目押しのシリーズ。", "thunder_core", ["scale_inquisitor"], [
-        (2, "雷の効果 +50%", "B", {"role_power_bonus": {"bolt": 50}}),
-        (3, "PERFECT のリールの効果 +20%", "B", {"perfect_effect_add": 20}),
-        (5, "1 ターンの回転権 +1", "B", {"spins_per_turn_add": 1}),
+    ("thunder_legacy", "雷神の遺産", "目押しに賭けるシリーズ。", "thunder_core", ["scale_inquisitor"], [
+        (2, "目押しの賭け: PERFECT のリールは効果 +40%、それ以外は −20%", "B", {"play": {"perfect_up": 40, "loose_cut": 20}}),
+        (3, "1 回転で PERFECT を 2 本以上取ると、電力 +2（たまりきると敵全体へ放電）", "B", {"play": {"perfect_volt": 2}}),
+        (5, "放電したターンの次は、回転 +1", "B", {"play": {"discharge_spin": 1}}),
     ]),
-    ("blood_pact", "血族の契約", "自傷を火力に変えるシリーズ。", "blood_crystal", ["dusk_warden"], [
-        (2, "ドクロの自傷 -1、ドクロの効果 +20%", "B", {"skull_self_damage_add": -1, "role_power_bonus": {"skull": 20}}),
-        (3, "ドクロの効果 +60%", "B", {"role_power_bonus": {"skull": 60}}),
-        (5, "最大 HP +20、戦闘に勝つと HP を 15 回復", "B", {"max_hp_add": 20, "heal_after_battle": 15}),
+    ("blood_pact", "血族の契約", "HP を燃やして戦うシリーズ。", "blood_crystal", ["dusk_warden"], [
+        (2, "ハートが牙になる: 回復は半分になり、回復量の 2 倍の打撃をターンの終わりに放つ", "B", {"play": {"heart_strike": 200, "heart_cut": 50}}),
+        (3, "ドクロで与えたダメージの 40% を回復する。盾のブロック −30%", "B", {"play": {"skull_drain": 40, "shield_cut": 30}}),
+        (5, "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）", "B", {"play": {"hp_for_mana": 3}}),
     ]),
-    ("maw_feast", "暴食の顎", "モルの素材で作るシリーズ。喰らうほど強くなる。", "gluttony_core", ["mol"], [
-        (2, "戦闘に勝つと HP を 6 回復", "B", {"heal_after_battle": 6}),
-        (3, "敵へのダメージ +10%", "B", {"attack_bonus_percent": 10}),
-        (5, "最大 HP +20、敵へのダメージ +15%", "B", {"max_hp_add": 20, "attack_bonus_percent": 15}),
+    ("maw_feast", "暴食の顎", "ハズレを喰らい、リールを噛み砕くシリーズ。", "gluttony_core", ["mol"], [
+        (2, "ハズレが餌になる: 3 回ハズレるたび、回転 +1", "B", {"play": {"feed_spin": 3}}),
+        (3, "ハズレたターンの次に、いちばん少ない絵柄を 1 コマ食べる。戦闘の間だけリールが短くなる（6 コマまで）", "B", {"play": {"eat_cells": 6}}),
+        (5, "敵を崩すか倒すと、次のターンの回転 +1。ハートの回復 −50%", "B", {"play": {"hunt_spin": 1, "heart_cut": 50}}),
     ]),
-    ("orrery_core", "天球の機構", "オルディアの素材で作るシリーズ。三つの核が攻めと守りを支える。", "broken_fate_core", ["ordia"], [
-        (2, "剣・雷・ドクロの効果 +15%", "B", {"role_power_bonus": {"sword": 15, "bolt": 15, "skull": 15}}),
-        (3, "盾の効果 +40%", "B", {"role_power_bonus": {"shield": 40}}),
-        (5, "宝石 1 段の増加 +5%、PERFECT のリールの効果 +15%", "B", {"gem_bonus_add": 5, "perfect_effect_add": 15}),
+    ("orrery_core", "天球の機構", "違う絵柄を巡らせるシリーズ。", "broken_fate_core", ["ordia"], [
+        (2, "同じターンに前と違う役を揃えるたび、魔力 +2", "B", {"play": {"new_role_mana": 2}}),
+        (3, "3 回転で違う役を 3 種類揃えると、1 回転目の役がもう一度出る", "B", {"play": {"echo_first": 100}}),
+        (5, "逆さの星座: ハズレても、中段に違う絵柄が 3 つ並べば、3 つとも効果が 40% 出る", "B", {"play": {"reverse": 40}}),
     ]),
 ]
 
@@ -224,7 +227,7 @@ def val(v):
     if isinstance(v, list):
         return "Array[StringName]([%s])" % ", ".join('&"%s"' % s for s in v)
     if isinstance(v, dict):
-        return "{\n%s\n}" % ",\n".join('&"%s": %s' % (k, n if isinstance(n, int) else '&"%s"' % n) for k, n in v.items())
+        return "{\n%s\n}" % ",\n".join('&"%s": %s' % (k, val(n) if isinstance(n, dict) else n if isinstance(n, int) else '&"%s"' % n) for k, n in v.items())
     return '"%s"' % v
 
 

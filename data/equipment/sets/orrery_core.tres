@@ -7,24 +7,23 @@
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("B")
 id = &"eq_orrery_core_2"
-role_power_bonus = {
-&"sword": 15,
-&"bolt": 15,
-&"skull": 15
+play = {
+&"new_role_mana": 2
 }
 
 [sub_resource type="Resource" id="e2"]
 script = ExtResource("B")
 id = &"eq_orrery_core_3"
-role_power_bonus = {
-&"shield": 40
+play = {
+&"echo_first": 100
 }
 
 [sub_resource type="Resource" id="e3"]
 script = ExtResource("B")
 id = &"eq_orrery_core_5"
-gem_bonus_add = 5
-perfect_effect_add = 15
+play = {
+&"reverse": 40
+}
 
 [sub_resource type="Resource" id="e4"]
 script = ExtResource("B")
@@ -81,10 +80,10 @@ sub_flavor = {
 script = ExtResource("S")
 id = &"orrery_core"
 display_name = "天球の機構"
-description = "オルディアの素材で作るシリーズ。三つの核が攻めと守りを支える。"
+description = "違う絵柄を巡らせるシリーズ。"
 bonus_counts = PackedInt32Array(2, 3, 5)
 bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
-bonus_texts = PackedStringArray("剣・雷・ドクロの効果 +15%", "盾の効果 +40%", "宝石 1 段の増加 +5%、PERFECT のリールの効果 +15%")
+bonus_texts = PackedStringArray("同じターンに前と違う役を揃えるたび、魔力 +2", "3 回転で違う役を 3 種類揃えると、1 回転目の役がもう一度出る", "逆さの星座: ハズレても、中段に違う絵柄が 3 つ並べば、3 つとも効果が 40% 出る")
 material_id = &"broken_fate_core"
 boss_ids = Array[StringName]([&"ordia"])
 true_awaken_effects = Array[Resource]([SubResource("e4")])

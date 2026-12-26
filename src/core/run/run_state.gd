@@ -89,6 +89,8 @@ var _run_end_recorded: bool = false
 var _awakening_type: StringName = &"none"
 ## 持ち込みなしで始めたか（U-129 の見返り）。
 var no_bring: bool = true
+## 幕を越えて開いた覚醒の段階のうち、まだ画面で見せていないもの（表示側が読んで空にする）。{ stage, lines, awakening }
+var fresh_awakening: Dictionary = {}
 
 var _enemies: Array[EnemyData] = []
 var _events: Array[EventData] = []
@@ -151,7 +153,8 @@ func _earn_gear(b: Battle) -> void:
 # ---------------------------------------------------------------- ラン
 
 ## 新しいラン。p_game を渡すと、そのスロットのラン状態（設定・フラグ・RUSH・リール・レリック）も初期化する。
-## bring: 持ち込む永続装備の ID（collection に所持があるときだけ。空なら持ち込みなし）。
+## 装備は、collection で選んだ編成の 5 部位を付けて始まる。
+## bring: 以前の決まり（EquipmentRules.staged が偽）のときだけ。持ち込む永続装備の ID（空なら持ち込みなし）。
 func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") -> void:
 	if p_game != null:
 		game = p_game
@@ -187,11 +190,18 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	_run_end_recorded = false
 	_awakening_type = &"none"
 	loadout.clear()
-	var starter := loadout.add_item(equipment_rules.starter_cabinet, &"starter")
-	if starter >= 0:
-		loadout.equip(starter, &"cabinet")
+	fresh_awakening = {}
 	no_bring = true
-	if bring != &"" and collection != null and int(collection.owned.get(bring, 0)) > 0:
+	if equipment_rules.staged:
+		no_bring = false
+		var worn := collection.worn(character_id, loadout.catalog, equipment_rules) if collection != null else Collection.starter_loadout(loadout.catalog, equipment_rules)
+		for s: StringName in worn:
+			loadout.equip(loadout.add_item(worn[s], &"brought"), s)
+	else:
+		var starter := loadout.add_item(equipment_rules.starter_cabinet, &"starter")
+		if starter >= 0:
+			loadout.equip(starter, &"cabinet")
+	if not equipment_rules.staged and bring != &"" and collection != null and int(collection.owned.get(bring, 0)) > 0:
 		no_bring = false
 		var bi := loadout.add_item(bring, &"brought")
 		var be := loadout.catalog.get_item(bring)
@@ -204,9 +214,22 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 			game.run_max_hp_bonus -= cut
 		max_hp -= cut
 	hp = max_hp
+	_grow()
 	_apply_equipment()
 	hp = max_hp
 	_start_act()
+
+
+## いまの幕と勝った数に合わせて、覚醒の段階と部位の強化を引き上げる（操作は要らない）。
+func _grow() -> void:
+	if not equipment_rules.staged:
+		return
+	var s := clampi(act - 1, 0, equipment_rules.stage_pieces.size() - 1)
+	var level := 0
+	match equipment_rules.growth:
+		&"act": level = equipment_rules.growth_levels[mini(s, equipment_rules.growth_levels.size() - 1)]
+		&"wins": level = int(stats.battles) / equipment_rules.growth_wins
+	loadout.advance(s, level)
 
 
 # ---------------------------------------------------------------- 深度
@@ -248,7 +271,7 @@ func _weakest_slot() -> StringName:
 ## 持ち込みなしの見返り（7B.2 B）: レア以上の装備 no_bring_choices 択から 1 つを、最初の報酬として出す。
 ## ラン開始直後（start のあと、最初のマスを選ぶ前）に呼ぶ。報酬画面から始まり、受け取るとマップへ。
 func offer_starting_equipment() -> void:
-	if screen != Screen.MAP or current_id >= 0:
+	if screen != Screen.MAP or current_id >= 0 or not equipment_rules.manual_forge:
 		return
 	var w := {}
 	for k in equipment_rules.rarity_weights:
@@ -383,8 +406,12 @@ func choose_node(id: int) -> Dictionary:
 		&"workshop":
 			screen = Screen.WORKSHOP
 		&"treasure":
-			_rewards = [_relic_reward(rules.rarity_weights)]
-			_offer_rare(rules.rare_reel_treasure_percent)
+			_rewards = []
+			if rules.quick_rewards:
+				_rewards.append(_pick_reward("宝箱の中から 1 つ選ぶ", rules.treasure_pick, rules.rarity_weights, rules.rare_reel_treasure_percent))
+			else:
+				_rewards.append(_relic_reward(rules.rarity_weights))
+				_offer_rare(rules.rare_reel_treasure_percent)
 			screen = Screen.REWARD
 	changed.emit()
 	return {"ok": true, "screen": screen}
@@ -581,6 +608,7 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 		game = p_game
 	if screen != Screen.BATTLE or game == null or game.battle.outcome == Battle.Outcome.ONGOING:
 		return {"ok": false}
+	game.restore_reels()
 	var b := game.battle
 	var log := game.battle_log
 	stats.battles += 1
@@ -624,6 +652,9 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 			stats["overkills"] = int(stats.get("overkills", 0)) + 1
 	last_battle["overkills"] = kills
 	last_battle["fled"] = b.units.size() - slain.size()
+	if equipment_rules.staged and equipment_rules.growth == &"wins":
+		_grow()
+		_apply_equipment()
 	_gain_drops(b)
 	_earn_gear(b)
 	g = g * (100 + game.gold_bonus_percent() + int(log.get("gold_percent", 0))) / 100
@@ -644,17 +675,30 @@ func finish_battle(p_game: SlotGame = null) -> Dictionary:
 				for i in n:
 					_rewards.append(_boost_reward(i == 0) if i == 0 else {"kind": &"boost", "label": "", "description": "", "choices": [], "taken": false})
 					_rewards[-1].label = "強化を 1 つ選ぶ（%d / %d）" % [i + 1, n]
+		&"elite" when rules.quick_rewards:
+			_rewards.append(_pick_reward("強敵の遺したものから 1 つ選ぶ", rules.elite_pick, rules.rarity_weights, rules.rare_reel_elite_percent))
+			if collection != null and rules.elite_dust > 0:
+				_add_material(equipment_rules.default_material, rules.elite_dust)
 		&"elite":
 			_rewards.append(_relic_reward(rules.rarity_weights))
 			_rewards.append(_reel_reward(rules.evolve_elite_percent, rules.elite_reel_weights))
-			if rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
+			if equipment_rules.manual_forge and rng.randi_range(0, 99) < equipment_rules.elite_drop_percent:
 				_rewards.append(_equipment_choice_reward(1, equipment_rules.rarity_weights, &""))
 			_offer_rare(rules.rare_reel_elite_percent)
 		&"boss":
 			var sid := _boss_set(enemy.id)
-			if not final_boss():   # 最後の幕の主を倒すとランが終わるので、使う場面のないレリック・装備・改造は出さない（D-129）
+			if final_boss():
+				pass
+			elif rules.quick_rewards:
+				var r := _pick_reward("幕の主の遺産から 1 つ選ぶ", rules.boss_pick, {&"uncommon": 50, &"rare": 50}, 100)
+				var board := _board_choice()
+				if not board.is_empty():
+					r.choices.append(board)
+				_rewards.append(r)
+			else:   # 最後の幕の主を倒すとランが終わるので、使う場面のないレリック・装備・改造は出さない（D-129）
 				_rewards.append(_relic_choice_reward())
-				_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
+				if equipment_rules.manual_forge:
+					_rewards.append(_equipment_choice_reward(equipment_rules.boss_choices, equipment_rules.rarity_weights, sid))
 				_offer_rare(100)
 			_gain_material(sid)
 	last_battle["gold"] = g
@@ -754,13 +798,17 @@ func take_reward(index: int, choice: int = -1) -> Dictionary:
 			_gain_gold(int(r.amount))
 		&"relic":
 			_gain_relic(r.id)
-		&"relic_choice", &"reel", &"equipment", &"boost":
+		&"relic_choice", &"reel", &"equipment", &"boost", &"pick":
 			var choices: Array = r.choices
 			if choice < 0 or choice >= choices.size():
 				return {"ok": false, "error": "選択肢を選んでいない"}
 			var c: Dictionary = choices[choice]
-			if r.kind == &"relic_choice":
+			if r.kind == &"relic_choice" or c.get("kind", &"") == &"relic":
 				_gain_relic(c.id)
+				res["relic"] = c.id
+			elif c.get("kind", &"") == &"board":
+				_gain_board(c.id)
+				res["board"] = c.id
 			elif r.kind == &"equipment":
 				_gain_equipment(c.id)
 				res["equipment"] = c.id
@@ -817,10 +865,66 @@ func _after_rewards() -> void:
 			_record_run_end()
 			return
 		act += 1
+		_open_stage()
 		hp = mini(hp + (max_hp - hp) * rules.act_heal_percent / 100 * (rules.law_scar_percent if has_law(&"scar") else 100) / 100, max_hp)
 		_start_act()
 		return
 	screen = Screen.MAP
+
+
+## 次の幕へ進んだ: 装備の段階が上がる。見せる中身を fresh_awakening に置く。
+func _open_stage() -> void:
+	if not equipment_rules.staged:
+		return
+	_grow()
+	var aw := _apply_equipment()
+	var lines: PackedStringArray = loadout.growth_view()[loadout.stage].lines
+	fresh_awakening = {"stage": loadout.stage, "lines": lines, "awakening": aw}
+
+
+## 1 つ選んで終わる報酬。count = [レリック, リールの改造]。改造は、確率 rare_percent でレア改造、外れたら進化か特別な絵柄。
+func _pick_reward(label: String, count: PackedInt32Array, weights: Dictionary, rare_percent: int) -> Dictionary:
+	var choices := []
+	var picked: Array[StringName] = []
+	for i in count[0]:
+		var id := relic_catalog.pick(rng, weights, _relics_out(), picked)
+		if id == &"":
+			id = relic_catalog.pick(rng, rules.rarity_weights, _relics_out(), picked)
+		if id == &"":
+			break
+		picked.append(id)
+		var e := relic_catalog.get_entry(id)
+		choices.append({"id": id, "kind": &"relic", "label": e.label, "description": e.description, "rarity": e.rarity})
+	var mods: Array = _rare_offers(count[1], "rare_reel") if _side_rng("rare_roll").randi_range(0, 99) < rare_percent else []
+	if mods.size() < count[1]:
+		for o: Dictionary in _reel_reward(rules.evolve_elite_percent, rules.elite_reel_weights).choices.slice(-(count[1] - mods.size())):
+			mods.append(o)
+	choices.append_array(mods)
+	return {"kind": &"pick", "label": label, "description": "", "choices": choices, "taken": false}
+
+
+## 幕の主が持つ魔導基板。制作してあるものを先に、無ければどれか 1 つ。付けられるのは 1 枚だけで、選ぶと入れ替わる。
+func _board_choice() -> Dictionary:
+	var cat := loadout.catalog
+	var now := loadout.equipped(&"core_board")
+	var pool := cat.ids.filter(func(id: StringName) -> bool: return cat.get_item(id).slot_kind == &"core_board" and (now == null or now.id != id))
+	var made := pool.filter(func(id: StringName) -> bool: return collection != null and int(collection.owned.get(id, 0)) > 0)
+	if not made.is_empty():
+		pool = made
+	if pool.is_empty():
+		return {}
+	var d := cat.describe(pool[_side_rng("board").randi_range(0, pool.size() - 1)])
+	d["kind"] = &"board"
+	if now != null:
+		d["description"] = "%s（いまの「%s」と入れ替わる）" % [d.description, now.display_name]
+	return d
+
+
+func _gain_board(id: StringName) -> void:
+	loadout.equip(loadout.add_item(id, &"run"), &"core_board")
+	if collection != null:
+		collection.see(id)
+	_apply_equipment()
 
 
 ## 抽選に入れないレリック: 持っているものと、いまのリールでは効果の出ない共鳴のレリック。
@@ -1070,7 +1174,7 @@ func _make_shop() -> void:
 		o["kind"] = &"reel"
 		_shop.append(o)
 	var eq_picked: Array = []
-	for i in equipment_rules.shop_count:
+	for i in equipment_rules.shop_count if equipment_rules.manual_forge else 0:
 		var eid := loadout.catalog.pick(rng, equipment_rules.rarity_weights, &"", &"", eq_picked)
 		if eid == &"":
 			break
@@ -1141,13 +1245,14 @@ func leave() -> void:
 # ---------------------------------------------------------------- 休憩
 
 func rest_options() -> Array[Dictionary]:
-	return [
+	var out: Array[Dictionary] = [
 		{"kind": &"heal", "label": "休む", "description": "最大 HP の %d%% を回復（%d）" % [rules.rest_heal_percent, max_hp * rules.rest_heal_percent / 100], "enabled": not _rest_done},
 		{"kind": &"upgrade", "label": "鍛える", "description": "同じ絵柄を 3 本のリールで 1 コマずつ強化（+25%）", "enabled": not _rest_done},
 		{"kind": &"forge", "label": "部位を鍛える", "description": "装備のスロットを 1 つ選んで、部位強化 +%d（無料）" % equipment_rules.rest_upgrade_levels,
 			"enabled": not _rest_done and equipment_rules.upgradable_slots.any(func(s: StringName) -> bool: return loadout.can_upgrade(s))},
 		{"kind": &"arrange", "label": "リールを整える", "description": "コマを好きに入れ替える。自動の並べ替えもできる", "enabled": not _rest_done and game != null},
 	]
+	return out.filter(func(o: Dictionary) -> bool: return o.kind != &"forge" or equipment_rules.manual_forge)
 
 
 ## 整備所の並べ替えの代金: つながり（隣り合う同じ絵柄とシナジー）が増えたぶん × 1 つの値段。
@@ -1161,7 +1266,7 @@ func rest(kind: StringName, slot: StringName = &"") -> Dictionary:
 		return {"ok": false, "error": "休憩はもう済んだ"}
 	var res := {"ok": true}
 	match kind:
-		&"forge":
+		&"forge" when equipment_rules.manual_forge:
 			if slot == &"":
 				slot = _weakest_slot()
 			if not loadout.can_upgrade(slot):
@@ -1509,7 +1614,7 @@ func cancel_reel_edit() -> void:
 func equipment_view() -> Dictionary:
 	var v := loadout.view()
 	v["can_change"] = can_change_equipment()
-	v["can_buy_upgrade"] = screen == Screen.SHOP
+	v["can_buy_upgrade"] = screen == Screen.SHOP and equipment_rules.manual_forge
 	v["series_change_cost"] = equipment_rules.series_change_gold
 	var series := []
 	for sid in loadout.catalog.sets:
@@ -1518,9 +1623,9 @@ func equipment_view() -> Dictionary:
 	return v
 
 
-## 付け替え・分解ができるか（戦闘の外だけ。U-102 推奨案）。
+## ランの中で付け替え・分解ができるか。永続装備の決まりでは、選ぶのは出発の前だけ。
 func can_change_equipment() -> bool:
-	return screen != Screen.BATTLE and screen != Screen.RUN_WON and screen != Screen.RUN_LOST
+	return equipment_rules.manual_forge and screen != Screen.BATTLE and screen != Screen.RUN_WON and screen != Screen.RUN_LOST
 
 
 func equip(index: int, slot: StringName) -> Dictionary:
@@ -1541,7 +1646,7 @@ func _with_awakening(r: Dictionary, aw: Dictionary) -> Dictionary:
 
 ## 鍛冶屋のシリーズ変更（ショップで、ゴールド。ラン内だけ）。
 func change_series(index: int, set_id: StringName) -> Dictionary:
-	if screen != Screen.SHOP:
+	if screen != Screen.SHOP or not equipment_rules.manual_forge:
 		return {"ok": false, "error": "シリーズの変更はショップで"}
 	var cost := equipment_rules.series_change_gold
 	if gold < cost:
@@ -1581,7 +1686,7 @@ func discard_equipment(index: int) -> Dictionary:
 
 ## ショップで部位強化をゴールドで買う。
 func buy_upgrade(slot: StringName) -> Dictionary:
-	if screen != Screen.SHOP:
+	if screen != Screen.SHOP or not equipment_rules.manual_forge:
 		return {"ok": false, "error": "強化はショップか休憩で"}
 	var cost := loadout.upgrade_cost(slot)
 	if cost < 0:
@@ -1698,7 +1803,7 @@ func _gain_material(set_id: StringName) -> void:
 	var mat := equipment_rules.default_material
 	if set_id != &"":
 		mat = (loadout.catalog.sets[set_id] as EquipmentSetData).material_id
-	var n := equipment_rules.boss_material + (equipment_rules.no_bring_material_bonus if no_bring else 0)
+	var n := equipment_rules.staged_boss_material if equipment_rules.staged else equipment_rules.boss_material + (equipment_rules.no_bring_material_bonus if no_bring else 0)
 	_add_material(mat, n)
 	last_battle["material"] = mat
 	last_battle["material_count"] = n
@@ -1725,6 +1830,9 @@ func relics() -> Array[Dictionary]:
 	for id in relic_ids:
 		var e := relic_catalog.get_entry(id)
 		out.append({"id": id, "label": e.get("label", String(id)), "description": e.get("description", ""), "kind": e.get("kind", &""), "rarity": e.get("rarity", &"common")})
+	var board := loadout.equipped(&"core_board")
+	if board != null:
+		out.append({"id": board.id, "label": board.display_name, "description": board.description, "kind": &"board", "rarity": board.rarity})
 	if game != null:
 		for up: StringName in leans:
 			out.append({"id": &"lean", "label": "%sに懸ける" % SpinAction.NAMES.get(up, ""), "description": "%sをまとめて強化した。代わりに%sの効果 −%d%%" % [SpinAction.NAMES.get(up, ""), SpinAction.NAMES.get(leans[up], ""), rules.lean_cut_percent], "kind": &"vow", "rarity": &"common"})
@@ -1878,6 +1986,8 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 			r.relic_ids.append(StringName(id))
 	if d.has("loadout"):
 		r.loadout.load_dict(d.loadout)
+		if not (d.loadout as Dictionary).has("stage"):   # 永続装備になる前のセーブ: 付けていた装備と強化はそのままに、いまの幕の段階から続ける
+			r._grow()
 	r.no_bring = bool(d.get("no_bring", true))
 	r._awakening_type = r.loadout.awakening().type
 	if p_game != null:

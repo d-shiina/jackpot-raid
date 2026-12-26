@@ -102,10 +102,9 @@ var awaken_prev: Array = []
 var _action_add: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
-## 戦い方の決まり（BattleRelicData.play）と、ハズレで貯めたブロック・放電で回転を得たか。
+## シリーズが変える戦い方の決まり（BattleRelicData.play）と、それで次のターンの回転をもう得たか（1 ターンに 1 回）。
 var play: Dictionary = {}
-var miss_block: int = 0
-var discharge_spin: bool = false
+var play_spin: bool = false
 ## プレイヤーの状態異常（毒だけは以前からの player_poison）。
 var player_status := StatusSet.new()
 ## 最後に成立した役（模倣・図柄を奪う能力が見る）。
@@ -377,8 +376,6 @@ func on_action(action: SpinAction, rush: bool) -> Array[Dictionary]:
 		for b in everyone():
 			b.last_role = r
 	_awaken_action(action, rush, events)
-	if play.has("bolt_volt") and action.roles().has(&"bolt"):
-		volt_gain(int(play.bolt_volt), events)
 	if play.has("perfect_volt") and action.grades.count(0) >= 2:
 		volt_gain(int(play.perfect_volt), events)
 	for u in units:
@@ -441,8 +438,8 @@ func _awaken_on(what: String, events: Array[Dictionary], times: int = 1) -> void
 
 ## 暴食: 敵を崩すか倒すと、次のターンの回転 +1（1 ターンに 1 回）。
 func _hunt_spin() -> void:
-	if play.has("hunt_spin") and not discharge_spin:
-		discharge_spin = true
+	if play.has("hunt_spin") and not play_spin:
+		play_spin = true
 		bonus_spins += 1
 
 
@@ -450,12 +447,6 @@ func _hunt_spin() -> void:
 func _blood_toll(n: int) -> int:
 	n = maxi(n, 0)
 	return mini(n, maxi(player_hp - 1, 0)) if play.has("skull_drain") else n
-
-
-## HP を払う（必殺技の代わりの支払い）。
-func pay_hp(n: int) -> void:
-	player_hp = maxi(player_hp - n, 1)
-	turn_paid += n
 
 
 ## 電力をためる。
@@ -563,8 +554,6 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				for h in hits:
 					_attack_enemies(amount * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
 			&"bolt":
-				if play.has("bolt_volt"):
-					amount = amount * (100 - int(play.bolt_cut)) / 100
 				for h in hits:
 					_attack_enemies(amount * maxi(bolt_count, 3) * mod / 100 * damage_percent() / 100 * attack_percent / 100, sym, w.line, events)
 			&"skull":
@@ -583,6 +572,8 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				amount = _gain_block(amount * (100 - int(play.get("shield_cut", 0))) / 100)
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
 			&"heart":
+				if play.has("heart_strike"):   # 血族: ハートはターンの終わりに血の奔流となって敵へ向かう
+					banked_strike += amount * int(play.heart_strike) / 100
 				amount = amount * (100 - int(play.get("heart_cut", 0))) / 100
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
@@ -614,6 +605,18 @@ func snipe(action: SpinAction, add: int) -> Array[Dictionary]:
 			e["line"] = -1
 		if not e.has("source"):
 			e["source"] = &"snipe"
+	return events
+
+
+## 逆さの星座: ハズレた回転の役 1 つを、中段に揃ったときの割合で反映する。
+func star(action: SpinAction, role: StringName) -> Array[Dictionary]:
+	var win: Array[Dictionary] = [{"symbol": role, "line": 0}]
+	var events := resolve_player(win, action.grade_percent * int(action.stars.percent) / 100, 1, PackedInt32Array([1]), 3, action.attack_percent, [], false)
+	for e in events:
+		if e.has("line"):
+			e["line"] = -1
+		if not e.has("source"):
+			e["source"] = &"star"
 	return events
 
 
@@ -856,6 +859,8 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var role := StringName(str(u.get("role", "sword")))
 	_break_scale = 100
+	if int(u.get("blood", 0)) > 0:   # 足りない魔力の代わりに払う HP（払うだけでは倒れない）
+		events.append(_hit_player(mini(int(u.blood), maxi(player_hp - 1, 0)), true))
 	var pct := 100 + int(role_power_bonus.get(role, 0)) + mini(gem_stacks * int(u.get("gem", 0)), int(u.get("gem_cap", 0)))
 	var amount := int(u.get("power", 0)) * pct / 100 * damage_percent() / 100 * attack_percent / 100
 	for h in clampi(int(u.get("hits", 1)), 0, 30):
@@ -963,8 +968,7 @@ func _end_player_turn(events: Array[Dictionary]) -> void:
 	banked_strike = 0
 	turn_splash = 0
 	turn_paid = 0
-	miss_block = 0
-	discharge_spin = false
+	play_spin = false
 	turn_roles = {}
 	turn_start_gauge = awaken_gauge
 	for d: Dictionary in [sealed, role_boost]:

@@ -7,23 +7,25 @@
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("B")
 id = &"eq_blood_pact_2"
-skull_self_damage_add = -1
-role_power_bonus = {
-&"skull": 20
+play = {
+&"heart_strike": 200,
+&"heart_cut": 50
 }
 
 [sub_resource type="Resource" id="e2"]
 script = ExtResource("B")
 id = &"eq_blood_pact_3"
-role_power_bonus = {
-&"skull": 60
+play = {
+&"skull_drain": 40,
+&"shield_cut": 30
 }
 
 [sub_resource type="Resource" id="e3"]
 script = ExtResource("B")
 id = &"eq_blood_pact_5"
-max_hp_add = 20
-heal_after_battle = 15
+play = {
+&"hp_for_mana": 3
+}
 
 [sub_resource type="Resource" id="e4"]
 script = ExtResource("B")
@@ -77,10 +79,10 @@ sub_flavor = {
 script = ExtResource("S")
 id = &"blood_pact"
 display_name = "血族の契約"
-description = "自傷を火力に変えるシリーズ。"
+description = "HP を燃やして戦うシリーズ。"
 bonus_counts = PackedInt32Array(2, 3, 5)
 bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
-bonus_texts = PackedStringArray("ドクロの自傷 -1、ドクロの効果 +20%", "ドクロの効果 +60%", "最大 HP +20、戦闘に勝つと HP を 15 回復")
+bonus_texts = PackedStringArray("ハートが牙になる: 回復は半分になり、回復量の 2 倍の打撃をターンの終わりに放つ", "ドクロで与えたダメージの 40% を回復する。盾のブロック −30%", "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）")
 material_id = &"blood_crystal"
 boss_ids = Array[StringName]([&"dusk_warden"])
 true_awaken_effects = Array[Resource]([SubResource("e4")])

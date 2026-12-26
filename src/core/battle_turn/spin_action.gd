@@ -48,6 +48,8 @@ var formations: Array = []
 var full_board: Dictionary = {}
 ## 狙い撃ち { symbol, percent: 効果 %, full: 3 本とも PERFECT か, mods: 狙ったコマの威力・回数 }。空なら無し。
 var snipe: Dictionary = {}
+## 逆さの星座（天球の機構）: ハズレた回転で中段に並んだ、たがいに違う 3 つの役 { roles, percent }。空なら無し。
+var stars: Dictionary = {}
 ## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
 var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。

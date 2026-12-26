@@ -85,6 +85,8 @@ signal release_ended
 signal character_changed(snapshot: Dictionary)
 ## 固有能力が働いた。turn_resolved より先に届く。{ chain: 連撃の段階, percent, mana: 得た魔力, role: 働いた役 }
 signal ability_triggered(info: Dictionary)
+## 暴食の顎: リールのコマを 1 つ食べた { reel, index, symbol, count }（戦闘が終わると戻る）。
+signal cell_eaten(info: Dictionary)
 
 ## リールが止まった瞬間に縦役が成立した（予告。確定は全停止の result.resonance）。{ reel, symbol, perfect }
 signal resonance_ready(info: Dictionary)
@@ -305,6 +307,7 @@ func start_run() -> void:
 		machine.config = base_config
 		machine.rebuild_reels()
 	build = ReelBuild.from_strips(base_config.strips, catalog)
+	_full_reels = null
 	reel_build_changed.emit(build)
 	start_battle()
 
@@ -339,6 +342,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	free_spins = 0
 	gauge.reset()
 	hero.begin_battle()
+	_blood_paid = 0
 	_released_spin = false
 	_next_role_percent = 0
 	_entry_stock = 0
@@ -346,6 +350,7 @@ func start_battle(enemy: EnemyData = null, run: RefCounted = null) -> void:
 	_formation_spin_used = false
 	_full_boards = 0
 	_feed = 0
+	restore_reels()
 	_prepare_next_spin()
 	battle_started.emit()
 	mana_changed.emit(gauge.snapshot())
@@ -400,11 +405,10 @@ func can_use_ultimate() -> bool:
 func use_ultimate() -> bool:
 	if not can_use_ultimate():
 		return false
-	var price := _blood_price() if gauge.mana < hero.cost(gauge.rules.gauge_max) else 0
+	_blood_paid = _blood_price()
 	hero.paid = hero.cost(gauge.rules.gauge_max)
-	gauge.mana = maxi(gauge.mana - hero.paid, 0)
-	if price > 0:
-		battle.pay_hp(price)
+	_mana_paid = mini(gauge.mana, hero.paid)
+	gauge.mana -= _mana_paid
 	stock.pending = _ultimate_action()
 	_tell_ultimate()
 	return true
@@ -414,14 +418,17 @@ func use_ultimate() -> bool:
 func cancel_ultimate() -> bool:
 	if hero.paid == 0 or not can_play():
 		return false
-	gauge.mana = mini(gauge.mana + hero.paid, gauge.rules.gauge_max)
+	gauge.mana = mini(gauge.mana + _mana_paid, gauge.rules.gauge_max)
 	hero.paid = 0
 	stock.pending = null
 	_tell_ultimate()
 	return true
 
 
-## 足りない魔力を HP で払うときの量。払えない・決まりが無いときは 0。
+## 予約した必殺技のために払う HP（技を放つときに引かれる。取り消せば払わない）。
+var _blood_paid: int = 0
+var _mana_paid: int = 0
+## 足りない魔力を HP で払うときの量。払えない・決まりが無い・魔力が足りているときは 0。
 func _blood_price() -> int:
 	var per := int(battle.play.get("hp_for_mana", 0))
 	var lack := hero.cost(gauge.rules.gauge_max) - gauge.mana
@@ -443,6 +450,8 @@ func _ultimate_action() -> SpinAction:
 	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage, hero.spread())
 	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
+	if _blood_paid > 0:
+		a.ultimate["blood"] = _blood_paid
 	return a
 
 
@@ -452,6 +461,7 @@ func _commit_ultimate() -> void:
 		return
 	stock.add(_ultimate_action())
 	stock.pending = null
+	_blood_paid = 0
 	hero.ultimate_boost = 0
 	hero.used += 1
 	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
@@ -655,6 +665,7 @@ func _begin_turn() -> void:
 	hero.begin_turn()
 	_feed_spin = false
 	_seen_roles = []
+	_eat_cell()
 	_resonance_mana = 0
 	_haste_cleared = false
 	_apply_haste()
@@ -696,17 +707,23 @@ func _start_enemy_turn() -> void:
 		finish_enemy_turn()
 
 
-## 戦い方の決まりのうち、回転の結果ですぐ決まるもの（ハズレの餌・新しい役の魔力）。
+## シリーズの戦い方のうち、回転の結果ですぐ決まるもの。
+## _feed: 暴食の餌（ハズレた数）、_eaten: この戦闘で食べたコマの数、_hungry: 前のターンにハズレたか、_full_reels: 食べる前のリール、_seen_roles: このターンに揃えた役。
 var _feed: int = 0
 var _feed_spin: bool = false
+var _hungry: bool = false
+var _eaten: int = 0
+var _full_reels: ReelBuild
 var _seen_roles: Array = []
-func _play_spin(wins: Array[Dictionary], snipe: Dictionary, result: Dictionary) -> void:
+func _play_spin(wins: Array[Dictionary], action: SpinAction, result: Dictionary) -> void:
 	var p := battle.play
 	if p.is_empty():
 		return
-	if wins.is_empty() and snipe.is_empty():
-		if p.has("miss_block"):
-			battle.miss_block += int(p.miss_block)
+	if action.is_miss():
+		_hungry = true
+		if p.has("reverse"):
+			action.stars = _star_row(action.stop_indices, int(p.reverse))
+			result["stars"] = action.stars
 		if p.has("feed_spin"):
 			_feed += 1
 			if _feed >= int(p.feed_spin) and not _feed_spin:
@@ -722,6 +739,69 @@ func _play_spin(wins: Array[Dictionary], snipe: Dictionary, result: Dictionary) 
 				fresh = true
 		if fresh and _seen_roles.size() >= 2:
 			gauge.gain(int(p.new_role_mana))
+
+
+## 中段の 3 つが、たがいに違う通常の役なら、その役と割合。
+func _star_row(indices: PackedInt32Array, percent: int) -> Dictionary:
+	var roles: Array[StringName] = []
+	for r in indices.size():
+		var s := machine.config.strips[r].symbol_at(indices[r])
+		if roles.has(s) or rules.is_bonus(s) or s == rules.wild_symbol or not rules.role_power.has(s):
+			return {}
+		roles.append(s)
+	return {"roles": roles, "percent": percent}
+
+
+## 暴食: 前のターンにハズレていたら、いちばん長いリールから、いちばん枚数の少ない絵柄を 1 コマ食べる。戦闘が終わると元に戻る。
+func _eat_cell() -> void:
+	var hungry := _hungry
+	_hungry = false
+	if not hungry or _eaten >= int(battle.play.get("eat_cells", 0)) or machine.state != SlotMachine.State.IDLE:
+		return
+	var totals := {}
+	for r in build.reel_count():
+		var c := build.role_counts(r)
+		for k: StringName in c:
+			totals[k] = int(totals.get(k, 0)) + int(c[k])
+	var best := Vector2i(-1, -1)
+	for r in build.reel_count():
+		if build.length(r) <= build_rules.eaten_min_cells or (best.x >= 0 and build.length(r) <= build.length(best.x)):
+			continue
+		var at := -1
+		for i in build.length(r):
+			var role := catalog.role_of(build.cell_at(r, i).symbol_id)
+			if rules.is_bonus(role) or role == rules.wild_symbol:
+				continue
+			if at < 0 or int(totals[role]) < int(totals[catalog.role_of(build.cell_at(r, at).symbol_id)]):
+				at = i
+		if at >= 0:
+			best = Vector2i(r, at)
+	if best.x < 0:
+		return
+	if _full_reels == null:
+		_full_reels = build.copy()
+	var gone := build.cell_at(best.x, best.y).symbol_id
+	(build.reels[best.x] as Array).remove_at(best.y)
+	_eaten += 1
+	_reload_reels()
+	cell_eaten.emit({"reel": best.x, "index": best.y, "symbol": gone, "count": _eaten})
+
+
+## 食べたコマを戻す（戦闘の終わりと、次の戦闘の始め）。
+func restore_reels() -> void:
+	_eaten = 0
+	_hungry = false
+	if _full_reels == null:
+		return
+	build.assign(_full_reels)
+	_full_reels = null
+	_reload_reels()
+
+
+func _reload_reels() -> void:
+	machine.config = ReelBuildEditor.new(build_rules, rules, base_config).config_of(build)
+	machine.rebuild_reels()
+	reel_build_changed.emit(build)
 
 
 ## いまの設定・RUSH 状態・補正での内部抽選の確率（ppm）。[役] の並び（BonusLotteryRules.roles）。
@@ -884,7 +964,7 @@ func player_max_hp() -> int:
 
 ## 次のレバーオンを防御回転にするか（Shift+Space）。
 func set_guard_spin(on: bool) -> void:
-	guard_spin = on and not battle.play.has("no_guard_spin")
+	guard_spin = on
 
 
 ## 内部抽選を変えるレリックを得る。
@@ -1294,7 +1374,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	var grades := []
 	for r in indices.size():
 		var a: Dictionary = _aims.get(r, {"grade": rules.aim_window_mk.size()})
-		effect_sum += rules.aim_effect(a.grade) + (battle_mods.perfect_effect_add if a.grade == 0 else 0)
+		effect_sum += battle_mods.aim_effect(rules, a.grade)
 		worst = maxi(worst, a.grade)
 		bonus_worst = maxi(bonus_worst, int(a.get("stop_grade", a.grade)))
 		grades.append(a.grade)
@@ -1399,8 +1479,6 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	result["pity_hit"] = _pity_hit
 	_pity_hit = false
 	result.attack_percent = attack
-	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
-		_play_spin(wins, snipe, result)
 	# この回転で確定した行動。通常の回転は貯めておき、ターンの終わりにまとめて反映する。RUSH の回転はその場で反映する
 	var action := SpinAction.new()
 	action.flag = _flag_at_lever
@@ -1435,6 +1513,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.triggers = _triggers(cell_info, wins)
 	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
+	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
+		_play_spin(wins, action, result)
 	result["action"] = action
 	result["stocked"] = not _rush_spin or defers_rush
 	if battle.outcome == Battle.Outcome.ONGOING:
