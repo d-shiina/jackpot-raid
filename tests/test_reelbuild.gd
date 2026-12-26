@@ -173,9 +173,17 @@ func _test_limits() -> void:
 	ed.cancel()
 	ed = _editor(b)
 	var w := 0
-	while ed.add(2, 0, &"wild").ok:
+	var had := int(ed.draft.role_counts(1).get(&"wild", 0))
+	while ed.add(1, 0, &"wild").ok:
 		w += 1
-	_check(int(ed.draft.role_counts(2)[&"wild"]) == 2, "ワイルドは 1 本に 2 個まで")
+	_check(had + w == 3 and not ed.has_room(0, &"wild"), "ワイルドは中央に 3 個まで、左右は 1 個まで（中央 %d + %d）" % [had, w])
+	_check(int(ed.draft.role_counts(0).get(&"wild", 0)) == 1 and int(ed.draft.role_counts(2).get(&"wild", 0)) == 1, "左右の枚数は変わらない")
+	ed.cancel()
+	ed = _editor(b)
+	ed.spread = true
+	var len0 := [ed.draft.length(0), ed.draft.length(2)]
+	_check(ed.add(1, 0, &"wild").ok and [ed.draft.length(0), ed.draft.length(2)] == len0, "ワイルドは選んだリールにだけ入る")
+	_check(ed.add(1, 0, &"heart").ok and [ed.draft.length(0), ed.draft.length(2)] == [len0[0] + 1, len0[1] + 1], "ほかの絵柄は 3 本へまとめて入る")
 	ed.cancel()
 	ed = _editor(b)
 	var seven_i := 0

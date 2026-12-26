@@ -137,7 +137,7 @@ func set_single(reel: int) -> void:
 
 
 func _on_marking_changed() -> void:
-	stage.cabinet.apply_marking(marking)
+	stage.cabinet.apply_marking(marking, game.rules)
 	game.aim_target = marking.basis
 	_sync_guide()
 	view.refresh()

@@ -17,9 +17,9 @@ CHARACTERS = {
     "explorer": {
         "job": "剣士", "difficulty": 1, "max_hp": 60,
         "role_power": {"shield": 10, "bolt": -30},
-        "strips": ["7 髑 B 盾 雷 心 W 宝 剣 盾 B 剣 R 盾 心 剣",
-                   "7 心 髑 盾 剣 B 雷 剣 盾 R 剣 盾 心 W B 宝",
-                   "7 髑 心 剣 心 R 盾 宝 W 剣 雷 B 盾 B 剣 盾"],
+        "strips": ["7 剣 宝 B 剣 盾 雷 剣 心 雷 B 盾 心 髑 R 盾",
+                    "7 盾 W W 髑 宝 剣 R 剣 盾 心 B 心 B 剣 雷",
+                    "7 剣 雷 心 宝 盾 B 剣 心 髑 盾 R 剣 盾 B 雷"],
         "favored": ["sword", "shield"],
         "ability": {"id": "chain", "display_name": "連撃",
                     "chain_percent": [0, 10, 20, 25], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
@@ -33,9 +33,9 @@ CHARACTERS = {
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 50,
         "role_power": {"sword": -30},
-        "strips": ["7 雷 盾 R 剣 心 W 雷 宝 盾 心 宝 B 雷 B 宝",
-                   "7 W 雷 R 盾 宝 心 B 宝 盾 B 雷 剣 宝 心 雷",
-                   "7 盾 B 雷 宝 盾 心 雷 R 宝 B 心 剣 W 宝 雷"],
+        "strips": ["7 宝 心 B 雷 宝 盾 剣 B 盾 R 宝 雷 盾 雷 心",
+                    "7 雷 心 雷 宝 W W B 雷 宝 R 盾 B 盾 剣 宝",
+                    "7 雷 B 剣 盾 宝 心 雷 B 盾 宝 盾 R 雷 心 宝"],
         "favored": ["bolt", "gem"],
         "ability": {"id": "resonance", "display_name": "魔力共鳴",
                     "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
@@ -50,9 +50,9 @@ CHARACTERS = {
     "sakai": {
         "job": "坂井孝信", "difficulty": 2, "max_hp": 60,
         "role_power": {"shield": 5},
-        "strips": ["7 剣 盾 R 宝 心 W 剣 雷 盾 心 雷 B 剣 B 雷",
-                   "7 W 剣 R 盾 雷 心 B 雷 盾 B 剣 宝 雷 心 剣",
-                   "7 盾 B 剣 雷 盾 心 剣 R 雷 B 心 宝 W 雷 剣"],
+        "strips": ["7 雷 心 B 剣 雷 盾 宝 B 盾 R 雷 剣 盾 剣 心",
+                    "7 剣 心 剣 雷 W W B 剣 雷 R 盾 B 盾 宝 雷",
+                    "7 剣 B 宝 盾 雷 心 剣 B 盾 雷 盾 R 剣 心 雷"],
         "favored": ["sword", "bolt"],
         "ability": {"id": "triple_tap", "display_name": "三点射",
                     "chain_percent": [0, 5, 40], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
@@ -169,7 +169,7 @@ def main():
             n = Counter(syms)
             assert len(syms) == 16, (cid, i, len(syms))
             assert all(v <= 4 for v in n.values()), (cid, i, n)
-            assert n["seven"] == 1 and n["rainbow_seven"] == 1 and n["bar"] == 2 and n["wild"] == 1, (cid, i, n)
+            assert n["seven"] == 1 and n["rainbow_seven"] == 1 and n["bar"] == 2 and n["wild"] == (2 if i == 1 else 0), (cid, i, n)
             t += ['[sub_resource type="Resource" id="strip%d"]' % i, 'script = ExtResource("4")',
                   "symbols = Array[StringName]([%s])" % ", ".join('&"%s"' % x for x in syms), ""]
         t += ["[resource]", 'script = ExtResource("1")', 'id = &"%s"' % cid]

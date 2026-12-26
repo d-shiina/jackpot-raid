@@ -1005,10 +1005,12 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 ## 整数の位置だけから決まるので、フレームレートには依存しない。
 func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary:
 	var strip := machine.config.strips[reel]
-	var symbol := target if strip.symbols.has(target) else &""
+	# 通常の役を狙っているときは、代わりになるワイルドを狙って押しても同じ評価にする（D-127）
+	var wild: StringName = rules.wild_symbol if target != &"" and not rules.is_bonus(target) else &""
+	var symbol := target if strip.symbols.has(target) or (wild != &"" and strip.symbols.has(wild) and machine.config.strips.any(func(s: ReelStrip) -> bool: return s.symbols.has(target))) else &""
 	var error := 0
 	if symbol != &"":
-		error = AimFeedback.nearest_error_mk(strip, symbol, press_pos_mk)
+		error = AimFeedback.nearest_error_mk(strip, symbol, press_pos_mk, wild)
 	else:
 		error = posmod(-press_pos_mk, ReelModel.MK)
 		if error > ReelModel.MK / 2:
@@ -1279,7 +1281,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	var mults := PackedInt32Array()
 	for line in config.paylines:
 		mults.append(line.multiplier)
-	var bonus_line := config.line_bonus(LineJudge.bonus_lines(wins))
+	var bonus_line := config.line_bonus(LineJudge.bonus_lines(wins, rules))
 	var result := {
 		"wins": wins,
 		"grade_percent": grade_percent,

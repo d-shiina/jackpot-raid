@@ -30,6 +30,8 @@ var FAVORS: Array[StringName] = [&"sword"]
 var HUNT := false
 ## off を付けると、縦役・複合役・レア改造が入る前と同じ決まりで回す（比較用）。
 var OFF := false
+## wild を付けると、ワイルドが出たら必ず取り（店でも買う）、続くように置く打ち手（ワイルド特化の比較用）。
+var WILD := false
 ## tactic を付けると、3 スピンの組み合わせの案内（TurnRules.guide）に従って次の役を狙う。
 var TACTIC := false
 ## events を付けると、道を選ぶとき出来事を優先する（比較用）。
@@ -64,9 +66,11 @@ var CHASE := false
 var FATE: StringName = &""
 var OVER := {}
 var _tally: Dictionary = {}
+var _kit: CharacterKit
 var _catalog := ReelCatalog.load_default()
 ## この戦闘の集計（_fight が作り、_run_once が記録する）。
 var _stat: Dictionary = {}
+const SHORT := {"7": "seven", "R": "rainbow_seven", "B": "bar", "W": "wild", "剣": "sword", "盾": "shield", "雷": "bolt", "宝": "gem", "心": "heart", "髑": "skull"}
 const GUESSES: Array[StringName] = [&"seven", &"bar", &"rainbow_seven"]
 
 
@@ -87,6 +91,7 @@ func _initialize() -> void:
 		SIGMA = int(String(profile).trim_prefix("s"))
 	HUNT = args.has("hunt")
 	OFF = args.has("off")
+	WILD = args.has("wild")
 	TACTIC = args.has("tactic")
 	EVENTS = args.has("events")
 	NO_EVOLVE = args.has("noevolve")
@@ -103,6 +108,15 @@ func _initialize() -> void:
 		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow", "ehp", "eatk"]:
 			if a.begins_with(k + "="):
 				OVER[k] = a.trim_prefix(k + "=")
+	for a in args:
+		if a.begins_with("strips="):   # 初期リールを差し替える（配列の比較用。文字は tools/data/gen_characters.py と同じ。例 strips=7剣盾…/7…/7…）
+			_kit = CharacterKit.load_id(HERO)   # 持っていないと、差し替えたものが捨てられる
+			var parts := a.trim_prefix("strips=").split("/")
+			for i in 3:
+				var syms: Array[StringName] = []
+				for c in parts[i]:
+					syms.append(StringName(SHORT[c]))
+				_kit.strips[i].symbols = syms
 	BOOST_NONE = args.has("boost=none")
 	PATH_RAND = args.has("path=rand")
 	for a in args:
@@ -406,6 +420,10 @@ func _boost_choice(choices: Array) -> int:
 
 
 func _reel_choice(choices: Array) -> int:
+	if WILD:
+		for i in choices.size():
+			if choices[i].op in [&"add", &"convert"] and choices[i].arg == &"wild":
+				return i
 	if HUNT:
 		for want: Array in [[&"align", &""], [&"duplicate", &""], [&"add", FAVORS[-1]], [&"convert", FAVORS[-1]], [&"transplant", &""], [&"engrave", &""], [&"gild", &""], [&"add", &"wild"]]:
 			for i in choices.size():
@@ -447,8 +465,8 @@ func _apply_edit(run: RunState, g: SlotGame, edit: Dictionary) -> void:
 		if not run.commit_reel_editor(g, ed).ok:
 			run.cancel_reel_edit()
 		return
-	if edit.op == &"add" and PLACE in [&"even", &"cluster"]:
-		for c in AutoPlacer.places(g, g.build, edit.arg, PLACE):
+	if edit.op == &"add" and (PLACE in [&"even", &"cluster"] or (WILD and edit.arg == &"wild")):
+		for c in AutoPlacer.places(g, g.build, edit.arg, AutoPlacer.CLUSTER if edit.arg == &"wild" else PLACE):
 			if run.apply_reel_edit(g, {"reel": c.reel, "at": c.at}).ok:
 				return
 		run.cancel_reel_edit()
@@ -534,7 +552,7 @@ func _shop(run: RunState, g: SlotGame, profile: StringName) -> void:
 			var r := run.buy(i)
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
-		elif BUY and it.kind == &"reel" and run.gold >= int(it.price) + 40 and it.op in [&"add", &"evolve"] and FAVORS.has(_catalog.role_of(it.arg)):
+		elif it.kind == &"reel" and run.gold >= int(it.price) + 40 and ((BUY and it.op in [&"add", &"evolve"] and FAVORS.has(_catalog.role_of(it.arg))) or (WILD and it.op == &"add" and it.arg == &"wild")):
 			var r := run.buy(i)
 			if r.has("reel_edit"):
 				_apply_edit(run, g, r.reel_edit)
@@ -795,8 +813,9 @@ func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, 
 		err = roundi(_rng.randfn(0.0, float(SIGMA)) * v / 1000.0)
 	var pos := model.pos_mk_at(t0)
 	var best := -1
+	var stand_in := row == 0 and not g.rules.is_bonus(symbol)   # ワイルドも代わりに狙う（D-127）
 	for idx in strip.length():
-		if strip.symbols[idx] == symbol:
+		if strip.symbols[idx] == symbol or (stand_in and strip.symbols[idx] == g.rules.wild_symbol):
 			var d := posmod((idx + row) * ReelModel.MK + err - pos, span)
 			if HUNT and row == 0 and ResonanceJudge.vertical_at(strip, idx, g.rules, g.resonance_rules) != symbol:
 				d += span   # 並んでいる場所があれば、1 周待ってでもそこを狙う

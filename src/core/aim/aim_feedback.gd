@@ -47,12 +47,12 @@ static func texts(fb: Dictionary, detail: bool) -> PackedStringArray:
 
 
 ## 押した位置から、いちばん近い絵柄 symbol の中心が判定ラインに来るまでの距離（+ = まだ来ていない = 早い）。
-## 見つからなければ配列の長さぶんの大きな値。
-static func nearest_error_mk(strip: ReelStrip, symbol: StringName, press_pos_mk: int) -> int:
+## also も同じ絵柄として数える（狙った絵柄の代わりになるワイルド）。見つからなければ配列の長さぶんの大きな値。
+static func nearest_error_mk(strip: ReelStrip, symbol: StringName, press_pos_mk: int, also: StringName = &"") -> int:
 	var span := strip.length() * ReelModel.MK
 	var best := span
 	for i in strip.length():
-		if strip.symbols[i] != symbol:
+		if strip.symbols[i] != symbol and (also == &"" or strip.symbols[i] != also):
 			continue
 		var d := posmod(i * ReelModel.MK - press_pos_mk, span)
 		if d > span / 2:

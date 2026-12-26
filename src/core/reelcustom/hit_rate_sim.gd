@@ -12,6 +12,8 @@ extends RefCounted
 const CONDITIONS := "順押し・内部成立なしの通常回転"
 ## 押す位置を 1/2 コマ単位で扱う（判定幅 ±500 / 1000 / 1500mk の境目に合わせる）。
 const HALF := 500
+## 9 マスそろいの判定で、3 マスともワイルドのリール（どの絵柄にも合う）。
+const ANY := -2
 
 
 ## 押し方の想定。aim: 狙う役（刻印もその役に付けている想定。&"" なら刻印なしの無作為押し）、error_mk: 誤差（早めを狙う。押す位置は中心の 0〜2×error_mk 手前で一様）。
@@ -120,7 +122,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 				var x := s.symbol_at(i + d)
 				if x != rules.wild_symbol:
 					only = x if only == &"" or only == x else rules.blank_symbol
-			mo.append(ids.find(only) if only != &"" and only != rules.blank_symbol and not (n > 0 and rules.is_bonus(only)) else -1)
+			mo.append(ANY if n == 3 else ids.find(only) if only != &"" and only != rules.blank_symbol and not (n > 0 and rules.is_bonus(only)) else -1)
 			wi.append(n)
 		vert.append(v)
 		mono.append(mo)
@@ -154,7 +156,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 	return {"resonance": resonance, "ids": ids, "k": k, "reels": reels, "power": power, "hits": hits, "t1": tables[0], "t2": tables[1], "t3": tables[2], "judge": tables[3],
 		"center_wild": judge.has("center_wild"), "copy_left": judge.has("copy_left_to_right"), "role_power": role_power, "role_add": role_add, "line_diag": line_diag, "uniq": uniq, "grades": grades, "grade_of": grade_of, "bonus": bonus, "kind": kind,
 		"rows": rows, "line_mult": line_mult, "line_bonus": line_bonus, "effect": effect, "windows": rules.aim_window_mk, "free_windows": rules.aim_window_free_mk, "max_slip": cfg.max_slip,
-		"assist_slip": rules.assist_slip, "follow_slip": rules.follow_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol),
+		"assist_slip": rules.assist_slip, "follow_slip": rules.follow_slip, "attack": int(ctx.get("attack_percent", 100)), "follows": follows, "wild": ids.find(rules.wild_symbol), "line_max_wild": rules.line_bonus_max_wild,
 		"bolt": ids.find(&"bolt"), "heal_to_block": syn.heal_to_block_percent / 100.0}
 
 
@@ -162,7 +164,7 @@ static func make_input(build: ReelBuild, ctx: Dictionary) -> Dictionary:
 static func key_of(input: Dictionary, profiles: Array) -> int:
 	var r: Dictionary = input.resonance
 	return hash([r.vert, r.strength, r.adds, r.twin, r.chase, r.max_hp, input.reels, input.ids, input.power, input.hits, input.role_power, input.role_add, input.line_diag, input.grades, input.judge, input.center_wild, input.copy_left, input.attack,
-		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, input.assist_slip, input.follow_slip, profiles])
+		input.follows, input.heal_to_block, input.line_mult, input.effect, input.uniq, input.windows, input.free_windows, input.assist_slip, input.follow_slip, input.line_max_wild, profiles])
 
 
 ## 試算。戻り値:
@@ -191,6 +193,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 	var center_wild: bool = input.center_wild
 	var copy_left: bool = input.copy_left
 	var wild: int = input.wild
+	var line_max_wild: int = input.line_max_wild
 	var bolt: int = input.bolt
 	var lines := line_mult.size()
 	var rz: Dictionary = input.resonance
@@ -218,7 +221,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 	var mix: Array[PackedFloat32Array] = []
 	for r in 3:
 		mix.append(_grade_mix(reels[r], aim, input))
-		w.append(_weights(reels[r], aim, int(prof.error_mk)))
+		w.append(_weights(reels[r], aim, int(prof.error_mk), _stand_in(aim, input)))
 	var n0: int = reels[0].size()
 	var n1: int = reels[1].size()
 	var n2: int = reels[2].size()
@@ -327,7 +330,7 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					var m := judge[(x * k + y) * k + z]
 					if m >= 0 and bonus[m] == 0:
 						count += 1
-						counted += int(wild_n + int(z == wild) < 2)
+						counted += int(wild_n + int(z == wild) <= line_max_wild)
 						win_l.append(l)
 						win_m.append(m)
 				var v := [vert[0][a], vert[1][b], vert[2][c]]
@@ -346,9 +349,10 @@ static func run(input: Dictionary, prof: Dictionary) -> Dictionary:
 					if v[r] >= 0:
 						masks[v[r]] |= ResonanceRules.VERTICAL << r
 				var full := -1
-				if mono[0][a] >= 0 and mono[0][a] == mono[1][b] and mono[0][a] == mono[2][c] and masks[mono[0][a]] != 0 \
-						and wilds[0][a] + wilds[1][b] + wilds[2][c] <= rz.max_wild:
-					full = mono[0][a]
+				var same := maxi(mono[0][a], maxi(mono[1][b], mono[2][c]))
+				if same >= 0 and (mono[0][a] == same or mono[0][a] == ANY) and (mono[1][b] == same or mono[1][b] == ANY) and (mono[2][c] == same or mono[2][c] == ANY) \
+						and masks[same] != 0 and wilds[0][a] + wilds[1][b] + wilds[2][c] <= rz.max_wild and not (bonus[same] == 1 and (mono[0][a] == ANY or mono[1][b] == ANY or mono[2][c] == ANY)):
+					full = same
 				if has_vert or count >= 2:
 					for m in k:
 						if masks[m] != 0 and (full < 0 or m == full):
@@ -534,7 +538,8 @@ static func _grade_mix(arr: PackedInt32Array, aim: int, input: Dictionary) -> Pa
 	var n := arr.size()
 	var u: int = (input.uniq as Array).size()
 	var effect: PackedInt32Array = input.effect
-	var free := aim < 0 or arr.find(aim) < 0
+	var wild := _stand_in(aim, input)
+	var free := aim < 0 or (arr.find(aim) < 0 and arr.find(wild) < 0)
 	var windows: PackedInt32Array = input.free_windows if free else input.windows
 	var out := PackedFloat32Array()
 	out.resize(n * 2 * (u + 1))
@@ -545,7 +550,7 @@ static func _grade_mix(arr: PackedInt32Array, aim: int, input: Dictionary) -> Pa
 			if not free:
 				near = n * 1000
 				for i in n:
-					if arr[i] == aim:
+					if arr[i] == aim or arr[i] == wild:
 						var x := posmod((i - base) * 1000 + d, n * 1000)
 						near = mini(near, mini(x, n * 1000 - x))
 			var lo := near - HALF / 2
@@ -561,15 +566,20 @@ static func _grade_mix(arr: PackedInt32Array, aim: int, input: Dictionary) -> Pa
 	return out
 
 
+## 狙った絵柄の代わりに狙ってよいワイルド（SlotGame.judge_press と同じ。ボーナスを狙うときは -1）。
+static func _stand_in(aim: int, input: Dictionary) -> int:
+	return input.wild if aim >= 0 and input.bonus[aim] == 0 else -1
+
+
 ## 押す位置の重み [滑りなしで止まるコマ * 2 + 半コマ]（合計 1）。半コマ 0 = 中心まで 0〜500mk、1 = 500〜1000mk。
-static func _weights(arr: PackedInt32Array, aim: int, error_mk: int) -> PackedFloat32Array:
+static func _weights(arr: PackedInt32Array, aim: int, error_mk: int, wild: int = -1) -> PackedFloat32Array:
 	var n := arr.size()
 	var out := PackedFloat32Array()
 	out.resize(n * 2)
 	var copies := PackedInt32Array()
 	if aim >= 0:
 		for i in n:
-			if arr[i] == aim:
+			if arr[i] == aim or arr[i] == wild:
 				copies.append(i)
 	if copies.is_empty():
 		out.fill(1.0 / (n * 2))

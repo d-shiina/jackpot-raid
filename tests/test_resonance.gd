@@ -128,8 +128,10 @@ func _test_formations() -> void:
 		[["SSS", "SSS", "SSS"], {&"sword": &"full_board"}],
 		[["SSS", "SWS", "SSS"], {&"sword": &"full_board"}],
 		[["WSS", "SWS", "SSS"], {&"sword": &"full_board"}],
-		[["WSS", "SWS", "SSW"], {&"sword": &"full_board"}],   # ワイルドは 9 マスに 3 枚まで（D-112）
-		[["WSW", "SWS", "WSW"], {&"sword": &"cross", &"wild": &"x"}],   # 5 枚では 9 マスそろいにならない
+		[["WSS", "SWS", "SSW"], {&"sword": &"full_board"}],   # ワイルドは 9 マスに 5 枚まで（D-127）
+		[["WSW", "SWS", "WSW"], {&"sword": &"full_board"}],
+		[["SWS", "SWS", "SWS"], {&"sword": &"full_board"}],   # 中央の窓がすべてワイルド
+		[["WSW", "WWS", "WSW"], {&"sword": &"cross", &"wild": &"x"}],   # 6 枚では 9 マスそろいにならない
 		[["SBH", "SBD", "SBH"], {}],
 		[["BBB", "BHB", "BDB"], {&"bolt": &"triple"}],
 		[["SSS", "SSS", "SSB"], {&"sword": &"cross"}],
@@ -471,7 +473,7 @@ func _test_report() -> void:
 
 ## 編集画面の試算（HitRateSim）と、本番の 1 回転を全押し位置で比べる。刻印なしの等確率。
 func _test_sim() -> void:
-	for texts: Array in [["SSSWDH-G", "SSS-DHBG", "SSSBDH-K"], ["BBBW-HD", "BBBDH-S", "BBBHS-G"], ["HHHKKK", "HHHDDD", "HHHGGG"], ["SSWDHSW-", "WSSWBH-G", "SWSHDB-S"]]:
+	for texts: Array in [["SSSWDH-G", "SSS-DHBG", "SSSBDH-K"], ["BBBW-HD", "BBBDH-S", "BBBHS-G"], ["HHHKKK", "HHHDDD", "HHHGGG"], ["SSWDHSW-", "WSSWBH-G", "SWSHDB-S"], ["SSSWDH-K", "WWWSDH-B", "SSWBDH-K"]]:
 		var g := _game(texts)
 		var input := HitRateSim.make_input(g.build, {"rules": rules, "template": g.base_config, "battle_mods": g.battle_mods, "gear_power": {},
 			"attack_percent": 100, "synergies": g.synergies, "upgrade_percent": g.build_rules.upgrade_power_percent})

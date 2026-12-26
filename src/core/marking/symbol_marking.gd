@@ -115,6 +115,14 @@ func symbols_for(reel: int) -> Array[StringName]:
 	return out
 
 
+## そのリールで光らせる絵柄。通常の役を狙っているときは、代わりになるワイルドも光らせる（狙って押せば同じ評価になる。D-127）。
+func glow_for(reel: int, rules: GameRules) -> Array[StringName]:
+	var out := symbols_for(reel)
+	if out.any(func(s: StringName) -> bool: return s != rules.blank_symbol and not rules.is_bonus(s)) and not out.has(rules.wild_symbol):
+		out.append(rules.wild_symbol)
+	return out
+
+
 ## リール構成が変わったあとに呼ぶ。対象の絵柄がどのリールにも（リール別ならそのリールに）無くなった指定を外す。
 func retain_existing(strips: Array[ReelStrip]) -> void:
 	var before := _marks.size()

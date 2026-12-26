@@ -7,7 +7,9 @@ extends Resource
 @export var max_cells: int = 30
 ## 1 本のリールに置ける同じ役の絵柄（元の絵柄で数える。特殊絵柄も含む）の上限。
 @export var max_same_symbol: int = 4
-@export var max_wild: int = 2
+## ワイルドの上限（左・中央・右）。初期は中央だけに置き、左右はあとから足して広げる（D-127）。
+## 左右を増やすと、ワイルドだけで 5 ラインがいつも揃う（D-112 の試算）。変えたら ResonanceRules.full_max_wild（合計）も見直す。
+@export var max_wild_by_reel: PackedInt32Array = [1, 3, 1]
 ## 絵柄の追加と「コマを強化」を、3 本のリールへ 1 コマずつまとめて施す（D-113）。役は 3 本そろって成立するので、1 本だけでは効き目が薄い。
 @export var spread_ops: bool = true
 ## ボーナス絵柄（BAR・赤 7・虹 7）を通常の改造で触れるか。
@@ -40,3 +42,8 @@ extends Resource
 @export var upgrade_power_percent: int = 25
 ## 確定前に蹴飛ばし不能な配列を全押し位置で検査する（重い。数秒）。
 @export var check_kick_on_commit: bool = true
+
+
+## リール reel に置けるワイルドの枚数。
+func wild_cap(reel: int) -> int:
+	return mini(max_wild_by_reel[reel] if reel < max_wild_by_reel.size() else 1, max_same_symbol)

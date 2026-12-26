@@ -8,6 +8,8 @@ signal changed
 
 enum Screen { MAP, BATTLE, REWARD, SHOP, REST, EVENT, RUN_WON, RUN_LOST, TRIAL, WORKSHOP }   # セーブに番号で残るので、足すときは末尾へ
 
+## ワイルドを足す品の説明（ほかの絵柄と違い、選んだリールにだけ入る。D-127）。
+const WILD_TEXT := "好きなリールに 1 コマ足す（中央は 3 枚、左右は 1 枚まで）。中央に 3 枚並べると、窓がすべてワイルドになる"
 const SPECIAL_SOURCE := {&"reward": &"battle_reward", &"shop": &"shop", &"rest": &"smith", &"event": &"event"}
 
 var rules: RunRules
@@ -939,7 +941,7 @@ func _reel_offer(kind: StringName = &"") -> Dictionary:
 				return _reel_offer(&"upgrade")
 			var sym: StringName = syms[rng.randi_range(0, syms.size() - 1)]
 			var nd: SymbolData = cat.get_symbol(sym)
-			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": "3 本のリールに 1 コマずつ足す"}
+			return {"op": &"add", "arg": sym, "kind": kind, "label": "%s を足す" % (nd.display_name if nd != null else String(sym)), "description": WILD_TEXT if sym == &"wild" else "3 本のリールに 1 コマずつ足す"}
 		&"exchange":
 			var into: Array = rules.add_symbols.filter(func(id: StringName) -> bool: return id != &"wild" and _can_add(id))
 			if into.is_empty():

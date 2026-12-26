@@ -133,7 +133,8 @@ func mana_for(roles: Array, all_perfect: bool) -> int:
 	var out := 0
 	if is_attack_spin(roles) and chain_count > 0 and chain_count <= a.chain_mana.size():
 		out += a.chain_mana[chain_count - 1]
-	if roles.any(func(r: StringName) -> bool: return a.mana_roles.has(r)):
+	# ワイルドだけのラインも、魔力の出る絵柄の代わりとして数える（D-127）
+	if not a.mana_roles.is_empty() and roles.any(func(r: StringName) -> bool: return r == &"wild" or a.mana_roles.has(r)):
 		var n := a.mana_per_spin + (a.mana_perfect_add if all_perfect else 0)
 		if a.mana_turn_cap > 0:
 			n = mini(n, a.mana_turn_cap - resonance)

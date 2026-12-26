@@ -1,9 +1,10 @@
 """初期リール（16 コマ）の並びを探す。滑り制御（src/core/reel_control.gd）と同じ決まりを、ここにも書いてある（D-111 を変えたら両方を直す）。
-条件: 未成立のボーナスが必ず外れる / どの絵柄も、中心から前後 1 コマ以内に 3 本とも押せば、どの押し順でも必ず揃う。
+条件: 未成立のボーナスが必ず外れる / どの絵柄も、中心から前後 1 コマ以内に 3 本とも押せば、どの押し順でも必ず揃う（中央はワイルドを狙っても同じ）。
+ワイルドは中央だけで、2 枚が隣り合う（D-127）。左右の絵柄は隣り合わせない（主役を 2 枚並べて始めると、試算のクリア率が 9 割を超える）。
 その中で、レア役（ドクロ・宝石）を外したときに別の役が揃う割合が高い並びを出す。
 使い方: python3 tools/sim/reel_layout_search.py 2000   # 試す数。結果は tools/data/gen_characters.py へ手で写す
 """
-import random,sys,itertools
+import random,re,sys,itertools
 from multiprocessing import Pool
 LINES=[(-1,-1,-1),(0,0,0),(1,1,1),(-1,0,1),(1,0,-1)]
 REACH={-1:1,0:4,1:8}
@@ -61,7 +62,7 @@ def wins(st,p):
     return [m for m in (match([st[r][(p[r]-l[r])%len(st[r])] for r in range(3)]) for l in LINES) if m and m not in BON]
 ORD=[(0,1,2),(2,1,0),(1,0,2),(0,2,1),(1,2,0),(2,0,1)]
 def aimed(st,sym):
-    P=[[i for i,x in enumerate(s) if x==sym] for s in st]; n=h=0
+    P=[[i for i,x in enumerate(s) if x==sym or (x=='W' and sym!='W')] for s in st]; n=h=0
     for t in itertools.product(*P):
         for bits in range(8):
             for o in ORD:
@@ -83,24 +84,27 @@ def missed(st,sym):
     return f/max(miss,1)
 def noadj(s):
     n=len(s)
-    return all(s[i]!=s[(i+1)%n] for i in range(n)) and all(not(s[i] in BON and s[(i+1)%n] in BON) for i in range(n))
+    return all(s[i]!=s[(i+1)%n] or s[i]=='W' for i in range(n)) and all(not(s[i] in BON and s[(i+1)%n] in BON) for i in range(n))
 def one(a):
     seed,cont=a; R=random.Random(seed); 
     for _ in range(400):
         st=[]
         for c in cont:
             while True:
-                x=list(c); R.shuffle(x)
+                x=re.findall('WW|.',c); R.shuffle(x); x=list(''.join(x))   # WW は続けて 1 組
                 if noadj(x): break
             i=x.index('7'); st.append(x[i:]+x[:i])
         if not leak(st): break
     else: return None
-    syms=sorted(set(''.join(cont))-BON-set('・'))
-    g=[aimed(st,s) for s in syms]
-    if min(g)<1: return (min(g),0,None)
+    syms=sorted(set(''.join(cont))-BON-set('・W'))
+    g=[]
+    for q in syms:
+        g.append(aimed(st,q))
+        if g[-1]<1: return (g[-1],0,None)
     return (1, min(missed(st,s) for s in syms if s!='W')+sum(missed(st,s) for s in '髑宝' if s in syms), [' '.join(s) for s in st])
 if __name__=='__main__':
-    C={'剣':['7RBBW剣剣剣盾盾盾心心雷宝髑']*3,'魔':['7RBBW雷雷雷宝宝宝盾盾心心剣']*3}
+    side,mage='7RBB剣剣剣盾盾盾心心雷雷宝髑','7RBB雷雷雷宝宝宝盾盾盾心心剣'
+    C={'剣':[side,'7RBBWW剣剣剣盾盾心心雷宝髑',side],'魔':[mage,'7RBBWW雷雷雷宝宝宝盾盾心剣',mage]}
     N=int(sys.argv[1])
     with Pool(4) as p:
         for k,c in C.items():

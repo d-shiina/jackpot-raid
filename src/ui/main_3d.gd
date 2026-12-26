@@ -1103,7 +1103,7 @@ func _setup_marking() -> void:
 	stage.cabinet.engine.awakening_started.connect(_on_altar_awakening)
 	var cab := stage.cabinet
 	marking.follow_machine(cab.machine)
-	marking.changed.connect(func() -> void: cab.apply_marking(marking))
+	marking.changed.connect(func() -> void: cab.apply_marking(marking, RULES))
 	marking_bar = MarkingBar.new()
 	marking_bar.setup(marking, cab.marking_config, cab.symbol_atlas, cab.symbol_set)
 	marking_bar.mode_source = _marking_mode

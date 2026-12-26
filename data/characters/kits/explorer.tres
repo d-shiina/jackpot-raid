@@ -34,15 +34,15 @@ description = "魔力 5。跳び上がって 3 回斬りつける。連撃の段
 
 [sub_resource type="Resource" id="strip0"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"skull", &"bar", &"shield", &"bolt", &"heart", &"wild", &"gem", &"sword", &"shield", &"bar", &"sword", &"rainbow_seven", &"shield", &"heart", &"sword"])
+symbols = Array[StringName]([&"seven", &"sword", &"gem", &"bar", &"sword", &"shield", &"bolt", &"sword", &"heart", &"bolt", &"bar", &"shield", &"heart", &"skull", &"rainbow_seven", &"shield"])
 
 [sub_resource type="Resource" id="strip1"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"heart", &"skull", &"shield", &"sword", &"bar", &"bolt", &"sword", &"shield", &"rainbow_seven", &"sword", &"shield", &"heart", &"wild", &"bar", &"gem"])
+symbols = Array[StringName]([&"seven", &"shield", &"wild", &"wild", &"skull", &"gem", &"sword", &"rainbow_seven", &"sword", &"shield", &"heart", &"bar", &"heart", &"bar", &"sword", &"bolt"])
 
 [sub_resource type="Resource" id="strip2"]
 script = ExtResource("4")
-symbols = Array[StringName]([&"seven", &"skull", &"heart", &"sword", &"heart", &"rainbow_seven", &"shield", &"gem", &"wild", &"sword", &"bolt", &"bar", &"shield", &"bar", &"sword", &"shield"])
+symbols = Array[StringName]([&"seven", &"sword", &"bolt", &"heart", &"gem", &"shield", &"bar", &"sword", &"heart", &"skull", &"shield", &"rainbow_seven", &"sword", &"shield", &"bar", &"bolt"])
 
 [resource]
 script = ExtResource("1")

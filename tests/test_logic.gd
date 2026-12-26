@@ -183,7 +183,7 @@ func _test_line_judge() -> void:
 	_check(LineJudge.match_symbol([&"wild", &"wild", &"heart"], r) == &"heart", "ワイルド2つ＋ハート")
 	_check(LineJudge.match_symbol([&"wild", &"wild", &"wild"], r) == &"wild", "ワイルド3つはワイルドの役")
 	_check(LineJudge.match_symbol([&"seven", &"wild", &"seven"], r) == &"", "ワイルドは赤7の代わりにならない")
-	# ワイルドを 2 枚以上使ったラインは、成立はするが同時成立の倍率に数えない（D-112）
+	# ワイルドだけのラインは、成立はするが同時成立の倍率に数えない（D-112・D-127）
 	var c: SlotConfig = _config().duplicate()
 	var strips: Array[ReelStrip] = []
 	for i in 3:
@@ -192,9 +192,9 @@ func _test_line_judge() -> void:
 		strips.append(s)
 	c.strips = strips
 	var wild := LineJudge.evaluate(c, r, PackedInt32Array([2, 2, 2]))   # 上 = 剣、中・下 = ワイルド
-	_check(wild.size() == 5 and LineJudge.bonus_lines(wild) == 1, "ワイルドの並びで 5 ライン成立しても、倍率は 1 ラインぶん %s" % [wild])
+	_check(wild.size() == 5 and LineJudge.bonus_lines(wild, r) == 3, "ワイルドの並びで 5 ライン成立しても、倍率に数えるのは剣の入った 3 ラインだけ %s" % [wild])
 	_check(LineJudge.evaluate_with(c, r, PackedInt32Array([2, 2, 2]), {"min_match": 3, "extra_wild": []}) == wild, "レリックの判定でも同じ")
-	_check(LineJudge.bonus_lines([]) == 0, "成立なしは 0")
+	_check(LineJudge.bonus_lines([], r) == 0, "成立なしは 0")
 	_check(LineJudge.match_symbol([&"blank", &"blank", &"blank"], r) == &"", "ブランクは役にならない")
 	_check(LineJudge.match_symbol([&"sword", &"blank", &"sword"], r) == &"", "ブランク混じりは不成立")
 	_check(LineJudge.is_live([&"sword", &"wild"], r) and not LineJudge.is_live([&"sword", &"gem"], r), "途中経過の見込み判定")

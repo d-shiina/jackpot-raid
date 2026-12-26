@@ -271,9 +271,9 @@ func apply_fx_config() -> void:
 
 
 ## マーキングの指定をリールの見た目に反映する（見た目だけ。リール制御には渡さない）。
-func apply_marking(marking: SymbolMarking) -> void:
+func apply_marking(marking: SymbolMarking, rules: GameRules) -> void:
 	for i in reel_views.size():
-		reel_views[i].set_marks(marking.symbols_for(i))
+		reel_views[i].set_marks(marking.glow_for(i, rules))
 
 
 ## 筐体の灯り（リール 3 本と宝石）を設定する。祝福演出の暗転用。見た目だけ。
