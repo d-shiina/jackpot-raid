@@ -93,6 +93,7 @@
 ## Windows 版の配布（D-056）
 
 `project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。タイトルは「Slot the Spire Ⅱ」だが、セーブの場所（`config/custom_user_dir_name`）は以前の名前のまま変えない（D-109）。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
+**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` も書き換える。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド
@@ -117,6 +118,8 @@ $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入�
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/aim_look.tscn -- <出力先> spin,grade,menu sword   # 目押しの見え方の静止画
 for p in 0 1 2; do $GODOT --headless --path . -s tools/sim/aim_speed_sim.gd -- 5000 /tmp/spd$p.json $p/3 & done; wait   # 速さ × 幅 × 打ち手の試算（数分）→ python3 tools/sim/aim_speed_report.py docs/reports/AIM_SPEED_REPORT.md /tmp/spd?.json
+$GODOT --headless --path . -s tests/test_update.gd    # 版の比べ方と実行ファイルの入れ替えのテスト（必須・数秒）
+$GODOT --path . --resolution 1920x1080 res://tests/update_look.tscn -- <出力先>   # 更新の窓の操作と静止画（--headless なら操作だけ）
 $GODOT --headless --path . -s tests/test_escape.gd    # 隠しコマンドと脱出ゲームの謎のテスト（必須・数秒）
 $GODOT --headless --path . --fixed-fps 20 res://tests/escape_look.tscn   # 脱出ゲームをタイトルからクリアまで操作（画面つきで -- <出力先> [room|play|end] を渡すと静止画）
 $GODOT --headless --path . -s tests/test_role_table.gd   # 役の一覧の数字が本番の結果と同じことのテスト（必須・約 1 分）
@@ -321,6 +324,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/RESONANCE.md` | 縦役（共鳴）・複合役・レア改造・共鳴のレリック・計算の順番と上限 |
 | `docs/reports/DEPTH_REPORT.md` | 進化・締めの一撃・覚醒・武器と心得の試算 |
 | `docs/PERFECT_SIGIL.md` | PERFECT 魔法陣（段階・時刻表・決まりごと・構成・デバッグ再生） |
+| `docs/UPDATE.md` | ゲームの中からの更新のしくみと、新しい版の出し方 |
 | `docs/ESCAPE_ROOM.md` | 隠し脱出ゲーム（入り方・操作・謎と答え・構成・モデル） |
 | `docs/UI_DESIGN.md` | UI のデザインシステム（色・文字・禁止事項・画面別レイアウト・部品・展開の状況） |
 | `docs/AUDIO.md` | 効果音（合成ツール・音 ID・Audio Bus・サウンドテスト） |

@@ -17,9 +17,13 @@ signal secret_entered
 signal escape_requested
 
 const LOGO: Texture2D = preload("res://assets/art/ui/title_logo.png")
+const UPDATE_TEXT := "新しい版に更新"
 const LOGO_WIDTH := 640.0
 const MARGIN := 92.0
 const ITEM_HEIGHT := 54.0
+## 項目が多いとき（MANY 個以上）の高さ。下の説明の行に重ねないため。
+const ITEM_HEIGHT_MANY := 46.0
+const MANY := 9
 
 var stage: TitleStage3D
 var party_size := 1
@@ -31,6 +35,9 @@ var _logo: TextureRect
 var _tagline: Label
 var _menu: VBoxContainer
 var _note: Label
+var _version: Label
+var update_panel: UpdatePanel
+var _continue := false
 var _intro: Tween
 
 
@@ -38,6 +45,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	Updater.changed.connect(_on_update_changed)
 
 
 func _build() -> void:
@@ -81,8 +89,10 @@ func _build() -> void:
 	_corner(_note, Control.PRESET_BOTTOM_LEFT, Vector2(MARGIN + 34, -34))
 	var keys := GameTheme.label("↑ ↓　選ぶ　　Enter　決める", &"note", GameTheme.SUB)
 	_corner(keys, Control.PRESET_BOTTOM_RIGHT, Vector2(-48, -58))
-	var version := GameTheme.label("ver %s" % ProjectSettings.get_setting("application/config/version", ""), &"note", Color(GameTheme.SUB, 0.75))
-	_corner(version, Control.PRESET_BOTTOM_RIGHT, Vector2(-48, -30))
+	_version = GameTheme.label("ver %s" % Updater.version(), &"note", Color(GameTheme.SUB, 0.75))
+	_corner(_version, Control.PRESET_BOTTOM_RIGHT, Vector2(-48, -30))
+	update_panel = UpdatePanel.new()
+	add_child(update_panel)
 
 
 func _corner(l: Label, preset: Control.LayoutPreset, at: Vector2) -> void:
@@ -136,6 +146,10 @@ func open(can_continue: bool, party: int) -> void:
 	select(mini(index, items.size() - 1), true)
 	if fresh:
 		_play_intro()
+		Updater.check()
+		if Updater.notice != "":
+			_tell(Updater.notice)
+			Updater.notice = ""
 
 
 ## 隠して、3D を手放す（ランに入ったら使わないため）。
@@ -146,17 +160,37 @@ func release() -> void:
 	if _intro:
 		_intro.kill()
 	stage = null
+	update_panel = null
 	items.clear()
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 
 
+## 新しい版が見つかったら、項目を足す。選んでいる項目は変えない（押そうとした項目がずれないように）。
+func _on_update_changed() -> void:
+	if not visible or stage == null or Updater.has_update() == _has_update_item():
+		return
+	var chosen := items[index].text
+	_fill(_continue)
+	for i in items.size():
+		if items[i].text == chosen:
+			select(i, true)
+
+
+func _has_update_item() -> bool:
+	return not items.is_empty() and items[0].text == UPDATE_TEXT
+
+
 func _fill(can_continue: bool) -> void:
+	_continue = can_continue
 	items.clear()
 	for c in _menu.get_children():
 		_menu.remove_child(c)
 		c.queue_free()
+	if Updater.has_update():
+		_item(UPDATE_TEXT, "ver %s が出ています。ここから入れ替えられる（約 %d MB）" % [Updater.info.version, UpdateInfo.megabytes(Updater.info.size)],
+				update_panel.open, &"ui_open")
 	if can_continue:
 		_item("つづきから", "前回の続きから、ランを再開する", continue_requested.emit, &"ui_select")
 	_item("はじめから" if can_continue else "はじめる", "主人公を選んで、新しいランへ出発する", start_requested.emit, &"ui_select")
@@ -170,6 +204,9 @@ func _fill(can_continue: bool) -> void:
 	_item("敵の図鑑", "これまでに出会った敵と、その能力を見る", bestiary_requested.emit, &"")
 	_item("設定", "音量・演出・操作の一覧", settings_requested.emit, &"ui_open")
 	_item("ゲームを終了", "デスクトップへ戻る", func() -> void: get_tree().quit(), &"")
+	if items.size() >= MANY:
+		for it in items:
+			it.custom_minimum_size.y = ITEM_HEIGHT_MANY
 
 
 func _item(caption: String, note: String, action: Callable, sound: StringName) -> TitleMenuItem:
@@ -203,6 +240,11 @@ func select(i: int, silent: bool = false) -> void:
 func reveal_secret(can_continue: bool, text: String) -> void:
 	_fill(can_continue)
 	select(mini(index, items.size() - 1), true)
+	_tell(text)
+
+
+## 下の 1 行で知らせる（次に項目を選ぶまで残る）。
+func _tell(text: String) -> void:
 	_note.text = text
 	_note.add_theme_color_override("font_color", GameTheme.HILITE)
 	var tw := create_tween()
@@ -214,6 +256,9 @@ func reveal_secret(can_continue: bool, text: String) -> void:
 func activate() -> bool:
 	if not visible or items.is_empty():
 		return false
+	if _updating():
+		update_panel.accept()
+		return true
 	items[index].pressed.emit()
 	return true
 
@@ -231,7 +276,14 @@ func _party_text() -> String:
 	return "ひとり" if party_size == 1 else "%d 人" % party_size
 
 
+func _updating() -> bool:
+	return update_panel != null and update_panel.visible
+
+
 func press_key(code: Key) -> bool:
+	if _updating():
+		update_panel.press_key(code)
+		return true
 	if _secret_step(SecretCommand.from_key(code)):
 		return true
 	match code:
@@ -252,6 +304,9 @@ func _secret_step(step: StringName) -> bool:
 
 
 func press_pad(button: JoyButton) -> bool:
+	if _updating():
+		update_panel.press_pad(button)
+		return true
 	if _secret_step(SecretCommand.from_pad(button)):
 		return true
 	match button:

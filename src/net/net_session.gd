@@ -317,7 +317,7 @@ func _welcome(id: int, m: Dictionary) -> void:
 		return
 	var why := ""
 	if int(m.get("proto", 0)) != PROTOCOL or str(m.get("version", "")) != version():
-		why = "ゲームの版が違います（部屋の主は %s、あなたは %s）。同じ版にそろえてください" % [version(), str(m.get("version", "?"))]
+		why = "ゲームの版が違います（部屋の主は %s、あなたは %s）。古いほうは、タイトルの「新しい版に更新」でそろえられます" % [version(), str(m.get("version", "?"))]
 	elif state != State.LOBBY:
 		why = "この部屋はもう出発しています"
 	elif roster.size() >= MAX_SEATS:
