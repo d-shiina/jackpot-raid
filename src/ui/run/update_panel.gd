@@ -118,7 +118,7 @@ func refresh() -> void:
 		Updater.State.VERIFYING: _status.text = "届いたファイルを確かめています"
 		Updater.State.RESTARTING: _status.text = "ゲームを閉じて入れ替えます。少し待つと、新しい版が開きます"
 		Updater.State.FAILED: _status.text = Updater.error
-		_: _status.text = "いまは ver %s。ダウンロードは約 %d MB。終わると自動で開き直します（セーブはそのまま）" % [Updater.version(), UpdateInfo.megabytes(info.size)]
+		_: _status.text = "いまは ver %s。ダウンロードは約 %d MB。終わると自動で開き直します" % [Updater.version(), UpdateInfo.megabytes(info.size)]
 	_bar.queue_redraw()
 
 

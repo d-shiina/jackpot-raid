@@ -5,7 +5,7 @@
 ## ゲームの中から更新できるようにした（2026-12-26、D-122、版 0.6.0）
 
 - タイトルの「新しい版に更新」→ ダウンロード → 照合 → 入れ替えて開き直す。
-- 確認済み（クラウド）: `test_update`、`update_look`（操作と静止画）、`title_look`、`cancel_check`。本物の Windows での入れ替えは Actions の `update`・`verify` で毎回確かめる。
+- 確認済み（クラウド）: `test_update`、`update_look`（操作と静止画）、`title_look`、`cancel_check`。本物の Windows（GitHub の計算機、画面なし）で、古い版 → 0.6.0 の入れ替えと、公開した v0.6.0 の Release からの更新が通った（Actions の `update`・`verify`。版を上げるたびに確かめる）。
 - 未確認: 画面のある Windows の実機での更新、ウイルス対策ソフトの反応。
 
 ## 隠しキャラの登場シーンを足した（2026-12-26、D-121）
