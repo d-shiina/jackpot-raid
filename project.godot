@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Slot the Spire Ⅱ"
 config/description="パチスロ×ローグライクデッキ構築（仮）"
-config/version="0.6.0"
+config/version="0.6.1"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Slot the Spire"
 run/main_scene="res://scenes/main_3d.tscn"
