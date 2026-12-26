@@ -2,12 +2,10 @@
 
 [ext_resource type="Script" path="res://src/data/symbol_data.gd" id="1_lihn3"]
 [ext_resource type="Texture2D" path="res://assets/symbols/seven.png" id="2_h24qp"]
-[ext_resource type="Texture2D" path="res://assets/symbols/reel/seven.png" id="3_reel"]
 
 [resource]
 script = ExtResource("1_lihn3")
 id = &"seven"
-display_name = "赤7"
+display_name = "紅の環"
 texture = ExtResource("2_h24qp")
-reel_texture = ExtResource("3_reel")
 glow_color = Color(1, 0.25, 0.15, 1)

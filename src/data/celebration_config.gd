@@ -21,12 +21,12 @@ extends Resource
 		"gather": 0.4, "shards": 0.55, "dolly": 0.06, "pull": 0.04, "shake": 0.8, "flash": 0.35, "rays": 0.25, "wave_size": 0.7, "prism": 0.25, "dim": 0.75},
 	# 赤 7: 炎。灯りが落ち、火の粉が舞い上がる
 	&"seven": {"color": Color(1.0, 0.20, 0.10), "color2": Color(1.0, 0.72, 0.30), "wave": Color(1.0, 0.30, 0.15), "tint": Color(1.0, 0.24, 0.12), "tint_amount": 0.55,
-		"words": [["777", 0]], "word_motion": &"slam", "word_size": 1.35, "word_drop": 0.21,
+		"words": [["紅の環", 0]], "word_motion": &"slam", "word_size": 1.05, "word_drop": 0.21,
 		"gather": 0.8, "shards": 0.7, "ribbons": 0.7, "rain": 0.9, "rain_speed": -1.3, "crack": 0.35, "sky": 4,
 		"dolly": 0.12, "pull": 0.08, "shake": 0.95, "flash": 0.60, "rays": 0.6, "wave_size": 1.1, "prism": 0.45, "dim": 0.97},
 	# 虹 7: 虹の洪水
 	&"rainbow": {"color": Color(1.0, 0.80, 0.42), "color2": Color(1.0, 0.98, 0.92), "wave": Color(0.62, 1.0, 0.95),
-		"words": [["777", 0], ["RAINBOW JACKPOT", 2, 0.92]], "word_motion": &"slam", "word_drop": 0.05, "word_gap": -0.03,
+		"words": [["虹の環", 0, 0.80], ["RAINBOW JACKPOT", 2, 0.92]], "word_motion": &"slam", "word_drop": 0.05, "word_gap": -0.03,
 		"gather": 1.0, "shards": 0.9, "ribbons": 1.0, "rain": 0.9, "crack": 0.45, "sky": 3,
 		"dolly": 0.15, "pull": 0.11, "shake": 1.0, "flash": 0.85, "rays": 1.0, "wave_size": 1.3, "rainbow": 1.0, "prism": 1.0, "fountain": 1.0, "veil": 0.30},
 	# RUSH 突入: 黄金一色。左右から文字が突っ込み、コインが噴き上がる

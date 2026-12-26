@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"time_reading_reel"
 display_name = "時詠みのリール"
-description = "赤7のリーチで残りのリールが軽く減速する。代償: 通常時のリールが10%速い"
+description = "紅の環のリーチで残りのリールが軽く減速する。代償: 通常時のリールが10%速い"
 kind = &"reel"
 reach_slow_symbol = &"seven"
 reach_slow_bp = 10000

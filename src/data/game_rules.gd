@@ -49,7 +49,7 @@ extends Resource
 
 @export_group("役の効果")
 ## 絵柄ごとの基本値。剣=ダメージ、盾=ブロック、ハート=回復、雷=1個あたりのダメージ、
-## ドクロ=ダメージ、宝石=倍率段階、赤7=ダメージ、ワイルド=ダメージ。
+## ドクロ=ダメージ、宝石=倍率段階、紅の環=ダメージ、ワイルド=ダメージ。
 @export var role_power: Dictionary = {
 	&"sword": 6, &"shield": 6, &"heart": 5, &"bolt": 3, &"skull": 14, &"gem": 1, &"seven": 40, &"wild": 12,
 	&"bar": 20, &"rainbow_seven": 60,

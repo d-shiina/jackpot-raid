@@ -6,6 +6,6 @@
 [resource]
 script = ExtResource("1")
 id = &"rainbow_seven"
-display_name = "虹7"
+display_name = "虹の環"
 texture = ExtResource("2")
 glow_color = Color(0.8, 0.6, 1, 1)

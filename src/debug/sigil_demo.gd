@@ -1,7 +1,7 @@
 class_name SigilDemo
 extends Node
 ## PERFECT 魔法陣の確認用の自動打ち。演出だけを流すのではなく、本物の回転を引き、狙った判定になる時刻に
-## 本物の停止操作をする。滑り制御・目押し判定・報酬は本編のまま（赤7・虹7 だけ、デバッグ指定で成立させる）。
+## 本物の停止操作をする。滑り制御・目押し判定・報酬は本編のまま（紅の環・虹の環 だけ、デバッグ指定で成立させる）。
 
 signal case_finished(index: int)
 
@@ -12,8 +12,8 @@ const CASES: Array[Array] = [
 	["ALL PERFECT", "PPP", &"sword", &""],
 	["第2停止で失敗", "PGG", &"", &""],
 	["第3停止で失敗", "PPG", &"", &""],
-	["ALL PERFECT＋赤7", "PPP", &"seven", &"seven"],
-	["ALL PERFECT＋虹7", "PPP", &"rainbow_seven", &"rainbow_seven"],
+	["ALL PERFECT＋紅の環", "PPP", &"seven", &"seven"],
+	["ALL PERFECT＋虹の環", "PPP", &"rainbow_seven", &"rainbow_seven"],
 ]
 const STEP := 1000                 # 押す時刻を探す刻み（マイクロ秒）
 

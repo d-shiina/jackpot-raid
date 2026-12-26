@@ -513,7 +513,7 @@ func _symbol_texture(symbol: StringName) -> Texture2D:
 	var path := "res://assets/symbols/%s.png" % symbol
 	if ResourceLoader.exists(path):
 		return load(path)
-	# 1 枚絵の無い図柄（BAR・虹7）は、リールと同じ一覧から切り出す
+	# 1 枚絵の無い図柄（BAR など）は、リールと同じ一覧から切り出す
 	var atlas := stage.cabinet.symbol_atlas
 	var index := maxi(stage.cabinet.symbol_set.index_of(symbol), 0)
 	var cell := Vector2(atlas.texture.get_size()) / Vector2(atlas.grid)

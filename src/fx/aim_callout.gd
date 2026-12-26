@@ -5,7 +5,7 @@ extends Control
 ## 見た目だけ。リール窓には重ねず、判定ラインの通過や押す瞬間には反応しない（停止の合図にしない）。
 
 const CONFIG := preload("res://data/aim_callout.tres")
-const NAMES := {&"seven": "赤7", &"rainbow_seven": "虹7", &"bar": "BAR"}
+const NAMES := {&"seven": "紅の環", &"rainbow_seven": "虹の環", &"bar": "BAR"}
 
 var symbol: StringName = &""
 

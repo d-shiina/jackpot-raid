@@ -31,7 +31,7 @@ const LOG_WIDTH := 400.0
 const LOG_KEEP := 3
 const SYMBOL_NAMES := {
 	&"sword": "剣", &"shield": "盾", &"heart": "ハート", &"bolt": "雷", &"skull": "ドクロ",
-	&"gem": "宝石", &"seven": "赤7", &"wild": "ワイルド",
+	&"gem": "宝石", &"seven": "紅の環", &"wild": "ワイルド",
 }
 
 var _enemy_name: Label

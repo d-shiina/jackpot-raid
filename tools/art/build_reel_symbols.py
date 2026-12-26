@@ -4,14 +4,16 @@
   python3 tools/art/build_reel_symbols.py      # assets/symbols/reel/ へ書き出す。そのあと Godot で --import
 
 - sword: 剣だけ線を太らせ、緑を少し明るくする（葉と光の線は元のまま）
-- seven: 7 の字に古い金の縁・濃い締め線・厚み（面取り）、月桂樹を金にする
+- seven / rainbow_seven: オリジナルの図柄「運命の環」（紅の環・虹の環、D-125）。元の絵を使わずに描き、assets/symbols/ へ直接書き出す
+  （以前の 7 の絵は assets/art/symbols/source/ に残してある）
 ほかの絵柄は元の絵をそのまま使う。大きさと横幅は ReelFxConfig（symbol_scale / symbol_wide）で決める。
 必要なもの: Pillow, numpy, scipy
 """
+import colorsys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,7 +57,7 @@ def biggest(mask, gap):
     return mask & (lab == size.argmax())
 
 
-def save(name, rgb, alpha, scale=1.0):
+def save(name, rgb, alpha, scale=1.0, folder=OUT):
     a = np.clip(alpha, 0, 1)
     pre = np.concatenate([rgb * a, a], -1)
     if scale != 1.0:                       # 縁のぶん大きくなった絵を、コマからはみ出さない大きさへ戻す
@@ -64,8 +66,8 @@ def save(name, rgb, alpha, scale=1.0):
     small = np.stack([np.asarray(Image.fromarray(pre[..., k].astype(np.float32)).resize((N, N), Image.BOX)) for k in range(4)], -1)
     al = small[..., 3:]
     out = np.concatenate([small[..., :3] / np.maximum(al, 1e-4), al], -1)
-    OUT.mkdir(exist_ok=True)
-    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f"{name}.png")
+    folder.mkdir(exist_ok=True)
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(folder / f"{name}.png")
 
 
 def sword():
@@ -83,34 +85,54 @@ def sword():
     save("sword", out, al)
 
 
-def seven():
-    rgb, a = load("seven")
-    digit = biggest(a > 0.5, 1.2)
-    yy, xx = np.mgrid[0:N * UP, 0:N * UP] / (N * UP)
-    d = signed(digit)
-    leaves = a[..., None] * (1 - cover(d - 2.0))
-    lum = (rgb @ np.array([0.3, 0.59, 0.11]))[..., None] / 0.36
-    gold = np.array([0.80, 0.56, 0.16])
-    # 金の縁: 上が明るく、下が沈む。縁の丸みは距離から
-    smooth = nd.gaussian_filter(d, 2.0 * UP)
-    gy, gx = np.gradient(smooth)
-    ln = np.maximum(np.hypot(gx, gy), 1e-6)
-    face = ((-gx * 0.45 - gy * 0.89) / ln)[..., None]      # 縁の外向きが左上なら +
-    rim = gold * (1.02 + 0.42 * face)
-    ink = np.array([0.20, 0.07, 0.05])
-    red = rgb * np.array([1.0, 0.86, 0.86]) * (1.06 - 0.22 * yy[..., None])
-    bevel = cover(-(d + 7.5), 1.2)                        # 字の内側 7.5 画素の面取り
-    red = red * (1 + bevel * np.where(face > 0, 0.40, 0.34) * face)
-    out = np.clip(np.array([0.60, 0.37, 0.09]) * (0.55 + 0.45 * lum), 0, 1)      # 金の刻印の上でも沈まない、濃い古金
-    al = leaves * (1 - cover(d - 9.5))
-    out, al = over(out, al, ink, cover(d - 7.0))
-    out, al = over(out, al, np.clip(rim, 0, 1), cover(d - 5.4))
-    out, al = over(out, al, ink, cover(d - 0.6))
-    out, al = over(out, al, np.clip(red, 0, 1), cover(d + 0.8))
-    save("seven", out, al, 0.95)
+def poly(pts):
+    im = Image.new("L", (N * UP, N * UP))
+    ImageDraw.Draw(im).polygon([((1 + x) * N * UP / 2, (1 + y) * N * UP / 2) for x, y in pts], fill=255)
+    return np.asarray(im) > 127
+
+
+def facing(d):
+    """縁の外向きが左上なら正（光を受ける）、右下なら負（陰）。"""
+    gy, gx = np.gradient(nd.gaussian_filter(d, 2.0 * UP))
+    return ((-gx * 0.45 - gy * 0.89) / np.maximum(np.hypot(gx, gy), 1e-6))[..., None]
+
+
+def fate_ring(rainbow):
+    """運命の環: 六枚の刃が渦を巻く環と、中心の六角の核。紅は金の縁、虹は色だけ（白金の縁と虹の流れはシェーダーが足す）。"""
+    at = lambda r, a: (r * np.sin(a), -r * np.cos(a))
+    turn = np.pi / 3
+    parts = []
+    for k in range(6):
+        a = k * turn
+        blade = poly([at(0.93, a), at(0.80, a + turn * 0.80), at(0.33, a + turn * 1.25), at(0.33, a + turn * 0.25)])
+        light = 0.74 + 0.48 * (0.5 + 0.5 * np.cos(a + 0.9))
+        color = np.array(colorsys.hsv_to_rgb(k / 6, 0.78, min(1.0, 0.80 * light + 0.1))) if rainbow else np.array([0.80, 0.155, 0.13]) * light
+        parts.append((signed(blade) + 2.1, color))
+    core = signed(poly([at(0.17, k * turn) for k in range(6)])) + 2.1
+    whole = np.min([d for d, _ in parts] + [core], 0) < 2.1
+    if rainbow:                                   # 中のすき間も台座でふさぐ（シェーダーの白金の縁が、外まわりだけに付くように）
+        whole |= poly([at(0.40, (k + 0.25) * turn) for k in range(6)])
+    whole = nd.binary_closing(np.pad(whole, 80), iterations=5 * UP)[80:-80, 80:-80]
+    d = signed(whole)
+    rgb, a = np.zeros((N * UP, N * UP, 3)), np.zeros((N * UP, N * UP, 1))
+    if rainbow:
+        ink = np.array([0.03, 0.05, 0.12])
+        rgb, a = over(rgb, a, ink, cover(d - 3.0))
+    else:
+        ink = np.array([0.20, 0.07, 0.05])
+        rgb, a = over(rgb, a, ink, cover(d - 6.6))
+        rgb, a = over(rgb, a, np.clip(np.array([0.80, 0.56, 0.16]) * (1.02 + 0.42 * facing(d)), 0, 1), cover(d - 5.0))
+        rgb, a = over(rgb, a, ink, cover(d - 0.4))
+        rgb, a = over(rgb, a, ink, cover(core - 4.5))
+    parts.append((core, np.array([1.0, 0.92, 0.55] if rainbow else [1.0, 0.74, 0.24])))
+    for x, color in parts:
+        bevel = cover(-(x + 4.5), 1.2)
+        rgb, a = over(rgb, a, np.clip(color * (1 + bevel * 0.30 * facing(x)), 0, 1), cover(x))
+    save("rainbow_seven" if rainbow else "seven", rgb, a, 0.93, SRC)
 
 
 if __name__ == "__main__":
     sword()
-    seven()
-    print("書き出し:", OUT)
+    fate_ring(False)
+    fate_ring(True)
+    print("書き出し:", SRC)
