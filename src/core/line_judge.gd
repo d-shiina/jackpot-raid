@@ -60,7 +60,7 @@ static func _win(li: int, symbol: StringName, wilds: int) -> Dictionary:
 	return {"line": li, "symbol": symbol, "wilds": wilds} if wilds >= 2 else {"line": li, "symbol": symbol}
 
 
-## 同時成立の倍率に数えるライン数（D-112・D-127）。ワイルドだけのラインは、役としては成立するが、本数には数えない
+## 同時成立の倍率に数えるライン数（D-112・D-128）。ワイルドだけのラインは、役としては成立するが、本数には数えない
 ## （GameRules.line_bonus_max_wild）。数えると、絵柄を狙わなくても大きい倍率がつく。
 static func bonus_lines(wins: Array[Dictionary], rules: GameRules) -> int:
 	if wins.is_empty():

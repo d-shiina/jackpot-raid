@@ -87,7 +87,7 @@ func _test_data() -> void:
 	_check(CharacterKit.load_id(&"../explorer") == null and CharacterKit.load_id(&"nobody") == null, "知らない id は null")
 	var e := CharacterKit.load_id(&"explorer")
 	var m := CharacterKit.load_id(&"mage")
-	# ワイルドだけのラインでも、魔法使いは魔力を得る。盾だけでは得ない（D-127）
+	# ワイルドだけのラインでも、魔法使いは魔力を得る。盾だけでは得ない（D-128）
 	for x: Array in [[&"wild", 2], [&"bolt", 2], [&"shield", 0]]:
 		var h := CharacterState.new()
 		h.kit = m
@@ -104,7 +104,7 @@ func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 		var at := c.strips.map(func(s: ReelStrip) -> Array: return range(s.length()).filter(func(i: int) -> bool: return s.symbols[i] == sym))
 		if at.any(func(a: Array) -> bool: return a.is_empty()):
 			continue
-		# 中央は、代わりになるワイルドを狙っても同じように揃う（D-127）
+		# 中央は、代わりになるワイルドを狙っても同じように揃う（D-128）
 		at[1].append_array(range(c.strips[1].length()).filter(func(i: int) -> bool: return c.strips[1].symbols[i] == &"wild"))
 		var missed := 0
 		for order: Array in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
@@ -119,7 +119,7 @@ func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 				var wins := LineJudge.evaluate(c, rules, PackedInt32Array([stopped[0], stopped[1], stopped[2]]))
 				missed += int(not wins.any(func(w: Dictionary) -> bool: return w.symbol == sym))
 		_check(missed == 0, "%s: %s を前後 1 コマ以内で狙えば必ず揃う（外れ %d）" % [id, sym, missed])
-	# ワイルドは中央だけに 2 枚並ぶ（D-127）
+	# ワイルドは中央だけに 2 枚並ぶ（D-128）
 	for r in 3:
 		_check(c.strips[r].symbols.count(&"wild") == (2 if r == 1 else 0), "%s: 初期のワイルドは中央だけに 2 枚" % id)
 	var w: int = c.strips[1].symbols.find(&"wild")

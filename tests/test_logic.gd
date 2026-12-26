@@ -183,7 +183,7 @@ func _test_line_judge() -> void:
 	_check(LineJudge.match_symbol([&"wild", &"wild", &"heart"], r) == &"heart", "ワイルド2つ＋ハート")
 	_check(LineJudge.match_symbol([&"wild", &"wild", &"wild"], r) == &"wild", "ワイルド3つはワイルドの役")
 	_check(LineJudge.match_symbol([&"seven", &"wild", &"seven"], r) == &"", "ワイルドは赤7の代わりにならない")
-	# ワイルドだけのラインは、成立はするが同時成立の倍率に数えない（D-112・D-127）
+	# ワイルドだけのラインは、成立はするが同時成立の倍率に数えない（D-112・D-128）
 	var c: SlotConfig = _config().duplicate()
 	var strips: Array[ReelStrip] = []
 	for i in 3:

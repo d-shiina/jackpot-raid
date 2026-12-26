@@ -12,7 +12,7 @@ extends Resource
 @export var jackpot_odds: int = 10
 ## 何の代わりにもなる絵柄（大当たり絵柄の代わりにはならない）。
 @export var wild_symbol: StringName = &"wild"
-## 同時成立の倍率に数えるラインの、ワイルドの枚数の上限（D-127）。これより多いラインも、役としては成立する。
+## 同時成立の倍率に数えるラインの、ワイルドの枚数の上限（D-128）。これより多いラインも、役としては成立する。
 @export var line_bonus_max_wild: int = 2
 ## 役にならない絵柄。
 @export var blank_symbol: StringName = &"blank"

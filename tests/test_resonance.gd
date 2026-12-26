@@ -128,7 +128,7 @@ func _test_formations() -> void:
 		[["SSS", "SSS", "SSS"], {&"sword": &"full_board"}],
 		[["SSS", "SWS", "SSS"], {&"sword": &"full_board"}],
 		[["WSS", "SWS", "SSS"], {&"sword": &"full_board"}],
-		[["WSS", "SWS", "SSW"], {&"sword": &"full_board"}],   # ワイルドは 9 マスに 5 枚まで（D-127）
+		[["WSS", "SWS", "SSW"], {&"sword": &"full_board"}],   # ワイルドは 9 マスに 5 枚まで（D-128）
 		[["WSW", "SWS", "WSW"], {&"sword": &"full_board"}],
 		[["SWS", "SWS", "SWS"], {&"sword": &"full_board"}],   # 中央の窓がすべてワイルド
 		[["WSW", "WWS", "WSW"], {&"sword": &"cross", &"wild": &"x"}],   # 6 枚では 9 マスそろいにならない

@@ -115,7 +115,7 @@ func symbols_for(reel: int) -> Array[StringName]:
 	return out
 
 
-## そのリールで光らせる絵柄。通常の役を狙っているときは、代わりになるワイルドも光らせる（狙って押せば同じ評価になる。D-127）。
+## そのリールで光らせる絵柄。通常の役を狙っているときは、代わりになるワイルドも光らせる（狙って押せば同じ評価になる。D-128）。
 func glow_for(reel: int, rules: GameRules) -> Array[StringName]:
 	var out := symbols_for(reel)
 	if out.any(func(s: StringName) -> bool: return s != rules.blank_symbol and not rules.is_bonus(s)) and not out.has(rules.wild_symbol):

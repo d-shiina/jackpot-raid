@@ -813,7 +813,7 @@ func _aim_time(g: SlotGame, reel: int, t0: int, symbol: StringName, error: int, 
 		err = roundi(_rng.randfn(0.0, float(SIGMA)) * v / 1000.0)
 	var pos := model.pos_mk_at(t0)
 	var best := -1
-	var stand_in := row == 0 and not g.rules.is_bonus(symbol)   # ワイルドも代わりに狙う（D-127）
+	var stand_in := row == 0 and not g.rules.is_bonus(symbol)   # ワイルドも代わりに狙う（D-128）
 	for idx in strip.length():
 		if strip.symbols[idx] == symbol or (stand_in and strip.symbols[idx] == g.rules.wild_symbol):
 			var d := posmod((idx + row) * ReelModel.MK + err - pos, span)

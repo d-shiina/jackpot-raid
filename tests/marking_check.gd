@@ -63,7 +63,10 @@ func _click(pos: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 
 
 ## 帯のテクスチャで、強調の対象になっている位置の絵柄。
+## 通常の絵柄を狙っているときは、代わりになるワイルドも光る（D-128）。
 func _marked_ok(view: Reel3D, symbols: Array[StringName]) -> bool:
+	if symbols.any(func(s: StringName) -> bool: return not s in [&"bar", &"seven", &"rainbow_seven", &"blank"]):
+		symbols = symbols + ([&"wild"] as Array[StringName])
 	for i in view.strip.length():
 		if (view._strip_image.get_pixel(i, 0).a > 0.5) != symbols.has(view.strip.symbols[i]):
 			return false
@@ -92,7 +95,7 @@ func _run(main: Node) -> void:
 	await _click(at[&"sword"])
 	_check(marking.has_mark(&"sword") and m.state == SlotMachine.State.IDLE, "左クリックで指定（レバーは引かれない）")
 	await get_tree().process_frame
-	_check(cab.reel_views.all(func(v: Reel3D) -> bool: return _marked_ok(v, [&"sword"] as Array[StringName])), "3 本すべてで、剣の全位置だけが対象になる")
+	_check(cab.reel_views.all(func(v: Reel3D) -> bool: return _marked_ok(v, [&"sword"] as Array[StringName])), "3 本すべてで、剣とワイルドの全位置だけが対象になる")
 	await _click(at[&"seven"])
 	_check(marking.has_mark(&"seven") and not marking.has_mark(&"sword"), "別の絵柄で切り替わる")
 	await _click(at[&"seven"])

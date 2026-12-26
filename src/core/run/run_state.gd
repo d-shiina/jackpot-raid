@@ -8,7 +8,7 @@ signal changed
 
 enum Screen { MAP, BATTLE, REWARD, SHOP, REST, EVENT, RUN_WON, RUN_LOST, TRIAL, WORKSHOP }   # セーブに番号で残るので、足すときは末尾へ
 
-## ワイルドを足す品の説明（ほかの絵柄と違い、選んだリールにだけ入る。D-127）。
+## ワイルドを足す品の説明（ほかの絵柄と違い、選んだリールにだけ入る。D-128）。
 const WILD_TEXT := "好きなリールに 1 コマ足す（中央は 3 枚、左右は 1 枚まで）。中央に 3 枚並べると、窓がすべてワイルドになる"
 const SPECIAL_SOURCE := {&"reward": &"battle_reward", &"shop": &"shop", &"rest": &"smith", &"event": &"event"}
 

@@ -222,7 +222,7 @@ func transplant(from_reel: int, from_index: int, reel: int, at: int) -> Dictiona
 const LAST_BONUS := "このリールで最後のボーナス絵柄なので、抜くと大当たりが揃わなくなる"
 
 
-## 絵柄 symbol を足すとき、ほかの 2 本にも 1 コマずつ入るか。ワイルドは選んだリールにだけ入る（D-127）。
+## 絵柄 symbol を足すとき、ほかの 2 本にも 1 コマずつ入るか。ワイルドは選んだリールにだけ入る（D-128）。
 func spreads(symbol: StringName) -> bool:
 	return spread and draft.catalog.role_of(symbol) != game_rules.wild_symbol
 

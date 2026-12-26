@@ -1005,7 +1005,7 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 ## 整数の位置だけから決まるので、フレームレートには依存しない。
 func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary:
 	var strip := machine.config.strips[reel]
-	# 通常の役を狙っているときは、代わりになるワイルドを狙って押しても同じ評価にする（D-127）
+	# 通常の役を狙っているときは、代わりになるワイルドを狙って押しても同じ評価にする（D-128）
 	var wild: StringName = rules.wild_symbol if target != &"" and not rules.is_bonus(target) else &""
 	var symbol := target if strip.symbols.has(target) or (wild != &"" and strip.symbols.has(wild) and machine.config.strips.any(func(s: ReelStrip) -> bool: return s.symbols.has(target))) else &""
 	var error := 0
