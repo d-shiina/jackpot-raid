@@ -233,28 +233,21 @@ def neta(p, at, rot, size, color, lines=4):
 
 
 def ikura(p, at, r, mat="gem", q=(7, 12)):
-    """いくら 1 粒。中に濃い核が見える。"""
-    x, y, z = at
+    """いくら 1 粒。中の核は描かない（並ぶと目玉に見える）。"""
     p.ball(r, at, (1, .95, 1), *q, mat=mat, color=lambda a, t: lerp(vary(p, IKURA, .03), (1, .74, .40), .5 * t))
-    p.ball(r * .34, (x + r * .22, y + r * .70, z + r * .42), (1, .8, 1), 4, 6, mat="a_food", color=(.86, .10, .03))
 
 
-def shrimp(p, at, rot, L, r, curl=165):
-    """エビ。付け根から上へ伸びて前（-Z）へ丸まり（curl 度）、先に尾びれが開く。"""
-    p.push(at, rot)
-    n = 13
-    pts, rad = [], []
-    for i in range(n):
-        t = i / (n - 1)
-        a = math.radians(-10 + curl * t)
-        pts.append((0, L * .46 * math.sin(a) / math.sin(math.radians(90)) + L * .10 * t, L * .34 * (math.cos(a) - 1)))
-        rad.append(r * (1.0 - .55 * t) * (1.08 if i % 2 == 0 else .92))
-    p.tube(pts, rad, 9, "a_food", lambda i: (1.0, .36, .17) if (i // 9) % 2 == 0 else (1.0, .86, .77))   # 赤と白の縞
-    end, d = Vector(pts[-1]), (Vector(pts[-1]) - Vector(pts[-2])).normalized()
-    for s in (-1, 0, 1):                           # 尾びれ
-        tip = end + d * r * 2.4 + Vector((s * r * 1.5, 0, 0))
-        p.tube([end, (end + tip) / 2 + Vector((s * r * .3, 0, 0)), tip], [r * .30, r * .46, r * .08], 6, "a_food", (.95, .20, .10))
-    p.pop()
+def toro_rose(p, r, y):
+    """大トロの花盛り。上から見て、切り身が花びらのように重なる。下に大葉が 3 枚のぞく。"""
+    for i in range(3):
+        shiso(p, (0, y, 0), (-4, 60 + 120 * i, 0), r * 1.02)
+    for n, q, up, L, tilt, col in ((8, .62, .10, .62, 14, (1.0, .56, .50)), (5, .30, .24, .46, 26, (1.0, .42, .38))):
+        for i in range(n):
+            a = 360 * (i + .5 * (n == 5)) / n
+            p.push((0, y + r * up, 0), (0, a, 0))
+            neta(p, (0, 0, r * q), (tilt, 8, 8), (r * L, r * .10, r * .50), col, 4)
+            p.pop()
+    p.ball(r * .13, (0, y + r * .40, 0), (1, .8, 1), 10, 18, mat="emblem", color=(1.0, .80, .40))
 
 
 def shiso(p, at, rot, L):
@@ -290,7 +283,7 @@ def rice(p, at, r, h, grains=60):
 
 
 def toppings(p, r, y, lit="gem"):
-    """丼の上の具。上から見て、奥にエビ、左にマグロ、右にサーモン、手前にいくら。"""
+    """丼の上の具。上から見て、奥に大葉、左にマグロ、右にサーモン、手前にいくら。"""
     for i in range(4):                             # マグロと大トロ
         a = 200 + 30 * i
         b = math.radians(a)
@@ -300,8 +293,6 @@ def toppings(p, r, y, lit="gem"):
         neta(p, (math.sin(a) * r * .55, y + r * .13 + .02 * r * i, -math.cos(a) * r * .34), (10, 90 - math.degrees(a), 0), (r * .70, r * .15, r * .36), SALMON, 5)
     for i, s in enumerate((-1, 0, 1)):
         shiso(p, (s * r * .30, y + r * .10, -r * .55), (-30, 180 + s * 34, 0), r * .52)
-    shrimp(p, (-r * .10, y + r * .08, -r * .30), (0, 25, 0), r * .92, r * .125)
-    shrimp(p, (r * .20, y + r * .08, -r * .26), (0, -20, 0), r * .92, r * .125)
     k = r * .105                                   # いくら
     for i in range(15):
         a, q = i * 2.39996, math.sqrt(i / 15)
@@ -680,8 +671,7 @@ def reel_frames(p, s, S):
             p.ball(.0085, ((i - 1) * WIN_X, WIN_Y1 + HOUSE * .5, LCD_Z + .006), (1, 1, .8), 6, 10, mat="gem", color=CORES[i])
     elif s == "kaisen":
         for i in range(3):
-            for k in range(-2, 3):
-                ikura(p, ((i - 1) * WIN_X + k * .017, WIN_Y1 + HOUSE * .5, LCD_Z + .006), .0082)
+            p.ball(.0085, ((i - 1) * WIN_X, WIN_Y1 + HOUSE * .5, LCD_Z + .006), (1.6, 1, .8), 6, 12, mat="gem", color=IKURA)
     elif s == "bastion":
         for sx in (-1, 1):
             for k in range(6):
@@ -773,7 +763,7 @@ def reel_awaken(p, s, S):
             elif s == "maw":
                 fang(p, base, (0, 90, -lean), L * 1.05, .13)
             elif s == "kaisen":
-                shrimp(p, base, (0, -90 if u > 0 else 90, 0), L * 1.7, L * .125, 85) if k != 2 else shiso(p, base, (-84, 0, 0), L * 1.15)
+                shiso(p, base, (-84, 0, -lean), L * 1.15)
             elif s == "orrery":
                 p.tube([base, (base[0] + u * .02, L * .5, .012), (base[0] + u * .06, L, 0)], [.006, .005, .002], 6, t, c)
                 p.ball(.011, (base[0] + u * .06, L, 0), (1, 1, 1), 8, 14, mat="gem", color=CORES[k % 3])
@@ -923,13 +913,11 @@ def core_base(p, s, S):
             p.push((0, 0, 0), (0, 20 * i, 0))
             fang(p, (0, .012, .214), (-46 if i % 2 == 0 else 58, 0, 0), .072 if i % 2 == 0 else .056, .24)
             p.pop()
-    elif s == "kaisen":                                # 丼のふち。外に波、間にいくら
+    elif s == "kaisen":                                # 丼のふち。朱塗りの二重の輪
         for r, h in ((.206, .016), (.226, .004)):
             p.ring(r, .0075, (0, h, 0), n=64, sides=8, mat="a_food", color=(.50, .06, .045))
         p.ring(.236, .0036, (0, .006, 0), n=72, sides=6, mat=t, color=c)
-        for i in range(24):
-            a = math.tau * i / 24
-            ikura(p, (math.sin(a) * .2165, .018, math.cos(a) * .2165), .0085 if i % 2 else .0105)
+        p.ring(.2165, .0034, (0, .016, 0), n=72, sides=6, mat=t, color=c)
     elif s == "orrery":                                # 二重の軌道と三つの核
         for r in (.222, .240):
             p.ring(r, .0036, (0, .008, 0), n=72, sides=6, mat=t, color=c)
@@ -1038,10 +1026,10 @@ def core_emblem(p, s, S):
                 z = sg * (.066 - .0036 * k * k)
                 p.tube([(k * .020, .006, z), (k * .019, .009, z - sg * (.034 - .002 * abs(k)))], [.0085, .0008], 6, "emblem", (1.0, .92, .70))
         p.ball(.017, (0, .004, 0), (1.3, .7, .8), 8, 16, mat="emblem", color=(1.0, .50, .14))
-    elif s == "kaisen":                            # 具だくさんの丼を上から
+    elif s == "kaisen":                            # 大トロの花盛りを上から
         rice(p, (0, -.022, 0), .100, .016, 70)
         p.ring(.101, .0035, (0, -.014, 0), n=48, sides=6, mat="emblem", color=c)
-        toppings(p, .094, -.012, "emblem")
+        toro_rose(p, .094, -.010)
     elif s == "orrery":
         for i in range(3):
             orbit(p, .078, 24, 120 * i, dict(trim="emblem", tc=c), [], .0032, (0, .010, 0))
@@ -1123,8 +1111,8 @@ def core_petal(p, s, S):
         p.block((.060, .034, .026), (0, .010, .008), (-8, 0, 0), mat=S["mat"], color=S["edge"], bevel=.009, seg=2, jitter=0)
         for d, L in ((-1, .062), (0, .092), (1, .062)):
             fang(p, (d * .021, .020, .010), (-34, 0, -d * 6), L, .16)
-    elif s == "kaisen":                            # 殻を抱えるエビ
-        shrimp(p, (0, .006, .012), (0, 0, 0), .105, .0155)
+    elif s == "kaisen":                            # 低い金の爪（長いと虫の足に見える）
+        p.tube([(0, -.004, .004), (0, .030, .006), (0, .046, -.012), (0, .046, -.034)], [.014, .0135, .011, .006], 10, t, c)
     elif s == "orrery":
         p.tube([(0, -.004, .008), (0, .030, .014), (0, .058, -.004), (0, .066, -.034)], [.007, .0065, .005, .003], 8, t, c)
         for r in (.026, .017):
@@ -1183,7 +1171,6 @@ def button_base(p, s, S):
                 p.pop()
         elif s == "kaisen":
             claw(p, .094, .032, S, .0065)
-            ikura(p, (0, .022, .121), .0110)
         elif s == "orrery":
             claw(p, .094, .030, S, .0060)
             p.ball(.0105, (0, .020, .122), (1, 1, 1), 8, 14, mat="gem", color=(CORES + ((.80, .78, 1.0),))[i])
@@ -1228,10 +1215,8 @@ def button_cap(p, s, S):
     if s == "bastion":
         prof = [(r * .98, .002), (r * .98, .020), (r * .90, .032), (r * .84, .0345), (r * .6, .037), (r * .3, .038), (.001, .038)]
     p.lathe(prof, 48, mat="shell", color=g, shape=sh, cap=False)
-    if s == "kaisen":                             # 中に見える粒
-        for i in range(11):                       # 中央は文字のために空ける
-            a = math.tau * i / 11
-            ikura(p, (math.cos(a) * r * .74, .014, math.sin(a) * r * .74), r * .185)
+    if s == "kaisen":                             # 結晶 1 つが、いくら 1 粒。底へ向かって朱が濃くなる
+        p.lathe([(r * .96, .012), (r * .80, .0155), (r * .45, .019), (.001, .020)], 48, mat="a_food", color=lambda a, t: lerp((1.0, .56, .16), (.86, .22, .05), min(t * 1.3, 1)), cap=False)
 
 
 # ---- 欠片と装填部 ----
