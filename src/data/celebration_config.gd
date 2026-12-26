@@ -15,9 +15,9 @@ extends Resource
 @export var looks: Dictionary = {
 	# 通常: 金の光が一瞬だけ
 	&"normal": {"burst": false, "color": Color(1.0, 0.80, 0.36), "color2": Color(1.0, 0.96, 0.80), "wave": Color(1.0, 0.85, 0.5), "words": []},
-	# BAR: 青い鋼。短く、重く、1 発で終わる
+	# BAR（紺の三角）: 青い鋼。短く、重く、1 発で終わる
 	&"bar": {"burst": false, "color": Color(0.36, 0.62, 1.0), "color2": Color(0.88, 0.95, 1.0), "wave": Color(0.45, 0.70, 1.0), "tint": Color(0.40, 0.62, 1.0), "tint_amount": 0.55,
-		"words": [["BAR", 0]], "word_motion": &"drop", "word_drop": 0.25,
+		"words": [["紺の三角", 0, 0.80]], "word_motion": &"drop", "word_drop": 0.25,
 		"gather": 0.4, "shards": 0.55, "dolly": 0.06, "pull": 0.04, "shake": 0.8, "flash": 0.35, "rays": 0.25, "wave_size": 0.7, "prism": 0.25, "dim": 0.75},
 	# 赤 7: 炎。灯りが落ち、火の粉が舞い上がる
 	&"seven": {"color": Color(1.0, 0.20, 0.10), "color2": Color(1.0, 0.72, 0.30), "wave": Color(1.0, 0.30, 0.15), "tint": Color(1.0, 0.24, 0.12), "tint_amount": 0.55,
