@@ -82,7 +82,7 @@
 - **リールの窓は上下 0.5 コマ＋中央 3 コマ（D-077〜D-080）。** 刻印は金の光（A）が既定で、比較は F8。止まったあとの演出はリールの上も通るが、回転中は `ReelCutout` で避ける。魔力は祭壇の計器 `ManaDial3D`。
   帯の素材は `ReelFxConfig.surface`（既定は風彫りの石、D-087、`shaders/reel_surface.gdshaderinc`）。絵柄の画像は変えず、塗りはシェーダーで足す。
 - **リールの絵柄の見せ方（D-115）。** 大きさと横幅は `ReelFxConfig.symbol_scale` / `symbol_wide`。剣は `tools/art/build_reel_symbols.py` が元の絵から整えた `assets/symbols/reel/` を使う（`SymbolData.reel_texture`）。元の絵は変えない。
-- **赤 7・虹 7 は「紅の環」「虹の環」（運命の環、D-125）。** 画面に出す名前と絵だけを替えた。内部の ID は `seven` / `rainbow_seven` のままで、文書やコメントの「赤 7・虹 7」はこの 2 つを指す。画面の文に 7 や 777 を使わない。
+- **赤 7・虹 7・BAR は「紅の環」「虹の環」「紺の三角」（D-125・D-126）。** 画面に出す名前と絵だけを替えた。内部の ID は `seven` / `rainbow_seven` / `bar` のままで、文書やコメントの「赤 7・虹 7・BAR」はこの 3 つを指す。画面の文に 7・777・BAR を使わない。
 - **役が揃ったラインの演出は `Cabinet3D.play_win()`。** 光がラインを走り（`LineGlow3D`、`win_line.gdshader`）、通った絵柄から順に点火する（`reel_3d.gdshader`）。色・時間・強さは `data/win_line.tres`。確認は `tests/win_look.tscn`。
 - **同じときのモニター（リールの後ろの戦場の映像）の演出は `MonitorRoleFx`（`src/fx/monitor_role_fx.gd`、D-061）。** 役ごとの模様と絵柄の像は `monitor_role.gdshaderinc`、値は `data/monitor_role.tres`。次のレバーですぐ消える。確認は `tests/monitor_role_look.tscn`。
 - **PERFECT 魔法陣は `PerfectSigil`（`scenes/fx/perfect_sigil.tscn`、`src/fx/sigil/`、`docs/PERFECT_SIGIL.md`、D-040）。** 連続 PERFECT で組み上がり、3 本目で解放。プレビューは F5。
@@ -95,7 +95,7 @@
 ## Windows 版の配布（D-056）
 
 `project.godot` の `config/version` を上げて push すると、`.github/workflows/windows-release.yml` が Release に zip を置く。タイトルは「Slot the Spire Ⅱ」だが、セーブの場所（`config/custom_user_dir_name`）は以前の名前のまま変えない（D-109）。書き出しの設定は `export_presets.cfg`、同梱する説明は `dist/windows/`。
-**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` も書き換える。
+**ゲームの中からの更新（D-122、`docs/UPDATE.md`）。** `Updater`（autoload、`src/update/`）が Release の `latest.json` を見て、タイトルに「新しい版に更新」を出す。Release は develop からだけ出る。版を上げるときは `dist/windows/更新内容.txt` と `dist/release_notes.md`（Release のページのリリースノート）も書き換える。
 書き出したゲームでは `.tres` が `.tres.remap` になる。フォルダを走査するコードは `.remap` を外してから読むこと。
 
 ## コマンド

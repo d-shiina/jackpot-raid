@@ -5,7 +5,8 @@
 
 - sword: 剣だけ線を太らせ、緑を少し明るくする（葉と光の線は元のまま）
 - seven / rainbow_seven: オリジナルの図柄「運命の環」（紅の環・虹の環、D-125）。元の絵を使わずに描き、assets/symbols/ へ直接書き出す
-  （以前の 7 の絵は assets/art/symbols/source/ に残してある）
+- bar: 同じ作りの「紺の三角」（D-126）
+  （以前の 7 と BAR の絵は assets/art/symbols/source/ に残してある）
 ほかの絵柄は元の絵をそのまま使う。大きさと横幅は ReelFxConfig（symbol_scale / symbol_wide）で決める。
 必要なもの: Pillow, numpy, scipy
 """
@@ -97,6 +98,21 @@ def facing(d):
     return ((-gx * 0.45 - gy * 0.89) / np.maximum(np.hypot(gx, gy), 1e-6))[..., None]
 
 
+def gold_rim(rgb, a, d, ink):
+    """外まわりの金の縁。d は図柄全体の縁からの距離。"""
+    rgb, a = over(rgb, a, ink, cover(d - 6.6))
+    rgb, a = over(rgb, a, np.clip(np.array([0.80, 0.56, 0.16]) * (1.02 + 0.42 * facing(d)), 0, 1), cover(d - 5.0))
+    return over(rgb, a, ink, cover(d - 0.4))
+
+
+def gems(rgb, a, parts):
+    """面取りした石の部品（縁からの距離, 色）を塗る。"""
+    for x, color in parts:
+        bevel = cover(-(x + 4.5), 1.2)
+        rgb, a = over(rgb, a, np.clip(color * (1 + bevel * 0.30 * facing(x)), 0, 1), cover(x))
+    return rgb, a
+
+
 def fate_ring(rainbow):
     """運命の環: 六枚の刃が渦を巻く環と、中心の六角の核。紅は金の縁、虹は色だけ（白金の縁と虹の流れはシェーダーが足す）。"""
     at = lambda r, a: (r * np.sin(a), -r * np.cos(a))
@@ -120,19 +136,39 @@ def fate_ring(rainbow):
         rgb, a = over(rgb, a, ink, cover(d - 3.0))
     else:
         ink = np.array([0.20, 0.07, 0.05])
-        rgb, a = over(rgb, a, ink, cover(d - 6.6))
-        rgb, a = over(rgb, a, np.clip(np.array([0.80, 0.56, 0.16]) * (1.02 + 0.42 * facing(d)), 0, 1), cover(d - 5.0))
-        rgb, a = over(rgb, a, ink, cover(d - 0.4))
+        rgb, a = gold_rim(rgb, a, d, ink)
         rgb, a = over(rgb, a, ink, cover(core - 4.5))
     parts.append((core, np.array([1.0, 0.92, 0.55] if rainbow else [1.0, 0.74, 0.24])))
-    for x, color in parts:
-        bevel = cover(-(x + 4.5), 1.2)
-        rgb, a = over(rgb, a, np.clip(color * (1 + bevel * 0.30 * facing(x)), 0, 1), cover(x))
+    rgb, a = gems(rgb, a, parts)
     save("rainbow_seven" if rainbow else "seven", rgb, a, 0.93, SRC)
+
+
+def cross(p, q, r, t):
+    """直線 pq と直線 rt の交点。"""
+    p, u, r, v = np.array(p), np.subtract(q, p), np.array(r), np.subtract(t, r)
+    return tuple(p + u * ((r[0] - p[0]) * v[1] - (r[1] - p[1]) * v[0]) / (u[0] * v[1] - u[1] * v[0]))
+
+
+def fate_triangle():
+    """紺の三角: 三本の梁が噛み合う三角と、金の核。"""
+    tri = lambda r: [(1.02 * r * np.sin(k * 2 * np.pi / 3), 0.24 - r * np.cos(k * 2 * np.pi / 3)) for k in range(3)]
+    outer, inner = tri(1.02), tri(0.41)
+    ends = [cross(inner[k - 1], inner[k], outer[k], outer[(k + 1) % 3]) for k in range(3)]
+    navy = np.array([0.13, 0.21, 0.44])
+    parts = [(signed(poly([ends[k], outer[(k + 1) % 3], ends[(k + 1) % 3], inner[k]])) + 2.1, navy * light)
+        for k, light in enumerate([1.30, 0.85, 1.80])]
+    parts.append((signed(poly(tri(0.25))) + 2.1, np.array([1.0, 0.74, 0.24])))
+    whole = np.min([d for d, _ in parts], 0) < 2.1
+    d = signed(nd.binary_closing(np.pad(whole, 80), iterations=5 * UP)[80:-80, 80:-80])
+    rgb, a = np.zeros((N * UP, N * UP, 3)), np.zeros((N * UP, N * UP, 1))
+    rgb, a = gold_rim(rgb, a, d, np.array([0.04, 0.05, 0.12]))
+    rgb, a = gems(rgb, a, parts)
+    save("bar", rgb, a, 0.98, SRC)
 
 
 if __name__ == "__main__":
     sword()
     fate_ring(False)
     fate_ring(True)
+    fate_triangle()
     print("書き出し:", SRC)

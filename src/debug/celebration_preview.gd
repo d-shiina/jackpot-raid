@@ -10,7 +10,7 @@ const PANEL_WIDTH := 600.0
 ## ボタンの並び: [表示, 段階, 予感〜解放を受け持つ段階, RUSH のランク（-1 は RUSH でない）]
 const ENTRIES: Array[Array] = [
 	["通常当たり", &"normal", &"", -1],
-	["BAR", &"bar", &"", -1],
+	["紺の三角", &"bar", &"", -1],
 	["紅の環", &"seven", &"", -1],
 	["虹の環", &"rainbow", &"", -1],
 	["RUSH 突入", &"rush", &"", 0],
