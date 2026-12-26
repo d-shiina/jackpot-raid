@@ -1045,6 +1045,13 @@ func _battle_haul() -> void:
 		_strip.line("　／　".join(kills), &"heading", Color(1.0, 0.80, 0.36))
 	if int(b.get("gold", 0)) > 0:
 		_strip.line("＋ %d ゴールド" % int(b.gold), &"heading", GameTheme.HILITE)
+	_lasting_haul(b)
+	if int(b.get("fled", 0)) > 0:
+		_strip.line("逃げた敵の報酬は手に入らない", &"body", GameTheme.SUB)
+
+
+## その戦いで手に入れた、ランのあとも残るもの（素材・設計図・武器と心得）。
+func _lasting_haul(b: Dictionary) -> void:
 	var got := PackedStringArray()
 	for m: Dictionary in b.get("materials", []):
 		got.append("%s ×%d" % [m.label, m.count])
@@ -1055,8 +1062,6 @@ func _battle_haul() -> void:
 		_strip.line("解放　「%s」　次のランから、主人公を選ぶ画面で付けられる" % "」「".join(PackedStringArray(gear)), &"heading", GameTheme.HILITE)
 	if not got.is_empty():
 		_strip.line("手に入れた素材　" + "・".join(got), &"body", GameTheme.GOOD)
-	if int(b.get("fled", 0)) > 0:
-		_strip.line("逃げた敵の報酬は手に入らない", &"body", GameTheme.SUB)
 
 
 func _take(index: int, choice: int) -> void:
@@ -1233,6 +1238,8 @@ func _build_end(won: bool) -> void:
 		_strip.line("深度 %d が開いた　　主人公を選ぶ画面で選べる" % run.opened_depth, &"heading", GameTheme.MANA)
 	_strip.record([["総回転数", st.get("spins", 0)], ["総ダメージ", st.get("dealt", 0)],
 		["最大の一撃", st.get("max_hit", 0)], ["RUSH 最大連チャン", st.get("max_chain", 0)], ["獲得ゴールド", st.get("gold_earned", 0)]])
+	if won:
+		_lasting_haul(run.last_battle)
 	_enter_button = _strip.finish("部屋を出てタイトルへ" if online else "新しいランを始める", func() -> void:
 		_message.text = ""
 		if online:

@@ -330,6 +330,24 @@ func _test_run_flow() -> void:
 		guard += 1
 		_advance_any(run3, g3)
 	_check(run3.screen == RunState.Screen.RUN_WON and run3.stats.bosses == 3, "3 幕のボスを倒すとクリア")
+	# 最後のボスのあとは、使う場面のない報酬を出さない。素材と踏破の記録は残る（D-129）
+	var run4 := RunState.new()
+	var g4 := _game(14)
+	run4.collection = Collection.new()
+	run4.start(100, g4)
+	guard = 0
+	while run4.screen != RunState.Screen.RUN_WON and guard < 200:
+		guard += 1
+		if run4.final_boss() and run4.screen == RunState.Screen.BATTLE:
+			run4.begin_battle(g4)
+			for u in g4.battle.units:
+				u.hp = 0
+			g4.battle.outcome = Battle.Outcome.WIN
+			run4.finish_battle(g4)
+			break
+		_advance_any(run4, g4)
+	_check(run4.screen == RunState.Screen.RUN_WON and run4.rewards().is_empty() and run4.pending_reel_edit().is_empty(), "最後のボスに勝つと、選ぶ報酬なしで踏破の記録へ進む")
+	_check(run4.collection.clears == 1 and int(run4.last_battle.get("material_count", 0)) > 0 and str(run4.last_battle.get("blueprint", "")) != "", "素材・設計図・踏破の記録は残る")
 
 
 ## 通常の絵柄のコマ（ボーナス絵柄でない）を探す。

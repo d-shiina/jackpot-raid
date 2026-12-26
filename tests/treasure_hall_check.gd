@@ -18,7 +18,7 @@ func _ready() -> void:
 		_out = args[0]
 		DirAccess.make_dir_recursive_absolute(_out)
 	if args.size() > 1:
-		_act = int(args[1])
+		_act = clampi(int(args[1]), 1, 2)   # 最後の幕の主のあとに宝物庫は無い
 	_main = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	_main.seed_value = 20261224
 	_main.play_intro = false
@@ -156,11 +156,18 @@ func _run() -> void:
 			_check(not hall.visible, "改造の画面の間は宝物庫を隠す")
 			run.cancel_reel_edit()
 			await _wait()
-	_check(run.screen == (RunState.Screen.RUN_WON if _act >= run.rules.acts else RunState.Screen.MAP) and ov._hall == null, "受け取り終えると先へ進み、宝物庫を片付ける")
+	_check(run.screen == RunState.Screen.MAP and ov._hall == null, "受け取り終えると先へ進み、宝物庫を片付ける")
 	# 途中で置いて進める
 	_act = 1
 	_beat_boss()
 	await _wait()
 	_check(ov._hall != null and not ov._hall.in_intro and ov.press_enter() and run.screen == RunState.Screen.MAP and run.act == 2, "残りを置いて次の幕へ進める")
+	# 最後の幕の主のあとは、宝物庫を挟まずに踏破の記録
+	_act = run.rules.acts
+	_beat_boss()
+	await _wait()
+	_check(run.screen == RunState.Screen.RUN_WON and ov._hall == null and ov._enter_button != null, "最後の幕の主に勝つと、そのまま踏破の記録が出る")
+	await _wait(20)
+	await _shot("won")
 	print("treasure_hall_check: ", "ok" if _fail == 0 else "%d failed" % _fail)
 	get_tree().quit(mini(_fail, 1))
