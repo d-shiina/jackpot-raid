@@ -316,6 +316,9 @@ func refresh() -> void:
 		return
 	title_screen.release()
 	loadout_screen.close()
+	if awaken_show != null:   # 流している間は、奥の祭壇だけを見せる
+		_panel.visible = false
+		return
 	if _prep:
 		_scene(&"bench")
 		_panel.visible = false

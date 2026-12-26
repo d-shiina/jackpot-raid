@@ -70,7 +70,7 @@ func _ready() -> void:
 	_bar.position += Vector2(-40, -30)
 
 
-func open(p_hero: StringName, p_collection: Collection, p_catalog: EquipmentCatalog, p_rules: EquipmentRules) -> void:
+func open(p_hero: StringName, p_collection: Collection, p_catalog: EquipmentCatalog, p_rules: EquipmentRules, go_text: String = "出発") -> void:
 	hero = p_hero
 	collection = p_collection
 	catalog = p_catalog
@@ -79,8 +79,8 @@ func open(p_hero: StringName, p_collection: Collection, p_catalog: EquipmentCata
 	slot = &"cabinet"
 	visible = true
 	_title.text = "出発の準備"
-	_hint.text = "↑ ↓　部位　　← →　装備　　C　作る　　1 〜 %d　編成　　Enter　出発" % rules.preset_count
-	_buttons([["もどる", cancel, false], ["出発", depart, true]])
+	_hint.text = "↑ ↓　部位　　← →　装備　　C　作る　　1 〜 %d　編成　　Enter　%s" % [rules.preset_count, go_text]
+	_buttons([["もどる", cancel, false], [go_text, depart, true]])
 	_load_lists()
 
 

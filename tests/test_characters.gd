@@ -3,6 +3,9 @@ extends SceneTree
 ## 使い方: godot --headless --path . -s tests/test_characters.gd
 ## 仕様: docs/CHARACTERS.md
 
+## はじめから持っている鉄のレバーの最大 HP（5 部位が必ず埋まって始まる、D-132）。
+const LEVER_HP := 8
+
 var _fail := 0
 var _count := 0
 
@@ -171,7 +174,7 @@ func _check_rings(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 
 
 func _test_start() -> void:
-	for x: Array in [[&"explorer", 60], [&"mage", 50], [&"sakai", 60]]:
+	for x: Array in [[&"explorer", 60 + LEVER_HP], [&"mage", 50 + LEVER_HP], [&"sakai", 60 + LEVER_HP]]:
 		var r := _run(x[0])
 		_check(r.game.battle.player_max_hp == x[1] and r.max_hp == x[1] and r.hp == x[1], "%s の初期 HP が %d" % x)
 		_check(r.game.machine.config.strips[0].symbols == CharacterKit.load_id(x[0]).strips[0].symbols, "%s の初期リールで始まる" % x[0])
@@ -179,7 +182,7 @@ func _test_start() -> void:
 	var again := RunState.new()
 	again.character_id = &"explorer"
 	again.start(5, g)
-	_check(g.battle.player_max_hp == 60 and g.machine.config.strips[0].symbols.count(&"sword") == 3, "同じ筐体でキャラクターを替えて始め直せる")
+	_check(g.battle.player_max_hp == 60 + LEVER_HP and g.machine.config.strips[0].symbols.count(&"sword") == 3, "同じ筐体でキャラクターを替えて始め直せる")
 
 
 func _test_neutral() -> void:
@@ -349,7 +352,7 @@ func _test_save() -> void:
 	_check(d.character == "mage" and int(d.version) == 1, "セーブにキャラクターが入り、版は変わらない")
 	var g := _game(&"")
 	var back := RunState.from_dict(str_to_var(var_to_str(d)), g)
-	_check(back.character_id == &"mage" and g.hero.kit.id == &"mage" and g.player_max_hp() == 50, "読み込むと性能も戻る")
+	_check(back.character_id == &"mage" and g.hero.kit.id == &"mage" and g.player_max_hp() == 50 + LEVER_HP, "読み込むと性能も戻る")
 	_check(g.machine.config.strips[0].symbols == r.game.machine.config.strips[0].symbols, "リールも戻る")
 	# 以前のセーブ（キャラクターの記録がなく、共通のリール）
 	var old := _run(&"").to_dict()
@@ -357,7 +360,7 @@ func _test_save() -> void:
 	old.hp = 33
 	var g2 := _game(&"")
 	var o := RunState.from_dict(old, g2)
-	_check(o.character_id == &"explorer" and o.hp == 33 and o.max_hp == 60 and g2.player_max_hp() == 60, "以前のセーブは少年として、HP はそのまま続く")
+	_check(o.character_id == &"explorer" and o.hp == 33 and o.max_hp == 60 + LEVER_HP and g2.player_max_hp() == 60 + LEVER_HP, "以前のセーブは少年として、HP はそのまま続く")
 	_check(g2.machine.config.strips[0].symbols == (load("res://data/slot_config.tres") as SlotConfig).strips[0].symbols, "以前のセーブのリールはそのまま")
 
 

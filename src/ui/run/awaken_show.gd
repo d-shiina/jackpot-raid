@@ -18,6 +18,10 @@ static func make(p_info: Dictionary) -> AwakenShow:
 	return s
 
 
+static func lines_of(p_info: Dictionary) -> PackedStringArray:
+	return p_info.lines if not (p_info.lines as PackedStringArray).is_empty() else PackedStringArray(["付けている装備の力が、もう 1 段強くなる"])
+
+
 static func title_of(p_info: Dictionary) -> String:
 	var aw: Dictionary = p_info.get("awakening", {})
 	return "%s" % aw.label if aw.get("type", &"none") != &"none" else "筐体が目を覚ます"
@@ -66,7 +70,7 @@ func _ready() -> void:
 	title.add_theme_constant_override("outline_size", 12)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	for l: String in info.lines:
+	for l: String in lines_of(info):
 		var row := GameTheme.label(l, &"body", GameTheme.TEXT)
 		row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -112,7 +116,7 @@ static func chip(p_info: Dictionary) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
 	v.add_child(GameTheme.label("新しく開いた力", &"note", ink_of(p_info)))
-	for l: String in p_info.lines:
+	for l: String in lines_of(p_info):
 		var row := GameTheme.label(l, &"note", GameTheme.TEXT)
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.custom_minimum_size.x = 470

@@ -83,6 +83,8 @@ func _run() -> void:
 	col.add_material(&"thunder_core", 2)
 	if _want("prep"):
 		await _prep(col)
+	if _want("lobby"):
+		await _lobby(col)
 	if _want("pick"):
 		await _pick()
 	if _want("awaken"):
@@ -150,6 +152,31 @@ func _win(tier: StringName) -> void:
 	await _wait(2)
 
 
+func _lobby(col: Collection) -> void:
+	ov.online_requested.emit()
+	await _wait(2)
+	var lobby: LobbyScreen = main.online.lobby
+	main.online.session.host("主", "explorer", false, 24871, false)
+	for i in 30:
+		if main.online.session.state == NetSession.State.LOBBY:
+			break
+		await _wait(1)
+	lobby._refresh()
+	await _shot("lobby", 6)
+	lobby._open_gear()
+	await _wait(2)
+	_check(lobby.gear.visible, "部屋の中で装備の編成を開ける")
+	await _shot("lobby_gear", 6)
+	var before := col.preset_in_use(&"explorer")
+	await _key(KEY_2 if before != 1 else KEY_1)
+	_check(col.preset_in_use(&"explorer") != before, "番号で編成が替わる")
+	await _key(KEY_ESCAPE)
+	_check(lobby.visible and not lobby.gear.visible and main.online.session.state == NetSession.State.LOBBY, "Esc は装備だけを閉じ、部屋に残る")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _wait(3)
+
+
 func _pick() -> void:
 	await _win(&"elite")
 	_check(ov.hotkey_count() == 3, "強敵: 一覧を挟まず 3 つから 1 つ")
@@ -160,7 +187,12 @@ func _pick() -> void:
 
 
 func _awaken(col: Collection) -> void:
-	for stage in [1, 2]:
+	for s: StringName in [&"cabinet", &"lever", &"button_left", &"button_center", &"button_right"]:
+		for id in [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button"]:
+			col.wear(&"explorer", s, id, ov._catalog_or_load(), main.run.equipment_rules)
+	main._new_run()
+	await _wait(2)
+	for stage in ([1, 2] if not _only.has("first") else [1]):
 		await _win(&"boss")
 		if stage == 1:
 			await _shot("hall", 12)
@@ -172,9 +204,11 @@ func _awaken(col: Collection) -> void:
 		await _key(KEY_1)
 		_check(ov.awaken_show != null, "選ぶと、装備の段が開く演出")
 		if _out != "":
-			await _shot("awaken_%d_a" % stage, 9)
-			await _shot("awaken_%d_b" % stage, 9)
-		await _key(KEY_ENTER)
+			await _shot("awaken_%d_a" % stage, 5)
+			await _shot("awaken_%d_b" % stage, 3)
+		_check(not ov._map.visible, "演出の間はマップを出さない")
+		if ov.awaken_show != null:
+			await _key(KEY_ENTER)
 		await _wait(2)
 		_check(ov.awaken_show == null and ov._map.visible and main.run.act == stage + 1, "何か押すと、すぐマップ")
 		await _shot("map_%d" % (stage + 1), 6)
