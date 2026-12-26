@@ -114,54 +114,37 @@ func _run() -> void:
 		for t: float in [0.2, 1.1, 2.3]:
 			await _at(hall, t)
 			await _shot("intro_%02d" % int(t * 10))
+	_check(before == 1, "箱は 1 つ")
 	await _key(KEY_SPACE)
 	await _wait()
-	_check(not hall.busy and ov.hotkey_count() == before, "スペースで飛ばすと、報酬の数だけ箱が並ぶ（%d）" % before)
-	await _wait(12)
-	await _shot("hall")
-	_check(get_viewport().gui_get_focus_owner() is ChestSpot, "最初の箱に焦点がある")
-	await _key(KEY_1)
-	_check(hall.busy and ov._strip == null, "数字キーで箱が震え始める")
+	_check(hall.busy and not hall.in_intro and ov._strip == null, "スペースで扉を飛ばすと、選ばせずに箱が震え始める")
 	if _out != "":
 		for t: float in [0.45, 0.80, 1.20, 1.62, 1.95]:
 			await _at(hall, t)
 			await _shot("open_%03d" % int(t * 100))
 	await _key(KEY_SPACE)
 	await _wait()
-	_check(hall.is_open(0) and ov._open_reward == 0 and ov.hotkey_count() == (run.rewards()[0].choices as Array).size(), "開くと中身の選択肢が出る")
+	var choices: Array = run.rewards()[0].choices
+	_check(hall.is_open(0) and ov._open_reward == 0 and ov.hotkey_count() == choices.size() and choices.size() == 4, "開くと中身の選択肢が出る（レリック・改造・魔導基板）")
 	await _wait(20)
 	await _shot("choices")
-	await _key(KEY_ESCAPE)
-	_check(run.screen == RunState.Screen.REWARD and ov._open_reward == -1 and not run.rewards()[0].taken, "Esc で箱の一覧へ戻り、受け取りは残る")
-	await _key(KEY_1)
-	await _wait()
-	_check(not hall.busy and ov._open_reward == 0, "一度開けた箱は、すぐ中身が出る")
+	ov.map_instant = true
 	var relics := run.relics().size()
 	await _key(KEY_1)
 	await _wait()
-	_check(run.rewards()[0].taken and run.relics().size() == relics + 1 and ov._hall == hall and not hall.in_intro, "受け取ると箱の一覧へ戻り、扉の演出は繰り返さない")
-	await get_tree().create_timer(0.8).timeout
-	await _shot("taken")
-	# 残りの箱を開け、全部受け取ると先へ進む
-	ov.map_instant = true
-	for i in range(1, before):
-		_check(ov.press_hotkey(i), "%d 番の箱を開ける" % (i + 1))
-		await _wait()
-		if i == 1:
-			await _wait(8)
-			await _shot("choices_2")
-		_check(ov._open_reward == i and ov.press_hotkey(0), "中身を受け取る")
-		await _wait()
-		if not run.pending_reel_edit().is_empty():
-			_check(not hall.visible, "改造の画面の間は宝物庫を隠す")
-			run.cancel_reel_edit()
-			await _wait()
-	_check(run.screen == RunState.Screen.MAP and ov._hall == null, "受け取り終えると先へ進み、宝物庫を片付ける")
-	# 途中で置いて進める
+	_check(run.relics().size() == relics + 1 and run.screen == RunState.Screen.MAP and ov._hall == null and run.act == _act + 1, "1 つ選ぶと、そのまま次の幕のマップへ。宝物庫は片付く")
+	# 改造を選んだとき
 	_act = 1
 	_beat_boss()
 	await _wait()
-	_check(ov._hall != null and not ov._hall.in_intro and ov.press_enter() and run.screen == RunState.Screen.MAP and run.act == 2, "残りを置いて次の幕へ進める")
+	_check(ov.press_hotkey(2) and not run.pending_reel_edit().is_empty() and not ov._hall.visible, "改造の画面の間は宝物庫を隠す")
+	run.cancel_reel_edit()
+	await _wait()
+	_check(run.screen == RunState.Screen.MAP and run.act == 2, "改造を終えると次の幕へ")
+	_act = 1
+	_beat_boss()
+	await _wait()
+	_check(ov.press_enter() and run.screen == RunState.Screen.MAP and run.act == 2, "受け取らずに次の幕へ進める")
 	# 最後の幕の主のあとは、宝物庫を挟まずに踏破の記録
 	_act = run.rules.acts
 	_beat_boss()

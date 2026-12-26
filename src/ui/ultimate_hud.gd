@@ -99,7 +99,7 @@ func _refresh() -> void:
 	if snap.reserved:
 		_note.text = "予約中　V：取消"
 	elif snap.ready:
-		_note.text = "V：発動　魔力 %d" % snap.cost
+		_note.text = "V：発動　魔力 %d" % snap.cost if int(snap.get("blood", 0)) == 0 else "V：発動　魔力 %d と HP %d" % [mana, snap.blood]
 	else:
 		_note.text = "魔力 %d（あと %d）" % [snap.cost, lack] if lack > 0 else "魔力 %d" % snap.cost
 	var lit: bool = snap.reserved or snap.ready

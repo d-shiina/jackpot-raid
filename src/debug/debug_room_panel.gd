@@ -190,6 +190,7 @@ func _build_slot(p: VBoxContainer) -> void:
 				ids.append(id)
 				items.append(e.display_name)
 		_drop(p, titles.get(slot, String(slot)), items, 0, func(k: int) -> void: room.equip(slot, ids[k]))
+	_drop(p, "覚醒の段", ["第 1 幕", "第 2 幕", "第 3 幕"], 2, room.set_stage)
 	UiKit.button(p, "覚醒の演出", func() -> void: room.stage.cabinet.engine.play_awakening())
 	UiKit.heading(p, "目押しの確認")
 	UiKit.slider(p, "リール速度 ×", 0.25, 2.0, 0.05, 1.0, func(v: float) -> void: room.stage.cabinet.machine.speed_scale = v)

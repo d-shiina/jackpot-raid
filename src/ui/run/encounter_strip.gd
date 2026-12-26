@@ -7,7 +7,7 @@ const RARITY := {
 }
 const TYPES := {"gold": "ゴールド", "equipment": "装備", "cabinet": "筐体", "lever": "起動核",
 	"button": "ボタン", "core_board": "魔導基板", "relic": "レリック", "relic_choice": "レリック",
-	"reel": "リール改造", "event": "選択肢", "upgrade": "絵柄の強化", "enchant": "刻印", "evolve": "進化",
+	"reel": "リール改造", "pick": "報酬", "board": "魔導基板", "align": "レア改造", "duplicate": "レア改造", "engrave": "レア改造", "transplant": "レア改造", "gild": "レア改造", "add": "リール改造", "convert": "リール改造", "remove": "リール改造", "event": "選択肢", "upgrade": "絵柄の強化", "enchant": "刻印", "evolve": "進化",
 	"forge": "装備の強化", "lean": "懸ける", "tactic": "作戦札", "material": "素材", "workshop": "工房"}
 var row: HBoxContainer
 var stack: VBoxContainer
@@ -105,7 +105,7 @@ func choice(data: Dictionary, kind: String, number: int, enabled: bool, cb: Call
 	b.custom_minimum_size = Vector2(minf(525, (1728.0 - 24 * (total - 1)) / maxi(total, 1)), 0)
 	var rarity: Array = RARITY.get(str(data.get("rarity", "")), ["", "d8b56a"])
 	var accent := Color(rarity[1])
-	if kind == "boost":   # その場で効く強化は、種類ごとの名前と印にする
+	if kind == "boost" or kind == "pick":   # その場で効く強化は、種類ごとの名前と印にする
 		kind = str(data.get("kind", kind))
 	var tag := str(TYPES.get(str(data.get("slot_kind", kind)), "報酬"))
 	if rarity[0] != "":
@@ -215,7 +215,7 @@ func _seal(b: Button, key: String, ink: Color) -> void:
 				mark.draw_line(Vector2(-5, 9), Vector2(4, -5), c, 4, true)
 				mark.draw_circle(Vector2(5, -7), 5, c)
 				mark.draw_line(Vector2(-11, 10), Vector2(6, 10), c, 2, true)
-			"reel", "cabinet", "equipment":
+			"reel", "cabinet", "equipment", "align", "duplicate", "engrave", "transplant", "gild", "add", "convert", "remove":
 				mark.draw_rect(Rect2(-12, -8, 24, 16), c, false, 2)
 				for x in [-4, 4]:
 					mark.draw_line(Vector2(x, -8), Vector2(x, 8), c, 2)

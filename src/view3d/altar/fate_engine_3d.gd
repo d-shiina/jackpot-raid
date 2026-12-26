@@ -223,7 +223,7 @@ func apply_loadout(loadout: Loadout) -> void:
 			continue
 		var n := 0
 		for need in sd.bonus_counts:
-			if int(counts[sid]) >= need:
+			if mini(int(counts[sid]), loadout.pieces_open()) >= need:
 				n += 1
 		bonus += n
 		if n > 0 and (lead == &"" or int(counts[sid]) > int(counts[lead])):
@@ -290,6 +290,11 @@ func _at(t: float, action: Callable) -> void:
 func end_surge() -> void:
 	surge = 0.0
 	_apply_awake_look()
+
+
+## 次に見えたときに、覚醒か共鳴の演出が始まるか。
+func has_pending_show() -> bool:
+	return _pending_awaken or _pending_resonance
 
 
 ## 確認用: 覚醒の演出を見せる。

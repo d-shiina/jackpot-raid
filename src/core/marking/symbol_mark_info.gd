@@ -103,7 +103,7 @@ static func sources_of(run: RunState) -> Array[Dictionary]:
 		if sd == null:
 			continue
 		for i in sd.bonus_counts.size():
-			if int(set_counts[sid]) >= sd.bonus_counts[i] and i < sd.bonus_effects.size():
+			if mini(int(set_counts[sid]), lo.pieces_open()) >= sd.bonus_counts[i] and i < sd.bonus_effects.size():
 				out.append({"label": "%s（%d 部位）" % [sd.display_name, sd.bonus_counts[i]],
 					"description": sd.bonus_texts[i] if i < sd.bonus_texts.size() else "", "effects": [sd.bonus_effects[i]]})
 	return out

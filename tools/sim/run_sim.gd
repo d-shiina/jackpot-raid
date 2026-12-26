@@ -352,7 +352,9 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 				_shop(run, g, profile)
 				run.leave()
 			RunState.Screen.REST:
-				var r := run.rest(_rest_kind(run, g, profile))
+				var how := _rest_kind(run, g, profile)
+				_tally.gear_ops += int(how == &"forge")
+				var r := run.rest(how)
 				if r.has("reel_edit"):
 					_apply_edit(run, g, r.reel_edit)
 			RunState.Screen.WORKSHOP:
@@ -719,6 +721,7 @@ func _wear(run: RunState) -> void:
 		for i in run.loadout.items.size():
 			if run.loadout.set_of(i) == main and not run.loadout.slots.values().has(i) and run.loadout.catalog.get_item(run.loadout.items[i].id).slot_kind == run.equipment_rules.slot_kind_of(slot):
 				if run.equip(i, slot).ok:
+					_tally.gear_ops += 1
 					break
 
 
@@ -732,11 +735,12 @@ func _shop_gear(run: RunState) -> void:
 		var slot := run._weakest_slot()
 		if slot == &"" or int(run.loadout.upgrades[slot]) >= run.equipment_rules.awaken_level or not run.buy_upgrade(slot).ok:
 			break
+		_tally.gear_ops += 1
 	var main := _main_set(run)
 	for slot in run.equipment_rules.upgradable_slots:
 		var i := int(run.loadout.slots[slot])
 		if main != &"" and i >= 0 and run.loadout.set_of(i) != main:
-			run.change_series(i, main)
+			_tally.gear_ops += int(run.change_series(i, main).ok)
 
 
 func _event_choice(run: RunState, v: Dictionary) -> int:

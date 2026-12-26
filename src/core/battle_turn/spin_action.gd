@@ -104,6 +104,8 @@ func shown() -> Dictionary:
 	var out := {}
 	for x: Dictionary in wins + resonances + ([snipe] if not snipe.is_empty() else []):
 		out[x.symbol] = int(out.get(x.symbol, 0)) + 1
+	for role: StringName in stars.get("roles", []):
+		out[role] = int(out.get(role, 0)) + 1
 	return out
 
 
@@ -122,7 +124,7 @@ func lead_role() -> StringName:
 		return wins[0].symbol
 	if not resonances.is_empty():
 		return resonances[0].symbol
-	return snipe.get("symbol", &"")
+	return snipe.get("symbol", stars.roles[1] if not stars.is_empty() else &"")
 
 
 func is_miss() -> bool:
@@ -140,6 +142,8 @@ func title() -> String:
 			names.append(text)
 	if not snipe.is_empty():
 		names.append(NAMES.get(snipe.symbol, String(snipe.symbol)) + "の狙い撃ち")
+	if not stars.is_empty():
+		names.append("逆さの星座")
 	for r: Dictionary in resonances:
 		var text: String = NAMES.get(r.symbol, String(r.symbol)) + "の共鳴"
 		if not names.has(text):

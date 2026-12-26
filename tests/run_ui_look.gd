@@ -51,40 +51,4 @@ func _run(main: Node) -> void:
 	main.run_overlay._viewing_equipment = true
 	run.changed.emit()
 	await _shot("equipment")
-	# 装備を持っている状態で、付け替えと部位強化を画面の関数から通す
-	var ov: RunOverlay = main.run_overlay
-	var a: int = run.loadout.add_item(&"thunder_button")
-	var b: int = run.loadout.add_item(&"thunder_lever")
-	run.loadout.add_item(&"fang_button")
-	run.changed.emit()
-	await _shot("equipment_items")
-	ov._equip(a, &"button_left")
-	ov._equip(b, &"lever")
-	print("check equip button_left=", run.loadout.equipped(&"button_left") != null, " lever=", run.loadout.equipped(&"lever") != null)
-	run.screen = RunState.Screen.SHOP
-	run.gold = 999
-	run.changed.emit()
-	ov._upgrade_slot(&"button_left")
-	print("check upgrade button_left=", int(run.loadout.upgrades[&"button_left"]), " gold=", run.gold)
-	await _shot("equipment_shop")
-	run.screen = RunState.Screen.MAP
-	ov._unequip(&"lever")
-	print("check unequip lever=", run.loadout.equipped(&"lever") == null)
-	# 出発の準備（制作と持ち込み）
-	run.collection.add_material(&"thunder_core", 3)
-	run.collection.add_material(&"blood_crystal", 1)
-	run.collection.blueprints.append(&"thunder_button")
-	run.collection.blueprints.append(&"blood_lever")
-	ov._viewing_equipment = false
-	ov._start_new()
-	ov.character_screen.confirm()
-	await _shot("prep")
-	ov._craft(&"thunder_button")
-	print("check craft owned=", int(run.collection.owned.get(&"thunder_button", 0)), " core=", int(run.collection.materials[&"thunder_core"]))
-	await _shot("prep_crafted")
-	ov._depart(&"thunder_button")
-	for i in 6:
-		await get_tree().process_frame
-	print("check bring screen=", run.screen == RunState.Screen.MAP, " equipped=", run.loadout.equipped(&"button_left") != null or run.loadout.equipped(&"button_center") != null)
-	await _shot("after_bring")
 	get_tree().quit()

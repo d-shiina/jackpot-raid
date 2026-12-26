@@ -119,6 +119,8 @@ extends Resource
 
 @export_group("ショップ")
 @export var shop_relics: int = 3
+## 店に並ぶレア改造の数（整列・移植・共鳴刻印・黄金化から）。装備と部位の強化を店からなくしたぶん、ビルドを変える品を増やす。
+@export var shop_rare_mods: int = 2
 ## 店に必ず並ぶリールの品（足す・特殊絵柄・削る・替える・強化）。進化が出たときは最後の品と入れ替わる。
 @export var shop_reel_kinds: Array[StringName] = [&"add_symbol", &"add_special", &"remove", &"exchange", &"upgrade"]
 @export var relic_price: Dictionary = {&"common": 120, &"uncommon": 160, &"rare": 220}

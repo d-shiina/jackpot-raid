@@ -175,7 +175,7 @@ func _select(run: RunState) -> void:
 	await _key(KEY_ENTER)
 	await _frames(10)
 	if main.run_overlay._prep:
-		main.run_overlay._depart(&"")
+		main.run_overlay._depart()
 		await _frames(6)
 	_check(run.depth == 4, "選んだ深度で始まる（%d）" % run.depth)
 	run.skip_rewards()

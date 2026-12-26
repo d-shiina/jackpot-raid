@@ -69,14 +69,15 @@ func is_open() -> bool:
 	return visible
 
 
-func toggle(relics: Array) -> void:
+## growth は Loadout.growth_view()。いま開いている装備の力を、レリックの下に添える。
+func toggle(relics: Array, growth: Array = []) -> void:
 	if visible:
 		close()
 	else:
-		open(relics)
+		open(relics, growth)
 
 
-func open(relics: Array) -> void:
+func open(relics: Array, growth: Array = []) -> void:
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -87,6 +88,12 @@ func open(relics: Array) -> void:
 		_rows.add_child(none)
 	for rl: Dictionary in relics:
 		_rows.add_child(_row(rl))
+	var power := PackedStringArray()
+	for g: Dictionary in growth:
+		if g.open:
+			power.append_array(g.lines)
+	if not power.is_empty():
+		_rows.add_child(_row({"label": "装備の力", "description": "\n".join(power), "rarity": "legendary"}, ""))
 	# 行が多いときだけスクロールする（画面の 6 割まで）
 	_scroll.custom_minimum_size.y = 0
 	visible = true
@@ -106,7 +113,7 @@ func _fit() -> void:
 	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, limit)
 
 
-func _row(rl: Dictionary) -> Control:
+func _row(rl: Dictionary, note: String = "-") -> Control:
 	var rarity: Array = RARITY.get(str(rl.get("rarity", "common")), RARITY["common"])
 	var accent := Color(str(rarity[1]))
 	var plate := OrnamentPanel.make(&"chip", Vector2(22, 14))
@@ -118,7 +125,7 @@ func _row(rl: Dictionary) -> Control:
 	top.add_theme_constant_override("separation", 16)
 	box.add_child(top)
 	top.add_child(GameTheme.label(str(rl.get("label", "")), &"heading", accent))
-	var tag := GameTheme.label(str(rarity[0]), &"note", Color(accent, 0.85))
+	var tag := GameTheme.label(str(rarity[0]) if note == "-" else note, &"note", Color(accent, 0.85))
 	tag.size_flags_vertical = Control.SIZE_SHRINK_END
 	top.add_child(tag)
 	var desc := GameTheme.label(str(rl.get("description", "")), &"body", GameTheme.TEXT)

@@ -6,6 +6,8 @@ extends SceneView3D
 
 var theme_name: StringName = &""
 var _centered := false
+## 整備台の上の祭壇（bench のときだけ）。
+var bench_cabinet: Cabinet3D
 
 var _world: Node3D
 var _set: Node3D
@@ -59,6 +61,15 @@ func _ready() -> void:
 	far.position = Vector3(0, 6.5, -44.0)
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(far)
+
+
+## 整備台の祭壇に、選んだ装備の見た目を付ける。
+func show_equipment(loadout: Loadout) -> void:
+	if theme_name == &"bench" and is_instance_valid(bench_cabinet):
+		bench_cabinet.apply_equipment(loadout)
+		bench_cabinet.engine._process(0.0)
+		for l: Light3D in bench_cabinet.find_children("*", "Light3D", true, false):
+			l.visible = false
 
 
 ## 情景を切り替える（同じなら何もしない）。
@@ -326,6 +337,7 @@ func _bench() -> void:
 	PropLib.place(_set, &"workbench", Vector3(-0.8, 0, 0.4))
 	# 整備中の祭壇（戦闘と同じモデル。動かさない）
 	var cab := Cabinet3D.new()
+	bench_cabinet = cab
 	cab.input_enabled = false
 	cab.process_mode = Node.PROCESS_MODE_DISABLED
 	cab.position = Vector3(-1.15, 0.99, 0.10)

@@ -394,7 +394,7 @@ func _test_shop_rest_event() -> void:
 	run.screen = RunState.Screen.SHOP
 	run._make_shop()
 	var items := run.shop_items()
-	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_kinds.size() + 2, "ショップの品数 %d" % items.size())
+	_check(items.size() == run.rules.shop_relics + run.rules.shop_reel_kinds.size() + run.rules.shop_rare_mods + 1, "ショップの品数 %d" % items.size())
 	run.gold = 0
 	_check(not run.buy(0).ok, "お金が足りなければ買えない")
 	run.gold = 9999

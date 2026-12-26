@@ -21,7 +21,7 @@ const RISE := 0.30
 const ROOM_R := 1.75
 ## 旅人の全高、次の部屋まで歩く時間（秒）、カメラへ顔を見せるための傾き（度）。
 const PLAYER_HEIGHT := 3.3
-const TRAVEL_TIME := 1.1
+const TRAVEL_TIME := 0.7
 const PLAYER_TILT := 20.0
 const GOLD := Color(1.0, 0.80, 0.30)
 const TEAL := Color(0.30, 0.95, 0.85)

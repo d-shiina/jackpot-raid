@@ -172,13 +172,13 @@ func _test_pick() -> void:
 			_check(run.screen == RunState.Screen.MAP, "置き終わるとマップへ")
 	_check(kinds.has(&"relic") and kinds.size() >= 2, "レリックと改造の両方が並ぶ（%s）" % str(kinds.keys()))
 	var run := _run(31)
-	run.collection.owned = {&"fever_board": 1}
 	_win(run, &"boss")
 	var ch: Array = run.rewards()[0].choices
-	_check(ch.size() == 4 and ch[3].kind == &"board" and ch[3].id == &"fever_board", "幕の主には、作った魔導基板が必ず並ぶ")
+	_check(ch.size() == 4 and ch[3].kind == &"board", "幕の主には、魔導基板が必ず 1 枚並ぶ")
+	var board: StringName = ch[3].id
 	run.take_reward(0, 3)
-	_check(run.loadout.equipped(&"core_board").id == &"fever_board" and run.game.rush_mods.entry_stock == 1, "選ぶと付いて、効果が出る")
-	_check(run.relics().any(func(x: Dictionary) -> bool: return x.id == &"fever_board"), "レリックの一覧に出る")
+	_check(run.loadout.equipped(&"core_board").id == board, "選ぶと付く")
+	_check(run.relics().any(func(x: Dictionary) -> bool: return x.id == board), "レリックの一覧に出る")
 
 
 ## 永続装備になる前の、ランの途中のセーブ。

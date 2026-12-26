@@ -6,11 +6,11 @@ extends Control
 ## マウスのほか、数字キー 1〜9 で上から順に選べる。Enter は「先へ進む・出る」、Esc は「取り消し・戻る」（何も開いていなければ設定メニュー）。
 
 ## ランが終わったあと、新しいランを始めたい。
-signal new_run_requested(bring: StringName)
+signal new_run_requested
 ## 出発の準備で装備を制作した（永続の所持品が変わった。保存してほしい）。
 signal collection_changed
 ## 装備の組み合わせで新しく覚醒した（演出の合図。info = { type, label, texts }）。
-signal awakened(info: Dictionary)
+signal awaken_started(info: Dictionary)
 ## タイトルで「つづきから」を選んだ。
 signal continue_requested
 ## レリックの札が押された（効果の一覧を開く）
@@ -47,6 +47,12 @@ var party_size := 1
 ## 新しいランで使う主人公（CharacterKit.id）。
 var character_id: StringName = CharacterKit.DEFAULT
 var character_screen: CharacterSelectScreen
+## 出発の準備と、ランの中で見る「いまの装備」。
+var loadout_screen: LoadoutScreen
+## 幕を越えて装備の段が開く演出。流している間だけある。
+var awaken_show: AwakenShow
+## いまの幕で開いた力（マップに残す札）。
+var _fresh_chip: Control
 ## タイトルの画面（起動直後と、ランをやめたあと）。
 var title_screen: TitleScreen
 ## 隠しキャラの登場シーン。流している間だけある。
@@ -106,9 +112,9 @@ var _title_shown := false
 var _can_continue := false
 ## マップから「リールを見る」を開いているか。
 var _viewing_reels := false
-## 「装備」を開いているか（マップ・ショップから）。
+## 「装備」を開いているか（マップ・ショップから。見るだけ）。
 var _viewing_equipment := false
-## 出発の準備（制作と持ち込み）を開いている。
+## 出発の準備（編成と制作）を開いている。
 var _prep := false
 var _catalog: EquipmentCatalog
 
@@ -168,6 +174,19 @@ func _ready() -> void:
 	title_screen.practice_requested.connect(func() -> void: practice_requested.emit())
 	title_screen.escape_requested.connect(func() -> void: escape_requested.emit())
 	title_screen.secret_entered.connect(_on_secret)
+	loadout_screen = LoadoutScreen.new()
+	loadout_screen.blocked = func() -> bool: return input_blocked
+	loadout_screen.departed.connect(_depart)
+	loadout_screen.changed.connect(func() -> void: collection_changed.emit())
+	loadout_screen.shown.connect(_diorama.show_equipment)
+	loadout_screen.canceled.connect(func() -> void:
+		if _prep:
+			_prep = false
+			_start_new()
+		else:
+			_viewing_equipment = false
+			refresh())
+	add_child(loadout_screen)
 	reel_screen = ReelEditScreen.new()
 	reel_screen.blocked = func() -> bool: return input_blocked
 	reel_screen.closed.connect(_on_reel_screen_closed)
@@ -296,10 +315,15 @@ func refresh() -> void:
 		title_screen.open(_can_continue, party_size)
 		return
 	title_screen.release()
+	loadout_screen.close()
 	if _prep:
-		_title.text = "出発の準備"
 		_scene(&"bench")
-		_build_prep()
+		_panel.visible = false
+		loadout_screen.open(character_id, run.collection, _catalog_or_load(), run.equipment_rules)
+		return
+	if not run.fresh_awakening.is_empty() and screen == RunState.Screen.MAP and run.pending_reel_edit().is_empty():
+		_panel.visible = false
+		_play_awakening()
 		return
 	_stats.text = "第 %d 幕　　HP %d / %d　　ゴールド %d" % [run.act, run.hp, run.max_hp, run.gold]
 	_refresh_relics()
@@ -308,9 +332,9 @@ func refresh() -> void:
 		_show_reel_screen(edit)
 		return
 	if _viewing_equipment and (screen == RunState.Screen.MAP or screen == RunState.Screen.SHOP):
-		_title.text = "スロット筐体の整備台"
 		_scene(&"bench")
-		_build_equipment()
+		_panel.visible = false
+		loadout_screen.open_view(run.loadout)
 		return
 	_viewing_equipment = false
 	if _viewing_reels and screen == RunState.Screen.MAP:
@@ -381,14 +405,8 @@ func press_enter() -> bool:
 func press_cancel() -> bool:
 	if _title_shown:
 		return false
-	if _prep:
-		_prep = false
-		AudioManager.play(&"ui_cancel")
-		_start_new()
-	elif _viewing_equipment:
-		_viewing_equipment = false
-		AudioManager.play(&"ui_cancel")
-		refresh()
+	if loadout_screen.visible:
+		loadout_screen.cancel()
 	elif _map.visible:
 		if _map.tool != RunMap3D.Tool.HAND:
 			_map.set_tool(_map.tool)
@@ -396,7 +414,7 @@ func press_cancel() -> bool:
 			_map.toggle_overview()
 		else:
 			return false
-	elif _strip != null and _open_reward >= 0:
+	elif _strip != null and _open_reward >= 0 and run.rewards().size() > 1:
 		AudioManager.play(&"ui_cancel")
 		_show_choices(-1)
 	else:
@@ -406,7 +424,7 @@ func press_cancel() -> bool:
 
 ## 「メニュー」のボタンを出してよい画面か（タイトル・主人公の選択・石板・手前の窓の間は隠す）。
 func shows_menu_button() -> bool:
-	return not (_title_shown or character_screen.visible or _panel.visible or reel_screen.codex.visible or reel_screen.trial.visible
+	return not (_title_shown or character_screen.visible or _panel.visible or loadout_screen.visible or awaken_show != null or reel_screen.codex.visible or reel_screen.trial.visible
 			or (_hall != null and _hall.busy))
 
 
@@ -418,7 +436,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## ゲームパッド: 十字キー左右で行き先、A で決定（マップ）。ほかの画面では A が「先へ進む」。
 func _unhandled_input(event: InputEvent) -> void:
-	if input_blocked or not visible or character_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
+	if input_blocked or not visible or character_screen.visible or loadout_screen.visible or not (event is InputEventJoypadButton) or not event.pressed:
 		return
 	var button: JoyButton = (event as InputEventJoypadButton).button_index
 	if _title_shown:
@@ -453,7 +471,7 @@ func hotkey_count() -> int:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if input_blocked or not visible or character_screen.visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if input_blocked or not visible or character_screen.visible or loadout_screen.visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code: Key = (event as InputEventKey).physical_keycode
 	var handled := false
@@ -496,7 +514,7 @@ func show_title(can_continue: bool = false) -> void:
 	refresh()
 
 
-# ---- 出発の準備（制作と持ち込み） ----
+# ---- 出発の準備（編成と制作） ----
 
 func _catalog_or_load() -> EquipmentCatalog:
 	if _catalog == null:
@@ -504,20 +522,12 @@ func _catalog_or_load() -> EquipmentCatalog:
 	return _catalog
 
 
-## 制作した装備か素材を持っているときだけ、準備の画面を出す。
+## 選べる装備が増えてから（何か作ったか、設計図を持っているとき）準備の画面を出す。はじめて遊ぶ人は、そのままマップへ。
 func _has_prep() -> bool:
-	if run == null or run.collection == null:
-		return false
-	for k in run.collection.owned:
-		if int(run.collection.owned[k]) > 0:
-			return true
-	for k in run.collection.materials:
-		if int(run.collection.materials[k]) > 0:
-			return true
-	return false
+	return run != null and run.collection != null and (not run.collection.owned.is_empty() or not run.collection.blueprints.is_empty())
 
 
-## 新しいラン: 主人公を選ぶ →（制作した装備があれば）出発の準備 → マップ。
+## 新しいラン: 主人公を選ぶ →（選べる装備があれば）出発の準備 → マップ。
 func _start_new() -> void:
 	_title_shown = false
 	title_screen.visible = false
@@ -547,80 +557,18 @@ func _on_character_chosen(id: StringName) -> void:
 		_message.text = ""
 		refresh()
 	else:
-		new_run_requested.emit(&"")
+		new_run_requested.emit()
 
 
-func _depart(bring: StringName) -> void:
+## 出発する（準備の画面の「出発」）。
+func _depart() -> void:
 	_prep = false
 	_message.text = ""
+	loadout_screen.close()
 	AudioManager.play(&"ui_select")
-	new_run_requested.emit(bring)
+	new_run_requested.emit()
 
 
-func _craft(id: StringName) -> void:
-	var r: Dictionary = run.collection.craft(_catalog_or_load().get_item(id))
-	if r.get("ok", false):
-		AudioManager.play(&"equip_upgrade")
-		_say("制作しました。持ち込めます。", true)
-		collection_changed.emit()
-	else:
-		_say(String(r.get("error", "制作できません")), false)
-	refresh()
-
-
-func _build_prep() -> void:
-	var col: Collection = run.collection
-	var cat := _catalog_or_load()
-	var names: Dictionary = run.equipment_rules.material_names
-	_stats.text = "踏破 %d / 挑戦 %d" % [col.clears, col.runs]
-	_clear(_relics)
-	_relics.visible = true
-	for m in col.materials:
-		if int(col.materials[m]) <= 0:
-			continue
-		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", UiSkin.card(true, 9))
-		chip.add_child(_label("%s ×%d" % [names.get(m, String(m)), int(col.materials[m])], 20, GOLD_LIGHT))
-		_relics.add_child(chip)
-	var intro := _label("制作した装備を 1 つだけ持ち込めます。持ち込まないなら、レア以上の装備を 3 つから 1 つ選んで始められます。", 22, INK_DIM)
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.add_child(intro)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_body.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
-	list.add_child(_label("持っている装備", 22, GOLD_LIGHT))
-	var any := false
-	for id: StringName in cat.ids:
-		var n: int = int(col.owned.get(id, 0))
-		if n <= 0:
-			continue
-		any = true
-		var d: Dictionary = cat.describe(id)
-		list.add_child(_card("%s　×%d" % [d.label, n], _item_text(d), "持ち込む", true, _depart.bind(id), true))
-	if not any:
-		list.add_child(_label("　まだありません。ボスの素材で制作できます。", 20, INK_DIM))
-	list.add_child(_label("制作（設計図と素材が要る。どちらもボスが落とす）", 22, GOLD_LIGHT))
-	var unknown := 0
-	for id: StringName in cat.ids:
-		var e: EquipmentData = cat.get_item(id)
-		if e.recipe.is_empty():
-			continue
-		if not col.blueprints.has(id):
-			unknown += 1
-			continue
-		var need := ""
-		for m in e.recipe:
-			need += "%s %d / %d　" % [names.get(m, String(m)), int(col.materials.get(m, 0)), int(e.recipe[m])]
-		var d: Dictionary = cat.describe(id)
-		list.add_child(_card(String(d.label), "%s\n必要な素材：%s" % [_item_text(d), need], "制作", col.can_craft(e), _craft.bind(id), false))
-	if unknown > 0:
-		list.add_child(_label("　まだ設計図のない装備：%d 種" % unknown, 20, INK_DIM))
-	_footer_button("持ち込まずに出発", _depart.bind(&""))
 
 
 # ---- マップ ----
@@ -868,7 +816,34 @@ func _choose_node(id: int) -> void:
 		_say(str(r.get("error", "そこへは進めません")), false)
 		return
 	_message.text = ""
+	if _fresh_chip != null:
+		_fresh_chip.queue_free()
+		_fresh_chip = null
 	AudioManager.play(&"map_move")
+
+
+## 幕を越えた: この画面を透かして本物の祭壇を見せ、開いた力を出す。終わる（何か押す）とマップへ。
+func _play_awakening() -> void:
+	if awaken_show != null:
+		return
+	var info := run.fresh_awakening
+	run.fresh_awakening = {}
+	if _fresh_chip != null:
+		_fresh_chip.queue_free()
+	_fresh_chip = AwakenShow.chip(info)
+	_map_hud.add_child(_fresh_chip)
+	_fresh_chip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_fresh_chip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_fresh_chip.position += Vector2(28, -28)
+	if map_instant:
+		refresh.call_deferred()
+		return
+	awaken_show = AwakenShow.make(info)
+	add_child(awaken_show)
+	awaken_show.finished.connect(func() -> void:
+		awaken_show = null
+		refresh())
+	awaken_started.emit(info)
 
 
 # ---- 報酬 ----
@@ -959,6 +934,9 @@ func _build_treasure_hall(list: Array) -> void:
 			_hall.set_taken(i)
 	if _hall.busy:
 		return
+	if list.size() == 1 and _open_reward < 0 and not list[0].get("taken", false):   # 箱が 1 つなら、選ばせずにそのまま開ける
+		_open_chest(0)
+		return
 	if _open_reward >= 0 and _open_reward < list.size() and not list[_open_reward].get("taken", false):
 		_build_chest_choices(list[_open_reward])
 		return
@@ -989,12 +967,17 @@ func _build_chest_choices(rw: Dictionary) -> void:
 	_hall.focus(_open_reward, map_instant)
 	var choices: Array = rw.get("choices", [])
 	_encounter("ひとつ選んで受け取る" if choices.size() > 1 else "受け取る")
+	if run.rewards().size() == 1:
+		_battle_haul()
 	_strip.line(str(rw.label), &"title", GameTheme.HILITE)
 	if choices.is_empty():
 		_hotkeys.append(_strip.choice(rw, str(rw.kind), 1, true, _take.bind(_open_reward, -1), 1))
 	for c in choices.size():
 		_hotkeys.append(_strip.choice(_with_picture(choices[c]), str(rw.kind), c + 1, true, _take.bind(_open_reward, c), choices.size()))
-	_enter_button = _strip.finish("ほかの箱を見る", _show_choices.bind(-1), "← →　選択　　　Enter　決定")
+	if run.rewards().size() == 1:
+		_enter_button = _strip.finish("受け取らずに進む", _skip_rewards, "← →　選択　　　Enter　決定")
+	else:
+		_enter_button = _strip.finish("ほかの箱を見る", _show_choices.bind(-1), "← →　選択　　　Enter　決定")
 
 
 ## 宝箱を開ける。開く演出の間は選択肢を消し、終わると _show_choices が呼ばれる。
@@ -1069,8 +1052,6 @@ func _take(index: int, choice: int) -> void:
 	var kind: StringName = list[index].get("kind", &"") if index < list.size() else &""
 	var r: Dictionary = run.take_reward(index, choice)
 	_open_reward = -1
-	if r.has("awakening"):
-		awakened.emit(r.awakening)
 	if not r.get("ok", false):
 		_say(str(r.get("error", "受け取れません")), false)
 	else:
@@ -1317,147 +1298,6 @@ func _equipment_button(text: String = "装備") -> Button:
 		_viewing_equipment = true
 		AudioManager.play(&"ui_open")
 		refresh())
-
-
-## 装備の画面: 部位ごとの装備と強化値、セット効果、手持ち。付け替え・外す・分解と、ショップでは部位強化。
-func _build_equipment() -> void:
-	var view: Dictionary = run.equipment_view()
-	var slot_names := {&"cabinet": "筐体", &"core_board": "魔導基板", &"lever": "起動核",
-		&"button_left": "左ボタン", &"button_center": "中ボタン", &"button_right": "右ボタン"}
-	var can_change: bool = view.get("can_change", false)
-	var can_upgrade: bool = view.get("can_buy_upgrade", false)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_body.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
-	var items: Array = view.get("items", [])
-	var aw: Dictionary = view.get("awakening", {})
-	if aw.get("type", &"none") != &"none":
-		var aw_label := _label("覚醒「%s」　%s" % [aw.get("label", ""), "　".join(PackedStringArray(aw.get("texts", [])))], 22, UiSkin.TURQUOISE)
-		aw_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		list.add_child(aw_label)
-	list.add_child(_label("付けている装備", 22, INK_DIM))
-	var empty_buttons: Array[StringName] = []
-	for sl: Dictionary in view.get("slots", []):
-		var slot: StringName = sl.slot
-		var has: bool = int(sl.item) >= 0
-		if not has and String(slot).begins_with("button"):
-			empty_buttons.append(slot)
-		var title := "%s：%s" % [slot_names.get(slot, String(slot)), sl.label if has else "（なし）"]
-		if int(sl.upgrade) > 0:
-			title += "　+%d" % int(sl.upgrade)
-		var desc := ""
-		if has and int(sl.item) < items.size():
-			desc = _item_text(items[int(sl.item)])
-		var cost: int = int(sl.get("upgrade_cost", -1))
-		if can_upgrade and cost >= 0:
-			list.add_child(_card(title, desc, "強化 %d ゴールド" % cost, run.gold >= cost, _upgrade_slot.bind(slot), false))
-		elif has and can_change and slot != &"cabinet":
-			list.add_child(_card(title, desc, "外す", true, _unequip.bind(slot), false))
-		else:
-			list.add_child(_card(title, desc, "強化はショップか休憩所で" if cost >= 0 else "―", false, func() -> void: pass, false))
-	for st: Dictionary in view.get("sets", []):
-		var lines := PackedStringArray()
-		var counts: Array = st.get("counts", [])
-		var texts: Array = st.get("texts", [])
-		for i in mini(counts.size(), texts.size()):
-			lines.append("%s %d 部位：%s" % ["◆" if int(st.count) >= int(counts[i]) else "◇", int(counts[i]), texts[i]])
-		var set_label := _label("%s（%d 部位）　%s" % [st.label, int(st.count), "　".join(lines)], 20, GOLD_LIGHT)
-		set_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		list.add_child(set_label)
-	var spare := 0
-	for it: Dictionary in items:
-		if it.get("equipped", false):
-			continue
-		if spare == 0:
-			list.add_child(_label("手持ち", 22, INK_DIM))
-		spare += 1
-		var kind: StringName = it.get("slot_kind", &"")
-		var target: StringName = kind
-		if kind == &"button":
-			target = empty_buttons[0] if not empty_buttons.is_empty() else &"button_left"
-		var card := _card(str(it.label), _item_text(it), "付ける（%s）" % slot_names.get(target, String(target)), can_change, _equip.bind(int(it.index), target), false)
-		list.add_child(card)
-		if kind == &"button" and can_change:
-			# ボタンは 3 か所から選べる
-			var row: HBoxContainer = card.get_child(0)
-			for b: StringName in [&"button_center", &"button_right"]:
-				if b != target:
-					var alt := _button(slot_names[b], _equip.bind(int(it.index), b))
-					alt.custom_minimum_size.x = 120
-					alt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-					row.add_child(alt)
-		if can_change and it.get("origin", &"") == &"run":
-			var del := _button("分解", _discard.bind(int(it.index)))
-			del.custom_minimum_size.x = 100
-			del.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			(card.get_child(0) as HBoxContainer).add_child(del)
-	if can_upgrade and not items.is_empty():
-		# 鍛冶屋: 装備のシリーズを変える（ラン内だけ）
-		var cost: int = int(view.get("series_change_cost", 0))
-		list.add_child(_label("鍛冶屋：シリーズを変える（%d ゴールド）" % cost, 22, INK_DIM))
-		for it: Dictionary in items:
-			var card := _card(str(it.label), "いまのシリーズ：%s" % (it.set_label if str(it.get("set_label", "")) != "" else "なし"), "", false, func() -> void: pass, false)
-			var row: HBoxContainer = card.get_child(0)
-			row.get_child(row.get_child_count() - 1).queue_free()
-			for sr: Dictionary in view.get("series", []):
-				if sr.id == it.get("set_id", &""):
-					continue
-				var sb := _button(str(sr.label), _change_series.bind(int(it.index), sr.id))
-				sb.disabled = run.gold < cost
-				sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				row.add_child(sb)
-			list.add_child(card)
-	_footer_button("戻る", func() -> void:
-		_viewing_equipment = false
-		refresh())
-
-
-func _item_text(it: Dictionary) -> String:
-	var rar := {&"common": "コモン", &"uncommon": "アンコモン", &"cursed": "呪い", &"rare": "レア", &"epic": "エピック", &"legendary": "レジェンダリー"}
-	var text := "[%s]" % rar.get(it.get("rarity", &"common"), String(it.get("rarity", "")))
-	if str(it.get("set_label", "")) != "":
-		text += "［%s］" % it.set_label
-	return text + "　" + str(it.get("description", ""))
-
-
-func _equip(index: int, slot: StringName) -> void:
-	_result(run.equip(index, slot), "装備しました。", &"equip_upgrade")
-
-
-func _unequip(slot: StringName) -> void:
-	_result(run.unequip(slot), "外しました。", &"ui_select")
-
-
-func _discard(index: int) -> void:
-	_result(run.discard_equipment(index), "分解しました。", &"ui_select")
-
-
-func _upgrade_slot(slot: StringName) -> void:
-	_result(run.buy_upgrade(slot), "部位を強化しました。", &"equip_upgrade")
-
-
-func _change_series(index: int, set_id: StringName) -> void:
-	_result(run.change_series(index, set_id), "シリーズを変えました。", &"equip_upgrade")
-
-
-func _result(r: Dictionary, ok_text: String, sound: StringName) -> void:
-	if r.get("ok", false):
-		AudioManager.play(sound)
-		var aw: Dictionary = r.get("awakening", {})
-		if not aw.is_empty():
-			# 新しく覚醒した
-			AudioManager.play(&"announce_strong")
-			ok_text += "　筐体が覚醒した：「%s」" % aw.get("label", "")
-			awakened.emit(aw)
-		_say(ok_text, true)
-	else:
-		_say(str(r.get("error", "できません")), false)
-	refresh()
 
 
 # ---- 部品 ----

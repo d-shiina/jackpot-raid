@@ -903,14 +903,11 @@ func _pick_reward(label: String, count: PackedInt32Array, weights: Dictionary, r
 	return {"kind": &"pick", "label": label, "description": "", "choices": choices, "taken": false}
 
 
-## 幕の主が持つ魔導基板。制作してあるものを先に、無ければどれか 1 つ。付けられるのは 1 枚だけで、選ぶと入れ替わる。
+## 幕の主が持つ魔導基板。どれか 1 つ。付けられるのは 1 枚だけで、選ぶと入れ替わる。
 func _board_choice() -> Dictionary:
 	var cat := loadout.catalog
 	var now := loadout.equipped(&"core_board")
 	var pool := cat.ids.filter(func(id: StringName) -> bool: return cat.get_item(id).slot_kind == &"core_board" and (now == null or now.id != id))
-	var made := pool.filter(func(id: StringName) -> bool: return collection != null and int(collection.owned.get(id, 0)) > 0)
-	if not made.is_empty():
-		pool = made
 	if pool.is_empty():
 		return {}
 	var d := cat.describe(pool[_side_rng("board").randi_range(0, pool.size() - 1)])
@@ -1165,9 +1162,7 @@ func _make_shop() -> void:
 		o["kind_offer"] = o.kind
 		o["kind"] = &"reel"
 		_shop[_shop.size() - 1] = o
-	var rare := _rare_offers(1, "rare_shop", [&"convert"])   # 絵柄の交換は、ふつうの品で並ぶ
-	if not rare.is_empty():
-		var o := rare[0]
+	for o: Dictionary in _rare_offers(rules.shop_rare_mods if rules.quick_rewards else 1, "rare_shop", [&"convert"]):   # 絵柄の交換は、ふつうの品で並ぶ
 		o["price"] = maxi(int(rules.rare_reel_price.get(o.kind, 140)) * pct / 100, 1)
 		o["sold"] = false
 		o["kind_offer"] = o.kind

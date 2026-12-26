@@ -127,6 +127,11 @@ extends Resource
 @export var tempo_rates: PackedFloat32Array = [1.0, 1.35, 2.0, 3.2]
 @export var tempo_special_rates: PackedFloat32Array = [1.0, 1.0, 1.5, 3.2]
 
+## 戦闘のあいだの待ち（D-133）: 勝ってから報酬まで、負けてから結果まで、敵の登場を見せる時間。どれも何か押せば飛ばせる。
+@export var victory_hold: float = 0.8
+@export var defeat_hold: float = 1.8
+@export var intro_hold: float = 0.9
+
 @export_group("筐体の画面の背景")
 ## 敵を収める範囲（画面に対する割合）。上の端は、敵の名前と予告の下。複数いるときは頭上の札のぶん下げる。
 @export_range(0.0, 0.5) var slot_top: float = 0.18

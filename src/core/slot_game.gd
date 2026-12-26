@@ -472,7 +472,7 @@ func character_snapshot() -> Dictionary:
 	if hero.kit == null:
 		return {"id": &""}
 	var k := hero.kit
-	return {"id": k.id, "ready": can_use_ultimate(), "reserved": hero.paid > 0,
+	return {"id": k.id, "ready": can_use_ultimate(), "reserved": hero.paid > 0, "blood": _blood_paid if hero.paid > 0 else _blood_price(),
 		"cost": hero.paid if hero.paid > 0 else hero.cost(gauge.rules.gauge_max), "name": k.ultimate.display_name if k.ultimate != null else "",
 		"ability": k.ability.display_name if k.ability != null else "", "chain": hero.chain_stage, "chain_percent": hero.chain_bonus(),
 		"chain_max": hero.max_stage(), "resonance": hero.resonance, "resonance_max": k.ability.mana_turn_cap if k.ability != null else 0}
