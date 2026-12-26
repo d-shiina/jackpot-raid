@@ -5,7 +5,7 @@ extends Resource
 @export var id: StringName
 @export var display_name: String = ""
 @export_multiline var description: String = ""
-## 見せ方の種類（BattlePresenter / PartyStage）。&"blade" = 連続斬り、&"meteor" = 詠唱と隕石。
+## 見せ方の種類（BattlePresenter / PartyStage）。&"blade" = 連続斬り、&"meteor" = 詠唱と隕石、&"gun" = 連射。
 @export var style: StringName = &"blade"
 
 @export_group("魔力")

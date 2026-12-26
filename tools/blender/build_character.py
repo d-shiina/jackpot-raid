@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import part_hair
+import split_pit  # noqa: E402
 
 # 関節の位置（左側だけ。右は x を反転）。arm_sep は「腕と胴を分ける x」を高さごとに並べたもの。
 CHARACTERS = {
@@ -52,6 +53,9 @@ CHARACTERS = {
         "arm_sep": [(.29, .21), (.42, .212), (.47, .18), (.50, .165), (.66, .125)],
         "arm_top": .69, "skirt": (.34, .25), "pack": None, "head_blend": (.675, .70),
         "leg_split": .03, "no_glow": None, "pouch": None, "collar": (.60, .74), "arm_open": 15,
+        # 腕が短く太いので、真上ではなく斜め上へ開いて上げる（肩がつぶれないように）
+        "poses": {"victory": {"RightUpperArm": (-14, 66, 0), "RightLowerArm": (-10, 30, 0), "LeftUpperArm": (-14, -66, 0), "LeftLowerArm": (-10, -30, 0)}},
+        "pit": {"line": ((.180, .46), (.137, .580)), "uv": (.62, .785)},
     },
 }
 
@@ -209,6 +213,17 @@ def skin(o, arm, c):
         y0, y1, pz0, pz1 = c["pack"]
         pack = smooth(y0, y1, y) * (z > pz0) * (z < pz1)
     arm_w *= 1 - pack
+    if c.get("pit"):   # わきの下を切り離してある: 袖の側は腕、胴の側は胸。つながっている肩の所だけ、面に沿ってなじませる
+        side = np.zeros(len(P), np.int32)
+        o.data.attributes[split_pit.SIDE].data.foreach_get("value", side)
+        top = c["pit"]["line"][1][1]
+        arm_w = np.where(side == 1, 1.0, np.where(side == 2, 0.0, arm_w))
+        near = smooth(.10, .05, abs(abs(x) - sep)) * smooth(top - .085, top - .01, z) * smooth(.72, .68, z)
+        e = np.array([q.vertices[:] for q in o.data.edges])
+        n = np.maximum(np.bincount(e.ravel(), minlength=len(P)), 1)
+        for _ in range(140):
+            mean = (np.bincount(e[:, 0], arm_w[e[:, 1]], len(P)) + np.bincount(e[:, 1], arm_w[e[:, 0]], len(P))) / n
+            arm_w = arm_w + (mean - arm_w) * near
 
     for n, w in torso.items():
         W[n] += w * (1 - leg) * (1 - arm_w)
@@ -417,8 +432,8 @@ def animations():
     }
 
 
-def bake(arm, arm_open=0):
-    """arm_open: 上腕を外へ開く角度（胴の太いキャラで、手が体に入らないように）。"""
+def bake(arm, arm_open=0, over=None):
+    """arm_open: 上腕を外へ開く角度（胴の太いキャラで、手が体に入らないように）。over: { 動き: { 骨: 角度 } }。決めの姿の腕だけを差し替える。"""
     sc = bpy.context.scene
     sc.render.fps = 30
     arm.animation_data_create()
@@ -429,7 +444,9 @@ def bake(arm, arm_open=0):
     for name, (loop, keys) in animations().items():
         act = bpy.data.actions.new(name)
         arm.animation_data.action = act
-        for f, p, hip in keys:
+        for i, (f, p, hip) in enumerate(keys):
+            if over and name in over and i >= 2:   # はじめの構えとためは、そのまま
+                p = {**p, **over[name]}
             for n in used:
                 e = p.get(n, (0, 0, 0))
                 if n.endswith("UpperArm"):
@@ -457,12 +474,15 @@ def main():
     tris = int(a[3]) if len(a) > 3 else 88000 if kind in part_hair.HAIR else 80000   # 髪の裏側と額のぶん。顔は part_hair.DETAIL で別に足す
     tex = int(a[4]) if len(a) > 4 else 2048
     c = CHARACTERS[kind]
-    o = load_mesh(src, tris, before=(lambda m: part_hair.part_hair(m, kind)) if kind in part_hair.HAIR else None, detail=part_hair.DETAIL.get(kind, ()))
+    o = load_mesh(src, tris, before=(lambda m: part_hair.part_hair(m, kind)) if kind in part_hair.HAIR else None, detail=part_hair.DETAIL.get(kind, ()),
+                  after=(lambda m: split_pit.split(m, c["pit"])) if c.get("pit") else None)
+    if c.get("pit"):
+        split_pit.fix_normals(o)
     with tempfile.TemporaryDirectory() as tmp:
         build_material(o, "player_" + kind, tex, tmp, c["no_glow"])
         arm = build_armature(c)
         skin(o, arm, c)
-        bake(arm, c.get("arm_open", 0))
+        bake(arm, c.get("arm_open", 0), c.get("poses"))
         bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=97, export_image_quality=97,
                                   export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_yup=True,
                                   export_tangents=False, export_def_bones=False)

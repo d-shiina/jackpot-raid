@@ -130,7 +130,7 @@ func set_mates(list: Array[AllyData]) -> void:
 		m.height = config.ally_height
 		m.name = "Mate%d" % (i + 1)
 		add_child(m)
-		m.hold(WeaponLook.spawn(m.data.weapon if m.is_magic() or not list[i].front else "skull_hammer"))
+		m.hold(WeaponLook.spawn(m.data.weapon if m.is_ranged() or not list[i].front else "skull_hammer"))
 		mates.append(m)
 		reset_mate(i)
 

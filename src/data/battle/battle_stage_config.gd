@@ -42,6 +42,7 @@ extends Resource
 	# 必殺技（顔 → 横 → 背後 → 着弾）
 	&"FACE": {"pos": Vector3(-0.98, 1.30, 2.26), "target": Vector3(-1.7, 1.30, 3.6), "fov": 34.0},
 	&"SIDE": {"pos": Vector3(-4.5, 0.55, 2.3), "target": Vector3(-1.35, 0.95, 3.2), "fov": 40.0},
+	&"GUN": {"pos": Vector3(-3.55, 1.15, 1.35), "target": Vector3(-1.05, 1.05, 2.35), "fov": 52.0},   # 銃を撃つ横顔
 	&"BEHIND": {"pos": Vector3(-2.9, 1.25, 6.3), "target": Vector3(0.4, 2.1, -4.2), "fov": 46.0},
 	&"FINISH": {"pos": Vector3(3.6, 0.7, 1.4), "target": Vector3(0.3, 2.3, -3.4), "fov": 58.0},
 	# キャラクターの必殺技: 跳び上がりを見上げる / 空中の連続斬り / 詠唱を足元の陣ごと見せる / 空の陣を見上げる

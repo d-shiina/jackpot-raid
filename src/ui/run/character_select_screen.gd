@@ -68,7 +68,7 @@ func _build() -> void:
 	tabs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	tabs.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	tabs.position += Vector2(56, -96)
-	for i in PlayerCharacter3D.ROSTER.size():
+	for i in PlayerCharacter3D.open_count():
 		var d: CharacterData = load(PlayerCharacter3D.ROSTER[i])
 		var b := FantasyButton.make(CharacterKit.load_id(d.id).job, select.bind(i))
 		b.focus_mode = Control.FOCUS_NONE
@@ -105,12 +105,19 @@ func _build() -> void:
 
 
 func open(id: StringName) -> void:
+	if stage != null and _tabs.size() != PlayerCharacter3D.open_count():   # 隠しキャラが増えた
+		for c in get_children():
+			remove_child(c)
+			c.queue_free()
+		_tabs.clear()
+		depth_picker = null
+		stage = null
 	if stage == null:
 		_symbols = SYMBOLS
 		_build()
 	visible = true
 	index = 0
-	for i in PlayerCharacter3D.ROSTER.size():
+	for i in PlayerCharacter3D.open_count():
 		if stage.heroes[i].data.id == id:
 			index = i
 	_shown.clear()
@@ -156,7 +163,7 @@ func close() -> void:
 
 
 func select(i: int) -> void:
-	i = posmod(i, PlayerCharacter3D.ROSTER.size())
+	i = posmod(i, PlayerCharacter3D.open_count())
 	if i == index:
 		preview()
 		return

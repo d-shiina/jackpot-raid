@@ -9,7 +9,7 @@ var _count := 0
 func _initialize() -> void:
 	_test_basics()
 	var args := OS.get_cmdline_user_args()
-	for who in (args if args.size() > 0 else PackedStringArray(["", "explorer", "mage"])):
+	for who in (args if args.size() > 0 else PackedStringArray(["", "explorer", "mage", "sakai"])):
 		_test_same_as_spins(who)
 	_test_speed()
 	print("%d checks, %d failed" % [_count, _fail])

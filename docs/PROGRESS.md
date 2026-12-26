@@ -2,6 +2,13 @@
 
 最終更新: 2026-12-26
 
+## 隠しキャラ「坂井孝信」を本編で使えるようにした（2026-12-26、D-120）
+
+- 隠しコマンドで主人公に加わる。武器は M4A1、固有能力は三点射、必殺技はフルオート。脱出ゲームはタイトルのメニューへ移した。わきの下の裂けと、服のギザギザの影も直した。
+- 踏破率の試算（`run_sim.gd`、casual、1 人、各 200 ラン、計算上の打ち手）: 剣士 58.5%、魔法使い 55.5%、坂井 55%（調整前 48.5%）。標準誤差は約 3.5。
+- 確認済み（クラウド）: `test_characters`・`test_role_table`・`test_net_party`（坂井を足した）、`test_logic`・`test_battle_turn`・`test_party`・`test_run`・`test_release`・`test_escape`、`character_select_look sakai`・`ultimate_check sakai`・`escape_look`・`title_look`・`cancel_check`・`battle_flow_check`・`debug_room_check`、攻撃の静止画の目視。
+- 未確認: 人間の試遊、銃声の聴き心地、Mac での速さ、離れた 2 台のオンライン。
+
 ## 隠し脱出ゲームを足した（2026-12-26、D-119、`docs/ESCAPE_ROOM.md`）
 
 - タイトルで ↑↑↓↓←→←→BA → 新しいキャラクター「坂井孝信」の脱出ゲーム。

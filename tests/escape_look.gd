@@ -46,7 +46,13 @@ func _command() -> void:
 	await _wait(1.0)
 	for k: Key in [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]:
 		await _key(k)
-	_check(asked == [1, 0], "タイトルでコマンドを入れると脱出ゲームへ（図鑑は開かない）")
+	_check(asked == [0, 0], "コマンドだけでは、ほかの画面へ移らない（図鑑も開かない）")
+	_check(PlayerCharacter3D.secret_open and ov.character_id == &"sakai", "コマンドで隠しキャラを選べるようになる")
+	var menu := ov.title_screen.items.map(func(i: TitleMenuItem) -> String: return i.text)
+	_check(menu.has("脱出ゲーム"), "タイトルに脱出ゲームが足される")
+	ov.title_screen.items[menu.find("脱出ゲーム")].pressed.emit()
+	_check(asked[0] == 1, "選ぶと脱出ゲームへ")
+	PlayerCharacter3D.secret_open = false
 	_check(ov.title_screen.visible, "コマンドの途中で、ほかの画面へ移らない")
 	main.queue_free()
 	await _wait(0.2)

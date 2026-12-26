@@ -139,6 +139,7 @@ func _build_door() -> void:
 	_beyond = Prim3D.mesh(_world, q, m, Vector3(0, 3.6 * k, -4.75), Vector3(90, 0, 0))
 	_beyond.visible = false
 	_beyond_light = PropLib.omni(_world, Color(1.0, 0.92, 0.75), 0.0, Vector3(0, 2.6, -3.9), 7.0)
+	_beyond_light.light_specular = 0.0   # 黒い髪が白く飛ばないように
 	# 扉の前にはめるメダル（はめるまで見えない）
 	for i in 3:
 		var c := CylinderMesh.new()
@@ -564,7 +565,7 @@ func play_escape() -> void:
 		tw.parallel().tween_property(m, "position:z", 0.0, 0.4)
 	tw.tween_property(_disc, "position:x", 2.75, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_property(_disc, "rotation:z", -2.75 / (2.16 * _disc.scale.x), 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(_beyond_light, "light_energy", 1.3, 1.9)
+	tw.parallel().tween_property(_beyond_light, "light_energy", 0.5, 1.9)
 	tw.tween_property(self, "_shake", 0.0, 0.2)
 	await tw.finished
 	# ふり返って喜んでから、外へ

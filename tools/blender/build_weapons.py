@@ -166,6 +166,7 @@ def staff():
     export("star_staff")
 
 
-sword()
-hammer()
-staff()
+if __name__ == "__main__":
+    sword()
+    hammer()
+    staff()

@@ -13,6 +13,8 @@ signal settings_requested
 signal party_changed(count: int)
 ## 隠しコマンドが入った。
 signal secret_entered
+## 隠しコマンドを入れたあとだけ出る「脱出ゲーム」。
+signal escape_requested
 
 const LOGO: Texture2D = preload("res://assets/art/ui/title_logo.png")
 const LOGO_WIDTH := 640.0
@@ -163,6 +165,8 @@ func _fill(can_continue: bool) -> void:
 	party.stepped.connect(change_party)
 	_item("オンラインで遊ぶ", "部屋を作るか、友達の部屋に入って協力する", online_requested.emit, &"ui_open")
 	_item("目押しの練習", "敵のいない筐体で、リールの速さを試しながら好きなだけ回す", practice_requested.emit, &"ui_open")
+	if PlayerCharacter3D.secret_open:
+		_item("脱出ゲーム", "石の部屋の謎を解いて、扉の外へ出る", escape_requested.emit, &"")
 	_item("敵の図鑑", "これまでに出会った敵と、その能力を見る", bestiary_requested.emit, &"")
 	_item("設定", "音量・演出・操作の一覧", settings_requested.emit, &"ui_open")
 	_item("ゲームを終了", "デスクトップへ戻る", func() -> void: get_tree().quit(), &"")
@@ -192,6 +196,18 @@ func select(i: int, silent: bool = false) -> void:
 	for k in items.size():
 		items[k].selected = k == index
 	_note.text = items[index].note
+	_note.add_theme_color_override("font_color", GameTheme.TEXT)
+
+
+## 隠しコマンドが通った知らせ。項目を足して、下の 1 行で伝える（次に項目を選ぶまで残る）。
+func reveal_secret(can_continue: bool, text: String) -> void:
+	_fill(can_continue)
+	select(mini(index, items.size() - 1), true)
+	_note.text = text
+	_note.add_theme_color_override("font_color", GameTheme.HILITE)
+	var tw := create_tween()
+	tw.tween_property(_note, "scale", Vector2(1.06, 1.06), 0.12)
+	tw.tween_property(_note, "scale", Vector2.ONE, 0.25)
 
 
 ## 選んでいる項目を決める。

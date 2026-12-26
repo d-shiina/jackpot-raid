@@ -46,6 +46,25 @@ CHARACTERS = {
         "perfect_text": "雷・宝石の ALL PERFECT で共鳴の魔力が増える",
         "play_text": "HP は低い。魔力をためてメテオを落とし、星の障壁で反撃をしのぐ",
     },
+    # 隠しキャラ（D-120）。配列は魔法使いの並びの絵柄を入れ替えたもの（雷→剣、宝石→雷、剣→宝石）なので、狙えば揃う性質も同じ
+    "sakai": {
+        "job": "ガンナー", "difficulty": 2, "max_hp": 60,
+        "role_power": {"shield": 5},
+        "strips": ["7 剣 盾 R 宝 心 W 剣 雷 盾 心 雷 B 剣 B 雷",
+                   "7 W 剣 R 盾 雷 心 B 雷 盾 B 剣 宝 雷 心 剣",
+                   "7 盾 B 剣 雷 盾 心 剣 R 雷 B 心 宝 W 雷 剣"],
+        "favored": ["sword", "bolt"],
+        "ability": {"id": "triple_tap", "display_name": "三点射",
+                    "chain_percent": [0, 5, 40], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
+                    "chase_role": "sword", "chase_percent": 50, "formation_chain_steps": 1, "perfect_resonance_mana": 1,
+                    "description": "同じターンの 3 回目の攻撃役で、攻撃力が大きく上がる（0→+5%→+40%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"},
+        "ultimate": {"id": "full_auto", "display_name": "フルオート", "style": "gun", "cost": 5, "cost_step": 3,
+                     "role": "sword", "power": 5, "hits": 6, "hits_per_chain": 2, "break_points": 2,
+                     "description": "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。6 発当たり、三点射の段階が高いほど命中が増える。倒したら次の敵へ続く。"},
+        "build_name": "三点射ビルド", "build_text": "3 回転とも攻撃役を狙い、最後の 1 回転に大きい役を合わせる。剣と雷の両方を強める装備と好相性。",
+        "perfect_text": "攻撃役の ALL PERFECT で三点射が 2 段進む",
+        "play_text": "離れて撃つ。3 回目の攻撃に大きい役を合わせて、一気に撃ち抜く",
+    },
 }
 
 
@@ -62,6 +81,7 @@ GEAR = [
      {"mana_roles": ["bolt"], "mana_per_spin": 3, "bolt_spread_percent": 10, "description": "雷が成立した回転で魔力を 3 得る（1 ターン 4 まで）。その戦闘の間、メテオがほかの敵へ届く割合も +10%。"}, {"power": 72}, {}),
     ("prayer_staff", "mage", "weapon", "祈りの杖", "メテオと一緒に、味方全員を 3 回復しブロック 3", "メテオの威力が下がる", {"blocked": 40}, "魔法使いで 1 戦に 40 以上のダメージをブロックで防いで勝つ",
      {}, {"power": 45, "party_heal": 3, "party_block": 3, "description": "魔力 6。隕石を落とし、星の光で味方全員を 3 回復してブロック 3 を与える。自分は星の障壁（ブロック 45）も得る。"}, {}),
+    ("m4a1", "sakai", "weapon", "M4A1", "いつもの三点射とフルオート", "なし", {}, "", {}, {}, {}),
     ("calm", "", "creed", "平常心", "外した次の回転の攻撃 +25%", "続けて成立させると働かない", {}, "", {}, {}, {"kind": "calm", "percent": 25}),
     ("closing", "", "creed", "締めの構え", "ターンの 3 回転目の攻撃 +15%", "1・2 回転目には働かない", {"perfects": 6}, "1 戦に PERFECT を 6 回決めて勝つ", {}, {}, {"kind": "closing", "percent": 15}),
     ("backs", "", "creed", "背水", "HP が 40% 以下のとき攻撃 +10%", "HP が多いと働かない", {"low_hp": 1}, "HP 25% 以下で勝つ", {}, {}, {"kind": "backs", "percent": 10}),
@@ -95,6 +115,8 @@ def write_gear():
 def describe(c):
     """能力と必殺技の説明は、数値から作る（表を直したときに説明が古くならないように）。"""
     a, u = c["ability"], c["ultimate"]
+    if "description" in a:   # 表に説明を書いてある人は、そのまま使う
+        return
     if "chain_percent" in a:
         steps = "→".join("+%d%%" % p for p in a["chain_percent"][1:])
         a["description"] = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（%s）。続けて決めると魔力も得る。剣の共鳴で追撃（%d%%）、攻撃役の複合役で段階がもう 1 つ進む。" % (steps, a["chase_percent"])

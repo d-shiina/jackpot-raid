@@ -86,3 +86,12 @@
 - `CharacterKit.with_gear()` が性能の写しに差分を重ねる。もとの性能は変えない。所持と選択は `Collection`（`gear`・`gear_choice`）。以前のセーブは初期の装備として読む。
 - 表は `tools/data/gen_characters.py` の `GEAR`。採用の条件は「初期装備とのクリア率の差が 5 ポイント以内」。計測は `docs/reports/DEPTH_REPORT.md`。
 - オンラインは各自の装備がそのまま効く（必殺技の中身と攻撃の強化は行動と一緒に送る）。
+
+## 8. 隠しキャラ「坂井孝信」（ガンナー、D-120）
+
+- 出し方: タイトルで ↑↑↓↓←→←→BA。`PlayerCharacter3D.secret_open` が真の間だけ、選択画面とロビーに 3 人目として並ぶ。ROSTER では必ず末尾に置く。
+- 性能は `gen_characters.py` の `sakai`。三点射は連撃と同じ仕組み（`chain_percent`）、フルオートは `style = &"gun"`。
+- 構えは `GunRig3D`（`src/view3d/`）が両腕を銃に合わせる。姿勢は low・aim・up・block、反動は `kick()`。銃口は模型の `tip` から取る。
+- 演出は `GunFx`（`src/fx/battle/`）、撃つ場面は `BattlePresenter._play_gun`、必殺技は `UltimateStage._gun`、カメラは `GUN`。音は `tools/audio/gun_sfx.py`。
+- モデルの作り直し: `python3 tools/blender/build_character.py <Tripo の GLB> assets/models/sakai.glb sakai 200000`（わきの下は `split_pit.py`）。銃は `python3 tools/blender/build_rifle.py`。その後 `--import`。
+- 確認: `tests/character_select_look.tscn -- <出力先> "" sakai`、`tests/attack_look.tscn -- <出力先> sword,bolt,ult sakai`。

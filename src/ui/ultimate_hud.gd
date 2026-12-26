@@ -24,7 +24,7 @@ var shown := true:
 	set(v):
 		shown = v
 		_refresh()
-## キャラクターの色と、必殺技の種類（&"blade" / &"meteor"）。
+## キャラクターの色と、必殺技の種類（&"blade" / &"meteor" / &"gun"）。
 var color := GameTheme.MANA
 var style: StringName = &"blade"
 
@@ -162,6 +162,12 @@ func _draw() -> void:
 			draw_line(rock + off, rock + off + Vector2(20, -22) * (1.0 if k == 1 else 0.72), ink, 3.0 if k == 1 else 1.8, true)
 		draw_circle(rock, 9.0, ink, true, -1.0, true)
 		draw_circle(rock, 5.0, Color(1.0, 0.62, 0.28) if ready or reserved else ink.darkened(0.3), true, -1.0, true)
+	elif style == &"gun":   # 弾が 3 発
+		for k in 3:
+			var x := c.x + 13.0 * (k - 1)
+			draw_rect(Rect2(x - 4.0, c.y - 4.0, 8.0, 20.0), ink)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 4, c.y - 6), Vector2(x - 2.6, c.y - 14), Vector2(x, c.y - 19), Vector2(x + 2.6, c.y - 14), Vector2(x + 4, c.y - 6)]),
+				Color(1.0, 0.62, 0.28) if ready or reserved else ink.darkened(0.3))
 	else:
 		for k in 3:
 			var turn := [-0.9, 0.0, 0.9][k] as float

@@ -1,6 +1,6 @@
 extends Node
 ## 主人公を選ぶ画面の操作の確認と静止画。タイトル → 選ぶ → 切り替え → 必殺技のプレビュー → 出発（HP・リール・主人公が変わったか）。
-## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/character_select_look.tscn -- <出力先> <接尾辞> [quick]
+## 使い方: godot --path . --fixed-fps 20 --resolution 1920x1080 res://tests/character_select_look.tscn -- <出力先> <接尾辞> [quick|sakai]
 
 var _out := "/tmp/select"
 var _tag := ""
@@ -68,6 +68,9 @@ func _film(s: CharacterStage3D, name: String) -> void:
 func _run(main: Node, quick: bool) -> void:
 	await _frames(6)
 	var overlay: RunOverlay = main.run_overlay
+	if OS.get_cmdline_user_args().has("sakai"):
+		await _secret(main, overlay)
+		return
 	await _key(KEY_ENTER)
 	get_viewport().disable_3d = true   # 後ろに隠れている筐体を描かない（撮影を速くするだけ）
 	var screen: CharacterSelectScreen = overlay.character_screen
@@ -124,5 +127,30 @@ func _run(main: Node, quick: bool) -> void:
 	for r: ReelStrip in main.stage.cabinet.machine.config.strips:
 		bolts += r.symbols.count(&"bolt")
 	_check(bolts == 12, "筐体のリールが魔法使いの配列になる（雷 %d）" % bolts)
+	print("character_select: %d failed" % _failed)
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## 隠しキャラ: コマンドで現れ、選んで出発できる。
+func _secret(main: Node, overlay: RunOverlay) -> void:
+	var was := PlayerCharacter3D.secret_open
+	PlayerCharacter3D.secret_open = false
+	overlay.title_screen.secret_entered.emit()
+	await _frames(3)
+	await _shot("title_secret")
+	await _key(KEY_ENTER)
+	get_viewport().disable_3d = true
+	var screen: CharacterSelectScreen = overlay.character_screen
+	await _frames(12)
+	_check(screen.visible and screen.index == 2, "コマンドのあとは坂井孝信が選ばれている")
+	await _shot("select_sakai")
+	_check(screen._info.get_combined_minimum_size().y <= screen._info.size.y + 0.5, "説明が枠に収まる")
+	await _key(KEY_V)
+	await _film(screen.stage, "preview_sakai")
+	await _key(KEY_ENTER)
+	await _frames(4)
+	_check(main.run.character_id == &"sakai" and main.run.max_hp == 60, "坂井孝信のランが始まる")
+	_check(main.stage.field.ally.is_gunner(), "戦場の主人公も銃を持っている")
+	PlayerCharacter3D.secret_open = was
 	print("character_select: %d failed" % _failed)
 	get_tree().quit(1 if _failed > 0 else 0)
