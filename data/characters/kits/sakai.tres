@@ -47,7 +47,7 @@ symbols = Array[StringName]([&"seven", &"shield", &"bar", &"sword", &"bolt", &"s
 [resource]
 script = ExtResource("1")
 id = &"sakai"
-job = "ガンナー"
+job = "坂井孝信"
 difficulty = 2
 max_hp = 60
 role_power = Dictionary[StringName, int]({&"shield": 5})

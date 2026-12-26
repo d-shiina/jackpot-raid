@@ -87,7 +87,7 @@
 - 表は `tools/data/gen_characters.py` の `GEAR`。採用の条件は「初期装備とのクリア率の差が 5 ポイント以内」。計測は `docs/reports/DEPTH_REPORT.md`。
 - オンラインは各自の装備がそのまま効く（必殺技の中身と攻撃の強化は行動と一緒に送る）。
 
-## 8. 隠しキャラ「坂井孝信」（ガンナー、D-120）
+## 8. 隠しキャラ「坂井孝信」（職業名も同じ、D-120）
 
 - 出し方: タイトルで ↑↑↓↓←→←→BA。`PlayerCharacter3D.secret_open` が真の間だけ、選択画面とロビーに 3 人目として並ぶ。ROSTER では必ず末尾に置く。
 - 性能は `gen_characters.py` の `sakai`。三点射は連撃と同じ仕組み（`chain_percent`）、フルオートは `style = &"gun"`。

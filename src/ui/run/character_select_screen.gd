@@ -286,7 +286,7 @@ func _show_info(fade: bool = true) -> void:
 	var ink := d.color.lerp(Color.WHITE, 0.45)
 	var head := _row(20)
 	head.add_child(GameTheme.label(k.job, &"title", ink))
-	var full := GameTheme.label(d.display_name, &"body", GameTheme.SUB)
+	var full := GameTheme.label(d.display_name if d.display_name != k.job else "", &"body", GameTheme.SUB)   # 職業名と同じなら 2 回書かない
 	full.size_flags_vertical = Control.SIZE_SHRINK_END
 	full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(full)

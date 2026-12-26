@@ -48,7 +48,7 @@ CHARACTERS = {
     },
     # 隠しキャラ（D-120）。配列は魔法使いの並びの絵柄を入れ替えたもの（雷→剣、宝石→雷、剣→宝石）なので、狙えば揃う性質も同じ
     "sakai": {
-        "job": "ガンナー", "difficulty": 2, "max_hp": 60,
+        "job": "坂井孝信", "difficulty": 2, "max_hp": 60,
         "role_power": {"shield": 5},
         "strips": ["7 剣 盾 R 宝 心 W 剣 雷 盾 心 雷 B 剣 B 雷",
                    "7 W 剣 R 盾 雷 心 B 雷 盾 B 剣 宝 雷 心 剣",
