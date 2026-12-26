@@ -1,0 +1,36 @@
+# 一度きり: 出したあとの Release の説明と、ゲームの更新の窓に出る文（latest.json の notes）を書き換える。終わったら消す。
+name: Releaseの説明を直す
+
+on:
+  push:
+    branches: [develop]
+    paths: ["dist/release_fix/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: dist
+      - run: |
+          for f in dist/release_fix/v*.md; do
+            gh release edit "$(basename "$f" .md)" --notes-file "$f"
+          done
+          # 版・大きさ・照合の値は変えず、文だけを替える
+          gh release download v0.6.1 --pattern latest.json --output old.json
+          jq --rawfile n dist/windows/更新内容.txt '.notes = $n' old.json > latest.json
+          test "$(jq -S 'del(.notes)' old.json)" = "$(jq -S 'del(.notes)' latest.json)"
+          jq -e '.version == "0.6.1"' latest.json
+          gh release upload v0.6.1 latest.json --clobber
