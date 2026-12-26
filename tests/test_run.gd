@@ -460,11 +460,14 @@ func _test_trial() -> void:
 	var needs := rules.trial_tiers.map(func(t: Dictionary) -> int: return t.need)
 	var sorted := needs.duplicate()
 	sorted.sort()
-	_check(needs == sorted and needs[0] == 0 and needs[-1] <= rules.trial_spins * 3 * rules.trial_points[0], "試練の段階は 0 から始まり、小さい順で、届く範囲")
-	# 停止 9 回ぶんの評価（0 = PERFECT … 3 = MISS）。[評価の並び, 期待する点]
-	for d: Array in [[[], 0], [[2, 1, 2], 3], [[0, 0], 4], [[1, 1, 2, 2, 1, 1, 2, 2], 8], [[0, 0, 0, 0], 8], [[0, 1, 0, 2, 1, 1, 2, 2, 1], 11], [[0, 0, 0, 0, 0, 0], 12],
-			[[0, 0, 0, 0, 0, 0, 0, 1], 15], [[0, 0, 0, 0, 0, 0, 0, 1, 2], 16], [[0, 0, 0, 0, 0, 0, 0, 0, 0], 18]]:
+	_check(needs == sorted and needs[0] == 0 and needs[-1] <= rules.trial_spins * (3 * rules.trial_points[0] + rules.trial_line_points), "試練の段階は 0 から始まり、小さい順で、届く範囲")
+	var relic_need: int = rules.trial_tiers.filter(func(t: Dictionary) -> bool: return t.has("relic"))[0].need
+	_check(rules.trial_spins * rules.trial_line_points >= relic_need, "試練: 3 回転ともそろえば、止めた評価によらずレリックに届く")
+	# 停止 9 回ぶんの評価（0 = PERFECT … 3 = MISS）。[評価の並び, 期待する点, 狙った絵柄がそろった回転の数（先頭から）]
+	for d: Array in [[[], 0, 0], [[], 3, 1], [[], 9, 3], [[2, 1, 2, 2, 3, 3, 2, 1, 3], 15, 3], [[2, 1, 2], 3], [[0, 0], 4], [[1, 1, 2, 2, 1, 1, 2, 2], 8], [[0, 0, 0, 0], 8], [[0, 1, 0, 2, 1, 1, 2, 2, 1], 11], [[0, 0, 0, 0, 0, 0], 12],
+			[[0, 0, 0, 0, 0, 0, 0, 1], 15], [[0, 0, 0, 0, 0, 0, 0, 1, 2], 16], [[0, 0, 0, 0, 0, 0, 0, 0, 0], 18], [[0, 0, 0, 0, 0, 0, 0, 0, 0], 21, 1], [[0, 0, 0, 0, 0, 0, 0, 0, 0], 27, 3]]:
 		var stops: Array = d[0]
+		var lined: int = d[2] if d.size() > 2 else 0
 		var g := _game(63)
 		var run := RunState.new()
 		run.start(9, g)
@@ -474,7 +477,7 @@ func _test_trial() -> void:
 		var relics := run.relic_ids.size()
 		for spin in rules.trial_spins:
 			var roles := range(3).all(func(r: int) -> bool: return int(g.build.role_counts(r).get(run.trial_view().symbol, 0)) > 0)
-			if stops.is_empty():
+			if stops.is_empty() and lined == 0:
 				_check(roles, "試練: 狙う絵柄が 3 本すべてにある（%s）" % run.trial_view().symbol)
 			var grades := []
 			for r in 3:
@@ -482,14 +485,26 @@ func _test_trial() -> void:
 			if spin == 1:   # 途中でセーブして読み直しても続きから
 				var g2 := _game(63)
 				run = RunState.from_dict(run.to_dict(), g2)
-				_check(run.trial_view().spin == 1 and run.trial_view().symbol != &"" and run.trial_view().perfects == stops.slice(0, 3).count(0), "試練: セーブの続き")
-			run.record_trial_spin(grades)
+				_check(run.trial_view().spin == 1 and run.trial_view().symbol != &"" and run.trial_view().perfects == stops.slice(0, 3).count(0) and run.trial_view().lined == [lined > 0], "試練: セーブの続き")
+			run.record_trial_spin(grades, spin < lined)
 		var tier: Dictionary = rules.trial_tiers.filter(func(t: Dictionary) -> bool: return int(d[1]) >= int(t.need))[-1]
 		_check(run.trial_view().done and run.trial_view().points == d[1] and run.gold == gold + int(tier.gold) and run.relic_ids.size() == relics + int(tier.has("relic")) and str(run.trial_view().result_text) != "",
 			"試練: %d 点で %s" % [d[1], RunState.trial_tier_text(tier)])
 		_check(not run.record_trial_spin([0, 0, 0]).ok, "試練: 終わったあとは数えない")
 		run.leave()
 		_check(run.screen == RunState.Screen.MAP and v.spins == rules.trial_spins, "試練のあとはマップ")
+	# そろったかの記録が無い、以前のセーブの途中の試練も続けられる
+	var g3 := _game(63)
+	var old := RunState.new()
+	old.start(9, g3)
+	_enter(old, &"trial")
+	old.record_trial_spin([0, 1, 3])
+	var saved := old.to_dict()
+	saved.trial.erase("lined")
+	old = RunState.from_dict(saved, _game(63))
+	_check(old.trial_view().points == 3, "試練: 以前のセーブの途中の点")
+	old.record_trial_spin([3, 3, 3], true)
+	_check(old.trial_view().lined == [false, true] and old.trial_view().points == 6, "試練: 以前のセーブの続きは、そろった回転を正しい順で数える")
 
 
 func _test_event_pages() -> void:

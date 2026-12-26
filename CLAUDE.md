@@ -25,7 +25,7 @@
 - **オンライン協力（D-054、`docs/MULTIPLAYER.md` 0.5 章）。** 部屋は `NetSession`、ゲーム本体とのつなぎは `OnlineRun`（`src/net/`）、戦闘は `NetParty`（`src/core/party/`）、画面は `src/ui/online/`。
   抽選は回した本人の端末、戦闘は全員の行動がそろってから席の順に同じ計算。`Battle` や敵の計算を変えたら `test_net_party` を必ず通す（端末ごとに結果が違うと壊れる。乱数は `RunState._world_rng` か敵の系列だけ）。送る中身を変えたら `NetSession.PROTOCOL` を増やす。
   中継サーバー（`server/relay/`、Cloudflare）は公開済み。離れた 2 台では未確認。
-- **試練と工房のマス（D-098、`docs/RUN_SYSTEM.md` の末尾）。** 試練は `TrialScreen`（`src/ui/run/`）で 3 回転し、止めた評価の点数（`RunRules.trial_points`、PERFECT 2・GREAT と GOOD 1、D-110）の報酬（`RunRules.trial_tiers`）を `RunState.record_trial_spin()` が渡す。工房は `RunState.workshop()`。`RunState.Screen` はセーブに番号で残るので、足すときは末尾へ。確認は `tests/trial_look.tscn`。
+- **試練と工房のマス（D-098、`docs/RUN_SYSTEM.md` の末尾）。** 試練は `TrialScreen`（`src/ui/run/`）で 3 回転し、止めた評価の点数（`RunRules.trial_points`、PERFECT 2・GREAT と GOOD 1、D-110）と、狙った絵柄がそろった回転の 3 点（`RunRules.trial_line_points`、D-127）の合計の報酬（`RunRules.trial_tiers`）を `RunState.record_trial_spin()` が渡す。工房は `RunState.workshop()`。`RunState.Screen` はセーブに番号で残るので、足すときは末尾へ。確認は `tests/trial_look.tscn`。
 - **賭け札・深度・懸ける札と作戦札・ボスの候補と予兆（D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）。** 計算は `RunState`（値は `RunRules`）、画面は `WagerPanel`（戦闘、B）・`DepthPicker`（主人公の選択とロビー）・`BossOmen`（マップの右上）。
   幕のボスは 2 体の候補からランの始めに決まる（`RunState.boss_id`、`data/encounters.tres`）。借り物のモデルに付ける飾りは `BossRegalia3D`。覚醒の条件は `EquipmentRules.awaken_level`（全 5 部位 +1）。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。

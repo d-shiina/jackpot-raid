@@ -559,7 +559,7 @@ func _trial(run: RunState, g: SlotGame, profile: StringName) -> int:
 			play.stop(reel, t)
 		t += 3000000
 		play.advance(t)
-		run.record_trial_spin(play.last.reel_grades)
+		run.record_trial_spin(play.last.reel_grades, play.lined_up(run.trial_view().symbol))
 	return run.trial_view().perfects
 
 
