@@ -31,7 +31,7 @@ func _ready() -> void:
 	get_tree().quit(_fail)
 
 
-## 本物のタイトルでコマンドを入れ、脱出ゲームへ移る合図が出るかを見る。
+## 本物のタイトルでパスワードを入れ、脱出ゲームへ移る合図が出るかを見る。
 func _command() -> void:
 	var main: Node = (load("res://scenes/main_3d.tscn") as PackedScene).instantiate()
 	main.play_intro = false
@@ -44,10 +44,33 @@ func _command() -> void:
 	ov.escape_requested.connect(func() -> void: asked[0] += 1)
 	ov.bestiary_requested.connect(func() -> void: asked[1] += 1)
 	await _wait(1.0)
-	for k: Key in [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]:
+	for k: Key in [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT]:
 		await _key(k)
-	_check(asked == [0, 0], "コマンドだけでは、ほかの画面へ移らない（図鑑も開かない）")
-	_check(PlayerCharacter3D.secret_open and ov.character_id == &"sakai", "コマンドで隠しキャラを選べるようになる")
+	_check(ov.entrance == null, "以前のコマンドでは、もう出ない")
+	var pw := ov.title_screen.password_screen
+	pw.open()
+	for k: Key in [KEY_K, KEY_I, KEY_ENTER]:
+		await _key(k)
+	_check(pw.visible and pw.word.text == "" and not PlayerCharacter3D.secret_open, "違うパスワードでは、消えて入れ直しになる")
+	for k: Key in [KEY_K, KEY_I, KEY_B, KEY_O, KEY_U]:
+		await _key(k)
+	_check(pw.word.text == "キボウ", "ローマ字で打てる")
+	await _key(KEY_ESCAPE)
+	_check(not pw.visible and ov.title_screen.visible and not main.pause_menu.visible, "Esc でタイトルへ戻る")
+	pw.open()
+	for kana in "キボウ":
+		for x in SecretPassword.COLUMNS.size():
+			var y := SecretPassword.COLUMNS[x].find(kana)
+			while y >= 0 and pw.at.x != x:
+				await _key(KEY_RIGHT)
+			while y >= 0 and pw.at.y != y:
+				await _key(KEY_DOWN if pw.at.y < y else KEY_UP)
+		await _key(KEY_ENTER)
+	_check(pw.word.text == "キボウ", "矢印と Enter で選べる: %s" % pw.word.text)
+	pw.submit()
+	await _wait(3.0)
+	_check(asked == [0, 0], "パスワードだけでは、ほかの画面へ移らない（図鑑も開かない）")
+	_check(PlayerCharacter3D.secret_open and ov.character_id == &"sakai", "パスワードで隠しキャラを選べるようになる")
 	_check(ov.entrance != null, "登場シーンが流れる")
 	ov.entrance.skip()
 	await _wait(0.2)
@@ -56,7 +79,7 @@ func _command() -> void:
 	ov.title_screen.items[menu.find("脱出ゲーム")].pressed.emit()
 	_check(asked[0] == 1, "選ぶと脱出ゲームへ")
 	PlayerCharacter3D.secret_open = false
-	_check(ov.title_screen.visible, "コマンドの途中で、ほかの画面へ移らない")
+	_check(ov.title_screen.visible, "パスワードの途中で、ほかの画面へ移らない")
 	main.queue_free()
 	await _wait(0.2)
 

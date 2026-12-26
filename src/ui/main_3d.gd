@@ -971,7 +971,7 @@ func open_practice() -> void:
 	get_tree().change_scene_to_file(PRACTICE_SCENE)
 
 
-## 隠し脱出ゲームへ移る（タイトルの隠しコマンド）。
+## 隠し脱出ゲームへ移る（タイトルのメニュー）。
 func open_escape() -> void:
 	AudioManager.stop_reel_spin()
 	AudioManager.play(&"altar_awaken")

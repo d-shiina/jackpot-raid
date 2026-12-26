@@ -1,5 +1,5 @@
 extends SceneTree
-## 隠しコマンドと、脱出ゲームの謎の自動テスト（描画なし、数秒）。
+## パスワードと、脱出ゲームの謎の自動テスト（描画なし、数秒）。
 ## 使い方: godot --headless --path . -s tests/test_escape.gd
 ## 仕様: docs/ESCAPE_ROOM.md
 
@@ -8,7 +8,7 @@ var _count := 0
 
 
 func _initialize() -> void:
-	_test_command()
+	_test_password()
 	_test_solve()
 	_test_wrong()
 	_test_hints()
@@ -24,27 +24,25 @@ func _check(cond: bool, what: String) -> void:
 		printerr("FAIL: ", what)
 
 
-func _test_command() -> void:
-	var c := SecretCommand.new()
-	var got: Array[int] = []
-	for s in SecretCommand.STEPS:
-		got.append(c.feed(s))
-	_check(got == ([0, 0, 0, 0, 0, 0, 0, 0, 1, 2] as Array[int]), "コマンドは最後の A でそろい、B と A だけを飲み込む: %s" % [got])
-	_check(c.feed(&"a") == SecretCommand.PASS, "そろったあとの A はふだんの操作")
-	# 上を余分に押してから入れても通る
-	c = SecretCommand.new()
-	c.feed(&"up")
-	var last := 0
-	for s in SecretCommand.STEPS:
-		last = c.feed(s)
-	_check(last == SecretCommand.DONE, "余分な上のあとでも通る")
-	c = SecretCommand.new()
-	for s in SecretCommand.STEPS:
-		if s == &"b":
-			_check(c.feed(&"other") == SecretCommand.PASS, "違うキーはふだんの操作")
-		last = c.feed(s)
-	_check(last == SecretCommand.PASS, "途中に違うキーが入ると通らない")
-	_check(SecretCommand.new().feed(&"b") == SecretCommand.PASS, "ふだんの B は図鑑へ通す")
+func _test_password() -> void:
+	for c: Array in [["kibou", "キボウ"], ["shinnbunn", "シンブン"], ["konbanwa", "コンバンワ"], ["tsu-", "ツー"], ["xki", "キ"], ["kkya", "ヤ"], ["b", ""]]:
+		var typed := SecretPassword.new()
+		for letter: String in c[0]:
+			typed.type(letter)
+		_check(typed.text == c[1], "ローマ字 %s → %s（%s）" % [c[0], c[1], typed.text])
+	var w := SecretPassword.new()
+	for k in "キボウ":
+		_check(not w.correct(), "途中では合わない")
+		w.add(k)
+	_check(w.correct(), "キボウで合う")
+	w.type("k")
+	_check(not w.correct(), "打ちかけが残っていれば合わない")
+	_check(w.erase() and w.correct() and w.erase() and w.text == "キボ", "1 文字ずつ消える")
+	for i in 20:
+		w.add("ア")
+	_check(w.text.length() == SecretPassword.MAX and not w.type("a"), "決まった長さまで")
+	w.clear()
+	_check(not w.erase() and not w.correct(), "空なら消すものが無い")
 
 
 func _test_solve() -> void:

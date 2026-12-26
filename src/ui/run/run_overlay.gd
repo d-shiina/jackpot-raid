@@ -220,7 +220,7 @@ func _ready() -> void:
 	add_child(character_screen)   # 主人公の選択は、どの画面よりも前
 
 
-## 隠しコマンド: 隠しキャラを選べるようにして、次からも残す。
+## パスワードが合った: 隠しキャラを選べるようにして、次からも残す。
 func _on_secret() -> void:
 	PlayerCharacter3D.secret_open = true
 	character_id = &"sakai"   # 「はじめから」で、最初に出る

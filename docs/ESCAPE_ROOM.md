@@ -1,12 +1,12 @@
 # 隠し脱出ゲーム「坂井孝信の脱出」（D-119）
 
-タイトルで **↑ ↑ ↓ ↓ ← → ← → B A** と押すと、坂井孝信が本編の主人公に加わり（D-120）、メニューに「脱出ゲーム」が出る。そこから入る、おまけの脱出ゲーム。1 部屋、5〜10 分くらいの想定（実測なし）。
+タイトルの「パスワード」に **キボウ** と入れると（D-124）、坂井孝信が本編の主人公に加わり（D-120）、メニューに「脱出ゲーム」が出る。そこから入る、おまけの脱出ゲーム。1 部屋、5〜10 分くらいの想定（実測なし）。
 ラン・セーブ・抽選・オンラインには一切関わらない。Esc でいつでもタイトルへ戻る（進み具合は残らない）。
 
 ## 入り方
 
-- `SecretCommand`（`src/ui/run/secret_command.gd`）が押した順だけを見る。時間は問わない。ゲームパッドは十字キーと B・A。
-- 途中の上下左右は、メニューの選択もふつうに動く。最後の B と A だけは飲み込み、図鑑や決定が動かないようにする。
+- 入力の画面は `PasswordScreen`（`src/ui/run/`）、文字とローマ字の変換は `SecretPassword`（`src/core/secret/`、答えは `ANSWER`）。矢印と Enter・クリック・ローマ字・十字キーと A で入れる。
+- 開いている間のキーは `PasswordScreen._input` が全部受ける（B や Y を打っても、ほかの画面が開かない）。
 - `TitleScreen.secret_entered` → `RunOverlay._on_secret()`（`Collection.secret` に残す）→ 登場シーン `SecretEntrance`（何か押すと飛ばせる）→ メニューの「脱出ゲーム」→ `RunOverlay.escape_requested` → `main_3d.gd` の `open_escape()` → `scenes/escape_room.tscn`。
 
 ## 操作
@@ -50,7 +50,7 @@
 ## 確認
 
 ```sh
-$GODOT --headless --path . -s tests/test_escape.gd                              # コマンドと謎（数秒）
+$GODOT --headless --path . -s tests/test_escape.gd                              # パスワードと謎（数秒）
 $GODOT --headless --path . --fixed-fps 20 res://tests/escape_look.tscn          # タイトルからクリアまでの操作
 $GODOT --path . --fixed-fps 8 --resolution 1280x720 res://tests/escape_look.tscn -- <出力先> [room|play|end]   # 静止画
 ```

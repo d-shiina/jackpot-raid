@@ -39,7 +39,7 @@ const GUN_MOVES := {
 	&"chant": [&"gun_up", &"up"], &"rise": [&"gun_up", &"up"], &"gun_up": [&"gun_up", &"up"],
 	&"guard": [&"guard", &"block"], &"blown": [&"blown", &"block"],
 }
-## 隠しキャラを含めた人数のうち、隠しコマンドを入れるまで選べる人数。
+## 隠しキャラを含めた人数のうち、パスワードを入れるまで選べる人数。
 const OPEN_COUNT := 2
 
 ## 隠しキャラを選べるか（Collection.secret の写し）。

@@ -89,7 +89,7 @@ func _operate(main: Node, ov: RunOverlay, saved: bool) -> void:
 	_check(ov.party_size == PartyRules.MAX, "右の矢印のクリックで 1 人増える")
 	await _click(party, Vector2(TitleMenuItem.VALUE_X + TitleMenuItem.VALUE_WIDTH, party.size.y * 0.5))
 	_check(ov.party_size == 1, "ひとりに戻る")
-	await _click(t.items[first + 5], t.items[first + 5].size * 0.3)
+	await _click(t.items[first + 6], t.items[first + 6].size * 0.3)
 	_check(main.pause_menu.visible, "「設定」のクリックで設定が開く")
 	var at := t.index
 	await _key(KEY_DOWN)

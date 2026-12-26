@@ -11,9 +11,9 @@ signal bestiary_requested
 signal practice_requested
 signal settings_requested
 signal party_changed(count: int)
-## 隠しコマンドが入った。
+## パスワードが合った。
 signal secret_entered
-## 隠しコマンドを入れたあとだけ出る「脱出ゲーム」。
+## パスワードが合ったあとだけ出る「脱出ゲーム」。
 signal escape_requested
 
 const LOGO: Texture2D = preload("res://assets/art/ui/title_logo.png")
@@ -30,7 +30,7 @@ var party_size := 1
 var index := 0
 var items: Array[TitleMenuItem] = []
 
-var _secret := SecretCommand.new()
+var password_screen: PasswordScreen
 var _logo: TextureRect
 var _tagline: Label
 var _menu: VBoxContainer
@@ -93,6 +93,9 @@ func _build() -> void:
 	_corner(_version, Control.PRESET_BOTTOM_RIGHT, Vector2(-48, -30))
 	update_panel = UpdatePanel.new()
 	add_child(update_panel)
+	password_screen = PasswordScreen.new()
+	password_screen.accepted.connect(secret_entered.emit)
+	add_child(password_screen)
 
 
 func _corner(l: Label, preset: Control.LayoutPreset, at: Vector2) -> void:
@@ -161,6 +164,7 @@ func release() -> void:
 		_intro.kill()
 	stage = null
 	update_panel = null
+	password_screen = null
 	items.clear()
 	for c in get_children():
 		remove_child(c)
@@ -202,6 +206,7 @@ func _fill(can_continue: bool) -> void:
 	if PlayerCharacter3D.secret_open:
 		_item("脱出ゲーム", "石の部屋の謎を解いて、扉の外へ出る", escape_requested.emit, &"")
 	_item("敵の図鑑", "これまでに出会った敵と、その能力を見る", bestiary_requested.emit, &"")
+	_item("パスワード", "合言葉を入れると、何かが起きる", password_screen.open, &"ui_open")
 	_item("設定", "音量・演出・操作の一覧", settings_requested.emit, &"ui_open")
 	_item("ゲームを終了", "デスクトップへ戻る", func() -> void: get_tree().quit(), &"")
 	if items.size() >= MANY:
@@ -236,7 +241,7 @@ func select(i: int, silent: bool = false) -> void:
 	_note.add_theme_color_override("font_color", GameTheme.TEXT)
 
 
-## 隠しコマンドが通った知らせ。項目を足して、下の 1 行で伝える（次に項目を選ぶまで残る）。
+## パスワードが合った知らせ。項目を足して、下の 1 行で伝える（次に項目を選ぶまで残る）。
 func reveal_secret(can_continue: bool, text: String) -> void:
 	_fill(can_continue)
 	select(mini(index, items.size() - 1), true)
@@ -284,8 +289,6 @@ func press_key(code: Key) -> bool:
 	if _updating():
 		update_panel.press_key(code)
 		return true
-	if _secret_step(SecretCommand.from_key(code)):
-		return true
 	match code:
 		KEY_UP, KEY_W: select(index - 1)
 		KEY_DOWN, KEY_S: select(index + 1)
@@ -295,19 +298,9 @@ func press_key(code: Key) -> bool:
 	return true
 
 
-## 隠しコマンドを 1 つ進める。最後の B と A は、ほかの操作（図鑑・決定）に使わせない。
-func _secret_step(step: StringName) -> bool:
-	var got := _secret.feed(step)
-	if got == SecretCommand.DONE:
-		secret_entered.emit()
-	return got != SecretCommand.PASS
-
-
 func press_pad(button: JoyButton) -> bool:
 	if _updating():
 		update_panel.press_pad(button)
-		return true
-	if _secret_step(SecretCommand.from_pad(button)):
 		return true
 	match button:
 		JOY_BUTTON_DPAD_UP: select(index - 1)

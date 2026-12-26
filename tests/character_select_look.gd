@@ -131,13 +131,13 @@ func _run(main: Node, quick: bool) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## 隠しキャラ: コマンドで現れ、選んで出発できる。
+## 隠しキャラ: パスワードで現れ、選んで出発できる。
 func _secret(main: Node, overlay: RunOverlay) -> void:
 	var was := PlayerCharacter3D.secret_open
 	PlayerCharacter3D.secret_open = false
 	overlay.title_screen.secret_entered.emit()
 	await _frames(3)
-	_check(overlay.entrance != null, "コマンドのあと、登場シーンが流れる")
+	_check(overlay.entrance != null, "パスワードのあと、登場シーンが流れる")
 	await _frames(20)
 	await _key(KEY_ENTER)
 	_check(overlay.entrance == null and overlay.title_screen.visible, "何か押すと飛ばせて、タイトルへ戻る")

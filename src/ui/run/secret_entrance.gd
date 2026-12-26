@@ -1,6 +1,6 @@
 class_name SecretEntrance
 extends SceneView3D
-## 隠しコマンドのあとの登場シーン（D-121）。暗い祭壇に落ちてきて、銃を構えて撃ち、名前が 1 文字ずつ打ち込まれる。
+## パスワードのあとの登場シーン（D-121）。SecretUnlock（希望・封印・セリフ）のあと、暗い祭壇に落ちてきて、銃を構えて撃ち、名前が 1 文字ずつ打ち込まれる。
 ## 見た目だけ。何か押すと飛ばせる。終わると finished。
 
 signal finished
@@ -12,10 +12,11 @@ const NAME := "坂井孝信"
 const LETTER_X := [0.105, 0.275, 0.725, 0.895]
 const LETTER := 300
 const GOLD := Color(1.0, 0.72, 0.28)
-## 押しても飛ばさない時間（コマンドの最後のボタンを押し直しても、すぐに終わらないように）。
+## 押しても飛ばさない時間（決定のボタンを押し直しても、すぐに終わらないように）。
 const GUARD := 0.7
 ## 時刻の順のカメラ: [始まり, 位置の始め, 位置の終わり, 見る点の始め, 見る点の終わり, 画角]
 const SHOTS := [
+	[-SecretUnlock.LENGTH, Vector3(0.55, 1.42, 2.3), Vector3(0.30, 1.42, 1.9), Vector3(0.0, 1.30, 0.0), Vector3(0.0, 1.34, 0.0), 34.0],
 	[0.0, Vector3(0.0, 0.5, 7.4), Vector3(0.0, 0.7, 6.4), Vector3(0.0, 2.4, 0.0), Vector3(0.0, 1.6, 0.0), 44.0],
 	[2.35, Vector3(0.0, 0.7, 5.6), Vector3(0.0, 0.8, 4.9), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.95, 0.0), 40.0],
 	[3.7, Vector3(0.95, 0.16, 1.55), Vector3(0.55, 0.18, 1.60), Vector3(0.0, 0.20, 0.0), Vector3(0.0, 0.24, 0.0), 26.0],
@@ -26,7 +27,8 @@ const SHOTS := [
 ]
 
 var hero: PlayerCharacter3D
-var _t := 0.0
+## 0 で落ちてくる場面が始まる。それまでは SecretUnlock。
+var _t := -SecretUnlock.LENGTH
 var _cues: Array = []   # [時刻, Callable]。時刻の順
 var _fx: Node3D
 var _cam: Camera3D
@@ -38,6 +40,7 @@ var _lines: ColorRect
 var _white: ColorRect
 var _black: ColorRect
 var _band: Label
+var _unlock: SecretUnlock
 var _done := false
 
 
@@ -49,7 +52,7 @@ func _ready() -> void:
 	FigureLook.set_studio(0.10)
 	AudioManager.pause_bgm(0.25)
 	_plan()
-	_aim_camera(0.0)
+	_aim_camera(_t)
 
 
 func _exit_tree() -> void:
@@ -170,6 +173,8 @@ func _build_front() -> void:
 		bar.anchor_bottom = 0.08 if y == 0.0 else 1.0
 		add_child(bar)
 	_black = _cover(Color.BLACK)
+	_unlock = SecretUnlock.new()
+	add_child(_unlock)
 
 
 func _cover(color: Color) -> ColorRect:
@@ -184,6 +189,20 @@ func _cover(color: Color) -> ColorRect:
 # ---------------------------------------------------------------- 時刻表
 
 func _plan() -> void:
+	# 白い画面の奥に、本人をうっすら見せる → 暗転
+	_at(SecretUnlock.WHITE - SecretUnlock.LENGTH - 0.2, func() -> void:
+		hero.visible = true
+		hero.play_battle(&"gun_stance", 0.0)
+		FigureLook.set_studio(1.0)
+		_key.light_energy = 4.0
+		_black.color.a = 0.0)
+	_at(0.0, func() -> void:
+		hero.visible = false
+		FigureLook.set_studio(0.10)
+		_key.light_energy = 0.0
+		_black.color.a = 1.0
+		_unlock.queue_free()
+		_unlock = null)
 	_at(0.10, func() -> void:
 		AudioManager.play(&"altar_awaken")
 		create_tween().tween_property(_black, "color:a", 0.0, 0.7))
@@ -219,7 +238,7 @@ func _plan() -> void:
 		hero.play_battle(&"gun_up", 0.0)
 		AudioManager.play(&"core_ring", -1.0, 1.25)
 		_light_up(1.0))
-	_at(6.0, func() -> void: BattleVfx.star(_fx, hero.position + Vector3(0.10, 1.44, 0.42), 1.0, Color.WHITE, 0.4))
+	_at(6, func() -> void: BattleVfx.star(_fx, hero.position + Vector3(0.10, 1.44, 0.42), 1.0, Color.WHITE, 0.4))
 	# こちらへ向けて連射
 	_at(6.5, func() -> void: hero.play_battle(&"gun_aim", 0.05))
 	for i in 24:
@@ -342,6 +361,8 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	_t += delta
+	if _unlock != null:
+		_unlock.advance(_t + SecretUnlock.LENGTH)
 	while not _cues.is_empty() and _cues[0][0] <= _t:
 		(_cues.pop_front()[1] as Callable).call()
 		if _done:
@@ -384,5 +405,5 @@ func _input(event: InputEvent) -> void:
 	if not press:
 		return
 	get_viewport().set_input_as_handled()
-	if _t >= GUARD and not event.is_echo():
+	if _t + SecretUnlock.LENGTH >= GUARD and not event.is_echo():
 		skip()

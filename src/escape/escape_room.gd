@@ -1,6 +1,6 @@
 class_name EscapeRoom
 extends Control
-## 隠し脱出ゲーム「坂井孝信の脱出」（タイトルで ↑↑↓↓←→←→BA）。docs/ESCAPE_ROOM.md。
+## 隠し脱出ゲーム「坂井孝信の脱出」（タイトルのパスワード「キボウ」のあと、メニューから）。docs/ESCAPE_ROOM.md。
 ## 謎は EscapeLogic、部屋は EscapeStage3D、近くで見る窓は EscapePanel。ここは操作とせりふと、そのつなぎ。
 ## ラン・セーブ・抽選には関わらない。
 
