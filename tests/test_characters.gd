@@ -124,6 +124,7 @@ func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 		_check(c.strips[r].symbols.count(&"wild") == (2 if r == 1 else 0), "%s: 初期のワイルドは中央だけに 2 枚" % id)
 	var w: int = c.strips[1].symbols.find(&"wild")
 	_check(c.strips[1].symbol_at(w + 1) == &"wild", "%s: 中央の 2 枚は隣り合う" % id)
+	_check_rings(id, c, rules)
 	# フォロー役: 狙った役が消えたあとの最後のリールは、遠くまで拾うぶん、拾わない設定より多く揃う
 	var none: GameRules = rules.duplicate()
 	none.follow_slip = 0
@@ -136,6 +137,37 @@ func _check_aim(id: StringName, c: SlotConfig, rules: GameRules) -> void:
 					st[2] = d + ReelControl.choose_slip(c, [rules, none][k], st, 2, d, &"", &"seven")
 					got[k] += int(LineJudge.evaluate(c, rules, PackedInt32Array([a, b, st[2]])).any(func(w: Dictionary) -> bool: return not rules.is_bonus(w.symbol)))
 	_check(got[0] > got[1], "%s: フォロー役で拾える回が増える %s" % [id, got])
+
+
+## 環を狙ったとき、ほかの役に吸われて窓の外へ流れない（D-127）。刻印ありは前後 1 コマ、なしは前後 0.5 コマまで。
+func _check_rings(id: StringName, c: SlotConfig, rules: GameRules) -> void:
+	for sym: StringName in [&"seven", &"rainbow_seven"]:
+		var at := c.strips.map(func(s: ReelStrip) -> int: return s.symbols.find(sym))
+		for marked: bool in [true, false]:
+			var lost := 0       # 2 本目までに窓から消えた数
+			var told := 0       # 刻印ありで、成立中と止まり方が違った数（違うと成立がばれる）
+			var aligned := 0    # 成立していないのに揃った数
+			var kept := 0
+			var n := 0
+			for order: Array in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
+				for bits in 8:
+					var st := [{}, {}]
+					for k in 2:
+						for r: int in order:
+							var late := (bits >> r) & 1
+							var base: int = at[r] + late
+							var press: int = at[r] * 1000 + (400 if late == 1 else -400)
+							var near := &"" if marked else ReelControl.near_bonus(c.strips[r], rules, press)
+							st[k][r] = base + ReelControl.choose_slip(c, rules, st[k], r, base, &"" if k == 0 else sym, sym if marked else &"", near)
+					for x in 3:
+						var r: int = order[x]
+						var seen := ReelControl.in_window(c.strips[r], st[0][r], sym)
+						kept += int(seen)
+						lost += int(x < 2 and not seen)
+						told += int(x < 2 and marked and st[0][r] != st[1][r])
+					n += 3
+					aligned += int(LineJudge.evaluate(c, rules, PackedInt32Array([st[0][0], st[0][1], st[0][2]])).any(func(w: Dictionary) -> bool: return rules.is_bonus(w.symbol)))
+			_check(lost == 0 and told == 0 and aligned == 0, "%s: %s を狙うと 2 本目まで必ず窓に残り、成立はばれず、未成立では揃わない（刻印 %s、残った割合 %d%%）%s" % [id, sym, marked, kept * 100 / n, [lost, told, aligned]])
 
 
 func _test_start() -> void:

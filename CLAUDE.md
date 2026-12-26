@@ -29,7 +29,7 @@
 - **賭け札・深度・懸ける札と作戦札・ボスの候補と予兆（D-093〜D-097、`docs/RUN_SYSTEM.md` の末尾）。** 計算は `RunState`（値は `RunRules`）、画面は `WagerPanel`（戦闘、B）・`DepthPicker`（主人公の選択とロビー）・`BossOmen`（マップの右上）。
   幕のボスは 2 体の候補からランの始めに決まる（`RunState.boss_id`、`data/encounters.tres`）。借り物のモデルに付ける飾りは `BossRegalia3D`。覚醒の条件は `EquipmentRules.awaken_level`（全 5 部位 +1）。
 - **マスの配分と出来事（D-086、`docs/RUN_SYSTEM.md` の末尾）。** 配分は `RunRules.node_weights` と `max_streak`（戦闘は続けて 2 回まで）。出来事 20 種の文と数値は `tools/data/gen_events.py` の表から生成。続きの場面は `next` と `page`。
-- **幕の主を倒したあとは大宝物庫（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
+- **1・2 幕の主を倒したあとは大宝物庫（最後の幕は報酬なしで踏破の記録へ、D-129）（D-092、`docs/RUN_SYSTEM.md` の末尾）。** `TreasureHall3D` と `ChestSpot`（`src/ui/run/`）。報酬 1 つにつき宝箱 1 つを並べるだけで、中身と受け取りは `RunState.rewards()` / `take_reward()` のまま。報酬の種類を足したら `TreasureHall3D.KINDS` に箱の名前と色を足す（無ければ既定の箱）。確認は `tests/treasure_hall_check.tscn`。
 - **マップの見渡しと書き込み（D-073、`docs/RUN_SYSTEM.md` の末尾）。** 線は `MapSketch`（`RunState.sketch`）、重ねて描くのは `MapInk`（`src/ui/run/`）。結果には関わらない。オンラインの行き先は多数決で、同票は自分で手を選ぶじゃんけん（`NetSession.duel`、画面は `RouteDuel`）。
 - **協力（仲間 3 人はコンピューター、D-051、`docs/MULTIPLAYER.md` 0 章）。** こちらは通信なし。計算は `Party`・`PartyAlly`（`src/core/party/`）、画面は `PartyPanel`・`PartyStage`（`src/ui/battle/`）、値は `tools/data/gen_party.py` の表から生成。
   仲間のスピンはターンの始めに決まり、画面は時刻表に合わせて見せるだけ。自分のスピンのあとは `Phase.PARTY_WAIT` で待ち、表示側が `finish_party_wait()` を呼ぶ。
@@ -67,8 +67,8 @@
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
-- **滑り制御（D-111、`docs/SLOT_SPEC.md` 8.4 章）。** 刻印した絵柄が、ほかの役より必ず優先。外れたと決まったあとだけ、別の役を 4 コマまで拾う（フォロー役）。`ReelControl` を変えたら `HitRateSim` と `tools/sim/reel_layout_search.py` も合わせる。
-- **初期リールは 16 コマ、追加と強化は 3 本まとめて、ワイルド 2 枚のラインは倍率に数えない（D-112・D-113）。** 難しさは `RunRules.enemy_hp_percent` / `enemy_attack_percent` でまとめて合わせる（`run_sim.gd` の `ehp=` `eatk=` で試せる）。
+- **滑り制御（D-111、`docs/SLOT_SPEC.md` 8.4 章）。** 刻印した絵柄が、ほかの役より必ず優先。外れたと決まったあとだけ、別の役を 4 コマまで拾う（フォロー役）。狙った環・三角は、成立していなくても窓の外へ流さない（D-127）。`ReelControl` を変えたら `HitRateSim` と `tools/sim/reel_layout_search.py` も合わせる。
+- **初期リールは 16 コマ、追加と強化は 3 本まとめて（D-112・D-113）。ワイルドは中央だけに 2 枚で始まり、上限は左 1・中央 3・右 1、足すと選んだリールにだけ入る。ワイルドだけのラインは倍率に数えない（D-128）。** 難しさは `RunRules.enemy_hp_percent` / `enemy_attack_percent` でまとめて合わせる（`run_sim.gd` の `ehp=` `eatk=` で試せる）。
 - **狙い撃ち（D-074、`docs/FATE_RELEASE.md` 8 章）。** 刻印した絵柄を PERFECT 2〜3 本で止めたのに揃わなかった回転でも、その役の効果を出す。条件は `SlotGame._snipe`、計算は `Battle.snipe`、割合は `GameRules.snipe_percent`。`action.wins` が空でもハズレとは限らないので、絵柄を出すときは `SpinAction.shown()` を使う。
 - **縦役（共鳴）と複合役（D-062・D-063、`docs/RESONANCE.md`）。** 有効ラインは 5 本のまま。縦役は止まった盤面を読むだけの独立した判定（`ResonanceJudge`、`src/core/resonance/`）で、抽選・滑り・予告・RUSH の突入に関わらない。数値は `tools/data/gen_resonance.py` の表。
   演出は `ResonanceFx`（`src/fx/resonance/`、`data/resonance_fx.tres`）。レア改造（整列・移植・共鳴刻印・黄金化）は `ReelBuildEditor` と `RunState._offer_rare()`。共鳴のレリックは `needs_vertical` を満たすランでだけ抽選に混ざる。
