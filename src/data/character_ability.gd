@@ -20,6 +20,12 @@ extends Resource
 ## 雷の成立した回転ごとに、必殺技がほかの敵へ届く割合が増える（%。武器「避雷の杖」）。
 @export var bolt_spread_percent: int = 0
 
+@export_group("回し方（CharacterArt、docs/CHARACTER_PLAYSTYLES.md）")
+## edge（剣気）/ chant（詠唱）/ magazine（弾倉）。空なら無し。
+@export var art: StringName = &""
+@export var art_name: String = ""
+@export var art_values: Dictionary = {}
+
 @export_group("縦役（共鳴）・複合役との相性")
 ## 得意な絵柄の共鳴に続く追撃（共鳴の威力の %）。
 @export var chase_role: StringName = &""

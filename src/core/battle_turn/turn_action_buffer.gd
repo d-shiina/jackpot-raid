@@ -84,10 +84,14 @@ func preview_action(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 
 
 static func summarize(events: Array) -> Dictionary:
-	var out := {"damage": 0, "block": 0, "heal": 0, "gem": 0, "self_damage": 0}
+	var out := {"damage": 0, "block": 0, "heal": 0, "gem": 0, "self_damage": 0, "bite": 0, "units": {}}
 	for e: Dictionary in events:
 		match e.type:
-			&"damage_enemy": out.damage += int(e.amount)
+			&"damage_enemy":
+				out.damage += int(e.amount)
+				out.units[int(e.get("unit", 0))] = int(out.units.get(int(e.get("unit", 0)), 0)) + int(e.amount)
+				if e.get("fx", &"") == &"blood_fang":
+					out.bite += int(e.amount)
 			&"block": out.block += int(e.amount)
 			&"heal": out.heal += int(e.amount)
 			&"gem": out.gem += int(e.amount)
@@ -113,7 +117,7 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 
 func _settle(battle: Battle, plan: Dictionary) -> void:
 	battle._action_add = 0
-	BattleFinishers.settle_turn(battle, plan.active, plan.events)
+	BattleFinishers.settle_turn(battle, plan.active, plan.events, plan.actions)
 
 
 ## 天球: 違う役を 3 つ出したターンは、1 回転目の役がもう一度出る。

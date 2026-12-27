@@ -72,6 +72,49 @@ affinity_cap = 1
 sub_flavor = {
 &"heal": 5
 }
+heroes = {
+&"explorer": {
+&"name": &"悪食の大太刀",
+&"text": &"ハズレも剣気になり（+3）、ターンをまたいで減らない。9 たまるまで一閃は出ず、出れば最大 18 まで乗る。攻撃 +15%、勝利後に 10 回復",
+&"art": {
+&"per_miss": 3,
+&"carry": 100,
+&"least": 9,
+&"cap": 18,
+&"echo": 10
+},
+&"passive": {
+
+}
+},
+&"mage": {
+&"name": &"魔喰いの詠唱",
+&"text": &"ハズレると、最後の材料をもう 1 つ食べる。大魔法は材料 5 つで、より重い。与えたダメージの 10% を吸う。攻撃 +15%、勝利後に 10 回復",
+&"art": {
+&"miss_copy": 1,
+&"size": 5,
+&"echo": 15,
+&"leech": 10
+},
+&"passive": {
+
+}
+},
+&"sakai": {
+&"name": &"雑食装填",
+&"text": &"装填した回転の役が、次の弾の性質になる（盾は装甲弾、ハートは癒し弾、宝石は宝石弾、ハズレは炸裂弾）。攻撃 +15%、勝利後に 10 回復",
+&"art": {
+&"special": 1,
+&"special_block": 10,
+&"special_leech": 30,
+&"special_gem": 60,
+&"special_miss": 60
+},
+&"passive": {
+
+}
+}
+}
 
 [resource]
 script = ExtResource("S")

@@ -282,10 +282,10 @@ func _awakened(set_id: String, hero: StringName = &"") -> SlotGame:
 
 
 func _test_awaken() -> void:
-	# 雷神: 相性のよい魔法使いなら、雷 3 回で神鳴。ブロックは 7 割
-	var g := _awakened("thunder_legacy", &"mage")
-	var plan := _resolve(g, [_action(g, &"bolt"), _action(g, &"bolt"), _action(g, &"bolt")])
-	_check(_sum(plan.events, &"awaken_thunder_legacy") >= 36 and g.battle.awaken_gauge == 0 and g.battle.awaken_bursts == 1, "雷 3 回で神鳴（%d）" % _sum(plan.events, &"awaken_thunder_legacy"))
+	# ここは共通のゲージの一撃（キャラクターごとの差し替えが無い人と、融合覚醒で使う）。雷神: 雷 4 回で神鳴
+	var g := _awakened("thunder_legacy")
+	var plan := _resolve(g, [_action(g, &"bolt"), _action(g, &"bolt"), _action(g, &"bolt"), _action(g, &"bolt")])
+	_check(_sum(plan.events, &"awaken_thunder_legacy") >= 36 and g.battle.awaken_gauge == 1 and g.battle.awaken_bursts == 1, "雷 4 回で神鳴（%d）" % _sum(plan.events, &"awaken_thunder_legacy"))
 	g = _awakened("thunder_legacy")
 	_resolve(g, [_action(g, &"shield")])
 	_check(g.battle.player_block == 4, "代償: ブロック 7 割（%d）" % g.battle.player_block)
@@ -332,7 +332,7 @@ func _test_awaken_pack() -> void:
 		sets[id] = sd.style
 		_check(sd.style != null and sd.style.id != &"" and not sd.style.passive.is_empty(), "%s に戦い方と代償がある" % id)
 		var plain := AwakenStyleData.pack(sd.style, null, &"")
-		_check(int(AwakenStyleData.pack(sd.style, null, sd.style.affinity).cap) < int(plain.cap), "%s は相性の良いキャラクターだと早く満ちる" % id)
+		_check(int(plain.cap) < AwakenStyleData.NO_GAUGE and sd.style.heroes.size() == 3, "%s は 3 人ぶんの真覚醒を持つ" % id)
 	for a in sets:
 		for b in sets:
 			if a == b:

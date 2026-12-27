@@ -2,12 +2,22 @@
 
 最終更新: 2026-12-27
 
-## PERFECT を狙って出せるように、目押しの補助を付けた（2026-12-27、D-136。試作、試遊待ち）
+## PERFECT を狙って出せるように、目押しの補助を付けた（2026-12-27、D-136。develop に反映、試遊待ち）
 
 - 予兆音 3 種、刻印を目で追う光、EARLY / LATE、PERFECT の幅の選択、続いた本数で育つ手応え、A〜E を比べる検証モード（`docs/AIM_TUNING.md` 9 章、結果は `docs/reports/PERFECT_TIMING_REPORT.md`）。既定は D（光＋接近音、幅は現行）。
 - 練習モードのリールが 21 コマで本番の 16 コマと違っていたのを直した。
 - 確認済み（クラウド）: ロジックのテスト 25 本、`aim_assist_check`（キー入力と表示の一致、予兆音の時刻）、`aim_practice_check`・`release_check`・`sigil_check`・`celebration_check`・`battle_flow_check`・`debug_room_check`・`input_check` ほか。A〜E の動画をコマで確認。
+- 2026-12-27 12:57 JST に人間の了承（光＋接近音、幅は現行）で develop へ反映。D-134・D-135 と合わせた状態で、ロジックのテスト 25 本と `aim_assist_check`・`aim_practice_check`・`battle_flow_check`・`debug_room_check`・`release_check`・`sigil_check` を通した（描画なし）。
 - 未確認: 人間の試遊（聞き取りやすさ・見やすさ・上達感・気持ちよさ）、実機での音と画面の遅れ、Mac での速さ。
+
+## キャラクターごとの回し方と真覚醒 12 種の試作（2026-12-27、D-134・D-135）
+
+- 剣士 = 剣気と一閃、魔法使い = 詠唱と大魔法、坂井 = 弾倉。左下に計器。RUSH 中の技も 3 人で違う。`docs/CHARACTER_PLAYSTYLES.md`。
+- 5 部位の真覚醒は、4 シリーズ × 3 人で回し方の決まりが変わる（`docs/CHARACTER_AWAKENING.md`）。血族のハートは牙の絵になり、敵の HP に削る量を先に見せる。
+- 天球と暴食の素の値、魔法使いの雷を下げた。試算は `docs/reports/CHARACTER_BUILD_REPORT.md`（計算上の打ち手。人の実測ではない）。
+- 確認済み（クラウド）: ロジックのテスト 25 本（`test_net_party`・`test_party` を含む）、画面の操作の確認（`battle_flow_check`・`loadout_look`・`rewards_check`・`restart_check`・`release_check`・`resonance_check`・`debug_room_check`・`altar_check`・`enemies_check`・`cancel_check`・`trial_look`・`hunt_check`・`scene_rest_check`、描画なし。`rush_check` は描画あり）、計器と技の静止画（`art_look`）。
+- 未確認: 人間の試遊、Mac での速さと見え方、RUSH 中の技の動きを目で見ること、12 種それぞれの見え方（計算は 12 種とも動かした）、耳での音。
+- 協力 RUSH は保留。途中の試作はコミット 2fbbed2。2026-12-27 12:55 JST に develop へ反映（人間の了承、b1077f8）。
 
 ## 育成を作り直し、戦闘のあいだの待ちを縮めた（2026-12-27、D-132・D-133）
 

@@ -8,16 +8,14 @@
 script = ExtResource("B")
 id = &"eq_blood_pact_2"
 play = {
-&"heart_strike": 200,
-&"heart_cut": 30
+&"heart_strike": 300
 }
 
 [sub_resource type="Resource" id="e2"]
 script = ExtResource("B")
 id = &"eq_blood_pact_3"
 play = {
-&"skull_drain": 50,
-&"shield_cut": 20
+&"skull_drain": 50
 }
 
 [sub_resource type="Resource" id="e3"]
@@ -74,6 +72,46 @@ sub_flavor = {
 &"lifesteal": 25,
 &"lifesteal_cap": 8
 }
+heroes = {
+&"explorer": {
+&"name": &"血刃",
+&"text": &"一閃のたびに最大 HP の 3% を払い、大きく斬って、与えたダメージの 30% を吸う。失った HP ほど攻撃が強い（最大 +40%）。ドクロ +50%、最大 HP −10",
+&"art": {
+&"echo": 14,
+&"pay": 3,
+&"leech": 30
+},
+&"passive": {
+&"wound_attack": 40
+}
+},
+&"mage": {
+&"name": &"血潮の詠唱",
+&"text": &"ハートと盾も攻撃の材料になる。放てなかったターンの終わりに、HP を 3% 払って血の材料が 1 つ入る。与えたダメージの 25% を吸う。大魔法は回復とブロックをくれない。ドクロ +50%、最大 HP −10",
+&"art": {
+&"blood": 3,
+&"echo_support": 16,
+&"heart_heal": 0,
+&"shield_block": 0,
+&"leech": 25
+},
+&"passive": {
+
+}
+},
+&"sakai": {
+&"name": &"血弾装填",
+&"text": &"弾倉が空になると、最大 HP の 1% を払って血弾を撃つ（威力 2 倍、30% を吸う）。装填はしない。ドクロ +50%、最大 HP −10",
+&"art": {
+&"blood": 1,
+&"blood_percent": 200,
+&"leech": 30
+},
+&"passive": {
+
+}
+}
+}
 
 [resource]
 script = ExtResource("S")
@@ -82,7 +120,7 @@ display_name = "血族の契約"
 description = "HP を燃やして戦うシリーズ。"
 bonus_counts = PackedInt32Array(2, 3, 5)
 bonus_effects = Array[Resource]([SubResource("e1"), SubResource("e2"), SubResource("e3")])
-bonus_texts = PackedStringArray("ハートが牙になる: 回復は 30% 減り、回復量の 2 倍の打撃をターンの終わりに放つ", "ドクロで与えたダメージの 50% を回復する。盾のブロック −20%", "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）")
+bonus_texts = PackedStringArray("ハートが牙になる: 回復に加えて、回復量の 3 倍の打撃をターンの終わりに放つ（HP が満タンでも減らない）", "ドクロで与えたダメージの 50% を回復する", "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）")
 material_id = &"blood_crystal"
 boss_ids = Array[StringName]([&"dusk_warden"])
 true_awaken_effects = Array[Resource]([SubResource("e4")])

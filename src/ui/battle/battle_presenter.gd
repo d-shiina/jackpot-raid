@@ -151,7 +151,9 @@ func sync(hold_player: bool = false) -> void:
 		_player_hp = game.battle.player_hp
 		_block = game.battle.player_block
 	hud.sync(game.battle, hold_player)
-	stage.forecast_panel.sync(game.stock_preview(), game.battle)
+	var pv := game.stock_preview()
+	stage.forecast_panel.sync(pv, game.battle)
+	hud.show_plan({} if active else pv.units)
 
 
 ## 筐体の画面へ戻し、途中の演出を捨てる（やり直し・次の戦闘）。
@@ -688,6 +690,11 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			name_text += "の狙い撃ち"
 		elif hits.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or e.get("source", &"") == &"star"):
 			name_text += "（逆さの星座）"
+		for a: SpinAction in plan.get("actions", []):   # この回転で出た小さい技の名前
+			if a.number == order[n]:
+				for s: Dictionary in a.skills:
+					if not s.big:
+						name_text += "＋" + str(s.label)
 		if SpinAction.category(symbol) == &"bonus" and _want_special(symbol):
 			if closed:
 				field.reset_ally()

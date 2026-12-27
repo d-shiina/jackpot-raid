@@ -15,6 +15,8 @@ var slots: Dictionary = {}
 var upgrades: Dictionary = {}
 ## 覚醒の段階（0〜2）。-1 は以前の決まり（セット効果は最初から全部、覚醒は部位の強化で決まる）。
 var stage: int = -1
+## だれが付けるか（真覚醒の説明が変わる。&"" なら共通）。
+var hero: StringName = &""
 
 
 func _init(p_rules: EquipmentRules = null, p_catalog: EquipmentCatalog = null) -> void:
@@ -179,7 +181,8 @@ func awakening() -> Dictionary:
 	if shape == [5]:
 		var sd: EquipmentSetData = catalog.sets[by_count[5][0]]
 		out.merge({"type": &"true", "label": "真覚醒・%s" % sd.display_name, "main_set": sd.id}, true)
-		out.texts.append(sd.true_awaken_text)
+		var own: Dictionary = sd.style.heroes.get(hero, {}) if sd.style != null else {}
+		out.texts.append(sd.true_awaken_text if own.is_empty() else "%s: %s" % [own.name, own.text])
 	elif shape == [2, 3]:
 		var a: EquipmentSetData = catalog.sets[by_count[3][0]]
 		var b: EquipmentSetData = catalog.sets[by_count[2][0]]

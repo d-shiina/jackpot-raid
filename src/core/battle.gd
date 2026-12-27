@@ -100,6 +100,8 @@ var awaken_bursts: int = 0
 ## 直前の回転の役（天球の機構: 同じ役が続くと弱まる）と、この行動だけの攻撃力の増減（%）。
 var awaken_prev: Array = []
 var _action_add: int = 0
+## 詠唱（CharacterArt）: 前の大魔法のあとに与えたダメージ。大魔法の威力の元になる。
+var art_bank: int = 0
 ## 最後に倒れた敵の番号（余りのダメージを足す相手）。
 var last_down: int = -1
 ## シリーズが変える戦い方の決まり（BattleRelicData.play）と、それで次のターンの回転をもう得たか（1 ターンに 1 回）。
@@ -572,12 +574,12 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				amount = _gain_block(amount * (100 - int(play.get("shield_cut", 0))) / 100)
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
 			&"heart":
-				if play.has("heart_strike"):   # 血族: ハートはターンの終わりに血の奔流となって敵へ向かう
-					banked_strike += amount * int(play.heart_strike) / 100
+				var bite := amount * int(play.get("heart_strike", 0)) / 100   # 血族: ハートはターンの終わりに牙となって敵へ向かう（HP が満タンでも減らない）
+				banked_strike += bite
 				amount = amount * (100 - int(play.get("heart_cut", 0))) / 100
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
-				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before)})
+				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before), "bite": bite})
 				if form > 0:   # 回復は増やさず、増えるはずのぶんをブロックにする（無限に回復し続けられないように）
 					events.append(add_block(base * mult * form * aim / 10000, &"formation"))
 			&"gem":
@@ -898,6 +900,58 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 		ward["member"] = member
 		events.append(ward)
 	return events
+
+
+## 回し方の技 1 つ（CharacterArt）。払う HP → 打撃 → 吸血・回復・ブロックの順。s はほかの端末にもそのまま届く、確定した値。
+## base: 威力の元になるダメージ（その回転・そのターン・前の大魔法からの合計）。echo % が、決まった威力に足される。
+## 絵柄を育てた強さがそのまま乗るので、終盤でも技が置いていかれない。
+func cast_skill(s: Dictionary, base: int = 0) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if outcome != Outcome.ONGOING or fallen:
+		return events
+	if int(s.get("pay", 0)) > 0:
+		events.append(_hit_player(mini(player_max_hp * int(s.pay) / 100, maxi(player_hp - 1, 0)), true))
+	var role := StringName(str(s.role))
+	var amount := _role_scaled(int(s.power), role) * damage_percent() / 100 * int(s.get("attack", 100)) / 100
+	amount += base * int(s.get("echo", 0)) / 100 / maxi(int(s.hits), 1)
+	var dealt := 0
+	for h in clampi(int(s.hits), 0, 30):
+		if outcome != Outcome.ONGOING or amount <= 0:
+			break
+		var from := events.size()
+		var main := units[target]
+		for u in units:
+			if u == main or (u.alive() and int(s.others) > 0):
+				if s.get("pierce", false):
+					u.block = 0
+				_attack_unit(u, amount if u == main else amount * int(s.others) / 100, role, -1, events)
+		_retarget(events)
+		for i in range(from, events.size()):
+			if events[i].type == &"damage_enemy":
+				dealt += int(events[i].amount)
+		_check_outcome(events)
+	var gain := mini(int(s.heal) + mini(dealt * int(s.leech) / 100, player_max_hp * 15 / 100), player_max_hp - player_hp)
+	if gain > 0:
+		player_hp += gain
+		events.append({"type": &"heal", "amount": gain, "symbol": &"heart", "line": -1})
+	if int(s.block) > 0:
+		events.append(add_block(int(s.block), &"art"))
+	if int(s.volt) > 0:
+		volt_gain(int(s.volt), events)
+	for e in events:
+		if not e.has("source") or e.source == &"":
+			e["source"] = &"art"
+		e["art"] = StringName(str(s.art))
+	return events
+
+
+## 出来事のうち、いちばん多く受けた敵 1 体ぶんのダメージ（全体攻撃を人数ぶん数えない）。締めの一撃と技のぶんは除く。
+static func plain_damage(events: Array[Dictionary]) -> int:
+	var by := {}
+	for e in events:
+		if e.type == &"damage_enemy" and not e.has("finisher") and not e.has("art"):
+			by[e.unit] = int(by.get(e.unit, 0)) + int(e.amount) + int(e.blocked)
+	return by.values().max() if not by.is_empty() else 0
 
 
 ## 仲間の盾が無ければ倒れていた人がいたら、救援の出来事を足す（1 人 1 回）。

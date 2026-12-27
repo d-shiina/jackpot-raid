@@ -37,7 +37,16 @@ static func line(game: SlotGame, symbol: StringName, grade_percent: int = 100, s
 		base *= game.rules.gem_bonus_percent
 	return {"symbol": symbol, "kind": kind(symbol), "base": base,
 		"value": _sum(game, symbol, events, func(e: Dictionary) -> bool: return int(e.get("line", -1)) == 0),
+		"bite": _bite(game, events) if symbol == &"heart" else 0,
 		"sealed": game.battle.sealed.get("role", &"") == symbol}
+
+
+## 血族: そのハートが、ターンの終わりに敵へ与える牙のダメージ。
+static func _bite(game: SlotGame, events: Array[Dictionary]) -> int:
+	var out := 0
+	for e in events:
+		out += int(e.get("bite", 0))
+	return out * game.battle.damage_percent() / 100
 
 
 ## 縦に 3 つ（共鳴、PERFECT なし）の効果の短い文。

@@ -8,7 +8,7 @@ extends RefCounted
 ## その場で 1 スピンぶんをすべて反映する（RUSH の回転）。
 static func resolve_now(battle: Battle, action: SpinAction) -> Array[Dictionary]:
 	var events := _run(battle, action, func(_s: StringName) -> bool: return true, {}, &"attack", true)
-	BattleFinishers.settle_spin(battle, events)
+	BattleFinishers.settle_spin(battle, events, action)
 	tell_overkill(battle, events)
 	return events
 
@@ -171,6 +171,9 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 				events.append(e)
 			if int(s.mana) > 0:
 				events.append({"type": &"mana_gain", "amount": int(s.mana), "reel": s.reel, "source": &"chrono_set"})
+		for s: Dictionary in action.skills:
+			if not s.big:   # 大きい技は、ターンの最後（BattleFinishers.settle_turn）
+				events.append_array(battle.cast_skill(s, Battle.plain_damage(events)))
 	for e in events:
 		e["spin"] = action.number
 		e["step"] = step

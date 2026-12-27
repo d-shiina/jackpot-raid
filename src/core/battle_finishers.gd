@@ -9,12 +9,15 @@ const SPIN_BASE := 100
 
 
 ## ターンの終わり。combos: 成立した組み合わせ（TurnRules.active_combos）。dealt: このターンに与えたダメージ。
-static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dictionary]) -> void:
+static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dictionary], actions: Array = []) -> void:
 	var n := [SPIN_BASE]
+	b.art_bank += Battle.plain_damage(events)
+	for a: SpinAction in actions:
+		_arts(b, a, events, n)
 	for c in combos:
 		_combo(b, c.data, events, n)
 	if b.banked_strike > 0:
-		_blow(b, b.banked_strike * b.damage_percent() / 100, &"heart", "奔流", &"overflow", events, n)
+		_blow(b, b.banked_strike * b.damage_percent() / 100, &"heart", "血の牙" if b.play.has("heart_strike") else "奔流", &"blood_fang" if b.play.has("heart_strike") else &"overflow", events, n)
 		b.banked_strike = 0
 	if b.bash_percent > 0 and b.player_block > 0:
 		_blow(b, b.player_block * b.bash_percent / 100 * b.damage_percent() / 100, &"shield", "城塞の一撃", &"bash", events, n)
@@ -24,10 +27,24 @@ static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dict
 
 
 ## RUSH の 1 回転のあと: たまりきった電力と覚醒ゲージだけを放つ。
-static func settle_spin(b: Battle, events: Array[Dictionary]) -> void:
+static func settle_spin(b: Battle, events: Array[Dictionary], action: SpinAction = null) -> void:
 	var n := [SPIN_BASE]
+	if action != null:
+		_arts(b, action, events, n)
 	_volts(b, events, n)
 	_awaken(b, events, n, true)
+
+
+## 回し方の大きい技（一閃・大魔法・斉射）。
+static func _arts(b: Battle, a: SpinAction, events: Array[Dictionary], n: Array) -> void:
+	for s: Dictionary in a.skills:
+		if s.big and _on(b):
+			var from := events.size()
+			var whole: bool = s.get("bank", false)
+			events.append_array(b.cast_skill(s, b.art_bank if whole else Battle.plain_damage(events)))
+			if whole:
+				b.art_bank = 0
+			_tag(from, str(s.label), s.fx, events, n)
 
 
 static func _on(b: Battle) -> bool:

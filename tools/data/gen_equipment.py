@@ -74,6 +74,49 @@ STYLES = {
         passive={"repeat": -25, "rush_burst_percent": 120}, affinity="mage", affinity_cap=1, sub_flavor={"block": 10}),
 }
 
+# キャラクターごとの真覚醒（docs/CHARACTER_AWAKENING.md）: シリーズ → キャラクター → 名前・説明・回し方の値の差し替え（CharacterArt）・ふだんの代償。
+# 共通のゲージの一撃（STYLES）の代わりに入る。得るものと失うものを必ず対にする。
+HEROES = {
+    "thunder_legacy": {
+        "explorer": dict(name="迅雷一閃", text="剣気は PERFECT だけでたまる（1 本で 2）。一閃が雷になり、敵全体を貫く。得るブロック −30%",
+            art={"per_attack": 0, "per_perfect": 2, "cap": 14, "echo": 8, "others": 100, "role": "bolt"}, passive={"block_percent": 70}),
+        "mage": dict(name="連鎖雷陣", text="PERFECT が 2 本ある回転は、材料が 2 つ入る。大魔法がほかの敵へ強く広がる。PERFECT の無い回転は材料にならない。得るブロック −30%",
+            art={"need_perfect": 1, "double_at": 2, "echo": 16, "others": 60, "bolt_spread": 40}, passive={"block_percent": 70}),
+        "sakai": dict(name="電磁徹甲弾", text="PERFECT 1 本ごとに 5 発を撃ち、ブロックを貫いて、ほかの敵にも届く。PERFECT の無い回転では撃たない。得るブロック −30%",
+            art={"name": "徹甲弾", "burst": 0, "per_perfect": 5, "echo": 8, "pierce": 1, "others": 50, "role": "bolt"}, passive={"block_percent": 70}),
+    },
+    "blood_pact": {
+        "explorer": dict(name="血刃", text="一閃のたびに最大 HP の 3% を払い、大きく斬って、与えたダメージの 30% を吸う。失った HP ほど攻撃が強い（最大 +40%）",
+            art={"echo": 14, "pay": 3, "leech": 30}, passive={"wound_attack": 40}),
+        "mage": dict(name="血潮の詠唱", text="ハートと盾も攻撃の材料になる。放てなかったターンの終わりに、HP を 3% 払って血の材料が 1 つ入る。与えたダメージの 25% を吸う。大魔法は回復とブロックをくれない",
+            art={"blood": 3, "echo_support": 16, "heart_heal": 0, "shield_block": 0, "leech": 25}, passive={}),
+        "sakai": dict(name="血弾装填", text="弾倉が空になると、最大 HP の 1% を払って血弾を撃つ（威力 2 倍、30% を吸う）。装填はしない",
+            art={"blood": 1, "blood_percent": 200, "leech": 30}, passive={}),
+    },
+    "maw_feast": {
+        "explorer": dict(name="悪食の大太刀", text="ハズレも剣気になり（+3）、ターンをまたいで減らない。9 たまるまで一閃は出ず、出れば最大 18 まで乗る",
+            art={"per_miss": 3, "carry": 100, "least": 9, "cap": 18, "echo": 10}, passive={}),
+        "mage": dict(name="魔喰いの詠唱", text="ハズレると、最後の材料をもう 1 つ食べる。大魔法は材料 5 つで、より重い。与えたダメージの 10% を吸う",
+            art={"miss_copy": 1, "size": 5, "echo": 15, "leech": 10}, passive={}),
+        "sakai": dict(name="雑食装填", text="装填した回転の役が、次の弾の性質になる（盾は装甲弾、ハートは癒し弾、宝石は宝石弾、ハズレは炸裂弾）",
+            art={"special": 1, "special_block": 10, "special_leech": 30, "special_gem": 60, "special_miss": 60}, passive={}),
+    },
+    "orrery_core": {
+        "explorer": dict(name="巡星剣", text="このターンにまだ出ていない役で剣気 +4。守りや回復で終えても一閃が出て、剣気の数だけブロックを得る。同じ役の繰り返しではたまらない",
+            art={"per_attack": 0, "per_new": 4, "any_role": 1, "cap": 12, "echo": 9, "block": 1}, passive={}),
+        "mage": dict(name="星界融合", text="違う材料が 3 種類そろった瞬間に、4 つを待たず融合して放つ（効果 +60%）",
+            art={"fuse": 3, "fusion": 60}, passive={}),
+        "sakai": dict(name="星弾斉射", text="ターンの最後に、出した役の種類 × 5 発をまとめて敵全体へ撃つ（2 種類から）",
+            art={"volley": 5, "volley_round": 2, "volley_echo": 5, "volley_others": 60}, passive={}),
+    },
+}
+
+# 真覚醒で一緒に付く素の値（SET_AWAKEN の 1 つ目と同じ中身。説明の末尾に足す）
+STAT_TEXT = {"thunder_legacy": "雷 +40%", "blood_pact": "ドクロ +50%、最大 HP −10", "maw_feast": "攻撃 +15%、勝利後に 10 回復", "orrery_core": "剣・雷・ドクロ +30%、宝石 1 段の増加 +3%"}
+for _sid, _by in HEROES.items():
+    for _h in _by.values():
+        _h["text"] += "。" + STAT_TEXT[_sid]
+
 # ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
 UNIQUE_AWAKEN_DEFAULT = ("単品が軸になる: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})])
 UNIQUE_AWAKEN = {
@@ -98,8 +141,8 @@ SETS = [
         (5, "放電したターンの次は、回転 +1", "B", {"play": {"discharge_spin": 1}}),
     ]),
     ("blood_pact", "血族の契約", "HP を燃やして戦うシリーズ。", "blood_crystal", ["dusk_warden"], [
-        (2, "ハートが牙になる: 回復は 30% 減り、回復量の 2 倍の打撃をターンの終わりに放つ", "B", {"play": {"heart_strike": 200, "heart_cut": 30}}),
-        (3, "ドクロで与えたダメージの 50% を回復する。盾のブロック −20%", "B", {"play": {"skull_drain": 50, "shield_cut": 20}}),
+        (2, "ハートが牙になる: 回復に加えて、回復量の 3 倍の打撃をターンの終わりに放つ（HP が満タンでも減らない）", "B", {"play": {"heart_strike": 300}}),
+        (3, "ドクロで与えたダメージの 50% を回復する", "B", {"play": {"skull_drain": 50}}),
         (5, "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）", "B", {"play": {"hp_for_mana": 3}}),
     ]),
     ("maw_feast", "暴食の顎", "ハズレを喰らい、リールを噛み砕くシリーズ。", "gluttony_core", ["mol"], [
@@ -151,8 +194,8 @@ ITEMS = [
      [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"skull": 10}}), (3, "B", {"attack_bonus_percent": 4})],
      {"blood_crystal": 1}),
     # 暴食の顎（モル）
-    ("maw_cabinet", "暴食の祭壇", "敵へのダメージ +12%、戦闘に勝つと HP を 4 回復。", "cabinet", "epic", "maw_feast",
-     [("B", {"attack_bonus_percent": 12, "heal_after_battle": 4})],
+    ("maw_cabinet", "暴食の祭壇", "敵へのダメージ +8%、戦闘に勝つと HP を 4 回復。", "cabinet", "epic", "maw_feast",
+     [("B", {"attack_bonus_percent": 8, "heal_after_battle": 4})],
      [(1, "B", {"max_hp_add": 8}), (2, "B", {"attack_bonus_percent": 6}), (3, "B", {"heal_after_battle": 6})],
      {"gluttony_core": 2, "mimic_fang": 2}),
     ("maw_lever", "喰らう起動核", "敵へのダメージ +6%、最大 HP +6。", "lever", "rare", "maw_feast",
@@ -164,17 +207,17 @@ ITEMS = [
      [(1, "B", {"max_hp_add": 4}), (2, "B", {"attack_bonus_percent": 3}), (3, "B", {"heal_after_battle": 2})],
      {"gluttony_core": 1, "mimic_fang": 1}),
     # 天球の機構（オルディア）
-    ("orrery_cabinet", "天球の祭壇", "剣・雷・ドクロの効果 +20%、戦闘開始時ブロック 6。", "cabinet", "legendary", "orrery_core",
-     [("B", {"role_power_bonus": {"sword": 20, "bolt": 20, "skull": 20}, "start_block": 6})],
-     [(1, "B", {"max_hp_add": 8}), (2, "B", {"start_block": 6}), (3, "B", {"role_power_bonus": {"sword": 15, "bolt": 15, "skull": 15}})],
+    ("orrery_cabinet", "天球の祭壇", "剣・雷・ドクロの効果 +10%、戦闘開始時ブロック 6。", "cabinet", "legendary", "orrery_core",
+     [("B", {"role_power_bonus": {"sword": 10, "bolt": 10, "skull": 10}, "start_block": 6})],
+     [(1, "B", {"max_hp_add": 8}), (2, "B", {"start_block": 6}), (3, "B", {"role_power_bonus": {"sword": 8, "bolt": 8, "skull": 8}})],
      {"broken_fate_core": 2, "fate_shield_shard": 2, "time_crystal": 2}),
     ("orrery_lever", "天球の起動核", "宝石 1 段の増加 +3%。", "lever", "epic", "orrery_core",
      [("B", {"gem_bonus_add": 3})],
      [(1, "B", {"max_hp_add": 6}), (2, "B", {"role_power_bonus": {"shield": 15}}), (3, "B", {"gem_bonus_add": 2})],
      {"broken_fate_core": 1, "time_crystal": 2}),
-    ("orrery_button", "三色核のボタン", "剣・雷・ドクロの効果 +7%。", "button", "epic", "orrery_core",
-     [("B", {"role_power_bonus": {"sword": 7, "bolt": 7, "skull": 7}})],
-     [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"shield": 10}}), (3, "B", {"role_power_bonus": {"sword": 5, "bolt": 5, "skull": 5}})],
+    ("orrery_button", "三色核のボタン", "剣・雷・ドクロの効果 +4%。", "button", "epic", "orrery_core",
+     [("B", {"role_power_bonus": {"sword": 4, "bolt": 4, "skull": 4}})],
+     [(1, "B", {"max_hp_add": 4}), (2, "B", {"role_power_bonus": {"shield": 10}}), (3, "B", {"role_power_bonus": {"sword": 3, "bolt": 3, "skull": 3}})],
      {"broken_fate_core": 1, "watch_lens": 1}),
     # 単品
     ("stone_button", "石のボタン", "盾の効果 +12%。", "button", "common", "",
@@ -305,7 +348,7 @@ def awaken_fields(w, sid):
     for key, (text, effs) in zip(("true_awaken", "fusion_main", "fusion_sub"), SET_AWAKEN[sid]):
         e = [w.sub("eq_%s_%s" % (sid, key), t, fl) for t, fl in effs]
         out += ["%s_effects = Array[Resource]([%s])" % (key, ", ".join(e)), '%s_text = "%s"' % (key, text)]
-    out.append("style = %s" % w.sub(sid, "A", STYLES[sid]))
+    out.append("style = %s" % w.sub(sid, "A", dict(STYLES[sid], heroes=HEROES[sid])))
     return out
 
 

@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("B")
 id = &"eq_maw_cabinet"
-attack_bonus_percent = 12
+attack_bonus_percent = 8
 heal_after_battle = 4
 
 [sub_resource type="Resource" id="e2"]
@@ -28,7 +28,7 @@ heal_after_battle = 6
 script = ExtResource("E")
 id = &"maw_cabinet"
 display_name = "暴食の祭壇"
-description = "敵へのダメージ +12%、戦闘に勝つと HP を 4 回復。"
+description = "敵へのダメージ +8%、戦闘に勝つと HP を 4 回復。"
 slot_kind = &"cabinet"
 rarity = &"epic"
 set_id = &"maw_feast"

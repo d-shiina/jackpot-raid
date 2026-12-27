@@ -64,6 +64,7 @@ var gauge_hud: FateGaugeHud
 var ultimate_hud: UltimateHud
 var wager_panel: WagerPanel
 var awaken_hud: AwakenHud
+var art_hud: ArtHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
 var sigil: PerfectSigil
@@ -194,6 +195,7 @@ func _ready() -> void:
 	hud.slot_only_changed.connect(func(on: bool) -> void:
 		gauge_hud.visible = on
 		ultimate_hud.shown = on
+		art_hud.apply(game.character_snapshot(), on, game.spins_left + game.free_spins <= 1 and not game.rush_spin_available())
 		_hint.visible = on
 		if rush_fx:
 			rush_fx.set_panel_shown(on))
@@ -626,6 +628,7 @@ func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
 		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
+	stage.cabinet.set_blood_heart(game.battle.play.has("heart_strike"))
 	_sync_combo_guide()
 	awaken_hud.apply(game.battle, ultimate_hud.shown)
 	_refresh_role_list()
@@ -676,7 +679,7 @@ func _place_role_list() -> void:
 	y = maxf(y, rush_fx.left_bottom() + 8.0)
 	y = maxf(y, presenter.party.panel.column_bottom())
 	var limit := hud.size.y - PlayerPanel.RISE
-	for c: Control in [ultimate_hud, awaken_hud]:
+	for c: Control in [ultimate_hud, awaken_hud, art_hud]:
 		if c.visible:
 			limit = minf(limit, c.position.y)
 	role_list.position.y = y
@@ -1161,7 +1164,12 @@ func _setup_release(layer: CanvasLayer) -> void:
 	wager_panel.picked.connect(_pick_wager)
 	awaken_hud = AwakenHud.new()
 	hud.add_child(awaken_hud)
-	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
+	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + ArtHud.SIZE.y + 10.0)
+	art_hud = ArtHud.new()
+	art_hud.atlas = stage.cabinet.symbol_atlas
+	art_hud.symbol_set = stage.cabinet.symbol_set
+	hud.add_child(art_hud)
+	_stack_left(art_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
 	role_list = RoleListPanel.new()
 	role_list.atlas = stage.cabinet.symbol_atlas
 	role_list.symbol_set = stage.cabinet.symbol_set
@@ -1222,6 +1230,8 @@ func _on_character_changed(s: Dictionary) -> void:
 				ultimate_hud.color = d.color
 	ultimate_hud.mana = game.gauge.mana
 	ultimate_hud.apply(s)
+	art_hud.color = ultimate_hud.color
+	art_hud.apply(s, ultimate_hud.shown, game.spins_left + game.free_spins <= 1 and not game.rush_spin_available())
 
 
 ## 左下の自分の状態の上に、札を積む。rise は画面の下端から札の下端まで。右側は敵が立つ場所なので使わない。
@@ -1334,6 +1344,13 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			stopped.append(r)
 	if stopped.size() != 2:
 		return
+	if game.battle.play.has("heart_strike"):   # 血族: ハートが 2 つ並んだら、牙がどこまで削るかを敵の HP に見せる
+		for line: Payline in cab.config.paylines:
+			if stopped.all(func(r: int) -> bool:
+					var at: int = cab.last_stop_info[r].get("target_index", -1)
+					return at >= 0 and cab.config.strips[r].symbol_at(at - line.rows[r]) == &"heart"):
+				hud.show_tease(int(RoleTable.line(game, &"heart").bite))
+				break
 	# 虹 7 と赤 7 の両方がテンパイなら、虹 7 の演出を出す
 	for symbol: StringName in [RainbowSevenFx.CONFIG.symbol, RULES.jackpot_symbol]:
 		for line: Payline in cab.config.paylines:
@@ -1566,6 +1583,7 @@ func _show_outcome(result: Dictionary) -> void:
 		attack_fx.gain = 2.2
 		attack_fx.play(_lead_role(result), equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 		presenter.finishers.flash_in_slot(result.player_events)
+		presenter.finishers.rush_combo(result.action.skills if result.has("action") else [])
 	presenter.reactions.on_outcome(result, win_fx.tier_of(result))
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)

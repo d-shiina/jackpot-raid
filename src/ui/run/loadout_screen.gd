@@ -222,6 +222,7 @@ func preview() -> Loadout:
 	if viewing:
 		return _run_loadout
 	var lo := Loadout.new(rules, catalog)
+	lo.hero = hero
 	for s in rules.upgradable_slots:
 		var id := shown_id(s)
 		if id != &"":

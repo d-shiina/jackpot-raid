@@ -42,6 +42,21 @@ static func build(symbol_set: SymbolSet) -> SymbolAtlas:
 	return atlas
 
 
+## i 番の絵柄の絵を差し替える（輪郭は同じものに限る。刻印の縁取りは作り直さない）。同じテクスチャを使うところは全部変わる。
+func repaint(i: int, tex: Texture2D) -> void:
+	var src := tex.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	if src.get_width() != CELL or src.get_height() != CELL:
+		src.resize(CELL, CELL, Image.INTERPOLATE_LANCZOS)
+	var img := texture.get_image()
+	img.clear_mipmaps()
+	img.blit_rect(src, Rect2i(0, 0, CELL, CELL), Vector2i((i % grid.x) * CELL, (i / grid.x) * CELL))
+	img.generate_mipmaps()
+	texture.update(img)
+
+
 ## 絵柄の形からの距離の図（L8。0 = 絵柄の上、1 = SDF_RANGE 以上離れている）。並びは texture と同じ。初めて使うときに作る。
 func distance_texture() -> ImageTexture:
 	if _sdf != null:

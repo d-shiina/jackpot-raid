@@ -70,6 +70,53 @@ affinity_cap = 2
 sub_flavor = {
 &"volt": 3
 }
+heroes = {
+&"explorer": {
+&"name": &"迅雷一閃",
+&"text": &"剣気は PERFECT だけでたまる（1 本で 2）。一閃が雷になり、敵全体を貫く。得るブロック −30%。雷 +40%",
+&"art": {
+&"per_attack": 0,
+&"per_perfect": 2,
+&"cap": 14,
+&"echo": 8,
+&"others": 100,
+&"role": &"bolt"
+},
+&"passive": {
+&"block_percent": 70
+}
+},
+&"mage": {
+&"name": &"連鎖雷陣",
+&"text": &"PERFECT が 2 本ある回転は、材料が 2 つ入る。大魔法がほかの敵へ強く広がる。PERFECT の無い回転は材料にならない。得るブロック −30%。雷 +40%",
+&"art": {
+&"need_perfect": 1,
+&"double_at": 2,
+&"echo": 16,
+&"others": 60,
+&"bolt_spread": 40
+},
+&"passive": {
+&"block_percent": 70
+}
+},
+&"sakai": {
+&"name": &"電磁徹甲弾",
+&"text": &"PERFECT 1 本ごとに 5 発を撃ち、ブロックを貫いて、ほかの敵にも届く。PERFECT の無い回転では撃たない。得るブロック −30%。雷 +40%",
+&"art": {
+&"name": &"徹甲弾",
+&"burst": 0,
+&"per_perfect": 5,
+&"echo": 8,
+&"pierce": 1,
+&"others": 50,
+&"role": &"bolt"
+},
+&"passive": {
+&"block_percent": 70
+}
+}
+}
 
 [resource]
 script = ExtResource("S")
