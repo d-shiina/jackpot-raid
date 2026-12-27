@@ -574,12 +574,12 @@ func resolve_player(wins: Array[Dictionary], grade_percent: int, line_bonus: int
 				amount = _gain_block(amount * (100 - int(play.get("shield_cut", 0))) / 100)
 				events.append({"type": &"block", "amount": amount, "symbol": sym, "line": w.line})
 			&"heart":
-				if play.has("heart_strike"):   # 血族: ハートはターンの終わりに血の奔流となって敵へ向かう
-					banked_strike += amount * int(play.heart_strike) / 100
+				var bite := amount * int(play.get("heart_strike", 0)) / 100   # 血族: ハートはターンの終わりに牙となって敵へ向かう（HP が満タンでも減らない）
+				banked_strike += bite
 				amount = amount * (100 - int(play.get("heart_cut", 0))) / 100
 				var before := player_hp
 				player_hp = mini(player_hp + amount, player_max_hp)
-				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before)})
+				events.append({"type": &"heal", "amount": player_hp - before, "symbol": sym, "line": w.line, "over": amount - (player_hp - before), "bite": bite})
 				if form > 0:   # 回復は増やさず、増えるはずのぶんをブロックにする（無限に回復し続けられないように）
 					events.append(add_block(base * mult * form * aim / 10000, &"formation"))
 			&"gem":

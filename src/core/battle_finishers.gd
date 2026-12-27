@@ -17,7 +17,7 @@ static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dict
 	for c in combos:
 		_combo(b, c.data, events, n)
 	if b.banked_strike > 0:
-		_blow(b, b.banked_strike * b.damage_percent() / 100, &"heart", "奔流", &"overflow", events, n)
+		_blow(b, b.banked_strike * b.damage_percent() / 100, &"heart", "血の牙" if b.play.has("heart_strike") else "奔流", &"blood_fang" if b.play.has("heart_strike") else &"overflow", events, n)
 		b.banked_strike = 0
 	if b.bash_percent > 0 and b.player_block > 0:
 		_blow(b, b.player_block * b.bash_percent / 100 * b.damage_percent() / 100, &"shield", "城塞の一撃", &"bash", events, n)

@@ -146,8 +146,6 @@ func _chant(roles: Array, perfect: int, last: bool, rush: bool, out: Array[Dicti
 		return
 	var add: Array[StringName] = []
 	for r: StringName in roles:
-		if n("distinct") > 0 and (pot.has(r) or add.has(r)):
-			continue
 		add.append(r)
 	if n("need_perfect") > 0 and perfect == 0:
 		add.clear()
@@ -158,7 +156,10 @@ func _chant(roles: Array, perfect: int, last: bool, rush: bool, out: Array[Dicti
 	pot.append_array(add)
 	if last and not fired and n("blood") > 0 and not pot.is_empty() and pot.size() < n("size"):
 		pot.append(&"blood")
-	if pot.size() >= n("size"):
+	var kinds := {}
+	for r in pot:
+		kinds[r] = true
+	if pot.size() >= n("size") or (n("fuse") > 0 and kinds.size() >= n("fuse")):
 		out.append(_spell())
 		pot.clear()
 		fired = true
@@ -177,7 +178,7 @@ func _spell() -> Dictionary:
 	var power := 0
 	for r in pot:
 		power += int(powers.get(String(r), powers.get("other", 0)))
-	var scale := 100 + int(count.get(&"gem", 0)) * n("gem_percent") + (n("fusion") if count.size() >= 3 else 0)
+	var scale := 100 + int(count.get(&"gem", 0)) * n("gem_percent") + (n("fusion") if n("fuse") > 0 and count.size() >= n("fuse") else 0)
 	var name: String = {&"bolt": "雷霆の大魔法", &"gem": "星輝の大魔法", &"shield": "星壁の大魔法", &"heart": "月癒の大魔法", &"skull": "冥府の大魔法", &"sword": "剣雨の大魔法", &"blood": "血潮の大魔法"}.get(most, "混成の大魔法")
 	return _skill(str(v.get("name", name)), &"bolt", power * scale / 100, {"big": true, "bank": true, "echo": _echo(count) * scale / 100, "count": pot.size(), "pot": pot.duplicate(),
 		"others": mini(n("others") + int(count.get(&"bolt", 0)) * n("bolt_spread"), 100), "pay": int(count.get(&"blood", 0)) * n("blood"), "leech": n("leech"),

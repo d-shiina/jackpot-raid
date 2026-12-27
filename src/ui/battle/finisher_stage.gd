@@ -15,6 +15,7 @@ const LOOKS := {
 	&"blood_rite": {"color": Color(1.0, 0.16, 0.24), "ready": &"battle_charge", "hit": &"battle_slash_heavy", "shape": &"blood"},
 	&"aurora": {"color": Color(0.35, 0.95, 0.85), "ready": &"battle_summon", "hit": &"battle_finale", "shape": &"aurora"},
 	&"overflow": {"color": Color(0.36, 1.0, 0.52), "ready": &"rest_heal", "hit": &"magic_hit", "shape": &"bloom"},
+	&"blood_fang": {"color": Color(1.0, 0.14, 0.24), "ready": &"battle_charge", "hit": &"battle_slash_heavy", "shape": &"fangs"},
 	&"awaken_thunder_legacy": {"color": Color(1.0, 0.86, 0.30), "ready": &"battle_charge", "hit": &"battle_thunder", "shape": &"god_thunder", "shout": "雷雲よ、集え"},
 	&"awaken_blood_pact": {"color": Color(1.0, 0.16, 0.26), "ready": &"battle_summon", "hit": &"battle_slash_heavy", "shape": &"feast", "shout": "流した血を、力に"},
 	&"awaken_maw_feast": {"color": Color(0.66, 0.26, 1.0), "ready": &"battle_summon", "hit": &"battle_smash", "shape": &"maw", "shout": "喰らい尽くせ"},
@@ -180,6 +181,11 @@ func _strike(look: Dictionary, hits: Dictionary, full: bool, burst: bool, token:
 	return true
 
 
+## 画面の右の向き。
+func stage_right() -> Vector3:
+	return p.stage.camera.global_basis.x
+
+
 ## 着弾の形。
 func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 	var field := p.stage.field
@@ -203,6 +209,11 @@ func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 			BattleVfx.ring(layer, at, 6.0, color, 0.45)
 			BattleVfx.debris(layer, at, p.fx.forward() + Vector3.UP, 34, 9.0, 0.28)
 			BattleVfx.crack(layer, foot, 3.2, color, 2.0)
+		&"fangs":   # 上下から噛みつく
+			for side: float in [-1.0, 1.0]:
+				for k: float in [-1.0, 1.0]:
+					BattleVfx.slash(layer, at + stage_right() * 0.5 * k + Vector3(0, 0.5 * side, 0), p.fx.forward(), 2.6, 90.0 + 14.0 * k * side, color, 0.45)
+			BattleVfx.sparks(layer, at, Vector3.UP, 90, 9.0, color, 85.0, 0.7, 1.4)
 		&"iai":   # 長い 1 本の線と、遅れて散る火花
 			BattleVfx.slash(layer, at, p.fx.forward(), 5.2, 12.0, color, 0.5)
 			BattleVfx.slash(layer, at, p.fx.forward(), 3.6, 168.0, color.lerp(Color.WHITE, 0.5), 0.4)
@@ -252,6 +263,39 @@ func _drink(amount: int, color: Color) -> void:
 	BattleVfx.gather(p.stage.field.fx_layer, foot + Vector3(0, 1.2, 0), 2.4, 60, color, 0.5)
 	p._number(foot + Vector3(0, 2.0, 0), "回復 +%d" % amount, 0.4, Color(0.62, 1.0, 0.70))
 	AudioManager.play(&"rest_heal", -6.0)
+
+
+## RUSH のあいだの回し方の技（連撃乱舞・魔法連鎖・無限弾倉）。続くほど手数が増えるのを、液晶の中の敵に見せる。待たせない。
+func rush_combo(skills: Array) -> void:
+	for s: Dictionary in skills:
+		if s.big:
+			continue
+		var hits := clampi(int(s.hits), 1, 8)
+		p._show_title("%s ×%d" % [s.label, hits], 0.6, Color(1.0, 0.92, 0.62))
+		var tw := p.create_tween().set_ignore_time_scale(true)
+		for k in hits:
+			tw.tween_callback(_rush_hit.bind(StringName(s.art), k))
+			tw.tween_interval(0.07)
+
+
+func _rush_hit(art: StringName, k: int) -> void:
+	var field := p.stage.field
+	if field.focus >= field.count:
+		return
+	var at := field.enemy_center() + stage_right() * (0.35 * (k % 3 - 1)) + Vector3(0, 0.25 * (k % 2), 0)
+	match art:
+		&"edge":
+			BattleVfx.slash(field.fx_layer, at, p.fx.forward(), 2.8, 30.0 + 65.0 * k, LOOKS[&"art_edge"].color, 0.3)
+			AudioManager.play(&"battle_slash", -9.0, 1.0 + 0.05 * k)
+		&"chant":
+			var tone: Color = [Color(1.0, 0.84, 0.22), Color(0.72, 0.52, 1.0), Color(0.36, 0.76, 1.0)][k % 3]
+			BattleVfx.bolt(field.fx_layer, at + Vector3(0.8 * (k % 3 - 1), 8.0, 0), at, 0.24, tone, 0.3, 3)
+			BattleVfx.star(field.fx_layer, at, 2.4, tone, 0.25)
+			AudioManager.play(&"magic_hit", -9.0, 1.0 + 0.06 * k)
+		&"magazine":
+			BattleVfx.sparks(field.fx_layer, at, Vector3.UP, 22, 7.0, LOOKS[&"art_magazine"].color, 70.0)
+			BattleVfx.star(field.fx_layer, at, 1.6, LOOKS[&"art_magazine"].color, 0.14)
+			AudioManager.play(&"gun_shot", -9.0, FxSettings.rng.randf_range(0.95, 1.06))
 
 
 ## RUSH の回転で放たれたとき: 筐体の画面のまま、液晶の中の敵に着弾だけを見せる。待たせない。

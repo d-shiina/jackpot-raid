@@ -151,7 +151,9 @@ func sync(hold_player: bool = false) -> void:
 		_player_hp = game.battle.player_hp
 		_block = game.battle.player_block
 	hud.sync(game.battle, hold_player)
-	stage.forecast_panel.sync(game.stock_preview(), game.battle)
+	var pv := game.stock_preview()
+	stage.forecast_panel.sync(pv, game.battle)
+	hud.show_plan({} if active else pv.units)
 
 
 ## 筐体の画面へ戻し、途中の演出を捨てる（やり直し・次の戦闘）。

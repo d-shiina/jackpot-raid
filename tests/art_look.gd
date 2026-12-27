@@ -25,6 +25,27 @@ func _ready() -> void:
 	main.game.set_character(CharacterKit.load_id(StringName(who[0])))
 	main.game.start_run()
 	var art: CharacterArt = main.game.hero.art
+	if args.has("blood"):   # 血族のハートの見え方。1 回転目でハート、2 回転目の途中でハートのテンパイ
+		main.game.battle.play = {"heart_strike": 200, "heart_cut": 30}
+		main._update_turn_ui()
+		await _frames(8)
+		await _save("blood_idle")
+		var a := SpinAction.new()
+		a.number = 1
+		a.wins = [{"line": 0, "symbol": &"heart"}] as Array[Dictionary]
+		a.line_multipliers.append(1)
+		a.grade_percent = 100
+		a.grades = [0, 0, 0]
+		a.attack_percent = 100
+		main.game.stock.actions.append(a)
+		main.presenter.sync()
+		main.hud.show_tease(int(RoleTable.line(main.game, &"heart").bite))
+		await _frames(8)
+		await _save("blood_tease")
+		var plan: Dictionary = main.game.stock_preview()
+		print("血族: 回復 %d 牙 %d 攻撃 %d" % [plan.heal, plan.bite, plan.damage])
+		get_tree().quit()
+		return
 	main._update_turn_ui()
 	for i in 3:
 		if i > 0:

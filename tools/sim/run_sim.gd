@@ -174,7 +174,7 @@ func _fit(g: SlotGame) -> StringName:
 		for r in order:
 			if not art.seen.has(r):
 				return r
-	if art.n("distinct") > 0:   # 星界融合: まだ入れていない材料
+	if art.n("fuse") > 0:   # 星界融合: まだ入れていない材料
 		for r in order:
 			if not art.pot.has(r):
 				return r

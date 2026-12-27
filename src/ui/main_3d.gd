@@ -627,6 +627,7 @@ func _update_turn_ui() -> void:
 	var enemy_turn := game.phase in [SlotGame.Phase.SLOT_TO_BATTLE, SlotGame.Phase.PLAYER_BATTLE, SlotGame.Phase.ENEMY_PREPARING, SlotGame.Phase.ENEMY_ATTACK,
 		SlotGame.Phase.ENEMY_RESOLVING, SlotGame.Phase.BATTLE_TO_SLOT, SlotGame.Phase.TURN_END, SlotGame.Phase.PARTY_WAIT]
 	stage.stock_panel.footer = BattleHud.turn_text(game.battle.turn, game.spins_left, enemy_turn, game.free_spins, game.rush_spin_available())
+	stage.cabinet.set_blood_heart(game.battle.play.has("heart_strike"))
 	_sync_combo_guide()
 	awaken_hud.apply(game.battle, ultimate_hud.shown)
 	_refresh_role_list()
@@ -1331,6 +1332,13 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			stopped.append(r)
 	if stopped.size() != 2:
 		return
+	if game.battle.play.has("heart_strike"):   # 血族: ハートが 2 つ並んだら、牙がどこまで削るかを敵の HP に見せる
+		for line: Payline in cab.config.paylines:
+			if stopped.all(func(r: int) -> bool:
+					var at: int = cab.last_stop_info[r].get("target_index", -1)
+					return at >= 0 and cab.config.strips[r].symbol_at(at - line.rows[r]) == &"heart"):
+				hud.show_tease(int(RoleTable.line(game, &"heart").bite))
+				break
 	# 虹 7 と赤 7 の両方がテンパイなら、虹 7 の演出を出す
 	for symbol: StringName in [RainbowSevenFx.CONFIG.symbol, RULES.jackpot_symbol]:
 		for line: Payline in cab.config.paylines:
@@ -1562,6 +1570,7 @@ func _show_outcome(result: Dictionary) -> void:
 		attack_fx.gain = 2.2
 		attack_fx.play(_lead_role(result), equip_vfx.element, clampf(dealt / 40.0, 0.0, 1.0))
 		presenter.finishers.flash_in_slot(result.player_events)
+		presenter.finishers.rush_combo(result.action.skills if result.has("action") else [])
 	presenter.reactions.on_outcome(result, win_fx.tier_of(result))
 	hud.show_result(result, result.get("turn", game.battle.turn))
 	hud.sync(game.battle)
