@@ -29,6 +29,7 @@ var active := -1
 var _players: Array[AudioStreamPlayer] = []
 var _next_ok := PackedInt64Array([0, 0])
 var _speed := 0
+var _movie := OS.has_feature("movie")
 var _gate: MeshInstance3D
 var _gate_mat: ShaderMaterial
 var _latency := 0.0
@@ -111,6 +112,12 @@ static func leads_usec(mode: int, speed_mk: int) -> PackedInt64Array:
 				out.append(int(k * 1e9 / speed_mk))
 		FxSettings.AimCue.SINGLE:
 			out.append(FxSettings.aim_cue_lead_ms * 1000)
+			return out
+	# 速いリールでは、最後の音に反応して押すだけで中心に合ってしまう。音の並びは保ったまま、全体を手前へ広げる
+	if not out.is_empty() and out[-1] < config.min_lead_ms * 1000:
+		var last := out[-1]
+		for i in out.size():
+			out[i] = out[i] * config.min_lead_ms * 1000 / last
 	return out
 
 
@@ -127,7 +134,9 @@ func _run_cues(reel: int, strip_len: int, remain: int, speed: int, t: int) -> vo
 		if t < _next_ok[i]:
 			continue
 		var wait := AimPath.wait_usec(remain, leads[i], speed, strip_len)
-		var ahead := wait / 1000000.0 - _latency - AudioServer.get_time_to_next_mix()
+		var ahead := wait / 1000000.0
+		if not _movie:   # 動画の書き出しでは、音はこのコマの始めから混ぜられる
+			ahead -= _latency + AudioServer.get_time_to_next_mix()
 		if ahead > PAD or ahead < 0.0:
 			continue
 		var p := _players[i]

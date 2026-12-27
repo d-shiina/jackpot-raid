@@ -155,7 +155,7 @@ $GODOT --path . res://scenes/sound_test.tscn
 | 予告（弱・強・激熱・プレミア） | `announce_normal`／`announce_strong`／`announce_strong`＋鼓動／`announce_premium` | `fate_fx.gd` |
 | 運命干渉 | `fate_enter`、`set_slow_motion`、鼓動と時計のループ、`fate_metal_far` → 成功で `aim_release` | `fate_fx.gd` |
 | 神域干渉 | `announce_premium`＋`fate_metal_far` | `fate_fx.gd` |
-| 目押し評価 | PERFECT `aim_perfect`、GREAT／GOOD `aim_good`、MISS はリーチ中だけ `aim_miss` | `win_fx.gd` |
+| 目押し評価 | PERFECT は続いた本数で `perfect_1`〜`perfect_3`（`audio/sfx/`、D-136）、GREAT／GOOD `aim_good`、MISS はリーチ中だけ `aim_miss` | `win_fx.gd` |
 | リーチ・大きな当たり | `reach`、`win_rare` | `win_fx.gd` |
 | 通常当たり・大当たり・RUSH 突入・昇格 | 祝福演出の専用素材（`assets/audio/celebration/`、`docs/CELEBRATION.md`）。`jackpot_confirm`・`rush_enter`・`heavens_gate`・`gods_domain` は本編では使わず、サウンドテストにだけ残る | `src/fx/celebration/` |
 | RUSH・ストック・SECOND WIND | `play_rush_continue`、`stock_*`、`rush_end`、`second_wind_*` | `rush_fx.gd`・`rush_world_fx.gd`（表示側が組み込み） |

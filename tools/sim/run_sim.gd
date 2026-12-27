@@ -67,6 +67,8 @@ var BOOST_NONE := false   # boost=none: 通常戦の強化を受け取らない�
 ## ehp=N / eatk=N はすべての敵の HP と攻撃（%）、
 ## depth=N はランの深度、wager=swift / clean は張れるだけその賭け札を張る（wager=swift:2 で条件の値も変える）。
 var CHASE := false
+## win=120 などで PERFECT の幅（%）、chain で連続 PERFECT のあいだ次の幅を広げる設定にする（D-136 の比較用）。
+var CHAIN := false
 ## fate=first（魔力がたまりしだい運命解放。必殺技は使わない）/ mix（必殺技の必要量が運命解放以上なら運命解放）で、運命解放を使う打ち手になる。
 ## fcost=N / fpow=N は、運命解放に要る魔力と効果（%）を変える（比較用）。
 var FATE: StringName = &""
@@ -109,11 +111,12 @@ func _initialize() -> void:
 	SHUFFLE = args.has("shuffle")
 	BOOST_RAND = args.has("boost=rand")
 	CHASE = args.has("chase")
+	CHAIN = args.has("chain")
 	OVER = {}
 	for a in args:
 		if a.begins_with("fate="):
 			FATE = StringName(a.trim_prefix("fate="))
-		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow", "ehp", "eatk", "wear", "staged", "manual", "growth", "quick", "levels", "gold", "elite", "boss"]:
+		for k: String in ["awaken", "cells", "depth", "wager", "fcost", "fpow", "ehp", "eatk", "wear", "staged", "manual", "growth", "quick", "levels", "gold", "elite", "boss", "win"]:
 			if a.begins_with(k + "="):
 				OVER[k] = a.trim_prefix(k + "=")
 	for a in args:
@@ -229,6 +232,8 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	var g := SlotGame.new(m, load("res://data/game_rules.tres"), RngService.new(seed_value), load("res://data/rush_rules.tres"),
 		load("res://data/bonus_lottery.tres"), load("res://data/announce_config.tres"))
 	m.slip_provider = g.provide_slip
+	g.aim_window_percent = int(OVER.get("win", 100))
+	g.aim_chain = CHAIN
 	if OVER.has("fcost") or OVER.has("fpow"):
 		var fr: FateReleaseRules = g.gauge.rules.duplicate()
 		fr.release_cost = int(OVER.get("fcost", fr.release_cost))
@@ -338,7 +343,7 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 					"turns": g.battle.turn, "hp_before": hp_before, "hp_after": g.battle.player_hp, "fallen": g.battle.everyone().filter(func(b: Battle) -> bool: return b.fallen).size(), "spins": int(g.battle_log.spins),
 					"ultimates": int(g.battle_log.get("ultimates", 0)), "mana": _stat.mana, "max_hp": g.battle.player_max_hp, "bursts": g.battle.awaken_bursts, "ult_dealt": _stat.ult_dealt, "releases": _stat.releases,
 					"combos": _stat.combos, "finisher": _stat.finisher, "turn_damage": _stat.turn_damage, "dealt": int(g.battle_log.dealt), "bonuses": int(g.battle_log.bonuses), "max_chain": int(g.battle_log.max_chain),
-					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
+					"taken": int(g.battle_log.taken), "worst_turn": _stat.worst_turn, "jams": _stat.jams, "rush": _stat.rush, "stops": _stat.stops, "hits": _stat.hits, "perfect": _stat.perfect, "all_perfect": _stat.all_perfect, "lines": _stat.lines, "verticals": _stat.verticals, "counted": _stat.counted,
 					"rare": run.rare_encounter, "mutations": run.enemies.reduce(func(a: Array, x: EnemyData) -> Array: return a + x.mutations.map(func(m: StringName) -> String: return String(m)), []),
 					"breaks": g.battle.units.reduce(func(a: int, u: EnemyUnit) -> int: return a + u.break_count, 0),
 					"fled": g.battle.units.filter(func(u: EnemyUnit) -> bool: return u.fled).size(),
@@ -884,6 +889,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 		for grade: int in r.get("reel_grades", []):
 			_stat.stops += 1
 			_stat.perfect += 1 if grade == 0 else 0
+		_stat.all_perfect += 1 if r.get("all_perfect", false) else 0
 		if r.has("wins") and not g._rush_spin:
 			_stat.counted += 1
 			_stat.lines += int(not (r.wins as Array).is_empty())

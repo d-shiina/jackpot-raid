@@ -56,8 +56,8 @@ static func load_settings() -> void:
 	FxSettings.input_offset_ms = int(cfg.get_value("aim", "input_offset_ms", 0))
 	FxSettings.aim_window_percent = int(cfg.get_value("aim", "window_percent", 150 if cfg.get_value("aim", "relaxed", false) else 100))
 	FxSettings.aim_chain = bool(cfg.get_value("aim", "chain", false))
-	FxSettings.aim_visual = bool(cfg.get_value("aim", "visual", false))
-	FxSettings.aim_cue = int(cfg.get_value("aim", "cue", FxSettings.AimCue.OFF))
+	FxSettings.aim_visual = bool(cfg.get_value("aim", "visual", true))
+	FxSettings.aim_cue = int(cfg.get_value("aim", "cue", FxSettings.AimCue.APPROACH))
 	FxSettings.aim_cue_lead_ms = int(cfg.get_value("aim", "cue_lead_ms", 250))
 	FxSettings.aim_cue_volume = float(cfg.get_value("aim", "cue_volume", 0.7))
 

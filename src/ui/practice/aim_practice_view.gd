@@ -10,6 +10,7 @@ var practice: AimPractice
 
 var _options: VBoxContainer
 var _tabs: Array[Button] = []
+var _help: Label
 var _head: Label
 var _rates: Array[Label] = []
 var _bars: Array[ColorRect] = []
@@ -110,7 +111,8 @@ func _build_options() -> void:
 	box.add_child(row)
 	UiSkin.style_button(UiKit.button(row, "記録を消す（R）", practice.clear_stats), 10)
 	UiSkin.style_button(UiKit.button(row, "戻る（Esc）", practice.leave), 10)
-	box.add_child(GameTheme.label("SPACE：回す　J / K / L：止める　1〜4：速さ\n← → ↑：刻印を選ぶ（右下の刻印盤はクリックでも）", &"note", GameTheme.SUB))
+	_help = GameTheme.label("SPACE：回す　J / K / L：止める　1〜4：速さ\n← → ↑：刻印を選ぶ（右下の刻印盤はクリックでも）", &"note", GameTheme.SUB)
+	box.add_child(_help)
 	rebuild_options()
 
 
@@ -121,6 +123,7 @@ func rebuild_options() -> void:
 		c.queue_free()
 	for i in 2:
 		_tabs[i].disabled = (i == 1) == AimPractice.open_lab
+	_help.visible = not AimPractice.open_lab
 	if AimPractice.open_lab:
 		_lab_options(_options)
 	else:
@@ -140,31 +143,45 @@ func _lab_options(box: Node) -> void:
 			FxSettings.apply_aim_preset(i)
 		rebuild_options.call_deferred())
 	var again := func() -> void: rebuild_options.call_deferred()
-	UiKit.option(box, "PERFECT の幅", Array(keep).map(func(w: int) -> String: return "%.1f 倍" % (w / 100.0)), keep.find(FxSettings.aim_window_percent), func(i: int) -> void:
+	var row := _pair(box)
+	UiKit.option(row, "PERFECT の幅", Array(keep).map(func(w: int) -> String: return "%.1f 倍" % (w / 100.0)), keep.find(FxSettings.aim_window_percent), func(i: int) -> void:
 		FxSettings.aim_window_percent = keep[i]
 		again.call())
-	UiKit.check(box, "連続 PERFECT で次の幅を広げる", FxSettings.aim_chain, func(on: bool) -> void:
+	UiKit.check(row, "連続で広げる", FxSettings.aim_chain, func(on: bool) -> void:
 		FxSettings.aim_chain = on
 		again.call())
-	UiKit.option(box, "予兆音", FxSettings.AIM_CUE_NAMES, FxSettings.aim_cue, func(i: int) -> void:
+	row = _pair(box)
+	UiKit.option(row, "予兆音", FxSettings.AIM_CUE_NAMES, FxSettings.aim_cue, func(i: int) -> void:
 		FxSettings.aim_cue = i
 		again.call())
 	var leads := [100, 150, 200, 250]
-	UiKit.option(box, "C の先行時間", leads.map(func(v: int) -> String: return "%dms 前" % v), leads.find(FxSettings.aim_cue_lead_ms), func(i: int) -> void: FxSettings.aim_cue_lead_ms = leads[i])
+	UiKit.option(row, "C は", leads.map(func(v: int) -> String: return "%dms 前" % v), leads.find(FxSettings.aim_cue_lead_ms), func(i: int) -> void: FxSettings.aim_cue_lead_ms = leads[i])
 	UiKit.slider(box, "予兆音の音量", 0.0, 1.0, 0.05, FxSettings.aim_cue_volume, func(v: float) -> void: FxSettings.aim_cue_volume = v)
-	UiKit.check(box, "刻印を目で追いやすくする", FxSettings.aim_visual, func(on: bool) -> void:
+	row = _pair(box)
+	UiKit.check(row, "目で追う光", FxSettings.aim_visual, func(on: bool) -> void:
 		FxSettings.aim_visual = on
 		again.call())
-	for row: Array in [["残像の濃さ", &"trail_strength", 0.0], ["残像の長さ", &"trail_length", 0.05], ["近づく光", &"close_glow", 0.0], ["ほかの絵柄", &"other_brightness", 0.3]]:
-		UiKit.slider(box, row[0], row[2], 1.0, 0.05, cfg.get(row[1]), func(v: float) -> void:
-			cfg.set(row[1], v)
+	UiKit.check(row, "判定ラインの照準", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
+	for item: Array in [["残像の濃さ", &"trail_strength", 0.0], ["残像の長さ", &"trail_length", 0.05], ["近づく光", &"close_glow", 0.0], ["ほかの絵柄", &"other_brightness", 0.3]]:
+		UiKit.slider(box, item[0], item[2], 1.0, 0.05, cfg.get(item[1]), func(v: float) -> void:
+			cfg.set(item[1], v)
 			practice.aim_assist.apply())
-	UiKit.check(box, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
-	UiKit.option(box, "リールの速さ", SlotConfig.SPEED_MODES.map(func(v: float) -> String: return "%d コマ/秒" % v), FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
+	row = _pair(box)
+	UiKit.option(row, "速さ", SlotConfig.SPEED_MODES.map(func(v: float) -> String: return "%d コマ/秒" % v), FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
 	var slows := [100, 70, 50, 30]
-	UiKit.option(box, "回転", ["通常", "70%", "50%", "30%"], slows.find(practice.slow_percent), func(i: int) -> void: practice.set_slow(slows[i]))
+	UiKit.option(row, "回転", ["通常", "70%", "50%", "30%"], slows.find(practice.slow_percent), func(i: int) -> void: practice.set_slow(slows[i]))
 	UiKit.slider(box, "入力の補正", -FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_STEP, FxSettings.input_offset_ms, func(v: float) -> void: FxSettings.input_offset_ms = int(v))
 	UiSkin.style_button(UiKit.button(box, "結果をコピー（表計算に貼れる）", practice.export_stats), 10)
+	for o: Node in box.find_children("*", "OptionButton", true, false):   # 2 つ並べる行は、見出しの幅を詰める
+		if o.get_parent().get_parent() != box:
+			(o.get_parent().get_child(0) as Label).custom_minimum_size.x = 0
+
+
+func _pair(box: Node) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	return row
 
 
 func refresh() -> void:
@@ -181,7 +198,7 @@ func refresh() -> void:
 	var mean := AimStats.mean_abs_usec(s.records)
 	var sd := AimStats.sd_usec(s.records)
 	var all := AimStats.all_perfect(s.records)
-	_error.text = "平均のずれ　%s　ばらつき（標準偏差）　%s\nALL PERFECT　%s（%d / %d 回転）" % ["%.1fms" % (mean / 1000.0) if mean >= 0 else "—", "%.1fms" % (sd / 1000.0) if sd >= 0 else "—", _percent(all[0], all[1]), all[0], all[1]]
+	_error.text = "平均のずれ　%s　ばらつき　%s\nALL PERFECT　%s（%d / %d 回転）" % ["%.1fms" % (mean / 1000.0) if mean >= 0 else "—", "%.1fms" % (sd / 1000.0) if sd >= 0 else "—", _percent(all[0], all[1]), all[0], all[1]]
 	var el := AimStats.early_late(s.records)
 	var t := AimStats.tendency_usec(s.records) / 1000.0
 	var miss := AimStats.missed_sides(s.records)
@@ -195,7 +212,7 @@ func refresh() -> void:
 		widths.append("%.1f 倍 %s" % [w / 100.0, _percent(AimStats.grades_with(s.records, AimPractice.RULES, w)[0], n)])
 	_compare.text = "同じ停止を別の幅で数えた PERFECT\n　" + "　".join(widths)
 	if AimPractice.open_lab:
-		var by := PackedStringArray(["組み合わせごと（この速さと補正での、今回の記録）"])
+		var by := PackedStringArray(["組み合わせごと（± はばらつき）"])
 		for i in FxSettings.AIM_PRESET_NAMES.size():
 			var pb := practice.stats_of_preset(i)
 			var pc := pb.count() if pb != null else 0
@@ -203,7 +220,7 @@ func refresh() -> void:
 				by.append("　%s　まだ" % FxSettings.AIM_PRESET_NAMES[i])
 				continue
 			var pa := AimStats.all_perfect(pb.records)
-			by.append("　%s　PERFECT %s　ALL %s　ばらつき %.0fms（%d 回）" % [FxSettings.AIM_PRESET_NAMES[i], _percent(AimStats.grades(pb.records)[0], pc), _percent(pa[0], pa[1]), AimStats.sd_usec(pb.records) / 1000.0, pc])
+			by.append("　%s　PERFECT %s　ALL %s　±%.0fms（%d 回）" % [FxSettings.AIM_PRESET_NAMES[i], _percent(AimStats.grades(pb.records)[0], pc), _percent(pa[0], pa[1]), AimStats.sd_usec(pb.records) / 1000.0, pc])
 		_table.text = "\n".join(by)
 	else:
 		_table.text = _speed_table()

@@ -7,6 +7,8 @@ extends Resource
 @export_range(1.0, 10.0, 0.25) var pulse_koma: float = 6.0
 ## B 接近音: 1 つ目と 2 つ目を鳴らす位置（コマ手前）。
 @export var approach_koma: PackedFloat32Array = PackedFloat32Array([8.0, 5.0])
+## A と B の最後の音を、中心のこれより近くでは鳴らさない（ミリ秒）。音に反応して押すだけでは間に合ってしまわないように。
+@export var min_lead_ms: int = 240
 ## 音ごとの大きさ（dB）。
 @export var pulse_db: float = -6.0
 @export var approach_db: float = -8.0

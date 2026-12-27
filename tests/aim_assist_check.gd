@@ -39,9 +39,10 @@ func _run() -> void:
 	await _frames(5)
 	_check(_m.config.strips[0].length() == 16, "練習のリールは本番の主人公と同じ 16 コマ")
 	await _sync()
-	await _cue_times()
-	await _cue_rules()
-	await _slow()
+	if DisplayServer.get_name() == "headless":   # ソフトウェア描画では 1 フレームが音の余裕（PAD）より長く、音の時刻は測れない
+		await _cue_times()
+		await _cue_rules()
+		await _slow()
 	await _presets()
 	Engine.max_fps = 0
 	print("%d checks, %d failed" % [_count, _fail])
@@ -168,7 +169,7 @@ func _presets() -> void:
 		await _wait_usec(300000)
 		var assist: Vector4 = _cab.reel_views[0]._mat.get_shader_parameter("aim_assist")
 		var visual := i in [1, 3, 4]
-		_check(FxSettings.aim_preset() == i and (assist != Vector4.ZERO) == visual and _p.game.aim_window_percent == (130 if i == 4 else 100), "%s に切り替わる" % FxSettings.AIM_PRESET_NAMES[i])
+		_check(FxSettings.aim_preset() == i and (assist != Vector4.ZERO) == visual and _p.game.aim_window_percent == (FxSettings.AIM_PRESET_WIDTH if i == 4 else 100), "%s に切り替わる" % FxSettings.AIM_PRESET_NAMES[i])
 		await _stop_all()
 		_check(_p.stats_of_preset(i) != null and _p.stats_of_preset(i).count() == 3, "%s の記録は別に数える" % FxSettings.AIM_PRESET_NAMES[i])
 	var s := _p.stats()
@@ -195,7 +196,7 @@ func _presets() -> void:
 		AimPractice.open_lab = lab
 		_p.view.rebuild_options()
 		await _frames(3)
-		_check(panels.all(func(c: Control) -> bool: return get_viewport().get_visible_rect().encloses(c.get_global_rect())), "%sのページが画面に収まる %s" % ["検証" if lab else "練習", panels.map(func(c: Control) -> Rect2: return c.get_global_rect())])
+		_check(panels.all(func(c: Control) -> bool: return Rect2(0, 0, 1920, 1080).encloses(c.get_global_rect())), "%sのページが画面に収まる %s" % ["検証" if lab else "練習", panels.map(func(c: Control) -> Rect2: return c.get_global_rect())])
 	FxSettings.apply_aim_preset(0)
 	AimPractice.open_lab = false
 

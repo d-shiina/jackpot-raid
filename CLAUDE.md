@@ -66,6 +66,7 @@
   描画は `reel_3d.gdshader`、調整値は `data/symbol_marking.tres`。抽選・ボーナス・役の判定からは参照しない。目押しの評価の基準になり（D-046）、通常役の引き込みで最優先になる（D-111）。回転中も変えられ、「狙え！」の絵柄は自動で付く（D-064）。評価へ渡すのは見えている刻印ではなく `SymbolMarking.basis`。
 - **目押しの遊びやすさ（D-060、`docs/AIM_TUNING.md`）。** リールの速さは 4 段階（標準 18 コマ/秒、`SlotConfig.SPEED_MODES`、設定から）。速さが要る計算は `config.reel_speed` ではなく `machine.koma_per_sec()` を使う。
   停止は「最後に描いた時刻」で判定する（`Cabinet3D.seen_usec`）。練習モードは `scenes/aim_practice.tscn`（`src/ui/practice/`、記録は `AimStats`）。
+- **目押しの補助は `AimAssist`（`src/fx/aim/`、D-136、`docs/AIM_TUNING.md` 9 章）。** 予兆音 3 種（音源の頭に `PAD` 秒の無音）と、刻印の残像・ラインへ寄る光。正解の瞬間の音や光は足さない。見えている刻印だけを読む。値は `data/aim_assist.tres`、組み合わせ A〜E は `FxSettings.apply_aim_preset()`、判定の幅は `FxSettings.aim_window_percent`。検証モードは練習モードの「検証」のページ（F7 からも開く）。
 - **目押しの評価（D-046、`docs/FATE_RELEASE.md` 1 章）は入力した瞬間の位置だけで決まる**（`SlotGame.judge_press`、前後対称、幅は `GameRules.aim_window_mk` / 刻印なしは `aim_window_free_mk`）。滑りを含む距離は `stop_grade` で、ボーナスの報酬だけに使う。
 - **滑り制御（D-111、`docs/SLOT_SPEC.md` 8.4 章）。** 刻印した絵柄が、ほかの役より必ず優先。外れたと決まったあとだけ、別の役を 4 コマまで拾う（フォロー役）。狙った環・三角は、成立していなくても窓の外へ流さない（D-127）。`ReelControl` を変えたら `HitRateSim` と `tools/sim/reel_layout_search.py` も合わせる。
 - **初期リールは 16 コマ、追加と強化は 3 本まとめて（D-112・D-113）。ワイルドは中央だけに 2 枚で始まり、上限は左 1・中央 3・右 1、足すと選んだリールにだけ入る。ワイルドだけのラインは倍率に数えない（D-128）。** 難しさは `RunRules.enemy_hp_percent` / `enemy_attack_percent` でまとめて合わせる（`run_sim.gd` の `ehp=` `eatk=` で試せる）。
@@ -122,6 +123,10 @@ $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/loadout_look.t
 $GODOT --headless --path . -s tests/test_run.gd      # 敵・防御回転・戦闘レリック・ラン構造のテスト（必須・数十秒）
 $GODOT --headless --path . -s tests/test_aim.gd      # リールの速さ・入力の補正・判定の幅・ずれの表示・練習の記録のテスト（必須・数秒）
 $GODOT --headless --path . res://tests/aim_practice_check.tscn   # 練習モードの確認（約 20 秒。画面つきで出力先を渡すと静止画も撮る。-- title でタイトルからの出入り）
+$GODOT --headless --path . res://tests/aim_assist_check.tscn   # 目押しの補助: キー入力と表示の一致（30〜144fps）・予兆音の時刻・A〜E の切り替え（約 70 秒。画面つきで出力先を渡すと検証のページの静止画）
+$GODOT --path . --resolution 1600x900 --write-movie <出力.avi> --fixed-fps 60 res://tests/aim_movie.tscn -- E 6,-42,10   # 補助 A〜E の比較動画（止めるのは自動）。音の時刻は tools/audio/check_aim_cue.py で測る
+python3 tools/audio/aim_cue_sfx.py            # 予兆音と連続 PERFECT の打音を合成して audio/sfx/ へ。その後 --import
+python3 tools/sim/aim_width_report.py <フォルダ>   # PERFECT の幅ごとの試算（run_sim.gd の win=120 / chain で作った JSON）をまとめる
 $GODOT --path . --fixed-fps 10 --resolution 1920x1080 res://tests/aim_look.tscn -- <出力先> spin,grade,menu sword   # 目押しの見え方の静止画
 for p in 0 1 2; do $GODOT --headless --path . -s tools/sim/aim_speed_sim.gd -- 5000 /tmp/spd$p.json $p/3 & done; wait   # 速さ × 幅 × 打ち手の試算（数分）→ python3 tools/sim/aim_speed_report.py docs/reports/AIM_SPEED_REPORT.md /tmp/spd?.json
 $GODOT --headless --path . -s tests/test_update.gd    # 版の比べ方と実行ファイルの入れ替えのテスト（必須・数秒）
@@ -278,7 +283,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 4. **調整値は外部データ。** 結果に効く値は `data/slot_config.tres`（SlotConfig）、`data/game_rules.tres`（GameRules）、
    `data/rush_rules.tres`（RushRules）、`data/bonus_lottery.tres`（BonusLotteryRules）、`data/time_rules.tres`（TimeRules）、
    `data/reel_build_rules.tres`、`data/fate_release.tres`、`data/resonance.tres`、`data/relics/`、見せ方の抽選は `data/announce_config.tres`・`data/omen_config.tres`、
-   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/aim_callout.tres`・`data/resonance_fx.tres`・`data/rainbow_seven.tres`。コードに直書きしない。
+   見た目だけの値は `data/reel_fx_config.tres`（ReelFxConfig）・`data/symbol_marking.tres`・`data/celebration_config.tres`・`data/perfect_sigil.tres`・`data/aim_guide.tres`・`data/win_line.tres`・`data/monitor_role.tres`・`data/altar_fx.tres`・`data/altar_skins.tres`・`data/aim_callout.tres`・`data/resonance_fx.tres`・`data/rainbow_seven.tres`・`data/aim_assist.tres`。コードに直書きしない。
 5. **未検証を検証済みと書かない。** `docs/PROGRESS.md` の「検証状況」を必ず更新する。
 6. 既存作品の固有デザイン・素材・音源・コードは使わない。素材は自作（`assets/`）か、ライセンスを確認して記録したものだけ。
 7. 現金を賭ける機能・有料抽選は実装しない。
@@ -315,6 +320,7 @@ Compatibility での確認は `--rendering-method gl_compatibility --rendering-d
 | `docs/FATE_SYSTEM.md` | 予告・期待度・運命干渉・ASSIST_SLOW・運命逆転・神域干渉・時間系レリック（ロジック実装済み） |
 | `docs/reports/` | 自動生成の検証レポート（内部抽選 100 万回、RUSH 10 万回、RUSH 調整前後、目押しと引き込み、予告の期待度） |
 | `docs/AIM_TUNING.md` | 目押しの遊びやすさ（リールの速さ・刻印の見え方・入力のずれと補正・判定の幅・練習モード） |
+| `docs/reports/PERFECT_TIMING_REPORT.md` | PERFECT を狙って出せるようにする改善の報告（現行の数値・比較・推奨設定・試遊が必要な項目） |
 | `docs/FATE_RELEASE.md` | 目押しガイド・早い遅いの表示・魔力ゲージ・運命解放（実装済み、試遊待ち） |
 | `docs/RUN_SYSTEM.md` | ラン構造（マップ・敵・報酬・ショップ・休憩・イベント・レリック）のロジックと画面の取り決め |
 | `docs/FATE_ENGINE.md` | 筐体の画面（祭壇・液晶・起動核・運命の欠片・装備の見た目・覚醒） |

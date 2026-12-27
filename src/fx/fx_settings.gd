@@ -125,14 +125,14 @@ var aim_chain: bool = false:
 		aim_chain = v
 		changed.emit()
 ## 目で追う補助（刻印の残像・ラインへ寄る光・窓に入る前の光）を出すか。値は data/aim_assist.tres。
-var aim_visual: bool = false:
+var aim_visual: bool = true:
 	set(v):
 		aim_visual = v
 		changed.emit()
 ## 予兆音。正解の瞬間は鳴らさず、その手前だけを知らせる（docs/AIM_TUNING.md 9 章）。
 enum AimCue { OFF, PULSE, APPROACH, SINGLE }
 const AIM_CUE_NAMES: Array[String] = ["なし", "A 周期音", "B 接近音", "C 先行音"]
-var aim_cue: int = AimCue.OFF:
+var aim_cue: int = AimCue.APPROACH:
 	set(v):
 		aim_cue = clampi(v, 0, AIM_CUE_NAMES.size() - 1)
 		changed.emit()
@@ -148,13 +148,14 @@ var aim_cue_volume: float = 0.7:
 		changed.emit()
 
 ## 比較用の組み合わせ（A 現行 / B 視覚だけ / C 音だけ / D 視覚と音 / E 視覚と音と幅）。
+const AIM_PRESET_WIDTH := 120
 const AIM_PRESET_NAMES: Array[String] = ["A 現行", "B 視覚", "C 音", "D 視覚＋音", "E 視覚＋音＋幅"]
 
 
 func apply_aim_preset(i: int) -> void:
 	aim_visual = i in [1, 3, 4]
 	aim_cue = AimCue.APPROACH if i in [2, 3, 4] else AimCue.OFF
-	aim_window_percent = 130 if i == 4 else 100
+	aim_window_percent = AIM_PRESET_WIDTH if i == 4 else 100
 	aim_chain = false
 
 
@@ -164,7 +165,7 @@ func aim_preset() -> int:
 	if aim_chain:
 		return -1
 	if aim_window_percent != 100:
-		return 4 if aim_visual and cue and aim_window_percent == 130 else -1
+		return 4 if aim_visual and cue and aim_window_percent == AIM_PRESET_WIDTH else -1
 	return (1 if aim_visual else 0) + (2 if cue else 0)
 
 ## 演出専用の乱数。ゲーム進行用の乱数とは別系列。

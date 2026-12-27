@@ -2,6 +2,13 @@
 
 最終更新: 2026-12-27
 
+## PERFECT を狙って出せるように、目押しの補助を付けた（2026-12-27、D-136。試作、試遊待ち）
+
+- 予兆音 3 種、刻印を目で追う光、EARLY / LATE、PERFECT の幅の選択、続いた本数で育つ手応え、A〜E を比べる検証モード（`docs/AIM_TUNING.md` 9 章、結果は `docs/reports/PERFECT_TIMING_REPORT.md`）。既定は D（光＋接近音、幅は現行）。
+- 練習モードのリールが 21 コマで本番の 16 コマと違っていたのを直した。
+- 確認済み（クラウド）: ロジックのテスト 25 本、`aim_assist_check`（キー入力と表示の一致、予兆音の時刻）、`aim_practice_check`・`release_check`・`sigil_check`・`celebration_check`・`battle_flow_check`・`debug_room_check`・`input_check` ほか。A〜E の動画をコマで確認。
+- 未確認: 人間の試遊（聞き取りやすさ・見やすさ・上達感・気持ちよさ）、実機での音と画面の遅れ、Mac での速さ。
+
 ## 育成を作り直し、戦闘のあいだの待ちを縮めた（2026-12-27、D-132・D-133）
 
 - 装備は永続。5 部位を付けて出発し、ランの中では管理しない。覚醒は幕を越えると自動で開く。シリーズの効果は遊び方を変えるものへ替えた（`docs/EQUIPMENT_SYSTEM.md` 16 章）。

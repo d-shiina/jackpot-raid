@@ -214,7 +214,7 @@ func stats_of(mode: int) -> AimStats:
 ## 比較用の組み合わせ A〜E の記録（速さと補正はいまの設定のもの）。まだ無ければ null。
 func stats_of_preset(i: int) -> AimStats:
 	var k := _key()
-	k[1] = 130 if i == 4 else 100
+	k[1] = FxSettings.AIM_PRESET_WIDTH if i == 4 else 100
 	k[2] = false
 	k[5] = i in [1, 3, 4]
 	k[6] = FxSettings.AimCue.APPROACH if i >= 2 else FxSettings.AimCue.OFF

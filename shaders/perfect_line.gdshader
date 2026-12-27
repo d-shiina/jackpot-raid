@@ -14,7 +14,7 @@ void fragment() {
 	float a = own * mix(edge, 1.0, link * step(0.001, side));
 	float y = abs(UV.y - 0.5) * 2.0;
 	float core = exp(-y * y * 60.0);
-	float halo = exp(-y * 4.5) * 0.45 * (1.0 - smoothstep(0.8, 1.0, y));
+	float halo = exp(-y * 3.6) * 0.80 * (1.0 - smoothstep(0.8, 1.0, y));
 	vec3 col = vec3(1.0, 0.98, 0.90) * core + vec3(1.0, 0.76, 0.30) * halo;
 	ALBEDO = col * a;
 }

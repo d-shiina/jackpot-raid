@@ -6,7 +6,7 @@ extends SubViewport
 
 const WEAPONS: Array[String] = ["wind_sword", "astral_staff", "skull_hammer", "m4a1"]
 ## 先に読んでおく音（名前の先頭）。
-const SOUNDS: Array[String] = ["battle_", "power_", "magic_", "impact", "overkill", "fate_enter", "glow"]
+const SOUNDS: Array[String] = ["battle_", "power_", "magic_", "impact", "overkill", "fate_enter", "glow", "perfect_", "cue_"]
 ## 出した VFX が消えるまで待つ秒数。
 const SECONDS := 1.6
 
@@ -70,6 +70,7 @@ func _build(presenter: BattlePresenter) -> void:
 		_stream,
 		_slab,
 		_barrier,
+		_aim_lights,
 		func() -> void: presenter.fx.screen.punch(Vector2.ZERO, 0.0, 0.0, Color.WHITE, 0.1),   # 強さ 0 なので見えない
 	]
 	for w in WEAPONS:
@@ -128,6 +129,20 @@ func _stream() -> void:
 ## 大当たりの延べ板（金属の材質）。
 func _slab() -> void:
 	RuinProps.add(_field, RuinProps.bevel_box(Vector3.ONE, 0.09), RuinProps.toon(Color(0.52, 0.30, 0.08), {"metal": 0.85, "emission": Color(0.9, 0.45, 0.10), "emission_energy": 0.10}), Vector3(0, 2.0, 0))
+
+
+## 目押しの補助と PERFECT の、判定ラインの光（AimAssist・PerfectLine3D）。
+func _aim_lights() -> void:
+	for shader: Shader in [AimAssist.GATE, PerfectLine3D.SHADER]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("near", 0.5)
+		mat.set_shader_parameter("level", Vector3.ONE * 0.2)
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = QuadMesh.new()
+		mesh.material_override = mat
+		mesh.position = Vector3(0, 2.0, 0)
+		_field.add_child(mesh)
 
 
 func _barrier() -> void:
