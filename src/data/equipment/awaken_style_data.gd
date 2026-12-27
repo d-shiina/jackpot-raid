@@ -27,6 +27,12 @@ extends Resource
 ## 副のシリーズになったとき、相手の一撃へ足すもの（burst と同じキー）。
 @export var sub_flavor: Dictionary = {}
 
+@export_group("キャラクターごとの真覚醒（docs/CHARACTER_AWAKENING.md）")
+## { キャラクター: { name, text, art: 回し方の値の差し替え, passive } }。持っている人の真覚醒は、共通のゲージの一撃の代わりに回し方そのものが変わる。
+## 融合覚醒と、ここに無いキャラクターは共通のまま。
+@export var heroes: Dictionary = {}
+
+const NO_GAUGE := 1 << 20
 const POWER_KEYS: Array[String] = ["power_all", "power_one", "hp_percent", "heal", "block", "max_hp"]
 
 
@@ -34,6 +40,10 @@ const POWER_KEYS: Array[String] = ["power_all", "power_one", "hp_percent", "heal
 static func pack(main: AwakenStyleData, sub: AwakenStyleData, hero: StringName) -> Dictionary:
 	if main == null:
 		return {}
+	if sub == null and main.heroes.has(hero):
+		var h: Dictionary = main.heroes[hero]
+		return {"id": String(main.id), "name": str(h.name), "cap": NO_GAUGE, "sub": "", "gain": {}, "burst": {}, "passive": _plain(h.get("passive", {})),
+			"hero": String(hero), "art": (h.art as Dictionary).duplicate(true)}
 	var out := {"id": String(main.id), "name": main.burst_name, "cap": main.cap, "sub": ""}
 	var hit := {}
 	for k in main.burst:

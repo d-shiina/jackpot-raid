@@ -113,7 +113,7 @@ func _resolve(battle: Battle, list: Array[SpinAction], with_basic: bool = true) 
 
 func _settle(battle: Battle, plan: Dictionary) -> void:
 	battle._action_add = 0
-	BattleFinishers.settle_turn(battle, plan.active, plan.events)
+	BattleFinishers.settle_turn(battle, plan.active, plan.events, plan.actions)
 
 
 ## 天球: 違う役を 3 つ出したターンは、1 回転目の役がもう一度出る。

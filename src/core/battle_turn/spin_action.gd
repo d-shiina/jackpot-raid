@@ -50,6 +50,10 @@ var full_board: Dictionary = {}
 var snipe: Dictionary = {}
 ## 逆さの星座（天球の機構）: ハズレた回転で中段に並んだ、たがいに違う 3 つの役 { roles, percent }。空なら無し。
 var stars: Dictionary = {}
+## 回し方の技（CharacterArt.on_spin）。[{ label, role, power, hits, others, pay, leech, heal, block, volt, pierce, big, fx, attack }]
+var skills: Array = []
+## 共鳴の回転か（協力 RUSH。rush も真）。
+var joint: bool = false
 ## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
 var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。

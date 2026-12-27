@@ -900,6 +900,46 @@ func cast_ultimate(u: Dictionary, attack_percent: int) -> Array[Dictionary]:
 	return events
 
 
+## 回し方の技 1 つ（CharacterArt）。払う HP → 打撃 → 吸血・回復・ブロックの順。s はほかの端末にもそのまま届く、確定した値。
+func cast_skill(s: Dictionary) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if outcome != Outcome.ONGOING or fallen:
+		return events
+	if int(s.get("pay", 0)) > 0:
+		events.append(_hit_player(mini(player_max_hp * int(s.pay) / 100, maxi(player_hp - 1, 0)), true))
+	var role := StringName(str(s.role))
+	var amount := _role_scaled(int(s.power), role) * damage_percent() / 100 * int(s.get("attack", 100)) / 100
+	var dealt := 0
+	for h in clampi(int(s.hits), 0, 30):
+		if outcome != Outcome.ONGOING or amount <= 0:
+			break
+		var from := events.size()
+		var main := units[target]
+		for u in units:
+			if u == main or (u.alive() and int(s.others) > 0):
+				if s.get("pierce", false):
+					u.block = 0
+				_attack_unit(u, amount if u == main else amount * int(s.others) / 100, role, -1, events)
+		_retarget(events)
+		for i in range(from, events.size()):
+			if events[i].type == &"damage_enemy":
+				dealt += int(events[i].amount)
+		_check_outcome(events)
+	var gain := mini(int(s.heal) + mini(dealt * int(s.leech) / 100, player_max_hp * 15 / 100), player_max_hp - player_hp)
+	if gain > 0:
+		player_hp += gain
+		events.append({"type": &"heal", "amount": gain, "symbol": &"heart", "line": -1})
+	if int(s.block) > 0:
+		events.append(add_block(int(s.block), &"art"))
+	if int(s.volt) > 0:
+		volt_gain(int(s.volt), events)
+	for e in events:
+		if not e.has("source") or e.source == &"":
+			e["source"] = &"art"
+		e["art"] = StringName(str(s.art))
+	return events
+
+
 ## 仲間の盾が無ければ倒れていた人がいたら、救援の出来事を足す（1 人 1 回）。
 func _tell_rescues(events: Array[Dictionary]) -> void:
 	var seen := {}
