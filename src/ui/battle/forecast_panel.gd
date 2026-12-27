@@ -57,6 +57,8 @@ func _draw() -> void:
 		draw_texture_rect(_icons[row[0]], Rect2(c - Vector2(16, 16), Vector2(32, 32)), false, Color(1, 1, 1, 1.0 if on else 0.5))
 		OrnateDraw.text(self, sans, Vector2(62, c.y + 8), row[1], 21, Color(GameTheme.TEXT, 1.0 if on else 0.6))
 		OrnateDraw.text_right(self, sans, Vector2(size.x - 18, c.y + 10), str(row[2]), 28, row[3] if on else Color(GameTheme.SUB, 0.6))
+		if row[0] == &"sword" and int(_p.get("bite", 0)) > 0:   # 血族: 攻撃のうち、ハートの牙のぶん
+			OrnateDraw.text_right(self, sans, Vector2(size.x - 74, c.y + 8), "牙 %d" % _p.bite, 18, Color(1.0, 0.36, 0.40))
 		y += ROW
 	draw_line(Vector2(16, y + 1), Vector2(size.x - 16, y + 1), Color(GameTheme.GOLD, 0.45), 1.2)
 	var base := y + ROW * 0.5 + 9.0

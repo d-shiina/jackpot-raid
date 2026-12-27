@@ -448,6 +448,7 @@ func _tell_ultimate() -> void:
 func _ultimate_action() -> SpinAction:
 	var a := SpinAction.new()
 	a.ultimate = hero.kit.ultimate.pack(hero.chain_stage, hero.spread())
+	a.ultimate["hits"] = int(a.ultimate.hits) + hero.art.ultimate_hits()
 	a.ultimate["power"] = int(a.ultimate.power) * (100 + hero.ultimate_boost) / 100
 	a.attack_percent = 100 + battle_mods.attack_bonus_percent
 	if _blood_paid > 0:
@@ -463,6 +464,7 @@ func _commit_ultimate() -> void:
 	stock.pending = null
 	_blood_paid = 0
 	hero.ultimate_boost = 0
+	hero.art.on_ultimate()
 	hero.used += 1
 	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
 
@@ -475,7 +477,8 @@ func character_snapshot() -> Dictionary:
 	return {"id": k.id, "ready": can_use_ultimate(), "reserved": hero.paid > 0, "blood": _blood_paid if hero.paid > 0 else _blood_price(),
 		"cost": hero.paid if hero.paid > 0 else hero.cost(gauge.rules.gauge_max), "name": k.ultimate.display_name if k.ultimate != null else "",
 		"ability": k.ability.display_name if k.ability != null else "", "chain": hero.chain_stage, "chain_percent": hero.chain_bonus(),
-		"chain_max": hero.max_stage(), "resonance": hero.resonance, "resonance_max": k.ability.mana_turn_cap if k.ability != null else 0}
+		"chain_max": hero.max_stage(), "resonance": hero.resonance, "resonance_max": k.ability.mana_turn_cap if k.ability != null else 0,
+		"art": hero.art.view(), "art_name": k.ability.art_name if k.ability != null else ""}
 
 
 ## デバッグ用: 魔力を最大にする（debug_enabled のときだけ）。
@@ -857,6 +860,7 @@ func _push_battle_mods() -> void:
 	battle.combo_strike_bonus = battle_mods.combo_strike_bonus.duplicate()
 	battle.counter_percent = synergy_mods.counter_percent
 	battle.awaken = awaken_pack()
+	hero.art.tune(battle.awaken.get("art", {}))
 	battle.play = battle_mods.play.duplicate()
 
 
@@ -1515,6 +1519,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
 	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
 		_play_spin(wins, action, result)
+	if battle.outcome == Battle.Outcome.ONGOING:
+		_play_art(action, grades.count(0) if own else 0, _rush_spin)
 	result["action"] = action
 	result["stocked"] = not _rush_spin or defers_rush
 	if battle.outcome == Battle.Outcome.ONGOING:
@@ -1563,6 +1569,14 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	turn_resolved.emit(result)
 	if auto_advance:
 		finish_player_presentation()
+
+
+## 回し方（剣気・詠唱・弾倉）を 1 回転ぶん進め、出た技を行動へ入れる。
+func _play_art(action: SpinAction, perfect: int, rush_spin: bool) -> void:
+	var list := hero.art.on_spin(action.roles(), perfect, spins_left <= 0 and free_spins <= 0, rush_spin)
+	for s in list:
+		s["attack"] = 100 + battle_mods.attack_bonus_percent
+	action.skills = list
 
 
 func _log_spin(result: Dictionary) -> void:

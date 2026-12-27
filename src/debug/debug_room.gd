@@ -96,6 +96,7 @@ func start_battle(intro: bool = false) -> void:
 		_say("リールが止まってから、もう一度押してください")
 		return
 	game.party = Party.create(game, party_size)
+	loadout.hero = game.hero.kit.id if game.hero.kit != null else &""
 	game.awaken_styles = loadout.awaken_styles()
 	game.set_equipment_effects(loadout.active_effects())
 	var pack := EnemyLineup.make(lineup)
@@ -359,6 +360,7 @@ func equip(slot: StringName, id: StringName) -> void:
 
 func _apply_loadout() -> void:
 	stage.cabinet.apply_equipment(loadout)
+	loadout.hero = game.hero.kit.id if game.hero.kit != null else &""
 	game.awaken_styles = loadout.awaken_styles()
 	game.set_equipment_effects(loadout.active_effects())
 	refresh()

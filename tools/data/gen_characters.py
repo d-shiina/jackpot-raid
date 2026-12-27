@@ -22,29 +22,36 @@ CHARACTERS = {
                     "7 剣 雷 心 宝 盾 B 剣 心 髑 盾 R 剣 盾 B 雷"],
         "favored": ["sword", "shield"],
         "ability": {"id": "chain", "display_name": "連撃",
-                    "chain_percent": [0, 10, 20, 25], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
+                    "art": "edge", "art_name": "剣気",
+                    "art_values": {"per_attack": 1, "per_perfect": 1, "cap": 9, "power": 3, "echo": 9, "carry": 50, "rush_cap": 5, "rush_power": 4, "rush_echo": 12},
+                    "chain_percent": [0, 5, 10, 15], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
                     "chase_role": "sword", "chase_percent": 50, "formation_chain_steps": 1, "perfect_resonance_mana": 1},
         "ultimate": {"id": "heaven_slash", "display_name": "天翔斬", "style": "blade", "cost": 5, "cost_step": 3,
                      "role": "sword", "power": 10, "hits": 3, "hits_per_chain": 1, "break_points": 4},
-        "build_name": "連撃ビルド", "build_text": "剣と盾を絡め、3 回転とも攻撃役を狙う。剣の効果を上げる装備や、回転を増やすレリックと好相性。",
-        "perfect_text": "攻撃役の ALL PERFECT で連撃が 2 段進む",
-        "play_text": "攻撃を途切れさせず、ターンの後半ほど強くなる",
+        "build_name": "一閃ビルド", "build_text": "3 回転で 1 つの技を組み立てる。攻撃役と PERFECT で剣気をため、最後の回転を攻撃役で締める。剣を強める装備や、回転を増やすレリックと好相性。",
+        "perfect_text": "PERFECT 1 本ごとに剣気が増え、ALL PERFECT で連撃が 2 段進む",
+        "play_text": "剣気をため、ターンの最後の回転で一閃を放つ",
     },
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 50,
-        "role_power": {"sword": -30},
+        "role_power": {"sword": -30, "bolt": -40},
         "strips": ["7 宝 心 B 雷 宝 盾 剣 B 盾 R 宝 雷 盾 雷 心",
                     "7 雷 心 雷 宝 W W B 雷 宝 R 盾 B 盾 剣 宝",
                     "7 雷 B 剣 盾 宝 心 雷 B 盾 宝 盾 R 雷 心 宝"],
         "favored": ["bolt", "gem"],
         "ability": {"id": "resonance", "display_name": "魔力共鳴",
+                    "art": "chant", "art_name": "詠唱",
+                    "art_values": {"size": 4, "powers": {"bolt": 14, "sword": 14, "skull": 18, "gem": 8, "shield": 6, "heart": 6, "wild": 22, "other": 22, "blood": 20},
+                                   "gem_percent": 25, "variety": 20, "others": 30, "bolt_spread": 20, "shield_block": 5, "heart_heal": 4, "double_at": 3,
+                                   "echo": 14, "echo_support": 6,
+                                   "rush_cap": 5, "rush_power": 4, "rush_echo": 10, "rush_others": 50},
                     "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
                     "resonance_mana": {"bolt": 1}, "gem_resonance_stacks": 1, "formation_ultimate_percent": 15, "formation_ultimate_cap": 45},
         "ultimate": {"id": "meteor", "display_name": "メテオ", "style": "meteor", "cost": 6, "cost_step": 3,
                      "role": "bolt", "power": 60, "hits": 1, "others_percent": 60, "gem_percent": 10, "gem_cap_percent": 60, "break_points": 12, "self_block": 45},
-        "build_name": "メテオビルド", "build_text": "雷と宝石で魔力を集め、宝石を重ねてからメテオを落とす。宝石や雷を強める装備、盾で耐えるレリックと好相性。",
-        "perfect_text": "雷・宝石の ALL PERFECT で共鳴の魔力が増える",
-        "play_text": "HP は低い。魔力をためてメテオを落とし、星の障壁で反撃をしのぐ",
+        "build_name": "詠唱ビルド", "build_text": "そろえた役が、守りや回復も含めてすべて大魔法の材料になる。雷は広がり、宝石は威力、盾は壁、ハートは回復。どの順で 4 つ集めるかを組む。",
+        "perfect_text": "ALL PERFECT で材料が 2 つ入り、共鳴の魔力も増える",
+        "play_text": "役を 4 つ集めて大魔法。何を混ぜるかで魔法が変わる",
     },
     # 隠しキャラ（D-120）。配列は魔法使いの並びの絵柄を入れ替えたもの（雷→剣、宝石→雷、剣→宝石）なので、狙えば揃う性質も同じ
     "sakai": {
@@ -55,15 +62,18 @@ CHARACTERS = {
                     "7 剣 B 宝 盾 雷 心 剣 B 盾 雷 盾 R 剣 心 雷"],
         "favored": ["sword", "bolt"],
         "ability": {"id": "triple_tap", "display_name": "三点射",
-                    "chain_percent": [0, 5, 40], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
+                    "art": "magazine", "art_name": "弾倉",
+                    "art_values": {"cap": 30, "burst": 3, "per_perfect": 2, "round": 2, "echo": 7, "reload": 15, "quick": 6, "last_percent": 50, "ultimate_div": 5,
+                                   "rush_cap": 6, "rush_step": 1},
+                    "chain_percent": [0, 0, 0], "chain_perfect_steps": 1, "chain_mana": [1, 1, 1],
                     "chase_role": "sword", "chase_percent": 50, "formation_chain_steps": 1, "perfect_resonance_mana": 1,
-                    "description": "同じターンの 3 回目の攻撃役で、攻撃力が大きく上がる（0→+5%→+40%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"},
+                    "description": "弾は 30 発。攻撃役で 3 発、PERFECT 1 本ごとに 2 発多く撃つ。攻撃役でない回転は 15 発の装填になる。最後の 1 発まで撃ち尽くした射撃は威力 1.5 倍。続けて攻撃役を決めると魔力も得る。剣の共鳴で追撃（50%）。"},
         "ultimate": {"id": "full_auto", "display_name": "フルオート", "style": "gun", "cost": 5, "cost_step": 3,
-                     "role": "sword", "power": 5, "hits": 6, "hits_per_chain": 2, "break_points": 2,
-                     "description": "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。6 発当たり、三点射の段階が高いほど命中が増える。倒したら次の敵へ続く。"},
-        "build_name": "三点射ビルド", "build_text": "3 回転とも攻撃役を狙い、最後の 1 回転に大きい役を合わせる。剣と雷の両方を強める装備と好相性。",
-        "perfect_text": "攻撃役の ALL PERFECT で三点射が 2 段進む",
-        "play_text": "離れて撃つ。3 回目の攻撃に大きい役を合わせて、一気に撃ち抜く",
+                     "role": "sword", "power": 5, "hits": 4, "hits_per_chain": 0, "break_points": 2,
+                     "description": "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。4 発当たり、残りの弾 5 発ごとにもう 1 発増える。弾倉は空になる。倒したら次の敵へ続く。"},
+        "build_name": "弾倉ビルド", "build_text": "PERFECT で撃つ弾を増やし、弾が切れる前に盾・ハート・宝石をはさんで装填する。満タンのままフルオートか、ぴったり撃ち尽くすか。",
+        "perfect_text": "攻撃役の PERFECT 1 本ごとに、撃つ弾が 2 発増える",
+        "play_text": "残りの弾を見ながら、撃つ回転と装填する回転を選ぶ",
     },
 }
 
@@ -73,7 +83,7 @@ CHARACTERS = {
 GEAR = [
     ("ruin_sword", "explorer", "weapon", "遺跡の剣", "いつもの連撃と天翔斬", "なし", {}, "", {}, {}, {}),
     ("twin_fang", "explorer", "weapon", "双牙の剣", "連撃が 1 段、次のターンへ残る", "連撃 1 段ごとの増加が小さい", {"tier_boss": 1}, "剣士でボスを倒す",
-     {"chain_percent": [0, 5, 12, 16], "chain_carry": 1, "description": "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+5%→+12%→+16%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}, {}, {}),
+     {"chain_percent": [0, 3, 7, 11], "chain_carry": 1, "description": "攻撃役と PERFECT で剣気がたまり、ターンの最後の回転を攻撃役で締めると一閃。攻撃役が続くたび攻撃力も上がる（+3%→+7%→+11%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}, {}, {}),
     ("cliff_blade", "explorer", "weapon", "断崖の大剣", "天翔斬が重い 1 発になり、ブレイク値が大きい", "連撃で天翔斬の回数が増えない", {"ultimates": 2}, "剣士で 1 戦に天翔斬を 2 回放って勝つ",
      {}, {"hits": 1, "hits_per_chain": 0, "power": 50, "break_points": 26, "description": "魔力 5。跳び上がり、重い 1 撃を叩きつける。ブレイク値が大きい。"}, {}),
     ("star_staff", "mage", "weapon", "星見の杖", "いつもの魔力共鳴とメテオ", "なし", {}, "", {}, {}, {}),
@@ -119,9 +129,9 @@ def describe(c):
         return
     if "chain_percent" in a:
         steps = "→".join("+%d%%" % p for p in a["chain_percent"][1:])
-        a["description"] = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（%s）。続けて決めると魔力も得る。剣の共鳴で追撃（%d%%）、攻撃役の複合役で段階がもう 1 つ進む。" % (steps, a["chase_percent"])
+        a["description"] = "攻撃役と PERFECT で剣気がたまり、ターンの最後の回転を攻撃役で締めると、量に応じた一閃を放つ。攻撃役が続くたび攻撃力も上がり（%s）、魔力も得る。剣の共鳴で追撃（%d%%）、攻撃役の複合役で段階がもう 1 つ進む。" % (steps, a["chase_percent"])
     else:
-        a["description"] = "雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。雷の共鳴でさらに +%d、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +%d%%（%d%% まで）。" % (
+        a["description"] = "そろえた役が詠唱の材料になり、4 つで大魔法を放つ（ターンをまたいで残る）。違う役を混ぜるほど強い（1 種類につき +20%%）。雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。雷の共鳴でさらに +%d、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +%d%%（%d%% まで）。" % (
             a["mana_per_spin"], a["mana_turn_cap"], a["resonance_mana"]["bolt"], a["formation_ultimate_percent"], a["formation_ultimate_cap"])
     if u["style"] == "blade":
         u["description"] = "魔力 %d。跳び上がって %d 回斬りつける。連撃の段階が高いほど、斬る回数が増える。" % (u["cost"], u["hits"])
@@ -137,7 +147,7 @@ def lit(v):
     return str(v)
 
 
-NAMES = {"id", "style", "role", "chase_role"}
+NAMES = {"id", "style", "role", "chase_role", "art"}
 
 
 def fields(d):
@@ -147,6 +157,8 @@ def fields(d):
             out.append("%s = PackedInt32Array(%s)" % (k, ", ".join(map(str, v))))
         elif k == "resonance_mana":
             out.append('%s = Dictionary[StringName, int]({%s})' % (k, ", ".join('&"%s": %d' % kv for kv in v.items())))
+        elif k == "art_values":
+            out.append("%s = %s" % (k, plain(v)))
         elif k == "mana_roles":
             out.append('%s = Array[StringName]([%s])' % (k, ", ".join('&"%s"' % x for x in v)))
         else:

@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_test_gear()
 	_test_creeds()
 	_test_gear_run()
+	_test_arts()
+	_test_hero_awakening()
 	print("%d checks, %d failed" % [_count, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -267,7 +269,7 @@ func _test_resolve() -> void:
 			var hits := (p.events as Array).filter(func(e: Dictionary) -> bool: return e.get("source", &"") == &"ultimate")
 			var last: SpinAction = p.actions[-1]
 			_check(not last.ultimate.is_empty() and not p.basic, "必殺技はターンの最後の行動になり、基本攻撃は出ない")
-			_check(hits.size() == u.hits + u.hits_per_chain * int(last.ultimate.chain), "%s の回数が連撃の段階で決まる" % u.display_name)
+			_check(hits.size() == int(last.ultimate.hits) and hits.size() >= u.hits + u.hits_per_chain * int(last.ultimate.chain) and hits.size() <= u.hits + u.hits_per_chain * int(last.ultimate.chain) + 6, "%s の回数が連撃の段階と残りの弾で決まる" % u.display_name)
 			var tail: Array = (p.events as Array).filter(func(e: Dictionary) -> bool: return e.type == &"damage_enemy")
 			_check(tail[-1].get("source", &"") == &"ultimate", "最後に当たるのは必殺技")
 		_check(int(g.battle_log.ultimates) == 3, "使った回数を記録する")
@@ -483,3 +485,83 @@ func _test_gear_run() -> void:
 	_check(names.call(&"mage", {"win": 1, "tier_boss": 1}, [&"storm_rod"]) == [], "持っているものは二重に解放しない")
 	_check(Collection.from_dict({"runs": 3}).secret == false and Collection.from_dict({"secret": true}).to_dict().secret == true, "隠しキャラを見つけたことが残る")
 	_check(names.call(&"mage", {"unhurt": 1}, []) == [], "条件が 2 つなら、両方満たしたときだけ")
+
+
+func _art(id: StringName, set_id: String = "") -> CharacterArt:
+	var a := CharacterState.new(CharacterKit.load_id(id)).art
+	if set_id != "":
+		a.tune(AwakenStyleData.pack((load("res://data/equipment/sets/%s.tres" % set_id) as EquipmentSetData).style, null, id).art)
+	a.begin_battle()
+	return a
+
+
+## 回し方（剣気・詠唱・弾倉）の決まり。
+func _test_arts() -> void:
+	var a := _art(&"explorer")
+	_check(a.on_spin([&"sword"], 2, false, false).is_empty() and a.value == 3, "剣気: 攻撃役 1 + PERFECT 2")
+	a.on_spin([], 0, false, false)
+	_check(a.value == 3, "ハズレでは増えないが減らない")
+	var out := a.on_spin([&"sword"], 0, true, false)
+	_check(out.size() == 1 and out[0].big and out[0].count == 4 and a.value == 0, "最後の回転の攻撃役で一閃")
+	a.on_spin([&"sword"], 3, false, false)
+	_check(a.on_spin([&"shield"], 0, true, false).is_empty() and a.value == 2, "攻撃で締めないと、半分だけ残る（%d）" % a.value)
+	a.begin_battle()
+	for k in 4:
+		out = a.on_spin([&"sword"], 0, false, true)
+	_check(int(out[0].hits) == 4 and not out[0].big, "RUSH では続くほど手数が増える")
+
+	a = _art(&"mage")
+	a.on_spin([&"shield", &"heart"], 0, true, false)
+	a.begin_turn()
+	_check(a.pot.size() == 2, "材料は次のターンへ残る")
+	out = a.on_spin([&"bolt"], 3, false, false)
+	_check(out.size() == 1 and out[0].block > 0 and out[0].heal > 0 and a.pot.is_empty(), "ALL PERFECT で材料 2 つ。4 つで大魔法、盾とハートの働きも付く")
+	_check(a.on_spin([], 0, false, false).is_empty(), "ハズレは材料にならない")
+
+	a = _art(&"sakai")
+	_check(a.value == 30, "満タンで始まる")
+	out = a.on_spin([&"sword"], 3, false, false)
+	_check(a.value == 21 and out[0].count == 9, "3 発 + PERFECT 1 本ごとに 2 発")
+	for k in 40:   # 何回続けて撃っても、何もできない回転は無い
+		if k % 3 == 0:
+			a.begin_turn()
+		_check(a.on_spin([&"sword"], k % 4, k % 3 == 2, false).size() == 1, "攻撃役がそろえば必ず撃つ")
+		_check(a.value >= 0 and a.value <= 30, "弾は 0〜30")
+	a.on_spin([], 0, false, false)
+	_check(a.value >= 15, "攻撃役でない回転は装填になる")
+	a.value = 7
+	_check(a.ultimate_hits() == 1 and _art(&"sakai").ultimate_hits() == 6, "フルオートは残りの弾で増える")
+	a.on_ultimate()
+	_check(a.value == 0, "撃つと空")
+
+
+## キャラクターごとの真覚醒 12 種: 本物の戦闘で動き、どの端末でも同じ結果になる。技の中身が、もとの回し方と違う。
+func _test_hero_awakening() -> void:
+	var names := {}
+	for set_id: String in ["thunder_legacy", "blood_pact", "maw_feast", "orrery_core"]:
+		var style := (load("res://data/equipment/sets/%s.tres" % set_id) as EquipmentSetData).style
+		for id: StringName in [&"explorer", &"mage", &"sakai"]:
+			var pack := AwakenStyleData.pack(style, null, id)
+			names[pack.name] = true
+			_check(int(pack.cap) == AwakenStyleData.NO_GAUGE and not (pack.art as Dictionary).is_empty(), "%s × %s は回し方が変わる" % [set_id, id])
+			var ends := []
+			for n in 2:
+				var g := _game(id, 11)
+				g.awaken_styles = {"main": style, "sub": null, "hero": id}
+				g.battle.awaken = AwakenStyleData.pack(style, null, id)
+				g._push_battle_mods()
+				g.battle.units[0].max_hp = 100000
+				g.battle.units[0].hp = 100000
+				g.battle.player_max_hp = 5000
+				g.battle.player_hp = 5000
+				var skills := [0]
+				g.turn_resolved.connect(func(r: Dictionary) -> void: skills[0] += (r.action as SpinAction).skills.size() if r.has("action") else 0)
+				var t := 1_000_000
+				while g.battle.turn < 14 and g.battle.outcome == Battle.Outcome.ONGOING:
+					t = _clock(g, t)
+				ends.append([g.battle.units[0].hp, g.battle.player_hp, skills[0]])
+			_check(ends[0] == ends[1], "%s は同じ種なら同じ結果" % pack.name)
+			_check(int(ends[0][2]) > 0, "%s は 13 ターンのあいだに技が出る（%s）" % [pack.name, ends[0]])
+	_check(names.size() == 12, "12 種の名前が違う")
+	var fused := AwakenStyleData.pack((load("res://data/equipment/sets/blood_pact.tres") as EquipmentSetData).style, (load("res://data/equipment/sets/orrery_core.tres") as EquipmentSetData).style, &"mage")
+	_check(int(fused.cap) < AwakenStyleData.NO_GAUGE, "3 + 2 の融合覚醒は、全員共通のゲージのまま")

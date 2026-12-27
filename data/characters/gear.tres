@@ -27,7 +27,7 @@ gain_text = "連撃が 1 段、次のターンへ残る"
 cost_text = "連撃 1 段ごとの増加が小さい"
 unlock = {"tier_boss": 1}
 unlock_text = "剣士でボスを倒す"
-ability = {"chain_percent": [0, 5, 12, 16], "chain_carry": 1, "description": "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+5%→+12%→+16%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}
+ability = {"chain_percent": [0, 3, 7, 11], "chain_carry": 1, "description": "攻撃役と PERFECT で剣気がたまり、ターンの最後の回転を攻撃役で締めると一閃。攻撃役が続くたび攻撃力も上がる（+3%→+7%→+11%）。段階が 1 つ、次のターンへ残る。剣の共鳴で追撃（50%）。"}
 ultimate = {}
 creed = {}
 

@@ -2,6 +2,15 @@
 
 最終更新: 2026-12-27
 
+## キャラクターごとの回し方と真覚醒 12 種の試作（2026-12-27、D-134・D-135）
+
+- 剣士 = 剣気と一閃、魔法使い = 詠唱と大魔法、坂井 = 弾倉。左下に計器。RUSH 中の技も 3 人で違う。`docs/CHARACTER_PLAYSTYLES.md`。
+- 5 部位の真覚醒は、4 シリーズ × 3 人で回し方の決まりが変わる（`docs/CHARACTER_AWAKENING.md`）。血族のハートは牙の絵になり、敵の HP に削る量を先に見せる。
+- 天球と暴食の素の値、魔法使いの雷を下げた。試算は `docs/reports/CHARACTER_BUILD_REPORT.md`（計算上の打ち手。人の実測ではない）。
+- 確認済み（クラウド）: ロジックのテスト 25 本（`test_net_party`・`test_party` を含む）、画面の操作の確認（`battle_flow_check`・`loadout_look`・`rewards_check`・`restart_check`・`release_check`・`resonance_check`・`debug_room_check`・`altar_check`・`enemies_check`・`cancel_check`・`trial_look`・`hunt_check`・`scene_rest_check`、描画なし。`rush_check` は描画あり）、計器と技の静止画（`art_look`）。
+- 未確認: 人間の試遊、Mac での速さと見え方、RUSH 中の技の動きを目で見ること、12 種それぞれの見え方（計算は 12 種とも動かした）、耳での音。
+- 協力 RUSH は保留。途中の試作はコミット 2fbbed2。develop には未反映。
+
 ## 育成を作り直し、戦闘のあいだの待ちを縮めた（2026-12-27、D-132・D-133）
 
 - 装備は永続。5 部位を付けて出発し、ランの中では管理しない。覚醒は幕を越えると自動で開く。シリーズの効果は遊び方を変えるものへ替えた（`docs/EQUIPMENT_SYSTEM.md` 16 章）。

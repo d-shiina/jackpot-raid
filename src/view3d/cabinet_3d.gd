@@ -19,6 +19,7 @@ signal model_changed
 
 const LINE_STEPS := 12
 ## 役のラインの光を、リールの外の液晶へ伸ばす長さ（m）。
+const BLOOD_HEART := preload("res://assets/symbols/reel/heart_blood.png")
 const LINE_REACH := 0.62
 const WIN_LINE: WinLineConfig = preload("res://data/win_line.tres")
 
@@ -67,6 +68,7 @@ var _folded := 0.0
 var aim_guide: AimGuide3D
 ## 絵柄のアトラス（リールと、マーキングの一覧のアイコンが使う）。
 var symbol_atlas: SymbolAtlas
+var _blood_heart := false
 ## _ready の組み立てが終わったら true。それまでは入力を受け付けない。
 var _built: bool = false
 var forced_slip: int = -1
@@ -485,6 +487,17 @@ func play_win(wins: Array, intensity: float = 1.0, speed: float = 1.0, hold_scal
 func apply_equipment(loadout: Loadout) -> void:
 	if loadout != null:
 		engine.apply_loadout(loadout)
+
+
+## 血族のセットを着けているあいだ、ハートは牙の生えた絵になる（働きが回復から攻撃へ変わるため）。
+func set_blood_heart(on: bool) -> void:
+	if _blood_heart == on:
+		return
+	_blood_heart = on
+	for i in symbol_set.symbols.size():
+		var s := symbol_set.symbols[i]
+		if s.id == &"heart":
+			symbol_atlas.repaint(i, BLOOD_HEART if on else (s.reel_texture if s.reel_texture != null else s.texture))
 
 
 ## 残りの回転数（SlotGame の値）を運命の欠片で見せる。数はここでは持たない。

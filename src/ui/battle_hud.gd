@@ -68,6 +68,9 @@ var _fielding := false
 var _log_panel: Control
 
 
+var _plan: Dictionary = {}
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -255,6 +258,7 @@ func _show_focus() -> void:
 		_init_bar(_break_bar, v.break)
 		_enemy_bar.set_meta("unit", _focus)
 	slide_bar(_enemy_bar, v.hp)
+	_enemy_bar.plan = int(_plan.get(_focus, 0))
 	_enemy_text.text = "%d / %d" % [v.hp, v.max_hp]
 	_break_holder.visible = int(v.break_max) > 0
 	slide_bar(_break_bar, int(v.break_max) if v.broken else int(v.break))
@@ -291,8 +295,21 @@ func _show_focus() -> void:
 	_refresh_info()
 
 
+## 貯めた役で敵の HP がどこまで減るか（{ 敵の番号: ダメージ }）を、上の HP の色で見せる。{} で消す。
+func show_plan(units: Dictionary) -> void:
+	_plan = units
+	_enemy_bar.tease = 0
+	_enemy_bar.plan = int(_plan.get(_focus, 0))
+
+
+## 揃いかけの役が、さらに削る量。次に状態が変わると消える。
+func show_tease(amount: int) -> void:
+	_enemy_bar.tease = amount
+
+
 ## 敵の HP だけを、見せている攻撃の進み具合に合わせる。unit を省くと、上に出している敵。
 func show_enemy_hp(value: int, unit: int = -1) -> void:
+	show_plan({})
 	_patch(unit, "hp", value)
 
 
@@ -699,12 +716,29 @@ class HpBar extends Control:
 			ghost = v
 			queue_redraw()
 
+	## 貯めた役で減る見込みの量と、いま揃いかけの役がさらに削る量（リールが止まる前の予告）。
+	var plan := 0:
+		set(v):
+			plan = v
+			queue_redraw()
+	var tease := 0:
+		set(v):
+			tease = v
+			queue_redraw()
+
 	func _draw() -> void:
 		var g := clampf(ghost / max_value, 0.0, 1.0)
 		var f := clampf(value / max_value, 0.0, 1.0)
 		draw_rect(Rect2(0, 0, size.x * g, size.y), Color(1.0, 0.95, 0.80, 0.9))
 		draw_rect(Rect2(0, 0, size.x * f, size.y), color)
 		draw_rect(Rect2(0, 0, size.x * f, size.y * 0.35), color.lightened(0.30))
+		var right := value
+		for part: Array in [[plan, Color(1.0, 0.86, 0.42, 0.85)], [tease, Color(0.62, 0.0, 0.10)]]:
+			var left := maxf(right - int(part[0]), 0.0)
+			if right > left:
+				draw_rect(Rect2(size.x * left / max_value, 0, size.x * (right - left) / max_value, size.y), part[1])
+				draw_line(Vector2(size.x * left / max_value, 0), Vector2(size.x * left / max_value, size.y), Color.WHITE, 2.0)
+			right = left
 
 
 ## 肖像と、金の細い枠。

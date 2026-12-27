@@ -59,6 +59,8 @@ static func _put(to: Resource, values: Dictionary) -> void:
 			var list: Array[StringName] = []
 			list.assign(v)
 			v = list
+		elif key == "art_values":   # 回し方は、変える値だけを重ねる
+			v = (to.get(key) as Dictionary).merged(v, true)
 		to.set(key, v)
 
 

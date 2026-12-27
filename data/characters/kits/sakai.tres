@@ -9,14 +9,17 @@
 script = ExtResource("2")
 id = &"triple_tap"
 display_name = "三点射"
-chain_percent = PackedInt32Array(0, 5, 40)
+art = &"magazine"
+art_name = "弾倉"
+art_values = {"cap": 30, "burst": 3, "per_perfect": 2, "round": 2, "echo": 7, "reload": 15, "quick": 6, "last_percent": 50, "ultimate_div": 5, "rush_cap": 6, "rush_step": 1}
+chain_percent = PackedInt32Array(0, 0, 0)
 chain_perfect_steps = 1
 chain_mana = PackedInt32Array(1, 1, 1)
 chase_role = &"sword"
 chase_percent = 50
 formation_chain_steps = 1
 perfect_resonance_mana = 1
-description = "同じターンの 3 回目の攻撃役で、攻撃力が大きく上がる（0→+5%→+40%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
+description = "弾は 30 発。攻撃役で 3 発、PERFECT 1 本ごとに 2 発多く撃つ。攻撃役でない回転は 15 発の装填になる。最後の 1 発まで撃ち尽くした射撃は威力 1.5 倍。続けて攻撃役を決めると魔力も得る。剣の共鳴で追撃（50%）。"
 
 [sub_resource type="Resource" id="ultimate"]
 script = ExtResource("3")
@@ -27,10 +30,10 @@ cost = 5
 cost_step = 3
 role = &"sword"
 power = 5
-hits = 6
-hits_per_chain = 2
+hits = 4
+hits_per_chain = 0
 break_points = 2
-description = "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。6 発当たり、三点射の段階が高いほど命中が増える。倒したら次の敵へ続く。"
+description = "魔力 5。M4A1 の弾倉を空にするまで撃ちつづける。4 発当たり、残りの弾 5 発ごとにもう 1 発増える。弾倉は空になる。倒したら次の敵へ続く。"
 
 [sub_resource type="Resource" id="strip0"]
 script = ExtResource("4")
@@ -55,7 +58,7 @@ strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), 
 ability = SubResource("ability")
 ultimate = SubResource("ultimate")
 favored = Array[StringName]([&"sword", &"bolt"])
-build_name = "三点射ビルド"
-build_text = "3 回転とも攻撃役を狙い、最後の 1 回転に大きい役を合わせる。剣と雷の両方を強める装備と好相性。"
-perfect_text = "攻撃役の ALL PERFECT で三点射が 2 段進む"
-play_text = "離れて撃つ。3 回目の攻撃に大きい役を合わせて、一気に撃ち抜く"
+build_name = "弾倉ビルド"
+build_text = "PERFECT で撃つ弾を増やし、弾が切れる前に盾・ハート・宝石をはさんで装填する。満タンのままフルオートか、ぴったり撃ち尽くすか。"
+perfect_text = "攻撃役の PERFECT 1 本ごとに、撃つ弾が 2 発増える"
+play_text = "残りの弾を見ながら、撃つ回転と装填する回転を選ぶ"

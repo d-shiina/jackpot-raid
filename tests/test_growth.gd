@@ -245,6 +245,9 @@ func _test_blood() -> void:
 	_turn(b, [_act([&"heart"])])
 	_turn(plain, [_act([&"heart"])])
 	_check(b.player_hp > 10 and b.player_hp - 10 == (plain.player_hp - 10) / 2 and plain.enemy_max_hp - plain.enemy_hp < b.enemy_max_hp - b.enemy_hp, "血族: ハートは回復が半分で、打撃になる（%d / %d）" % [b.player_hp, plain.player_hp])
+	var full := _battle({"heart_strike": 300})
+	_turn(full, [_act([&"heart"])])
+	_check(full.player_hp == full.player_max_hp and full.enemy_max_hp - full.enemy_hp >= 15, "血族: HP が満タンでも、牙は減らない（%d）" % (full.enemy_max_hp - full.enemy_hp))
 	var s := _battle({"skull_drain": 40})
 	s.player_hp = 1
 	_turn(s, [_act([&"skull"])])
@@ -286,6 +289,13 @@ func _test_maw() -> void:
 		g._hungry = true
 		g._eat_cell()
 	_check(total.call() == n - 6 and bonus.all(func(x: StringName) -> bool: return ReelValidator.formable(g.machine.config, x)), "暴食: 1 戦で 6 コマまで。大当たりは揃うまま（%d → %d、%s）" % [n, total.call(), str(bonus)])
+	g.battle.play["feed_spin"] = 3
+	g.battle_mods.play = g.battle.play
+	g.free_spins = 0
+	for i in 30:
+		var miss := SpinAction.new()
+		g._play_spin([] as Array[Dictionary], miss, {"player_events": []})
+	_check(g.free_spins == 1, "暴食: 1 ターンに何回ハズレても、増える回転は 1 つだけ（%d）" % g.free_spins)
 	g.battle.strike(999999, &"test")
 	run.finish_battle(g)
 	_check(JSON.stringify(g.build.to_dict()) == before, "暴食: 戦闘が終わるとリールが元に戻る")

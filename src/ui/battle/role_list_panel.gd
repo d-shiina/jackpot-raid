@@ -84,6 +84,10 @@ func _cell(sans: Font, row: Dictionary, r: Rect2) -> void:
 		OrnateDraw.text(self, sans, Vector2(x, y), "封印中", 18, GameTheme.BAD)
 		return
 	var label: String = RoleTable.LABEL[row.kind]
+	if int(row.get("bite", 0)) > 0:   # 血族: 回復より、敵へ向かう牙を先に見せる
+		label = "牙"
+		row = row.merged({"value": row.bite, "base": 0}, true)
+		color = StockPanel.CATEGORY_COLOR[&"attack"]
 	OrnateDraw.text(self, sans, Vector2(x, y - 1.0), label, 18, color)
 	x += sans.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 5.0
 	var s := str(row.value)

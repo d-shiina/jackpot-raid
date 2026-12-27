@@ -19,10 +19,14 @@ var ultimate_boost: int = 0
 var bolt_spins: int = 0
 ## このターンの回転ごとの { roles, guard }（心得が見る）。
 var history: Array = []
+## 回し方の途中経過（剣気・詠唱・弾倉）。キャラクターが無ければ何も起きない。
+var art := CharacterArt.new()
 
 
 func _init(p_kit: CharacterKit = null) -> void:
 	kit = p_kit
+	if kit != null and kit.ability != null:
+		art = CharacterArt.new(kit.ability.art, kit.ability.art_values)
 
 
 ## 写し（役の一覧の見込みの計算用。元の途中経過は変わらない）。
@@ -31,7 +35,7 @@ func copy() -> CharacterState:
 	for p in (get_script() as Script).get_script_property_list():
 		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "kit":
 			var v: Variant = get(p.name)
-			c.set(p.name, v.duplicate(true) if v is Array else v)
+			c.set(p.name, v.duplicate(true) if v is Array else v.copy() if v is CharacterArt else v)
 	return c
 
 
@@ -40,6 +44,7 @@ func begin_battle() -> void:
 	ultimate_boost = 0
 	bolt_spins = 0
 	chain_stage = 0
+	art.begin_battle()
 	begin_turn()
 
 
@@ -49,6 +54,7 @@ func begin_turn() -> void:
 	history = []
 	resonance = 0
 	paid = 0
+	art.begin_turn()
 
 
 static func is_attack_spin(roles: Array) -> bool:
