@@ -51,6 +51,7 @@ func _ready() -> void:
 	presenter = main.presenter
 	loadout = Loadout.new()
 	loadout.clear()
+	set_stage(2)
 	_speed_was = stage.BATTLE_CONFIG.speed
 	game.player_battle_resolved.connect(func(plan: Dictionary) -> void: _log_turn(plan))
 	game.enemy_turn_resolved.connect(func(events: Array) -> void: _log_events("敵の番", events))
@@ -336,6 +337,16 @@ func start_rush(rank: int) -> bool:
 	return ready_to_edit() and game.debug_enter_rush(rank)
 
 
+## 覚醒の段（0 = 第 1 幕、2 = 第 3 幕）。
+func set_stage(n: int) -> void:
+	loadout.stage = -1
+	for slot in loadout.upgrades:
+		loadout.upgrades[slot] = 0
+	loadout.advance(n, loadout.rules.growth_levels[n])
+	if stage != null and is_node_ready():
+		_apply_loadout()
+
+
 ## 装備を付け替える（効果と見た目の両方）。id が空なら外す。
 func equip(slot: StringName, id: StringName) -> void:
 	loadout.slots[slot] = -1   # 筐体も外せるように、Loadout.unequip は通さない（本番では筐体は外せない）
@@ -343,6 +354,10 @@ func equip(slot: StringName, id: StringName) -> void:
 		var r := loadout.equip(loadout.add_item(id), slot)
 		if not r.ok:
 			_say(r.error)
+	_apply_loadout()
+
+
+func _apply_loadout() -> void:
 	stage.cabinet.apply_equipment(loadout)
 	game.awaken_styles = loadout.awaken_styles()
 	game.set_equipment_effects(loadout.active_effects())

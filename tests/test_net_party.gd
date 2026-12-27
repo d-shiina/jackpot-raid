@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_own_target()
 	_test_aid_and_awaken()
 	_test_gear()
+	_test_series()
 	_test_rush_waits()
 	_test_early_messages()
 	_test_solo_seat_untouched()
@@ -66,7 +67,7 @@ class Pack:
 		return out
 
 
-func _room(n: int, enemies: Array, seed_value: int) -> Room:
+func _room(n: int, enemies: Array, seed_value: int, sets: Array = []) -> Room:
 	var r := Room.new()
 	r.rng.seed = seed_value
 	var profiles := {}
@@ -76,6 +77,16 @@ func _room(n: int, enemies: Array, seed_value: int) -> Room:
 		var relic := BattleRelicData.new()   # 人ごとに違う強さ
 		relic.max_hp_add = 5 * s
 		g.add_battle_relic(relic)
+		if not sets.is_empty():   # 5 部位をそろえ、最後の段まで開いた装備
+			var lo := Loadout.new()
+			for slot in lo.rules.upgradable_slots:
+				for e: EquipmentData in lo.catalog.items.values():
+					if e.set_id == sets[s % sets.size()] and e.slot_kind == lo.rules.slot_kind_of(slot):
+						lo.equip(lo.add_item(e.id), slot)
+			lo.advance(2, 3)
+			g.awaken_styles = lo.awaken_styles()
+			g.set_equipment_effects(lo.active_effects())
+			g.set_character(CharacterKit.load_id([&"explorer", &"mage", &"sakai"][s % 3]))
 		games.append(g)
 		profiles[s] = {"name": "P%d" % (s + 1), "character": ["explorer", "mage", "sakai"][s % 3], "profile": NetProfile.of(g, 80 - s * 7)}
 	var seats: Array[int] = []
@@ -235,6 +246,30 @@ func _test_aid_and_awaken() -> void:
 			cards.append([by_seat[0], by_seat[1], by_seat[2]])
 		_check(cards[0] == cards[1] and cards[1] == cards[2], "貢献度はどの端末でも同じ（%s）" % str(cards[0]))
 		_check(cards[0].any(func(x: Array) -> bool: return x[1] + x[2] > 0), "攻撃以外の貢献も数える")
+
+
+## シリーズの戦い方（電力・吸血・圧縮・逆さの星座・HP で払う必殺技）が人ごとに違っても、全員の計算が同じ（D-132）。
+func _test_series() -> void:
+	var seen := {}
+	for seed_value in 3:
+		var r := _room(4, ["fate_warden", "gear_rat"], 900 + seed_value, [&"thunder_legacy", &"blood_pact", &"maw_feast", &"orrery_core"])
+		for p in 4:
+			for u in (r.peers[p].game as SlotGame).battle.units:
+				u.hp = 60000
+				u.max_hp = 60000
+			for b in (r.peers[p].game as SlotGame).battle.everyone():
+				b.player_max_hp = 500
+				b.player_hp = 400
+		var ok := true
+		for t in 8:
+			var blood: SlotGame = r.peers[1].game
+			if blood.can_use_ultimate() and blood.use_ultimate():
+				seen["blood"] = int(seen.get("blood", 0)) + int(blood.stock.pending.ultimate.get("blood", 0) > 0)
+			_turn(r)
+			ok = ok and _same(r)
+			seen["eaten"] = maxi(int(seen.get("eaten", 0)), (r.peers[2].game as SlotGame)._eaten)
+		_check(ok, "シリーズの戦い方が混ざってもずれない（%d）" % seed_value)
+	_check(int(seen.get("blood", 0)) > 0 and int(seen.eaten) > 0, "HP で払う必殺技と、コマを食べるところを通っている（%s）" % str(seen))
 
 
 ## 武器と心得が人ごとに違っても、全員の計算が同じ。祈りの杖は味方全員に届く。

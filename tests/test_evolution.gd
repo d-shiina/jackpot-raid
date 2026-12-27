@@ -344,6 +344,7 @@ func _test_awaken_pack() -> void:
 	var g := _game()
 	var run := RunState.new()
 	run.start(3, g)
+	run.loadout.advance(2, 0)
 	for id: StringName in [&"thunder_eye_cabinet", &"thunder_lever", &"thunder_button", &"thunder_button", &"thunder_button"]:
 		var i := run.loadout.add_item(id, &"run")
 		for s in run.loadout.rules.slots:

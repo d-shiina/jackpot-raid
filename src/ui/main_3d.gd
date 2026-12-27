@@ -279,6 +279,7 @@ func _ready() -> void:
 		run_overlay.new_run_requested.connect(_new_run)
 		run_overlay.continue_requested.connect(_load_run)
 		run_overlay.collection_changed.connect(_save_collection)
+		run_overlay.awaken_started.connect(_on_equipment_awakened)
 		run_overlay.relics_requested.connect(toggle_relic_list)
 		run_overlay.bestiary_requested.connect(open_bestiary)
 		run_overlay.online_requested.connect(online.open_lobby)
@@ -296,7 +297,6 @@ func _ready() -> void:
 		var saved := _read_save()
 		run.collection = _load_collection()
 		run.start(seed_value, game)
-		run.offer_starting_equipment()
 		run_overlay.bind(run, game)
 		if show_title:
 			run_overlay.show_title(not saved.is_empty())
@@ -385,7 +385,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_new_run()
 		elif event.physical_keycode == KEY_R:
 			_restart()
-		elif _intro_playing and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_ESCAPE):
+		elif _run_seq and _run_seq.is_running() and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+			_run_seq.custom_step(10.0)   # 決着の余韻を飛ばして、結果へ
+		elif _intro_playing and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
 			_skip_intro()
 		elif presenter.active and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
 			presenter.skip()
@@ -834,7 +836,6 @@ func start_online_run(seed_run: int, seat: int, depth: int = 0) -> void:
 	run_overlay.begin_online()
 	run.depth = depth
 	run.start(seed_run, game)
-	run.offer_starting_equipment()
 
 
 func begin_online_battle() -> void:
@@ -857,7 +858,6 @@ func leave_online_run() -> void:
 	_use_character(run_overlay.character_id)
 	run.depth = 0
 	run.start(seed_value, game)
-	run.offer_starting_equipment()
 	var saved := _read_save()
 	run_overlay.end_online(not saved.is_empty())
 	_save_hold = not saved.is_empty()
@@ -917,7 +917,7 @@ func _refresh_relic_line() -> void:
 func toggle_relic_list() -> void:
 	if run == null or relic_list == null or pause_menu.visible:
 		return
-	relic_list.toggle(run.relics())
+	relic_list.toggle(run.relics(), run.loadout.growth_view())
 
 
 func _build_menu_button(parent: Node) -> void:
@@ -1019,7 +1019,7 @@ func _finish_run_battle(won: bool) -> void:
 	else:
 		_show_notice("力尽きた…", Color(1.0, 0.5, 0.45), 1.6)
 	_run_seq = create_tween().set_ignore_time_scale(true)
-	_run_seq.tween_interval(1.0 if FxSettings.skip_long_fx else (2.2 if won else 1.8))
+	_run_seq.tween_interval(stage.BATTLE_CONFIG.victory_hold if won else (1.0 if FxSettings.skip_long_fx else stage.BATTLE_CONFIG.defeat_hold))
 	_run_seq.tween_callback(func() -> void:
 		_in_battle = false
 		fate.reset()
@@ -1040,7 +1040,7 @@ func _use_character(id: StringName) -> void:
 
 
 ## 新しいランを最初から。
-func _new_run(bring: StringName = &"") -> void:
+func _new_run() -> void:
 	if stage.cabinet.machine.state != SlotMachine.State.IDLE:
 		return
 	if _online():
@@ -1056,10 +1056,7 @@ func _new_run(bring: StringName = &"") -> void:
 	run.party_size = run_overlay.party_size
 	_use_character(run_overlay.character_id)
 	run.depth = run_overlay.character_screen.depth
-	run.start(0, game, bring)
-	# 持ち込みなしの見返り: 装備の 3 択から始める（7B.2 B）
-	if bring == &"":
-		run.offer_starting_equipment()
+	run.start(0, game)
 
 
 ## リール構成が変わった（改造の確定・ラン開始）。リールの石板を作り直し、強化・エンチャントの光を付け直す。
@@ -1097,6 +1094,14 @@ func _on_altar_awakening(_series: StringName) -> void:
 	stage.camera.shake(0.45, 0.7)
 	if stage.battle_camera.is_player_view() and not _intro_playing and game.machine.state == SlotMachine.State.IDLE:
 		stage.battle_camera.show_then_return(BattleCameraController.State.AWAKENING, 0.7)
+
+
+## 幕を越えて装備の段が開いた: 祭壇へ寄る。光と音は祭壇が付け替えの差から自分で出すが、段だけ上がって見た目の合図が無いときは共鳴を出す。
+func _on_equipment_awakened(info: Dictionary) -> void:
+	var engine := stage.cabinet.engine
+	stage.battle_camera.show_then_return(BattleCameraController.State.AWAKENING, float(AwakenShow.TIME.get(int(info.stage), 2.0)) - 0.4)
+	if not engine.has_pending_show():
+		engine.play_resonance(engine.SLOTS, AwakenShow.ink_of(info))
 
 
 func _setup_marking() -> void:
@@ -1161,6 +1166,7 @@ func _setup_release(layer: CanvasLayer) -> void:
 	role_list.pressed.connect(toggle_role_sheet)
 	game.character_changed.connect(_on_character_changed)
 	game.ability_triggered.connect(_on_ability)
+	game.cell_eaten.connect(_on_cell_eaten)
 	release_fx = ReleaseFx.new()
 	add_child(release_fx)
 	var fx_root := Control.new()
@@ -1221,6 +1227,13 @@ func _stack_left(c: Control, rise: float) -> void:
 
 
 ## 固有能力が働いた。札の粒と、得た魔力で見せる。
+## 暴食の顎がリールのコマを食べた（ターンの始め。リールは止まっている）。
+func _on_cell_eaten(info: Dictionary) -> void:
+	var what: String = SpinAction.NAMES.get(game.catalog.role_of(info.symbol), String(info.symbol))
+	_show_notice("顎が「%s」を 1 コマ食べた" % what, Color(0.80, 0.62, 1.0), 1.1)
+	AudioManager.play(&"reel_edit", -3.0)
+
+
 func _on_ability(info: Dictionary) -> void:
 	ultimate_hud.trigger(info)
 	release_fx.on_ability(info)
@@ -1583,6 +1596,10 @@ func _finish_outcome(result: Dictionary, tier: WinFx.Tier) -> void:
 	lead = maxf(lead, resonance_fx.lead())
 	if not (result.get("snipe", {}) as Dictionary).is_empty():
 		lead = maxf(lead, 0.35)
+	if not (result.get("stars", {}) as Dictionary).is_empty():
+		lead = maxf(lead, 0.45)
+		_show_notice("逆さの星座", Color(0.62, 0.86, 1.0), 0.7)
+		AudioManager.play(&"set_resonance", -8.0)
 	if lead <= 0.0:
 		game.finish_player_presentation()
 		return

@@ -10,6 +10,9 @@ const KINDS: Array[StringName] = [&"upgrade", &"lean", &"tactic", &"enchant", &"
 static func offers(run: RunState, count: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weights := run.rules.boost_weights.duplicate()
+	if not run.equipment_rules.manual_forge:   # 装備は勝手に育ち、素材は自動で手に入る。選ぶのはリールと戦い方だけ
+		weights.erase(&"forge")
+		weights.erase(&"material")
 	var seen := {}
 	for tries in 40:
 		if out.size() >= count or weights.is_empty():

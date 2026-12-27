@@ -28,11 +28,14 @@ var formation_free_spin: bool = false
 var resonance_sight: bool = false
 var gold_percent: int = 0
 var shop_price_percent: int = 0
+var play: Dictionary = {}
 var relic_ids: Array[StringName] = []
 
 
 func add_relic(r: BattleRelicData) -> void:
 	relic_ids.append(r.id)
+	for k in r.play:
+		play[k] = int(play.get(k, 0)) + int(r.play[k])
 	if r.min_match > 0:
 		min_match = mini(min_match, r.min_match)
 	for s in r.extra_wild_symbols:
@@ -79,3 +82,10 @@ func judge_mods() -> Dictionary:
 	if copy_left_to_right:
 		d["copy_left_to_right"] = true
 	return d
+
+
+## 目押しの評価 grade のリール 1 本ぶんの効果（%）。雷神の賭け（perfect_up / loose_cut）もここで足し引きする。
+func aim_effect(rules: GameRules, grade: int) -> int:
+	if grade == 0:
+		return rules.aim_effect(grade) + perfect_effect_add + int(play.get("perfect_up", 0))
+	return maxi(rules.aim_effect(grade) - int(play.get("loose_cut", 0)), 10)

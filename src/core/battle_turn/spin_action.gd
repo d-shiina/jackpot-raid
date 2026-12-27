@@ -48,6 +48,8 @@ var formations: Array = []
 var full_board: Dictionary = {}
 ## 狙い撃ち { symbol, percent: 効果 %, full: 3 本とも PERFECT か, mods: 狙ったコマの威力・回数 }。空なら無し。
 var snipe: Dictionary = {}
+## 逆さの星座（天球の機構）: ハズレた回転で中段に並んだ、たがいに違う 3 つの役 { roles, percent }。空なら無し。
+var stars: Dictionary = {}
 ## 必殺技（UltimateData.pack）。空でなければ、これは回転ではなく必殺技の行動。
 var ultimate: Dictionary = {}
 ## 支援の部分（宝石・盾・回復）を先に反映したか（RUSH へ入るとき）。
@@ -102,6 +104,8 @@ func shown() -> Dictionary:
 	var out := {}
 	for x: Dictionary in wins + resonances + ([snipe] if not snipe.is_empty() else []):
 		out[x.symbol] = int(out.get(x.symbol, 0)) + 1
+	for role: StringName in stars.get("roles", []):
+		out[role] = int(out.get(role, 0)) + 1
 	return out
 
 
@@ -120,7 +124,7 @@ func lead_role() -> StringName:
 		return wins[0].symbol
 	if not resonances.is_empty():
 		return resonances[0].symbol
-	return snipe.get("symbol", &"")
+	return snipe.get("symbol", stars.roles[1] if not stars.is_empty() else &"")
 
 
 func is_miss() -> bool:
@@ -138,6 +142,8 @@ func title() -> String:
 			names.append(text)
 	if not snipe.is_empty():
 		names.append(NAMES.get(snipe.symbol, String(snipe.symbol)) + "の狙い撃ち")
+	if not stars.is_empty():
+		names.append("逆さの星座")
 	for r: Dictionary in resonances:
 		var text: String = NAMES.get(r.symbol, String(r.symbol)) + "の共鳴"
 		if not names.has(text):

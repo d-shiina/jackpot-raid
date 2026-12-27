@@ -4,6 +4,8 @@ extends Resource
 
 @export var initial_cells: int = 16
 @export var min_cells: int = 12
+## 暴食の顎が戦闘中に食べるとき、ここまで短くなる（戦闘が終わると戻る）。
+@export var eaten_min_cells: int = 10
 @export var max_cells: int = 30
 ## 1 本のリールに置ける同じ役の絵柄（元の絵柄で数える。特殊絵柄も含む）の上限。
 @export var max_same_symbol: int = 4

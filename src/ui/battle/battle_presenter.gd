@@ -293,7 +293,7 @@ func on_spin_stocked(result: Dictionary) -> void:
 	var action: SpinAction = result.action
 	stage.stock_panel.push(action, result.player_events)
 	sync()
-	if action.is_miss():
+	if action.is_miss() and action.stars.is_empty():
 		return
 	var i := stage.stock_panel.entries.size() - 1
 	var to := stage.panel_point(stage.stock_panel, stage.stock_panel.slot_uv(i))
@@ -305,6 +305,9 @@ func on_spin_stocked(result: Dictionary) -> void:
 		for r in 3:
 			if action.grades[r] == 0:
 				energy.launch(stage.cabinet.cell_position(r, 0) + Vector3(0, 0, 0.1), to, ROLE_COLOR.get(action.snipe.symbol, color), r * 0.03, 0.26)
+	if not action.stars.is_empty():
+		for r in 3:
+			energy.launch(stage.cabinet.cell_position(r, 0) + Vector3(0, 0, 0.1), to, ROLE_COLOR.get(action.stars.roles[r], color), r * 0.05, 0.28)
 	if action.wins.is_empty():
 		return
 	for r in 3:
@@ -683,6 +686,8 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			name_text += "＋共鳴"
 		elif hits.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or e.get("source", &"") == &"snipe"):
 			name_text += "の狙い撃ち"
+		elif hits.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or e.get("source", &"") == &"star"):
+			name_text += "（逆さの星座）"
 		if SpinAction.category(symbol) == &"bonus" and _want_special(symbol):
 			if closed:
 				field.reset_ally()
@@ -1833,11 +1838,11 @@ func play_intro(done: Callable, rare: bool = false) -> void:
 		stage.camera.shake(0.8, 0.6)
 		_end_hush(1.2)
 	else:
-		_show_title("・".join(names), 1.3)
+		_show_title("・".join(names), 1.1)
 	director.shot(&"WIDE", 1.5)
 	if rare:
 		reactions.say(&"rare", 0, 0.7)
-	if not await _wait(2.3 if rare else 1.6, token):
+	if not await _wait(2.3 if rare else stage.BATTLE_CONFIG.intro_hold, token):
 		return
 	director.leave()
 	while token == _token and director.view != BattleCameraDirector.View.SLOT:

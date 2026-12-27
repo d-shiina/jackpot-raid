@@ -17,6 +17,8 @@ var bestiary: Dictionary = {}
 ## 解放した武器と心得、キャラクターごとに選んだもの { キャラクター: { weapon, creed } }。
 var gear: Array[StringName] = []
 var gear_choice: Dictionary = {}
+## 装備の編成 { キャラクター: { use: 使う編成の番号, sets: [ { 部位: 装備 ID } ] } }。無い部位は、はじめから持っている装備が付く。
+var presets: Dictionary = {}
 ## ランの記録。
 var runs: int = 0
 var clears: int = 0
@@ -88,6 +90,64 @@ func choose_gear(hero: StringName, slot: StringName, id: StringName) -> void:
 	gear_choice[String(hero)][String(slot)] = String(id)
 
 
+## 付けられる装備か。1 つ作れば、左・中・右のどのボタンにも付けられる（同じ物を何度も作らせない）。
+func has_item(rules: EquipmentRules, id: StringName) -> bool:
+	return rules.starter_items.has(id) or int(owned.get(id, 0)) > 0
+
+
+func preset_in_use(hero: StringName) -> int:
+	return int((presets.get(String(hero), {}) as Dictionary).get("use", 0))
+
+
+func use_preset(hero: StringName, n: int, rules: EquipmentRules) -> void:
+	_preset_of(hero, rules).use = clampi(n, 0, rules.preset_count - 1)
+
+
+func _preset_of(hero: StringName, rules: EquipmentRules) -> Dictionary:
+	if not presets.has(String(hero)):
+		presets[String(hero)] = {"use": 0, "sets": []}
+	var p: Dictionary = presets[String(hero)]
+	while (p.sets as Array).size() < rules.preset_count:
+		p.sets.append({})
+	return p
+
+
+## このキャラクターが付けていく装備 { 部位: 装備 ID }。5 部位が必ず埋まる。n を省くと使っている編成。
+func worn(hero: StringName, catalog: EquipmentCatalog, rules: EquipmentRules, n: int = -1) -> Dictionary:
+	var out := starter_loadout(catalog, rules)
+	var sets: Array = (presets.get(String(hero), {}) as Dictionary).get("sets", [])
+	var i := preset_in_use(hero) if n < 0 else n
+	var chosen: Dictionary = sets[i] if i < sets.size() else {}
+	for s in rules.upgradable_slots:
+		var id := StringName(str(chosen.get(String(s), "")))
+		var e := catalog.get_item(id)
+		if e != null and has_item(rules, id) and e.slot_kind == rules.slot_kind_of(s):
+			out[s] = id
+	return out
+
+
+static func starter_loadout(catalog: EquipmentCatalog, rules: EquipmentRules) -> Dictionary:
+	var out := {}
+	var left := rules.starter_items.duplicate()
+	for s in rules.upgradable_slots:
+		for id in left:
+			if catalog.get_item(id).slot_kind == rules.slot_kind_of(s):
+				out[s] = id
+				left.erase(id)
+				break
+	return out
+
+
+## 使っている編成の部位 slot を、装備 id に替える。
+func wear(hero: StringName, slot: StringName, id: StringName, catalog: EquipmentCatalog, rules: EquipmentRules) -> bool:
+	var e := catalog.get_item(id)
+	if e == null or not has_item(rules, id) or not rules.upgradable_slots.has(slot) or e.slot_kind != rules.slot_kind_of(slot):
+		return false
+	var p := _preset_of(hero, rules)
+	p.sets[int(p.use)][String(slot)] = String(id)
+	return true
+
+
 func can_craft(e: EquipmentData) -> bool:
 	if e == null or e.recipe.is_empty() or not blueprints.has(e.id):
 		return false
@@ -123,7 +183,7 @@ func to_dict() -> Dictionary:
 			"mutations": r.mutations.keys().map(func(x: StringName) -> String: return String(x)), "parts": r.parts.keys().map(func(x: StringName) -> String: return String(x))}
 	return {"version": 1, "bestiary": b, "owned": o, "materials": m, "codex": codex.map(func(x: StringName) -> String: return String(x)),
 		"blueprints": blueprints.map(func(x: StringName) -> String: return String(x)), "runs": runs, "clears": clears,
-		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true), "depths": depths.duplicate(), "secret": secret}
+		"gear": gear.map(func(x: StringName) -> String: return String(x)), "gear_choice": gear_choice.duplicate(true), "depths": depths.duplicate(), "secret": secret, "presets": presets.duplicate(true)}
 
 
 ## まだ持っていない設計図のうち、素材 material を使う最初の装備（ID 順）。無ければ &""。
@@ -163,6 +223,7 @@ static func from_dict(d: Dictionary) -> Collection:
 	for k in d.get("depths", {}):
 		c.depths[String(k)] = int(d.depths[k])
 	c.secret = bool(d.get("secret", false))
+	c.presets = (d.get("presets", {}) as Dictionary).duplicate(true)   # 以前のセーブには無い（はじめの編成から）
 	if not d.has("depths") and c.clears > 0:   # 深度ができる前に踏破していた人は、深度 1 から選べる
 		c.depths[""] = 0
 	return c

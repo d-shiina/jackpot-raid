@@ -77,6 +77,9 @@ static func discharge(b: Battle, extra: int, label: String, events: Array[Dictio
 		return
 	var from := events.size()
 	b.volt = 0
+	if b.play.has("discharge_spin") and not b.play_spin:
+		b.play_spin = true
+		b.bonus_spins += 1
 	events.append({"type": &"volt", "value": 0, "max": b.rules.volt_cap, "used": v})
 	_wave(b, b._role_scaled(v * b.rules.volt_power, &"bolt") * b.damage_percent() / 100, &"bolt", events)
 	_tag(from, label, &"discharge", events, n)

@@ -8,4 +8,4 @@ id = &"iron_coffin"
 title = "機械仕掛けの棺"
 text = "歯車で閉ざされた棺。隙間から、装備らしい輝きが見える。"
 acts = PackedInt32Array()
-options = Array[Dictionary]([{"label": "こじ開ける", "description": "装備を 1 つ得る。HP −9。", "effects": {"equipment": "random", "hp": -9, "text": "跳ねた歯車が腕をかすめたが、蓋は開いた。"}}, {"label": "油を差して外す", "description": "45 ゴールドで、装備を 1 つ得る。", "cost_gold": 45, "effects": {"gold": -45, "equipment": "random", "text": "歯車がなめらかに回り、蓋がひとりでに開いた。"}}, {"label": "眠らせておく", "description": "何もしない。", "effects": {"text": "棺の歯車は、また時を刻みはじめた。"}}])
+options = Array[Dictionary]([{"label": "こじ開ける", "description": "レリックを 1 つ得る。HP −14。", "effects": {"relic": "random", "hp": -14, "text": "跳ねた歯車が腕をかすめたが、蓋は開いた。"}}, {"label": "油を差して外す", "description": "80 ゴールドで、レリックを 1 つ得る。", "cost_gold": 80, "effects": {"gold": -80, "relic": "random", "text": "歯車がなめらかに回り、蓋がひとりでに開いた。"}}, {"label": "眠らせておく", "description": "何もしない。", "effects": {"text": "棺の歯車は、また時を刻みはじめた。"}}])

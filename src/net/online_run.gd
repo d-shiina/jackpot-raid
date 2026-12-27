@@ -26,6 +26,9 @@ var main: Node
 ## ほかの全員が自分を待ち始めてからの秒。
 var waited := 0.0
 
+## このランで自分がほかの人を待った時間の合計（実時間の秒）。どこで待たせているかを測るだけで、進行には使わない。
+var waits := {&"route": 0.0, &"prepare": 0.0, &"turn": 0.0}
+
 var _leaving := false
 
 
@@ -60,6 +63,7 @@ func setup(p_main: Node, layer: CanvasLayer) -> void:
 	lobby = LobbyScreen.new()
 	lobby.session = session
 	layer.add_child(lobby)
+	lobby.gear_changed.connect(func() -> void: main.run_overlay.collection_changed.emit())
 	lobby.closed.connect(func() -> void: main.run_overlay.input_blocked = false)
 
 
@@ -76,6 +80,9 @@ func _name(seat: int) -> String:
 func open_lobby(message: String = "") -> void:
 	main.run_overlay.input_blocked = true
 	lobby.top_depth = main.run.collection.open_depth(main.run.rules.depth_max) if main.run.collection != null else 0
+	lobby.collection = main.run.collection
+	lobby.catalog = main.run_overlay._catalog_or_load()
+	lobby.rules = main.run.equipment_rules
 	lobby.open(message)
 
 
@@ -84,6 +91,8 @@ func open_lobby(message: String = "") -> void:
 func _on_started(seed_value: int, depth: int) -> void:
 	lobby.close()
 	party = null
+	for k: StringName in waits:
+		waits[k] = 0.0
 	# 部屋で選んだ主人公を、自分の見た目にする
 	PlayerCharacter3D.selected = maxi(LobbyScreen.CHARACTERS.find(str(session.roster.get(session.my_seat, {}).get("character", ""))), 0)
 	get_tree().set_group(PlayerCharacter3D.GROUP, &"data", load(PlayerCharacter3D.ROSTER[PlayerCharacter3D.selected]))
@@ -166,7 +175,23 @@ func _on_battle_ready(battle_no: int, members: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 待たせすぎない
 
+## いま、ほかの人を待っているところ。待っていなければ空。
+func waiting_on() -> StringName:
+	if not active():
+		return &""
+	if hud.waiting != "":
+		return &"prepare"
+	if main.run.screen == RunState.Screen.MAP and session.votes.has(session.my_seat):
+		return &"route"
+	if party != null and main.game.phase == SlotGame.Phase.PARTY_WAIT and not main.presenter.active:
+		return &"turn"
+	return &""
+
+
 func _process(delta: float) -> void:
+	var on := waiting_on()
+	if on != &"":
+		waits[on] += delta / maxf(Engine.time_scale, 0.01)
 	var game: SlotGame = main.game
 	var mine: bool = active() and party != null and main.is_in_battle() and party.waiting_for_me() \
 			and game.phase in [SlotGame.Phase.PLAYER_READY, SlotGame.Phase.SPINNING, SlotGame.Phase.REEL_STOPPING, SlotGame.Phase.SPIN_RESULT]

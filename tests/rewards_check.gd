@@ -159,7 +159,7 @@ func _run() -> void:
 			if m == AutoPlacer.EVEN:
 				(ov._camp._by_kind[&"arrange"] as Control).grab_focus()
 				await _shot("camp")
-			await _key(KEY_4)
+			await _key(KEY_3)
 			var s := ov.reel_screen
 			_check(s.visible and s.session.is_arranging(), "野営地の「リール調整」で並べ替えの画面")
 			var before := g.build.display_symbols(0)

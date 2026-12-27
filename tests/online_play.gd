@@ -97,6 +97,7 @@ func _shot(name: String) -> void:
 
 func _done(word: String) -> void:
 	print("END %s seat=%d battles=%d spins=%d rush=%d ult=%d resyncs=%d act=%d node=%d" % [word, seat, battles, spins, rushes, ults, _resyncs, main.run.act, main.run.current_id])
+	print("WAIT seat=%d route=%.1f prepare=%.1f turn=%.1f" % [seat, main.online.waits.route, main.online.waits.prepare, main.online.waits.turn])
 	if hosting and word == "ok":
 		await get_tree().create_timer(3.0).timeout   # 仲間が終わるまで部屋を残す
 	get_tree().quit()

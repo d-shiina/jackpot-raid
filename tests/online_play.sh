@@ -19,7 +19,7 @@ done
 wait
 bad=0
 for f in "$DIR"/*.log; do
-	grep -E "^(END|BACK|QUIT|STUCK)" "$f" || { echo "終わらなかった: $f"; bad=1; }
+	grep -E "^(END|WAIT|BACK|QUIT|STUCK)" "$f" || { echo "終わらなかった: $f"; bad=1; }
 	if grep -qE "SCRIPT ERROR|Parse Error|STUCK" "$f"; then grep -nE -A2 "SCRIPT ERROR|Parse Error|STUCK" "$f" | head -8; bad=1; fi
 	grep -E "^(START|BATTLE|SUM)" "$f" > "$f.sum"
 	n=$(wc -l < "$f.sum")

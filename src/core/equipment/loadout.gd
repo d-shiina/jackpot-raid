@@ -13,6 +13,8 @@ var items: Array[Dictionary] = []
 var slots: Dictionary = {}
 ## スロット → 強化段階。
 var upgrades: Dictionary = {}
+## 覚醒の段階（0〜2）。-1 は以前の決まり（セット効果は最初から全部、覚醒は部位の強化で決まる）。
+var stage: int = -1
 
 
 func _init(p_rules: EquipmentRules = null, p_catalog: EquipmentCatalog = null) -> void:
@@ -22,6 +24,7 @@ func _init(p_rules: EquipmentRules = null, p_catalog: EquipmentCatalog = null) -
 
 
 func clear() -> void:
+	stage = 0 if rules.staged else -1
 	items.clear()
 	for s in rules.slots:
 		slots[s] = -1
@@ -89,6 +92,19 @@ func upgrade(slot: StringName) -> Dictionary:
 	return {"ok": true, "level": upgrades[slot]}
 
 
+## 幕が進んだ: 覚醒の段階を開き、全部位の強化を level まで引き上げる（下がることはない）。
+func advance(p_stage: int, level: int) -> void:
+	stage = p_stage
+	for s in rules.upgradable_slots:
+		upgrades[s] = clampi(level, int(upgrades.get(s, 0)), rules.max_upgrade)
+	changed.emit()
+
+
+## いま効くセット効果の部位数の上限。
+func pieces_open() -> int:
+	return rules.stage_pieces[clampi(stage, 0, rules.stage_pieces.size() - 1)] if stage >= 0 else 5
+
+
 ## 次の強化の費用（ゴールド）。強化できなければ -1。
 func upgrade_cost(slot: StringName) -> int:
 	if not can_upgrade(slot):
@@ -145,9 +161,11 @@ func set_counts() -> Dictionary:
 ## { type: none / enchant / true / fusion / unique, main_set, sub_set, unique_slot, label, texts: [...] }
 func awakening() -> Dictionary:
 	var none := {"type": &"none", "label": "", "texts": []}
+	if stage >= 0 and pieces_open() < 5:
+		return none
 	var singles: Array[StringName] = []
 	for s in rules.upgradable_slots:
-		if equipped(s) == null or int(upgrades.get(s, 0)) < rules.awaken_level:
+		if equipped(s) == null or (stage < 0 and int(upgrades.get(s, 0)) < rules.awaken_level):
 			return none
 		if set_of(int(slots[s])) == &"":
 			singles.append(s)
@@ -171,6 +189,10 @@ func awakening() -> Dictionary:
 		var u := equipped(singles[0])
 		out.merge({"type": &"unique", "label": "ユニーク覚醒・%s" % u.display_name, "unique_slot": singles[0]}, true)
 		out.texts.append(u.unique_awaken_text)
+		if stage >= 0:   # 2 + 2 + 1: 両方のシリーズの副の力も重なる
+			out["pair"] = by_count[2]
+			for sid: StringName in by_count[2]:
+				out.texts.append((catalog.sets[sid] as EquipmentSetData).fusion_sub_text)
 	return out
 
 
@@ -187,6 +209,8 @@ func _awaken_effects(aw: Dictionary) -> Array[Resource]:
 			out.append_array((catalog.sets[aw.sub_set] as EquipmentSetData).fusion_sub_effects)
 		&"unique":
 			out.append_array(equipped(aw.unique_slot).unique_awaken_effects)
+			for sid: StringName in aw.get("pair", []):
+				out.append_array((catalog.sets[sid] as EquipmentSetData).fusion_sub_effects)
 	return out
 
 
@@ -214,9 +238,54 @@ func active_effects() -> Array[Resource]:
 		if sd == null:
 			continue
 		for i in sd.bonus_counts.size():
-			if int(counts[sid]) >= sd.bonus_counts[i] and i < sd.bonus_effects.size():
+			if mini(int(counts[sid]), pieces_open()) >= sd.bonus_counts[i] and i < sd.bonus_effects.size():
 				out.append(sd.bonus_effects[i])
+	var lone := lone_piece()
+	if lone != &"":
+		out.append_array(equipped(lone).unique_awaken_effects)
 	out.append_array(_awaken_effects(awakening()))
+	return out
+
+
+## 2 + 2 + 1 の編成は 3 部位の効果を持たないので、代わりに 2 段目で単品の力が目覚める。その部位（無ければ &""）。
+## 3 段目では覚醒の側に含まれる。
+func lone_piece() -> StringName:
+	var shape: Array = set_counts().values()
+	if stage < 1 or awakening().type != &"none" or shape != [2, 2]:
+		return &""
+	for s in rules.upgradable_slots:
+		if equipped(s) != null and set_of(int(slots[s])) == &"":
+			return s
+	return &""
+
+
+## 段階ごとに何が起きるか（画面用）。[{ stage, open, lines: [文] }]
+func growth_view() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var keep := stage
+	var before: Array = []
+	for n in rules.stage_pieces.size():
+		stage = n
+		var lines := PackedStringArray()
+		var counts := set_counts()
+		var sids: Array = counts.keys()
+		sids.sort()
+		for sid in sids:
+			var sd: EquipmentSetData = catalog.sets[sid]
+			for i in sd.bonus_counts.size():
+				if mini(int(counts[sid]), pieces_open()) >= sd.bonus_counts[i]:
+					lines.append("%s %d 部位　%s" % [sd.display_name, sd.bonus_counts[i], sd.bonus_texts[i]])
+		var lone := lone_piece()
+		if lone != &"":
+			lines.append("単品の力　" + equipped(lone).unique_awaken_text)
+		var aw := awakening()
+		if aw.type != &"none":
+			for i in aw.texts.size():
+				lines.append(str(aw.texts[i]) if i > 0 else "%s　%s" % [aw.label, aw.texts[0]])
+		var fresh := Array(lines).filter(func(x: String) -> bool: return not before.has(x))
+		before = Array(lines)
+		out.append({"stage": n, "open": keep < 0 or n <= keep, "lines": fresh})
+	stage = keep
 	return out
 
 
@@ -245,7 +314,7 @@ func view() -> Dictionary:
 		if sd != null:
 			sets.append({"id": sid, "label": sd.display_name, "count": counts[sid], "counts": sd.bonus_counts, "texts": sd.bonus_texts})
 	var aw := awakening()
-	return {"slots": sl, "items": inv, "sets": sets, "awakening": {"type": aw.type, "label": aw.label, "texts": aw.texts}}
+	return {"slots": sl, "items": inv, "sets": sets, "awakening": {"type": aw.type, "label": aw.label, "texts": aw.texts}, "stage": stage, "growth": growth_view()}
 
 
 func to_dict() -> Dictionary:
@@ -260,7 +329,7 @@ func to_dict() -> Dictionary:
 	for s in slots:
 		sl[String(s)] = slots[s]
 		up[String(s)] = upgrades[s]
-	return {"items": it, "slots": sl, "upgrades": up}
+	return {"items": it, "slots": sl, "upgrades": up, "stage": stage}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -274,4 +343,5 @@ func load_dict(d: Dictionary) -> void:
 		slots[StringName(s)] = int(d.slots[s])
 	for s in d.get("upgrades", {}):
 		upgrades[StringName(s)] = int(d.upgrades[s])
+	stage = int(d.get("stage", stage))
 	changed.emit()

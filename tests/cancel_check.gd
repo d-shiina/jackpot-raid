@@ -96,8 +96,11 @@ func _run() -> void:
 	ov.character_id = CharacterKit.DEFAULT   # 必殺技の確認のため、主人公を決めて始める
 	main._new_run()
 	await _frames()
-	# 最初の装備選び: Esc で捨てない
-	_check(run.screen == RunState.Screen.REWARD, "最初は装備の 3 択")
+	# 報酬: Esc で捨てない
+	run._rewards = [run._boost_reward()]
+	run.screen = RunState.Screen.REWARD
+	run.changed.emit()
+	await _frames()
 	await _shot("reward")
 	await _menu_opens("報酬")
 	_check(run.screen == RunState.Screen.REWARD, "報酬は Esc で捨てない")

@@ -166,7 +166,7 @@ func _run(main: Node) -> void:
 	_check(ov.character_screen.visible, "主人公を選ぶ画面が出る")
 	ov.character_screen.confirm()
 	await get_tree().process_frame
-	_check(run.screen == RunState.Screen.REWARD and ov.hotkey_count() > 0, "始めると、最初の装備を選ぶ画面が出る")
+	_check(run.screen == RunState.Screen.MAP and ov.hotkey_count() > 0, "始めると、すぐマップが出る")
 	var counts := {}
 	await _advance(main, counts)
 	_check(run.screen == RunState.Screen.BATTLE, "マップから戦闘に入る")
@@ -233,10 +233,10 @@ func _run(main: Node) -> void:
 	_check(ov.press_enter(), "新しいランを始められる")
 	ov.character_screen.confirm()
 	if ov._prep:   # 途中の戦闘で素材が落ちた回は、出発の準備の画面が挟まる
-		_check(ov.press_enter(), "持ち込まずに出発できる")
+		ov._depart()
 	await get_tree().create_timer(0.3).timeout
 	run = main.run
-	_check(run.screen == RunState.Screen.REWARD and run.act == 1 and run.hp == run.max_hp, "新しいランは最初の装備選びから、HP 満タンで始まる")
+	_check(run.screen == RunState.Screen.MAP and run.act == 1 and run.hp == run.max_hp, "新しいランはマップから、HP 満タンで始まる")
 	_check(main.marking.is_empty(), "新しいランはマーキング未指定から")
 	await _shot("new_run")
 	print("%d 件の失敗" % _fail)

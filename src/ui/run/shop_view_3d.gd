@@ -528,7 +528,7 @@ func _build_overlay() -> void:
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_theme_constant_override("separation", 8)
 	row.add_child(side)
-	side.add_child(_make_button("整備台", 22, Vector2(150, 46), func() -> void: equipment_requested.emit()))
+	side.add_child(_make_button("装備を見る", 22, Vector2(150, 46), func() -> void: equipment_requested.emit()))
 	side.add_child(_make_button("戻る", 22, Vector2(150, 46), func() -> void: leave_requested.emit()))
 
 

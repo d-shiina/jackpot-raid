@@ -96,7 +96,7 @@ func _test_boost() -> void:
 				_check(after == gear + 1, "部位強化 +1")
 			&"material":
 				_check(int(run.collection.materials.get(c.arg, 0)) == 1, "素材")
-	_check(seen.has(&"upgrade") and seen.has(&"evolve") and seen.has(&"enchant") and seen.has(&"forge"), "どの種類も出る（%s）" % str(seen))
+	_check(seen.has(&"upgrade") and seen.has(&"evolve") and seen.has(&"enchant") and not seen.has(&"forge") and not seen.has(&"material"), "リールと戦い方の種類が出て、装備と素材は出ない（%s）" % str(seen))
 	# 保存して読み直しても受け取れる
 	var run := _run(7)
 	run.screen = RunState.Screen.REWARD

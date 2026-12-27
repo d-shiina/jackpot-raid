@@ -12,13 +12,14 @@ const RANKS: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
 const RANK_COLORS: Array[Color] = [Color("c2d3d4"), Color("2fe39b"), Color("3f9dff"), Color("b05cff"), Color("ffb81f")]
 const BRAZIER := 1.7   # 火の灯りの強さ（白く飛ばさない。D-045）
 const GLOW := 0.8       # 開いた箱の光の筋の強さ
-const INTRO_TIME := 3.6
+const INTRO_TIME := 3.0
 const HOME_POS := Vector3(0, 3.5, 11.4)
 const HOME_LOOK := Vector3(0, 1.05, 0)
 ## 箱の色（報酬の種類ごと）と、選択画面の名前。
 const KINDS := {
 	&"relic_choice": {"name": "秘宝の箱", "tint": Vector3.ONE},
 	&"relic": {"name": "秘宝の箱", "tint": Vector3.ONE},
+	&"pick": {"name": "主の宝箱", "tint": Vector3.ONE},
 	&"equipment": {"name": "武具の箱", "tint": Vector3(0.70, 0.95, 2.5)},
 	&"reel": {"name": "機関の箱", "tint": Vector3(0.98, 0.62, 0.56)},
 }

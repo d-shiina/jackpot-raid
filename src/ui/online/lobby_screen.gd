@@ -11,6 +11,14 @@ const CHARACTERS: Array[String] = ["explorer", "mage", "sakai"]   # 並びは Pl
 var session: NetSession
 ## 部屋の主として選べる深度の上限（自分の到達段階）。
 var top_depth := 0
+## 自分の装備（ランの外の持ち物）。無ければ、装備の行を出さない。
+var collection: Collection
+var catalog: EquipmentCatalog
+var rules: EquipmentRules
+## 編成の画面（部屋の中で開く）。
+var gear: LoadoutScreen
+signal gear_changed
+var _gear_back: ColorRect
 
 var _body: VBoxContainer
 var _name: LineEdit
@@ -37,6 +45,16 @@ func _ready() -> void:
 	_body.custom_minimum_size.x = 1280
 	_body.add_theme_constant_override("separation", 26)
 	center.add_child(_body)
+	_gear_back = ColorRect.new()
+	_gear_back.color = GameTheme.BG
+	_gear_back.visible = false
+	_gear_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_gear_back)
+	gear = LoadoutScreen.new()
+	_gear_back.add_child(gear)
+	gear.changed.connect(gear_changed.emit)
+	gear.departed.connect(_close_gear)
+	gear.canceled.connect(_close_gear)
 	session.roster_changed.connect(_refresh)
 	session.room_opened.connect(func(_c: String) -> void: _refresh())
 	var cfg := ConfigFile.new()
@@ -55,9 +73,37 @@ func open(message: String = "") -> void:
 
 
 func close() -> void:
+	_close_gear()
 	if visible:
 		visible = false
 		closed.emit()
+
+
+func _open_gear() -> void:
+	_gear_back.visible = true
+	gear.open(StringName(_character), collection, catalog, rules, "決める")
+
+
+func _close_gear() -> void:
+	gear.close()
+	_gear_back.visible = false
+	_refresh()
+
+
+## 装備の編成。部屋にいる間に、番号を押すだけで切り替えられる。待たせないよう、準備の状態は変えない。
+func _gear_row() -> void:
+	if collection == null:
+		return
+	var h := _row()
+	h.add_child(GameTheme.label("装備", &"body", GameTheme.SUB))
+	var now := collection.preset_in_use(StringName(_character))
+	for n in rules.preset_count:
+		h.add_child(FantasyButton.make("編成 %d" % (n + 1), func() -> void:
+			collection.use_preset(StringName(_character), n, rules)
+			AudioManager.play(&"ui_select")
+			gear_changed.emit()
+			_refresh(), n == now))
+	h.add_child(FantasyButton.make("中を変える", _open_gear))
 
 
 func _save() -> void:
@@ -236,6 +282,7 @@ func _build_room() -> void:
 	for s in NetSession.MAX_SEATS:
 		seats.add_child(_seat(s))
 	_characters()
+	_gear_row()
 	if session.is_host() and top_depth > 0:
 		var pick := DepthPicker.create(top_depth, session.depth)
 		pick.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -298,7 +345,7 @@ func _leave() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if not visible or gear.visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	if (event as InputEventKey).physical_keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
