@@ -86,12 +86,12 @@ HEROES = {
             art={"name": "徹甲弾", "burst": 0, "per_perfect": 5, "echo": 8, "pierce": 1, "others": 50, "role": "bolt"}, passive={"block_percent": 70}),
     },
     "blood_pact": {
-        "explorer": dict(name="血刃", text="一閃のたびに最大 HP の 5% を払い、大きく斬って、与えたダメージの 30% を吸う。失った HP ほど攻撃が強い（最大 +40%）",
-            art={"echo": 14, "pay": 5, "leech": 30}, passive={"wound_attack": 40}),
+        "explorer": dict(name="血刃", text="一閃のたびに最大 HP の 3% を払い、大きく斬って、与えたダメージの 30% を吸う。失った HP ほど攻撃が強い（最大 +40%）",
+            art={"echo": 14, "pay": 3, "leech": 30}, passive={"wound_attack": 40}),
         "mage": dict(name="血潮の詠唱", text="ハートと盾も攻撃の材料になる。放てなかったターンの終わりに、HP を 3% 払って血の材料が 1 つ入る。与えたダメージの 25% を吸う。大魔法は回復とブロックをくれない",
             art={"blood": 3, "echo_support": 16, "heart_heal": 0, "shield_block": 0, "leech": 25}, passive={}),
-        "sakai": dict(name="血弾装填", text="弾倉が空になると、最大 HP の 2% を払って血弾を撃つ（威力 1.8 倍、30% を吸う）。装填はしない",
-            art={"blood": 2, "blood_percent": 180, "leech": 30}, passive={}),
+        "sakai": dict(name="血弾装填", text="弾倉が空になると、最大 HP の 1% を払って血弾を撃つ（威力 2 倍、30% を吸う）。装填はしない",
+            art={"blood": 1, "blood_percent": 200, "leech": 30}, passive={}),
     },
     "maw_feast": {
         "explorer": dict(name="悪食の大太刀", text="ハズレも剣気になり（+3）、ターンをまたいで減らない。9 たまるまで一閃は出ず、出れば最大 18 まで乗る",
@@ -141,7 +141,7 @@ SETS = [
         (5, "放電したターンの次は、回転 +1", "B", {"play": {"discharge_spin": 1}}),
     ]),
     ("blood_pact", "血族の契約", "HP を燃やして戦うシリーズ。", "blood_crystal", ["dusk_warden"], [
-        (2, "ハートが牙になる: 回復は 30% 減り、回復量の 2 倍の打撃をターンの終わりに放つ", "B", {"play": {"heart_strike": 200, "heart_cut": 30}}),
+        (2, "ハートが牙になる: 回復は 30% 減り、回復量の 3 倍の打撃をターンの終わりに放つ", "B", {"play": {"heart_strike": 300, "heart_cut": 30}}),
         (3, "ドクロで与えたダメージの 50% を回復する。盾のブロック −20%", "B", {"play": {"skull_drain": 50, "shield_cut": 20}}),
         (5, "必殺技に足りない魔力を、HP で払える（魔力 1 につき最大 HP の 3%）", "B", {"play": {"hp_for_mana": 3}}),
     ]),

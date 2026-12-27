@@ -34,15 +34,15 @@ CHARACTERS = {
     },
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 50,
-        "role_power": {"sword": -30},
+        "role_power": {"sword": -30, "bolt": -35},
         "strips": ["7 宝 心 B 雷 宝 盾 剣 B 盾 R 宝 雷 盾 雷 心",
                     "7 雷 心 雷 宝 W W B 雷 宝 R 盾 B 盾 剣 宝",
                     "7 雷 B 剣 盾 宝 心 雷 B 盾 宝 盾 R 雷 心 宝"],
         "favored": ["bolt", "gem"],
         "ability": {"id": "resonance", "display_name": "魔力共鳴",
                     "art": "chant", "art_name": "詠唱",
-                    "art_values": {"size": 4, "powers": {"bolt": 10, "sword": 8, "skull": 12, "gem": 5, "shield": 3, "heart": 3, "wild": 16, "other": 16, "blood": 14},
-                                   "gem_percent": 25, "others": 30, "bolt_spread": 20, "shield_block": 5, "heart_heal": 4, "double_at": 3,
+                    "art_values": {"size": 4, "powers": {"bolt": 14, "sword": 14, "skull": 18, "gem": 8, "shield": 6, "heart": 6, "wild": 22, "other": 22, "blood": 20},
+                                   "gem_percent": 25, "variety": 20, "others": 30, "bolt_spread": 20, "shield_block": 5, "heart_heal": 4, "double_at": 3,
                                    "echo": 14, "echo_support": 6,
                                    "rush_cap": 5, "rush_power": 4, "rush_echo": 10, "rush_others": 50},
                     "mana_roles": ["bolt", "gem"], "mana_per_spin": 2, "mana_perfect_add": 1, "mana_turn_cap": 4,
@@ -131,7 +131,7 @@ def describe(c):
         steps = "→".join("+%d%%" % p for p in a["chain_percent"][1:])
         a["description"] = "攻撃役と PERFECT で剣気がたまり、ターンの最後の回転を攻撃役で締めると、量に応じた一閃を放つ。攻撃役が続くたび攻撃力も上がり（%s）、魔力も得る。剣の共鳴で追撃（%d%%）、攻撃役の複合役で段階がもう 1 つ進む。" % (steps, a["chase_percent"])
     else:
-        a["description"] = "そろえた役が詠唱の材料になり、4 つで大魔法を放つ（ターンをまたいで残る）。雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。雷の共鳴でさらに +%d、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +%d%%（%d%% まで）。" % (
+        a["description"] = "そろえた役が詠唱の材料になり、4 つで大魔法を放つ（ターンをまたいで残る）。違う役を混ぜるほど強い（1 種類につき +20%%）。雷か宝石が成立した回転で、魔力を %d 得る（1 ターン %d まで）。雷の共鳴でさらに +%d、宝石の共鳴で宝石をもう 1 段。複合役でメテオの威力 +%d%%（%d%% まで）。" % (
             a["mana_per_spin"], a["mana_turn_cap"], a["resonance_mana"]["bolt"], a["formation_ultimate_percent"], a["formation_ultimate_cap"])
     if u["style"] == "blade":
         u["description"] = "魔力 %d。跳び上がって %d 回斬りつける。連撃の段階が高いほど、斬る回数が増える。" % (u["cost"], u["hits"])
