@@ -115,7 +115,10 @@ func _ready_up(look: Dictionary, label: String, full: bool, token: int) -> bool:
 	AudioManager.play(look.ready, -4.0)
 	field.ally.play_battle(&"gun_aim" if field.ally.is_gunner() else &"cast" if field.ally.is_magic() or look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bloom", &"maw"] else &"slash_c")
 	p.fx.charge(color, 2 if full else 1, 0.25)
-	p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets"] else &"IMPACT", 0.0 if full else 0.18)
+	if field.ally.is_ranged() and not full:   # 離れて撃つ人は、放つ姿を先に見せてから着弾へ切り替える
+		p.director.shot(&"GUN" if field.ally.is_gunner() else &"CHANT", 0.0)
+	else:
+		p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets"] else &"IMPACT", 0.0 if full else 0.18)
 	return await p._wait(0.42 if full else 0.24, token)
 
 
@@ -159,6 +162,8 @@ func _strike(look: Dictionary, hits: Dictionary, full: bool, burst: bool, token:
 		field.ally.position = p._near_point()
 		if not await p._wait(0.05, token):
 			return false
+	if field.ally.is_ranged() and not full:
+		p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets"] else &"IMPACT", 0.0)
 	var power := 1.0 if burst else 0.6
 	for i: int in hits:
 		_impact(look.shape, i, color, power)
@@ -224,7 +229,8 @@ func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 			BattleVfx.ring(layer, at, 5.0, color, 0.4)
 		&"rain":   # 光の剣が降る
 			for k in 5:
-				BattleVfx.slash(layer, at + Vector3(0.5 * (k - 2), 0.3 * (k % 2), 0), p.fx.forward(), 2.6, 80.0 + 5.0 * k, color, 0.35 + 0.05 * k)
+				var to := foot + stage_right() * (0.7 * (k - 2))
+				BattleVfx.bolt(layer, to + Vector3(0.8, 9.0, 0), to, 0.34, color, 0.34, 0, 0.04 * k)
 			BattleVfx.sparks(layer, at, Vector3.UP, 60, 8.0, color, 70.0)
 		&"blood":
 			BattleVfx.slash(layer, at, p.fx.forward(), 3.2, 90.0, color, 0.42)
