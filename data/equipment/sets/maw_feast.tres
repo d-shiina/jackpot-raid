@@ -93,7 +93,7 @@ heroes = {
 &"art": {
 &"miss_copy": 1,
 &"size": 5,
-&"echo": 18,
+&"echo": 15,
 &"leech": 10
 },
 &"passive": {

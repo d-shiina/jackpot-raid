@@ -34,7 +34,7 @@ CHARACTERS = {
     },
     "mage": {
         "job": "魔法使い", "difficulty": 2, "max_hp": 50,
-        "role_power": {"sword": -30, "bolt": -35},
+        "role_power": {"sword": -30, "bolt": -40},
         "strips": ["7 宝 心 B 雷 宝 盾 剣 B 盾 R 宝 雷 盾 雷 心",
                     "7 雷 心 雷 宝 W W B 雷 宝 R 盾 B 盾 剣 宝",
                     "7 雷 B 剣 盾 宝 心 雷 B 盾 宝 盾 R 雷 心 宝"],

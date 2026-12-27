@@ -7,9 +7,9 @@
 script = ExtResource("B")
 id = &"eq_orrery_button"
 role_power_bonus = {
-&"sword": 7,
-&"bolt": 7,
-&"skull": 7
+&"sword": 4,
+&"bolt": 4,
+&"skull": 4
 }
 
 [sub_resource type="Resource" id="e2"]
@@ -28,16 +28,16 @@ role_power_bonus = {
 script = ExtResource("B")
 id = &"eq_orrery_button_up3"
 role_power_bonus = {
-&"sword": 5,
-&"bolt": 5,
-&"skull": 5
+&"sword": 3,
+&"bolt": 3,
+&"skull": 3
 }
 
 [resource]
 script = ExtResource("E")
 id = &"orrery_button"
 display_name = "三色核のボタン"
-description = "剣・雷・ドクロの効果 +7%。"
+description = "剣・雷・ドクロの効果 +4%。"
 slot_kind = &"button"
 rarity = &"epic"
 set_id = &"orrery_core"

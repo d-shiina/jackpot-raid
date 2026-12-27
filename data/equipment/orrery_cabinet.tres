@@ -7,9 +7,9 @@
 script = ExtResource("B")
 id = &"eq_orrery_cabinet"
 role_power_bonus = {
-&"sword": 20,
-&"bolt": 20,
-&"skull": 20
+&"sword": 10,
+&"bolt": 10,
+&"skull": 10
 }
 start_block = 6
 
@@ -27,16 +27,16 @@ start_block = 6
 script = ExtResource("B")
 id = &"eq_orrery_cabinet_up3"
 role_power_bonus = {
-&"sword": 15,
-&"bolt": 15,
-&"skull": 15
+&"sword": 8,
+&"bolt": 8,
+&"skull": 8
 }
 
 [resource]
 script = ExtResource("E")
 id = &"orrery_cabinet"
 display_name = "天球の祭壇"
-description = "剣・雷・ドクロの効果 +20%、戦闘開始時ブロック 6。"
+description = "剣・雷・ドクロの効果 +10%、戦闘開始時ブロック 6。"
 slot_kind = &"cabinet"
 rarity = &"legendary"
 set_id = &"orrery_core"
