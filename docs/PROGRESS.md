@@ -9,7 +9,7 @@
 - 天球と暴食の素の値、魔法使いの雷を下げた。試算は `docs/reports/CHARACTER_BUILD_REPORT.md`（計算上の打ち手。人の実測ではない）。
 - 確認済み（クラウド）: ロジックのテスト 25 本（`test_net_party`・`test_party` を含む）、画面の操作の確認（`battle_flow_check`・`loadout_look`・`rewards_check`・`restart_check`・`release_check`・`resonance_check`・`debug_room_check`・`altar_check`・`enemies_check`・`cancel_check`・`trial_look`・`hunt_check`・`scene_rest_check`、描画なし。`rush_check` は描画あり）、計器と技の静止画（`art_look`）。
 - 未確認: 人間の試遊、Mac での速さと見え方、RUSH 中の技の動きを目で見ること、12 種それぞれの見え方（計算は 12 種とも動かした）、耳での音。
-- 協力 RUSH は保留。途中の試作はコミット 2fbbed2。develop には未反映。
+- 協力 RUSH は保留。途中の試作はコミット 2fbbed2。2026-12-27 12:55 JST に develop へ反映（人間の了承、b1077f8）。
 
 ## 育成を作り直し、戦闘のあいだの待ちを縮めた（2026-12-27、D-132・D-133）
 
