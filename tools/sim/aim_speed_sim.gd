@@ -61,7 +61,7 @@ func _run(hero: StringName, player: StringName, speed: int, relaxed: bool, spins
 	elif hero != &"none":
 		g.set_character(CharacterKit.load_id(hero))
 	g.start_run()
-	g.aim_relaxed = relaxed
+	g.aim_window_percent = 150 if relaxed else 100
 	var r := {"spins": 0, "normal_spins": 0, "grades": [0, 0, 0, 0], "stop_grades": [0, 0, 0, 0], "all_perfect": 0, "judged_spins": 0, "role_spins": 0, "wins": 0,
 		"vertical_spins": 0, "verticals": 0, "perfect_verticals": 0, "formation_spins": 0, "has_resonance": false,
 		"mana": 0, "ability_mana": 0, "releases": 0, "ultimates": 0, "battles": 0, "turns": 0, "reel_usec": 0,

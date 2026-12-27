@@ -14,7 +14,9 @@ func _initialize() -> void:
 	_test_same_reward()
 	_test_offset()
 	_test_wild_press()
-	_test_relaxed()
+	_test_widths()
+	_test_chain()
+	_test_path()
 	_test_free_never_all_perfect()
 	_test_texts()
 	_test_passed()
@@ -195,42 +197,94 @@ func _test_wild_press() -> void:
 		_check(g.judge_press(r, at * 1000, &"seven").distance_mk >= 1000, "赤 7 を狙っているときは、ワイルドは代わりにならない")
 
 
-func _test_relaxed() -> void:
+func _test_widths() -> void:
 	var r: GameRules = load("res://data/game_rules.tres")
 	_check(r.aim_windows(false) == PackedInt32Array([500, 1000, 1500]), "現行の幅")
-	_check(r.aim_windows(false, true) == PackedInt32Array([750, 1250, 1750]), "緩和案の幅")
-	_check(r.aim_windows(true, true) == r.aim_window_free_mk, "刻印なしの幅は変わらない")
+	_check(r.aim_windows(false, 150) == PackedInt32Array([750, 1250, 1750]), "1.5 倍の幅")
+	_check(r.aim_windows(false, 130) == PackedInt32Array([650, 1150, 1650]), "1.3 倍の幅")
+	_check(r.aim_windows(false) == PackedInt32Array([500, 1000, 1500]), "広げても元の値は書き換わらない")
+	_check(r.aim_windows(true, 150) == r.aim_window_free_mk, "刻印なしの幅は変わらない")
 	# 18 コマ/秒での境目（ミリ秒）
-	for c: Array in [[false, 27.0, 0], [false, 28.5, 1], [false, 55.0, 1], [false, 56.5, 2], [false, 83.0, 2], [false, 84.0, 3],
-			[true, 41.0, 0], [true, 42.3, 1], [true, 69.0, 1], [true, 70.0, 2], [true, 97.0, 2], [true, 98.0, 3]]:
+	for c: Array in [[100, 27.0, 0], [100, 28.5, 1], [100, 55.0, 1], [100, 56.5, 2], [100, 83.0, 2], [100, 84.0, 3],
+			[120, 33.0, 0], [120, 33.8, 1], [130, 35.8, 0], [130, 36.5, 1],
+			[150, 41.0, 0], [150, 42.3, 1], [150, 69.0, 1], [150, 70.0, 2], [150, 97.0, 2], [150, 98.0, 3]]:
 		for side: float in [-1.0, 1.0]:
 			var g := _game(18.0)
 			g.aim_target = &"seven"
-			g.aim_relaxed = c[0]
+			g.aim_window_percent = c[0]
 			var a: Dictionary = _spin(g, [0], &"seven", c[1] * side)[0]
-			_check(a.grade == c[2], "%s %+.1fms → %d（%d）" % ["緩和" if c[0] else "現行", c[1] * side, c[2], a.grade])
+			_check(a.grade == c[2], "幅 %d%% %+.1fms → %d（%d）" % [c[0], c[1] * side, c[2], a.grade])
 			_check(a.stop_grade == r.aim_grade(a.stop_distance_mk), "報酬の判定は現行の幅のまま")
 
 
 ## 刻印なしは、どちらの幅でも「全部 PERFECT」にならない。
 func _test_free_never_all_perfect() -> void:
-	for relaxed: bool in [false, true]:
+	for percent: int in [100, 150]:
 		var g := _game(18.0)
-		g.aim_relaxed = relaxed
+		g.aim_window_percent = percent
 		var hits := 0
 		for i in 1000:
 			hits += 1 if g.judge_press(0, i * 21, &"").grade == 0 else 0
 		_check(hits > 240 and hits < 300, "刻印なしで適当に押した PERFECT は約 27%%（%d / 1000）" % hits)
 
 
+## 連続 PERFECT で次のリールの幅が広がる設定。途切れたら戻り、次の回転には持ち越さない。中心は動かない。
+func _test_chain() -> void:
+	for c: Array in [[true, [0.0, 31.0, 35.0], [0, 0, 0], [100, 115, 130]], [false, [0.0, 31.0, 35.0], [0, 1, 1], [100, 100, 100]],
+			[true, [31.0, 31.0, 31.0], [1, 1, 1], [100, 100, 100]], [true, [0.0, 40.0, 31.0], [0, 1, 1], [100, 115, 100]]]:
+		for side: float in [-1.0, 1.0]:
+			var g := _game(18.0)
+			g.aim_target = &"seven"
+			g.aim_chain = c[0]
+			var t := [0]
+			for again in 2:
+				_heal(g)
+				var aims := []
+				var cb := func(a: Dictionary) -> void: aims.append(a)
+				g.reel_aimed.connect(cb)
+				g.machine.lever_on(t[0])
+				t[0] += 1000000
+				for r in 3:
+					t[0] = _press_time(g, r, t[0], &"seven", c[1][r] * side)
+					g.machine.stop_reel(r, t[0])
+				t[0] += 2000000
+				g.machine.advance(t[0])
+				g.reel_aimed.disconnect(cb)
+				_check(aims.map(func(a: Dictionary) -> int: return a.grade) == c[2] and aims.map(func(a: Dictionary) -> int: return a.window_percent) == c[3], "連続で広げる %s %s → %s" % [c[0], c[1], aims.map(func(a: Dictionary) -> Array: return [a.grade, a.window_percent])])
+
+
+## 案内のコマ: 1 周に 1 つ、いちばん長いあきの次。待ち時間は、実際にそこへ来る時刻と合う。
+func _test_path() -> void:
+	var strip := ReelStrip.new()
+	strip.symbols = [&"a", &"a", &"b", &"a", &"b", &"b", &"b", &"a"] as Array[StringName]
+	_check(AimPath.guide_index(strip, [&"a"] as Array[StringName]) == 7, "いちばん長いあき（b が 3 つ）の次の a")
+	_check(AimPath.guide_index(strip, [&"c"] as Array[StringName]) == -1 and AimPath.guide_index(strip, [] as Array[StringName]) == -1, "無い絵柄・刻印なしは案内しない")
+	for id: StringName in [&"explorer", &"mage"]:
+		for speed in SlotConfig.SPEED_MODES:
+			var g := _game(speed)
+			g.set_character(CharacterKit.load_id(id))
+			g.start_run()
+			g.machine.lever_on(0)
+			g.machine.advance(2000000)
+			for r in 3:
+				var s: ReelStrip = g.machine.config.strips[r]
+				var i := AimPath.guide_index(s, [&"sword", &"wild"] as Array[StringName])
+				var m := g.machine.reels[r]
+				var lead := 250000
+				var wait := AimPath.wait_usec(AimPath.remain_mk(s, i, m.pos_mk_at(2000000)), lead, m.cruise_speed(), s.length())
+				var off := posmod(m.pos_mk_at(2000000 + wait + lead) - i * 1000 + 8000, s.length() * 1000) - 8000
+				_check(wait >= 0 and absi(off) <= 1, "%s %d コマ/秒 %d 本目: 予告の 250ms 後に中心へ来る（ずれ %dmk）" % [id, speed, r + 1, off])
+
+
 func _test_texts() -> void:
-	var want := {8.0: ["PERFECT", "+8ms"], -8.0: ["PERFECT", "-8ms"], -42.0: ["GREAT", "42ms 早い"], 76.0: ["GOOD", "76ms 遅い"], 125.0: ["MISS", "125ms 遅い"]}
+	var want := {8.0: ["PERFECT", "+8ms"], -8.0: ["PERFECT", "-8ms"], -42.0: ["GREAT", "EARLY -42ms"], 76.0: ["GOOD", "LATE +76ms"], 125.0: ["MISS", "LATE +125ms"]}
 	for ms: float in want:
 		var g := _game(18.0)
 		g.aim_target = &"seven"
 		var a: Dictionary = _spin(g, [0], &"seven", ms)[0]
 		var tx := AimFeedback.texts(AimFeedback.describe(a), true)
 		_check(a.grade_name == want[ms][0] and tx[0] == want[ms][1], "%+dms → %s %s（%s %s）" % [ms, want[ms][0], want[ms][1], a.grade_name, tx[0]])
+		_check(AimFeedback.texts(AimFeedback.describe(a), false)[0] == {8.0: "", -8.0: "", -42.0: "EARLY", 76.0: "LATE", 125.0: "LATE"}[ms], "短い表示は向きだけ（%+dms）" % ms)
 	_check(AimFeedback.texts({}, true)[0] == "", "情報が無ければ何も出さない")
 
 
@@ -279,8 +333,8 @@ func _test_practice() -> void:
 			s.add(a)
 	_check(s.count() == 24, "3 本 × 8 回転 = 24 回（%d）" % s.count())
 	_check(AimStats.grades(s.records) == PackedInt32Array([0, 18, 6, 0]), "32ms・42ms は GREAT、60ms は GOOD（%s）" % AimStats.grades(s.records))
-	var relaxed := AimStats.grades_with(s.records, g.rules, true)
-	_check(relaxed == PackedInt32Array([9, 15, 0, 0]), "緩和案の幅なら 32ms は PERFECT、60ms は GREAT（%s）" % relaxed)
+	var wide := AimStats.grades_with(s.records, g.rules, 150)
+	_check(wide == PackedInt32Array([9, 15, 0, 0]), "1.5 倍の幅なら 32ms は PERFECT、60ms は GREAT（%s）" % wide)
 	_check(absi(AimStats.tendency_usec(s.records) - 42000) < 200, "傾向は遅い 42ms（%d）" % AimStats.tendency_usec(s.records))
 	_check(AimStats.early_late(s.records) == PackedInt32Array([0, 24]), "すべて遅い")
 	_check(s.suggested_offset_ms(0) == 40 and s.suggested_offset_ms(-20) == 20, "補正は、いまの値に傾向を足した 5ms 刻み（%d）" % s.suggested_offset_ms(0))

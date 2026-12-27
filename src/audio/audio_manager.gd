@@ -55,6 +55,13 @@ const SOUND_BUS := {
 	&"resonance_tick": &"UI",
 	&"mark_select": &"UI",      # 絵柄マーキング（tools/audio/marking_sfx.py → audio/sfx/）
 	&"mark_clear": &"UI",
+	&"cue_pulse": &"Mechanical",   # 目押しの予兆音と連続 PERFECT の打音（tools/audio/aim_cue_sfx.py → audio/sfx/）
+	&"cue_near_1": &"Mechanical",
+	&"cue_near_2": &"Mechanical",
+	&"cue_single": &"Mechanical",
+	&"perfect_1": &"Mechanical",
+	&"perfect_2": &"Mechanical",
+	&"perfect_3": &"Mechanical",
 	&"mana_absorb": &"Battle",   # 魔力ゲージ・運命解放（tools/audio/release_sfx.py → audio/sfx/）
 	&"mana_full": &"Announcement",
 	&"release_start": &"Announcement",

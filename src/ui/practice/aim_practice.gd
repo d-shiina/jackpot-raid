@@ -12,6 +12,7 @@ const LOTTERY := preload("res://data/bonus_lottery.tres")
 const ANNOUNCE := preload("res://data/announce_config.tres")
 ## 連続 PERFECT の最高記録だけを、設定とは別のファイルに残す。
 const RECORD_PATH := "user://aim_practice.cfg"
+const LAB_PATH := "user://aim_lab.csv"
 ## 止まってから、次の回転を自動で始めるまでの間（秒）。結果を読む時間。
 const AUTO_WAIT := 0.9
 
@@ -29,6 +30,15 @@ var auto_spin := true
 ## 保存先（空なら保存しない。自動テスト用）。
 var record_path := RECORD_PATH
 
+## 回転の速さ（%、検証用）。
+var slow_percent := 100
+var aim_assist: AimAssist
+## 検証のページを開いた状態で始めるか（デバッグルームから）。
+static var open_lab := false
+
+var _spin := 0
+var _lever_at := 0
+var _watch_from := -1
 var _books: Dictionary = {}
 var _best: Dictionary = {}
 var _win_fx: WinFx
@@ -42,6 +52,13 @@ func _ready() -> void:
 	var cab := stage.cabinet
 	game = SlotGame.new(cab.machine, RULES, RngService.new(0), RUSH_RULES, LOTTERY, ANNOUNCE)
 	game.auto_advance = false
+	# リールの長さは 1 周の時間を決める。本番と同じ間合いで練習できるように、主人公の初期リールを使う
+	game.set_character(CharacterKit.load_id(&"explorer"))
+	game.start_run()
+	cab.config = cab.machine.config
+	for r in cab.reel_views.size():
+		cab.reel_views[r].strip = cab.config.strips[r]
+		cab.reel_views[r].rebuild_strip()
 	cab.game_slip = game.provide_slip
 	cab.lever_gate = game.can_play
 	cab.show_spins(RULES.spins_per_turn, FateShardRack3D.Why.TURN)
@@ -55,6 +72,12 @@ func _ready() -> void:
 	_win_fx = WinFx.new()
 	add_child(_win_fx)
 	_win_fx.setup(stage)
+	cab.machine.lever_pulled.connect(func(t: int, _lock: int) -> void:
+		_win_fx.on_lever()
+		_spin += 1
+		_lever_at = t
+		_watch_from = -1
+		_sync_guide())
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
@@ -75,6 +98,9 @@ func _ready() -> void:
 	lab = ReelLabPanel.new()
 	layer.add_child(lab)
 	lab.setup(cab, RULES)
+	aim_assist = AimAssist.new()
+	cab.add_child(aim_assist)
+	aim_assist.setup(cab, func(reel: int) -> Array[StringName]: return marking.glow_for(reel, RULES))
 	_load_best()
 	marking.follow_machine(cab.machine)
 	marking.changed.connect(_on_marking_changed)
@@ -90,7 +116,10 @@ func _process(delta: float) -> void:
 		# 1 回転ごとに戦闘を始め直す。敵の番も RUSH も魔力も来ない。
 		game.bonus_flag = &""
 		game.start_battle()
+		_apply_slow()
 		_wait = AUTO_WAIT
+	if m.state == SlotMachine.State.READY and _watch_from < 0:
+		_watch_from = stage.cabinet.seen_usec()
 	if single >= 0 and m.state == SlotMachine.State.READY:
 		for i in SlotMachine.REEL_COUNT:
 			if i != single:
@@ -101,6 +130,20 @@ func _process(delta: float) -> void:
 			stage.cabinet.pull_lever()
 
 
+## 回転の速さ（%）。ゆっくり回して見え方を確かめる。回っているリールもすぐに変わる。
+func set_slow(percent: int) -> void:
+	slow_percent = percent
+	_apply_slow()
+	view.refresh()
+
+
+func _apply_slow() -> void:
+	var m := stage.cabinet.machine
+	m.next_speed_percent = PackedInt32Array([slow_percent, slow_percent, slow_percent])
+	for r in SlotMachine.REEL_COUNT:
+		m.set_reel_speed_percent(r, stage.cabinet.seen_usec(), slow_percent)
+
+
 ## ---- 設定 ----
 
 ## 速さはその場で変える（本番では次の回転から）。回っているリールも、いまの位置から続けて速さだけが変わる。
@@ -108,7 +151,8 @@ func _apply_settings() -> void:
 	# 選んだ速さは筐体が受け取っている。練習では、それを回っているリールにもすぐ当てる
 	stage.cabinet.machine.apply_base_speed(stage.cabinet.seen_usec())
 	game.aim_offset_usec = FxSettings.input_offset_ms * 1000
-	game.aim_relaxed = FxSettings.aim_relaxed
+	game.aim_window_percent = FxSettings.aim_window_percent
+	game.aim_chain = FxSettings.aim_chain
 	_sync_guide()
 	view.refresh()
 
@@ -116,7 +160,7 @@ func _apply_settings() -> void:
 func _sync_guide() -> void:
 	var guide := stage.cabinet.aim_guide
 	guide.visible = FxSettings.aim_guide
-	var w: int = RULES.aim_windows(game.aim_target == &"", game.aim_relaxed)[0]
+	var w: int = RULES.aim_windows(game.aim_target == &"", game.aim_percent_now())[0]
 	guide.build(stage.cabinet.reel_views, w, w)
 
 
@@ -145,8 +189,11 @@ func _on_marking_changed() -> void:
 
 ## ---- 記録 ----
 
+## 結果か見え方が変わる設定の組。これごとに記録を分ける。
 func _key() -> Array:
-	return [FxSettings.reel_speed_mode, FxSettings.aim_relaxed, FxSettings.input_offset_ms]
+	var cue := FxSettings.aim_cue
+	return [FxSettings.reel_speed_mode, FxSettings.aim_window_percent, FxSettings.aim_chain, FxSettings.input_offset_ms, slow_percent,
+		FxSettings.aim_visual, cue, FxSettings.aim_cue_lead_ms if cue == FxSettings.AimCue.SINGLE else 0]
 
 
 ## いまの設定の記録。
@@ -157,9 +204,45 @@ func stats() -> AimStats:
 	return _books[k]
 
 
-## 速さ mode の記録（判定の幅と補正はいまの設定のもの）。まだ無ければ null。
+## 速さ mode の記録（ほかはいまの設定のもの）。まだ無ければ null。
 func stats_of(mode: int) -> AimStats:
-	return _books.get([mode, FxSettings.aim_relaxed, FxSettings.input_offset_ms])
+	var k := _key()
+	k[0] = mode
+	return _books.get(k)
+
+
+## 比較用の組み合わせ A〜E の記録（速さと補正はいまの設定のもの）。まだ無ければ null。
+func stats_of_preset(i: int) -> AimStats:
+	var k := _key()
+	k[1] = 130 if i == 4 else 100
+	k[2] = false
+	k[5] = i in [1, 3, 4]
+	k[6] = FxSettings.AimCue.APPROACH if i >= 2 else FxSettings.AimCue.OFF
+	k[7] = 0
+	return _books.get(k)
+
+
+## 設定ごとの集計を CSV（タブ区切り）にして、クリップボードと user://aim_lab.csv へ出す。
+func export_stats() -> String:
+	var rows := PackedStringArray(["速さ\t幅%\t連続で広げる\t補正ms\t回転%\t視覚\t予兆音\t先行ms\t停止数\tPERFECT%\tALL PERFECT%\tEARLY%\tLATE%\t平均のずれms\t標準偏差ms\t見送った周\t操作の秒/回転"])
+	for k: Array in _books:
+		var list: Array[Dictionary] = _books[k].records
+		if list.is_empty():
+			continue
+		var n := float(list.size())
+		var side := AimStats.missed_sides(list)
+		var all := AimStats.all_perfect(list)
+		rows.append("\t".join(PackedStringArray([str(SlotConfig.SPEED_MODES[k[0]]), str(k[1]), str(int(k[2])), str(k[3]), str(k[4]), str(int(k[5])), FxSettings.AIM_CUE_NAMES[k[6]], str(k[7]), str(list.size()),
+			"%.1f" % (AimStats.grades(list)[0] * 100.0 / n), "%.1f" % (all[0] * 100.0 / all[1]) if all[1] > 0 else "", "%.1f" % (side[0] * 100.0 / n), "%.1f" % (side[1] * 100.0 / n),
+			"%.1f" % (AimStats.mean_abs_usec(list) / 1000.0), "%.1f" % (AimStats.sd_usec(list) / 1000.0), "%.2f" % AimStats.mean_of(list, "laps"), "%.2f" % (AimStats.mean_of(list, "spin_usec") / 1e6)])))
+	var text := "\n".join(rows)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(text)
+	if record_path != "":
+		var f := FileAccess.open(LAB_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(text + "\n")
+	return text
 
 
 ## いまの速さと判定の幅での、連続 PERFECT の最高記録（前に遊んだぶんも含む）。
@@ -168,7 +251,10 @@ func best_streak() -> int:
 
 
 func _best_key() -> String:
-	return "speed%d%s" % [SlotConfig.SPEED_MODES[FxSettings.reel_speed_mode], "_relaxed" if FxSettings.aim_relaxed else ""]
+	var width := ""
+	if FxSettings.aim_window_percent != 100:   # 1.5 倍は、以前の「緩和案」の記録を引き継ぐ
+		width = "_relaxed" if FxSettings.aim_window_percent == 150 else "_w%d" % FxSettings.aim_window_percent
+	return "speed%d%s%s%s" % [SlotConfig.SPEED_MODES[FxSettings.reel_speed_mode], width, "_chain" if FxSettings.aim_chain else "", "" if slow_percent == 100 else "_slow%d" % slow_percent]
 
 
 func clear_stats() -> void:
@@ -185,16 +271,26 @@ func _on_reel_aimed(aim: Dictionary) -> void:
 	if not aim.manual:
 		return
 	var s := stats()
+	var cab := stage.cabinet
+	var at_usec := maxi(cab.seen_usec(), _watch_from)
+	var last := single >= 0 or not range(SlotMachine.REEL_COUNT).any(func(i: int) -> bool: return i != int(aim.reel) and cab.machine.can_stop(i, at_usec))
+	aim["spin"] = _spin
+	# 見送った周: この 1 本に取りかかってから止めるまで
+	aim["laps"] = (at_usec - _watch_from) / 1e6 * int(aim.cruise_speed) / (cab.machine.config.strips[aim.reel].length() * ReelModel.MK)
+	aim["spin_usec"] = at_usec - _lever_at if last else -1
+	_watch_from = at_usec
 	s.add(aim)
 	# 記録に残すのは、刻印を狙ったときだけ
 	if aim.aim_symbol != &"" and s.streak > best_streak():
 		_best[_best_key()] = s.streak
 	var reel: int = aim.reel
 	var at := stage.camera.unproject_position(stage.cabinet.window_top(reel)) + Vector2(0, -26)
-	BattleHud.show_grade_on(_grade_layer, at, aim.grade_name, AimFeedback.describe(aim), FxSettings.aim_detail)
+	BattleHud.show_grade_on(_grade_layer, at, aim.grade_name, AimFeedback.describe(aim), true)
 	_win_fx.on_grade(reel, aim.grade_name)
 	if int(aim.grade) == 0:
 		stage.cabinet.perfect(reel)
+	if game.aim_chain:
+		_sync_guide()
 	view.refresh()
 
 

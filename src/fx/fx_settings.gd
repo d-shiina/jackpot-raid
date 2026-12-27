@@ -80,7 +80,7 @@ var aim_guide: bool = true:
 		aim_guide = v
 		changed.emit()
 ## 停止直後の判定に、ずれの大きさ（ミリ秒）と、狙った絵柄が止まった段も出すか。
-var aim_detail: bool = true:
+var aim_detail: bool = false:
 	set(v):
 		aim_detail = v
 		changed.emit()
@@ -114,11 +114,58 @@ var mark_style: int = MarkStyle.FRAME:
 		mark_style = clampi(v, 0, 2)
 		changed.emit()
 
-## 刻印した絵柄の判定の幅を、緩和案（GameRules.aim_window_relaxed_mk）にするか。比較用。
-var aim_relaxed: bool = false:
+## 刻印した絵柄の PERFECT の幅（%。GameRules.aim_window_choices のどれか）。
+var aim_window_percent: int = 100:
 	set(v):
-		aim_relaxed = v
+		aim_window_percent = clampi(v, 100, 150)
 		changed.emit()
+## 連続 PERFECT のあいだ、次のリールの幅を少し広げるか。
+var aim_chain: bool = false:
+	set(v):
+		aim_chain = v
+		changed.emit()
+## 目で追う補助（刻印の残像・ラインへ寄る光・窓に入る前の光）を出すか。値は data/aim_assist.tres。
+var aim_visual: bool = false:
+	set(v):
+		aim_visual = v
+		changed.emit()
+## 予兆音。正解の瞬間は鳴らさず、その手前だけを知らせる（docs/AIM_TUNING.md 9 章）。
+enum AimCue { OFF, PULSE, APPROACH, SINGLE }
+const AIM_CUE_NAMES: Array[String] = ["なし", "A 周期音", "B 接近音", "C 先行音"]
+var aim_cue: int = AimCue.OFF:
+	set(v):
+		aim_cue = clampi(v, 0, AIM_CUE_NAMES.size() - 1)
+		changed.emit()
+## 先行音（C）を、中心より何ミリ秒前に鳴らすか。
+var aim_cue_lead_ms: int = 250:
+	set(v):
+		aim_cue_lead_ms = clampi(v, 50, 400)
+		changed.emit()
+## 予兆音の音量（0〜1）。
+var aim_cue_volume: float = 0.7:
+	set(v):
+		aim_cue_volume = clampf(v, 0.0, 1.0)
+		changed.emit()
+
+## 比較用の組み合わせ（A 現行 / B 視覚だけ / C 音だけ / D 視覚と音 / E 視覚と音と幅）。
+const AIM_PRESET_NAMES: Array[String] = ["A 現行", "B 視覚", "C 音", "D 視覚＋音", "E 視覚＋音＋幅"]
+
+
+func apply_aim_preset(i: int) -> void:
+	aim_visual = i in [1, 3, 4]
+	aim_cue = AimCue.APPROACH if i in [2, 3, 4] else AimCue.OFF
+	aim_window_percent = 130 if i == 4 else 100
+	aim_chain = false
+
+
+## いまの設定に当てはまる組み合わせ（-1 はどれでもない）。
+func aim_preset() -> int:
+	var cue := aim_cue != AimCue.OFF
+	if aim_chain:
+		return -1
+	if aim_window_percent != 100:
+		return 4 if aim_visual and cue and aim_window_percent == 130 else -1
+	return (1 if aim_visual else 0) + (2 if cue else 0)
 
 ## 演出専用の乱数。ゲーム進行用の乱数とは別系列。
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()

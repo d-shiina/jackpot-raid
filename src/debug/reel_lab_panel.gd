@@ -107,7 +107,7 @@ func _refresh() -> void:
 	for i in _speeds.size():
 		_speeds[i].set_pressed_no_signal(i == FxSettings.reel_speed_mode)
 	var speed := SlotConfig.SPEED_MODES[FxSettings.reel_speed_mode]
-	var t := timing(speed, cabinet.config.strips[0].length(), rules.aim_windows(false, FxSettings.aim_relaxed), cabinet.config.max_slip)
+	var t := timing(speed, cabinet.config.strips[0].length(), rules.aim_windows(false, FxSettings.aim_window_percent), cabinet.config.max_slip)
 	var w: PackedFloat32Array = t.windows_ms
 	_text.text = "%d コマ/秒　1 コマ %.1fms　1 周 %.2f 秒\n60fps で 1 コマ %.1f フレーム\nPERFECT ±%.1fms　GREAT ±%.1fms\nGOOD ±%.1fms（刻印あり）\n押してから止まるまで 0〜%.0fms（計算）\n　直前の停止 %s（実測）\nいまの描画 %d fps" % [speed, t.koma_ms, t.turn_ms / 1000.0, t.frames,
 		w[0], w[1], w[2], t.stop_max_ms, "%.0fms" % _last_stop if _last_stop >= 0.0 else "—", Engine.get_frames_per_second()]

@@ -12,6 +12,9 @@ const VOLUME_BUSES: Array[String] = ["Master", "BGM", "Celebration"]
 const GOLD := Color(0.86, 0.70, 0.36)
 const INK := Color(0.97, 0.94, 0.84)
 
+## 起動してから戦闘で止めたぶんの記録（保存しない）。入力の補正を勧めるためだけに使う。
+static var aim_book := AimStats.new()
+
 ## 「新しいランを始める」を出すか（1 戦だけのモードでは出さない）。
 var show_new_run := true
 ## 「目押しの練習」を出すか（戦闘の外だけ。画面を移るため）。
@@ -47,11 +50,16 @@ static func load_settings() -> void:
 	FxSettings.aim_guide = bool(cfg.get_value("aim", "guide", true))
 	FxSettings.mark_style = int(cfg.get_value("aim", "mark_look", FxSettings.MarkStyle.FRAME))
 	FxSettings.auto_mark = bool(cfg.get_value("aim", "auto_mark", true))
-	# 以前の "detail" は既定がオフで、触っていなくても false が保存されている。新しい名前にして、既定のオンを効かせる
-	FxSettings.aim_detail = bool(cfg.get_value("aim", "error_text", true))
+	# 以前の "error_text" は既定がオンで、触っていなくても true が保存されている。通常は EARLY / LATE だけの短い表示にするため、新しい名前にした（D-136）
+	FxSettings.aim_detail = bool(cfg.get_value("aim", "ms_text", false))
 	FxSettings.reel_speed_mode = int(cfg.get_value("aim", "reel_speed_mode", SlotConfig.SPEED_DEFAULT))
 	FxSettings.input_offset_ms = int(cfg.get_value("aim", "input_offset_ms", 0))
-	FxSettings.aim_relaxed = bool(cfg.get_value("aim", "relaxed", false))
+	FxSettings.aim_window_percent = int(cfg.get_value("aim", "window_percent", 150 if cfg.get_value("aim", "relaxed", false) else 100))
+	FxSettings.aim_chain = bool(cfg.get_value("aim", "chain", false))
+	FxSettings.aim_visual = bool(cfg.get_value("aim", "visual", false))
+	FxSettings.aim_cue = int(cfg.get_value("aim", "cue", FxSettings.AimCue.OFF))
+	FxSettings.aim_cue_lead_ms = int(cfg.get_value("aim", "cue_lead_ms", 250))
+	FxSettings.aim_cue_volume = float(cfg.get_value("aim", "cue_volume", 0.7))
 
 
 static func save_settings() -> void:
@@ -72,10 +80,15 @@ static func save_settings() -> void:
 	cfg.set_value("aim", "guide", FxSettings.aim_guide)
 	cfg.set_value("aim", "mark_look", FxSettings.mark_style)
 	cfg.set_value("aim", "auto_mark", FxSettings.auto_mark)
-	cfg.set_value("aim", "error_text", FxSettings.aim_detail)
+	cfg.set_value("aim", "ms_text", FxSettings.aim_detail)
 	cfg.set_value("aim", "reel_speed_mode", FxSettings.reel_speed_mode)
 	cfg.set_value("aim", "input_offset_ms", FxSettings.input_offset_ms)
-	cfg.set_value("aim", "relaxed", FxSettings.aim_relaxed)
+	cfg.set_value("aim", "window_percent", FxSettings.aim_window_percent)
+	cfg.set_value("aim", "chain", FxSettings.aim_chain)
+	cfg.set_value("aim", "visual", FxSettings.aim_visual)
+	cfg.set_value("aim", "cue", FxSettings.aim_cue)
+	cfg.set_value("aim", "cue_lead_ms", FxSettings.aim_cue_lead_ms)
+	cfg.set_value("aim", "cue_volume", FxSettings.aim_cue_volume)
 	cfg.save(PATH)
 
 
@@ -195,19 +208,37 @@ static func aim_options(box: Node, at_once: bool = false) -> void:
 	UiKit.option(box, "リールの速さ", speeds, FxSettings.reel_speed_mode, func(i: int) -> void: FxSettings.reel_speed_mode = i)
 	_note(box, ("すぐに変わる。" if at_once else "次の回転から変わる。") + "どの速さでも報酬は同じ。")
 	UiKit.option(box, "刻印の見せ方", FxSettings.MARK_STYLE_NAMES, FxSettings.mark_style, func(i: int) -> void: FxSettings.mark_style = i)
-	UiKit.option(box, "判定の幅", ["現行", "緩和案（比較用）"], int(FxSettings.aim_relaxed), func(i: int) -> void: FxSettings.aim_relaxed = i == 1)
+	assist_options(box)
 	var offset := UiKit.slider(box, "入力の補正", -FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_LIMIT, FxSettings.OFFSET_STEP, FxSettings.input_offset_ms,
-		func(v: float) -> void: FxSettings.input_offset_ms = int(v))
+		func(v: float) -> void:
+			FxSettings.input_offset_ms = int(v)
+			aim_book = AimStats.new())   # 補正が変わると、前のずれとは比べられない
 	var value := offset.get_parent().get_child(-1) as Label
 	var show_ms := func(v: float) -> void: value.text = ("%+dms" if v != 0.0 else "%dms") % int(v)
 	value.custom_minimum_size.x = 72
 	offset.value_changed.connect(show_ms)
 	show_ms.call(offset.value)
-	_note(box, "いつも「遅い」と出るなら ＋、「早い」なら − へ。\n評価だけを直し、リールの止まる位置は変わらない。")
+	_note(box, "いつも LATE なら ＋、EARLY なら − へ。\n評価だけを直し、リールの止まる位置は変わらない。")
+	if not at_once:
+		var to := aim_book.suggested_offset_ms(FxSettings.input_offset_ms)
+		if to != FxSettings.input_offset_ms:
+			UiSkin.style_button(UiKit.button(box, "さっきまでの停止から：%+dms にする" % to, func() -> void: offset.value = to), 10)
 	if not at_once:   # 練習には「狙え！」が無い
 		UiKit.check(box, "「狙え！」の絵柄を自動で刻印", FxSettings.auto_mark, func(on: bool) -> void: FxSettings.auto_mark = on)
 	UiKit.check(box, "判定ラインの照準を出す", FxSettings.aim_guide, func(on: bool) -> void: FxSettings.aim_guide = on)
-	UiKit.check(box, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
+	if not at_once:   # 練習ではいつもミリ秒まで出す
+		UiKit.check(box, "ずれをミリ秒で出す", FxSettings.aim_detail, func(on: bool) -> void: FxSettings.aim_detail = on)
+
+
+## 目押しの補助（D-136）。判定の幅・目で追う光・予兆音。
+static func assist_options(box: Node) -> void:
+	var rules: GameRules = load("res://data/game_rules.tres")
+	var widths := rules.aim_window_choices
+	UiKit.option(box, "PERFECT の幅", Array(widths).map(func(w: int) -> String: return "現行" if w == 100 else "%.1f 倍" % (w / 100.0)), widths.find(FxSettings.aim_window_percent),
+		func(i: int) -> void: FxSettings.aim_window_percent = widths[i])
+	UiKit.option(box, "予兆音", FxSettings.AIM_CUE_NAMES, FxSettings.aim_cue, func(i: int) -> void: FxSettings.aim_cue = i)
+	UiKit.slider(box, "予兆音の音量", 0.0, 1.0, 0.05, FxSettings.aim_cue_volume, func(v: float) -> void: FxSettings.aim_cue_volume = v)
+	UiKit.check(box, "刻印を目で追いやすくする", FxSettings.aim_visual, func(on: bool) -> void: FxSettings.aim_visual = on)
 
 
 static func _note(box: Node, text: String) -> void:

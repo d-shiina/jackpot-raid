@@ -10,7 +10,8 @@ const SUGGEST_MIN := 20
 const SUGGEST_STEP := 5
 const SUGGEST_LIMIT := 100
 
-## 1 回の停止。{ grade, late_usec（+ = 遅い）, known（刻印を狙った停止で、ずれが分かる）, distance_mk, free（刻印なし） }
+## 1 回の停止。{ grade, late_usec（+ = 遅い）, known（刻印を狙った停止で、ずれが分かる）, distance_mk, free（刻印なし）,
+## spin（何回転目）, reel, laps（止めるまでに見送った周、-1 = 測っていない）, spin_usec（レバーから 3 本目までの時間、最後の停止にだけ入る） }
 var records: Array[Dictionary] = []
 var streak := 0
 var best_streak := 0
@@ -18,7 +19,7 @@ var best_streak := 0
 
 func add(aim: Dictionary) -> void:
 	var fb := AimFeedback.describe(aim)
-	records.append({"grade": int(aim.grade), "late_usec": -int(fb.error_usec), "known": bool(fb.known),
+	records.append({"spin": int(aim.get("spin", 0)), "reel": int(aim.get("reel", 0)), "laps": float(aim.get("laps", -1.0)), "spin_usec": int(aim.get("spin_usec", -1)), "grade": int(aim.grade), "late_usec": -int(fb.error_usec), "known": bool(fb.known),
 		"distance_mk": int(aim.distance_mk), "free": aim.aim_symbol == &""})
 	streak = streak + 1 if int(aim.grade) == 0 else 0
 	best_streak = maxi(best_streak, streak)
@@ -41,10 +42,10 @@ static func grades(list: Array[Dictionary]) -> PackedInt32Array:
 
 
 ## 同じ停止を、別の判定の幅で評価したときの回数。押し直さずに幅を比べるため。
-static func grades_with(list: Array[Dictionary], rules: GameRules, relaxed: bool) -> PackedInt32Array:
+static func grades_with(list: Array[Dictionary], rules: GameRules, percent: int) -> PackedInt32Array:
 	var out := PackedInt32Array([0, 0, 0, 0])
 	for r in list:
-		out[rules.aim_grade(int(r.distance_mk), bool(r.free), relaxed)] += 1
+		out[rules.aim_grade(int(r.distance_mk), bool(r.free), percent)] += 1
 	return out
 
 
@@ -74,6 +75,52 @@ static func _lates(list: Array[Dictionary]) -> PackedInt64Array:
 			v.append(r.late_usec)
 	v.sort()
 	return v
+
+
+## ずれの標準偏差（マイクロ秒）。2 回に満たなければ -1。
+static func sd_usec(list: Array[Dictionary]) -> int:
+	var v := _lates(list)
+	if v.size() < 2:
+		return -1
+	var mean := 0.0
+	for x in v:
+		mean += x
+	mean /= v.size()
+	var sum := 0.0
+	for x in v:
+		sum += (x - mean) * (x - mean)
+	return roundi(sqrt(sum / (v.size() - 1)))
+
+
+## [PERFECT でなく早かった, PERFECT でなく遅かった] 回数。刻印から遠い停止は入れない。
+static func missed_sides(list: Array[Dictionary]) -> PackedInt32Array:
+	return early_late(list.filter(func(r: Dictionary) -> bool: return r.grade != 0))
+
+
+## 3 本とも自分で止めた回転の [ALL PERFECT, 回転数]。
+static func all_perfect(list: Array[Dictionary]) -> PackedInt32Array:
+	var spins := {}
+	for r in list:
+		if not spins.has(r.spin):
+			spins[r.spin] = []
+		spins[r.spin].append(int(r.grade))
+	var out := PackedInt32Array([0, 0])
+	for g: Array in spins.values():
+		if g.size() == 3:
+			out[1] += 1
+			out[0] += 1 if g == [0, 0, 0] else 0
+	return out
+
+
+## key（laps = 止めるまでに見送った周、spin_usec = 1 回転の操作の時間）の平均。記録が無ければ -1。
+static func mean_of(list: Array[Dictionary], key: String) -> float:
+	var sum := 0.0
+	var n := 0
+	for r in list:
+		if float(r[key]) >= 0.0:
+			sum += r[key]
+			n += 1
+	return sum / n if n > 0 else -1.0
 
 
 ## 早かった回数と遅かった回数 [早い, 遅い]。

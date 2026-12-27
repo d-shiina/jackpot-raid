@@ -24,6 +24,10 @@ const SYMBOL_COLOR := {
 var stage: SlotStage3D
 var layer: CanvasLayer
 
+## PERFECT の瞬間の、判定ラインの光。
+var perfect_line: PerfectLine3D
+## この回転で続いている PERFECT の本数（途切れたら -1）。
+var _chain := 0
 var _reach_on := false
 var _reach_rainbow := false
 ## 虹 7 が止まったときの粒と、テンパイ中の縁の光。
@@ -52,11 +56,13 @@ func setup(p_stage: SlotStage3D) -> void:
 	_snipe_label = _make_label(54)
 	_snipe_label.visible = false
 	layer.add_child(_snipe_label)
+	perfect_line = PerfectLine3D.new()
+	perfect_line.setup(stage.cabinet)
 	rainbow = RainbowSevenFx.new()
 	add_child(rainbow)
 	rainbow.setup(stage)
 	# よく使う音を先に作っておく（最初の当たりで引っかからないように）
-	for id: StringName in [&"win", &"win_big", &"perfect", &"reach", &"count", &"hit", &"impact"]:
+	for id: StringName in [&"win", &"win_big", &"perfect_1", &"perfect_2", &"perfect_3", &"reach", &"count", &"hit", &"impact"]:
 		AudioManager.get_stream(id)
 
 
@@ -78,6 +84,8 @@ func _process(delta: float) -> void:
 ## レバーを引いた: 前のゲームの余韻を片付ける。
 func on_lever() -> void:
 	set_reach(false)
+	_chain = 0
+	perfect_line.clear()
 	if _snipe_tween:
 		_snipe_tween.kill()
 	_snipe_label.hide()
@@ -85,6 +93,7 @@ func on_lever() -> void:
 
 ## 1 本止まるたびの目押し評価。at はその列の上の画面座標。
 func on_grade(reel: int, grade: String) -> void:
+	_chain = _chain + 1 if grade == "PERFECT" and _chain >= 0 else -1
 	if grade == "GREAT":
 		AudioManager.play(&"aim_good", -2.0)
 	elif grade == "GOOD":
@@ -94,13 +103,15 @@ func on_grade(reel: int, grade: String) -> void:
 		AudioManager.play(&"aim_miss", -4.0)
 	if grade != "PERFECT":
 		return
+	# 続いた本数ぶん、打音の高さと厚み・ラインの光・筐体の光が育つ。途切れたあとの PERFECT は 1 本目の強さ。
+	# 音は世界の音の側（Mechanical）から鳴らす（3 本目のあと、魔法陣と祝福演出の無音に余韻が残らないように）
 	var cab := stage.cabinet
-	var p := AudioManager.play(&"aim_perfect", -2.0)
-	if p:
-		# 世界の音の側から鳴らす（3 本目の PERFECT のあと、魔法陣と祝福演出の無音にこの音の余韻が残らないように）
-		p.bus = &"Mechanical"
-	cab.flash_gems(0.8)
-	SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(reel), 0.7, 0.5, Color(1.0, 0.9, 0.45))
+	var step := clampi(_chain, 1, 3)
+	var cfg := AimAssist.config
+	AudioManager.play(StringName("perfect_%d" % step), cfg.hit_db[step - 1])
+	cab.flash_gems(cfg.hit_gems[step - 1])
+	perfect_line.hit(reel, step)
+	SparkBurst3D.spawn(stage.lcd.inside_fx(), cab.window_top(reel), 0.55 + 0.15 * step, 0.4 + 0.1 * step, Color(1.0, 0.9, 0.45))
 
 
 ## テンパイ（大当たり絵柄が 2 本そろって、残り 1 本が回っている）。リールは隠さない。seven_rainbow は虹 7 のテンパイ（専用の音と縁の虹）。

@@ -26,7 +26,7 @@ static func describe(aim: Dictionary) -> Dictionary:
 
 
 ## 画面に出す文。判定の名前に続ける 1 行目と、狙った絵柄がどこに止まったかの 2 行目（出すものが無ければ空）。
-## PERFECT の符号は + = 遅い、- = 早い。detail: ミリ秒と 2 行目を出すか。
+## 符号は + = 遅い（LATE）、- = 早い（EARLY）。detail: ミリ秒と 2 行目を出すか。
 static func texts(fb: Dictionary, detail: bool) -> PackedStringArray:
 	if fb.is_empty():
 		return PackedStringArray(["", ""])
@@ -35,10 +35,10 @@ static func texts(fb: Dictionary, detail: bool) -> PackedStringArray:
 	if not fb.known:
 		return PackedStringArray(["", ""])
 	var ms := roundi(-int(fb.error_usec) / 1000.0)
-	var word: String = {&"early": "早い", &"late": "遅い"}.get(fb.direction, "")
+	var word: String = {&"early": "EARLY", &"late": "LATE"}.get(fb.direction, "")
 	if not detail:
 		return PackedStringArray([word, ""])
-	var first := "%+dms" % ms if word == "" else "%dms %s" % [absi(ms), word]
+	var first := ("%s %+dms" % [word, ms]).strip_edges()
 	var p := int(fb.passed_koma)
 	var second := "刻印は枠の外に停止"
 	if absi(p) <= 1:

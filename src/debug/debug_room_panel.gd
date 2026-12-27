@@ -193,6 +193,9 @@ func _build_slot(p: VBoxContainer) -> void:
 	_drop(p, "覚醒の段", ["第 1 幕", "第 2 幕", "第 3 幕"], 2, room.set_stage)
 	UiKit.button(p, "覚醒の演出", func() -> void: room.stage.cabinet.engine.play_awakening())
 	UiKit.heading(p, "目押しの確認")
+	UiKit.button(p, "目押しの検証モード（補助・幅・記録の比較）", func() -> void:
+		AimPractice.open_lab = true
+		_scene("aim_practice"))
 	UiKit.slider(p, "リール速度 ×", 0.25, 2.0, 0.05, 1.0, func(v: float) -> void: room.stage.cabinet.machine.speed_scale = v)
 	_drop(p, "滑り", ["通常", "1 コマ", "2 コマ", "3 コマ", "4 コマ"], 0, func(k: int) -> void: room.stage.cabinet.forced_slip = k if k > 0 else -1)
 

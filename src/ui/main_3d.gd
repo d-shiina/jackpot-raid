@@ -49,6 +49,7 @@ var fate: FateFx
 var rush_fx: RushFx
 var monitor_fx: MonitorRoleFx
 var aim_callout: AimCallout
+var aim_assist: AimAssist
 ## 全画面の 3D 戦闘（液晶への突入・攻撃・敵の行動・復帰）の進行役。
 var presenter: BattlePresenter
 var rush_world: RushWorldFx
@@ -1116,6 +1117,9 @@ func _setup_marking() -> void:
 		return SymbolMarkInfo.describe(game, cab.symbol_set, symbol, SymbolMarkInfo.sources_of(run))
 	marking_bar.board_point = stage.marking_point
 	hud.add_child(marking_bar)
+	aim_assist = AimAssist.new()
+	cab.add_child(aim_assist)
+	aim_assist.setup(cab, func(reel: int) -> Array[StringName]: return marking.glow_for(reel, RULES))
 	aim_callout = AimCallout.new()
 	hud.get_parent().add_child(aim_callout)
 	aim_callout.setup(cab)
@@ -1242,11 +1246,12 @@ func _on_ability(info: Dictionary) -> void:
 ## 照準の帯は、実際の PERFECT の幅から作る（中心の前後で対称）。狙いが決まっていないあいだは、狭いほうの幅。
 func _sync_guide() -> void:
 	game.aim_offset_usec = FxSettings.input_offset_ms * 1000
-	game.aim_relaxed = FxSettings.aim_relaxed
+	game.aim_window_percent = FxSettings.aim_window_percent
+	game.aim_chain = FxSettings.aim_chain
 	var guide := stage.cabinet.aim_guide
 	guide.visible = FxSettings.aim_guide
 	var free := game.aim_target == &""
-	var w: int = game.rules.aim_windows(free, game.aim_relaxed)[0]
+	var w: int = game.rules.aim_windows(free, game.aim_percent_now())[0]
 	guide.build(stage.cabinet.reel_views, w, w)
 
 
@@ -1265,6 +1270,10 @@ func _on_reel_aimed(info: Dictionary) -> void:
 	var fb := AimFeedback.describe(info)
 	var at := stage.camera.unproject_position(stage.cabinet.window_top(reel)) + Vector2(0, -26)
 	hud.show_grade(at, info.grade_name, fb, FxSettings.aim_detail)
+	if info.manual:
+		PauseMenu.aim_book.add(info)
+	if game.aim_chain:   # 次のリールの幅が変わる
+		_sync_guide()
 
 
 func _on_lever_pulled(_t: int, _lock: int) -> void:
@@ -1279,6 +1288,9 @@ func _on_lever_pulled(_t: int, _lock: int) -> void:
 	resonance_fx.on_lever()
 	sigil.begin_spin()
 	win_fx.on_lever()
+	aim_assist.reach = false
+	if game.aim_chain:
+		_sync_guide()
 	rush_fx.on_lever()
 	presenter.reactions.on_lever()
 
@@ -1333,6 +1345,7 @@ func _check_reach(_reel: int, _info: Dictionary) -> void:
 			if hit:
 				# 運命干渉を出すかどうかはロジック側の演出抽選（fate_intervention）が決める
 				win_fx.set_reach(true, symbol == RainbowSevenFx.CONFIG.symbol)
+				aim_assist.reach = true
 				presenter.reactions.on_reach()
 				return
 

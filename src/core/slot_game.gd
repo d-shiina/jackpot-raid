@@ -122,8 +122,10 @@ var gauge: FateGauge
 var aim_target: StringName = &""
 ## 入力の補正（マイクロ秒）。+ なら、押した時刻をその分だけ早かったとみなして評価する。止まる位置・抽選・ボーナスの報酬には使わない。
 var aim_offset_usec: int = 0
-## 刻印ありの判定の幅を緩和案にするか（比較用）。ボーナスの報酬の判定には使わない。
-var aim_relaxed: bool = false
+## 刻印ありの PERFECT の幅（%、GameRules.aim_window_choices）。ボーナスの報酬の判定には使わない。
+var aim_window_percent: int = 100
+## 連続 PERFECT のあいだ、次のリールの幅を少し広げるか（GameRules.aim_chain_percent）。
+var aim_chain: bool = false
 ## ボーナスの内部抽選。
 var lottery: BonusLottery
 ## 内部抽選の確率補正（筐体・レバー・魔導基板・レリック・セットボーナス・覚醒・特殊イベント）。BonusLottery の形式。
@@ -1130,6 +1132,7 @@ func _on_stop_accepted(reel: int, info: Dictionary) -> void:
 ## 「狙え！」の絵柄は基準にしない（告知の出し方の設定で、与ダメージが変わってしまうため）。
 ## 整数の位置だけから決まるので、フレームレートには依存しない。
 func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary:
+	var percent := aim_percent_now()
 	var strip := machine.config.strips[reel]
 	# 通常の役を狙っているときは、代わりになるワイルドを狙って押しても同じ評価にする（D-128）
 	var wild: StringName = rules.wild_symbol if target != &"" and not rules.is_bonus(target) else &""
@@ -1141,8 +1144,15 @@ func judge_press(reel: int, press_pos_mk: int, target: StringName) -> Dictionary
 		error = posmod(-press_pos_mk, ReelModel.MK)
 		if error > ReelModel.MK / 2:
 			error -= ReelModel.MK
-	var grade := rules.aim_grade(absi(error), symbol == &"", aim_relaxed)
-	return {"grade": grade, "grade_name": rules.aim_grade_name(grade), "distance_mk": absi(error), "error_mk": error, "aim_symbol": symbol}
+	var grade := rules.aim_grade(absi(error), symbol == &"", percent)
+	return {"grade": grade, "grade_name": rules.aim_grade_name(grade), "distance_mk": absi(error), "error_mk": error, "aim_symbol": symbol, "window_percent": percent}
+
+
+## 次に止めるリールの PERFECT の幅（%）。連続 PERFECT で広げる設定なら、この回転でここまで続いた本数ぶんを足す。
+func aim_percent_now() -> int:
+	if not aim_chain or _aims.is_empty() or not _aims.keys().all(_is_perfect):
+		return aim_window_percent
+	return aim_window_percent + rules.aim_chain_percent[mini(_aims.size(), rules.aim_chain_percent.size() - 1)]
 
 
 ## 押した位置と、止まった絵柄の中心の距離（mk）。滑りを含む。

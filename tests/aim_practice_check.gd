@@ -33,7 +33,7 @@ func _run() -> void:
 	_p.record_path = ""
 	add_child(_p)
 	FxSettings.input_offset_ms = 0
-	FxSettings.aim_relaxed = false
+	FxSettings.apply_aim_preset(0)
 	FxSettings.reel_speed_mode = SlotConfig.SPEED_DEFAULT
 	_p.auto_spin = false
 	_p.view.rebuild_options()

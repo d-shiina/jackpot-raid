@@ -63,6 +63,8 @@ uniform float mark_spin = 0.0;                               // 回っている�
 uniform float mark_symbol_gain = 1.12;
 uniform vec2 mark_other = vec2(0.80, 0.85);                  // 対象外の明るさ・鮮やかさ
 uniform float mark_blur = 0.0;
+// 目で追う補助（data/aim_assist.tres。回転中だけ）: 判定ラインへ近づくほど、x くさびが絵柄へ寄る量・y 明るさの伸び、z 残像の濃さ・w 残像の長さ
+uniform vec4 aim_assist = vec4(0.0);
 
 // ---- 円筒の明るさ（中段がいちばん明るく、3 段の外の半コマは自然に暗い。半コマは有効ラインにも縦役にも入らない）----
 uniform vec3 drum_shade = vec3(0.07, 0.10, 0.10);            // 全体の丸み・窓の上下の端の落ち込み・左右の端の接触影
@@ -96,7 +98,7 @@ float mark_flag(float s) {
 }
 
 // x: 絵柄の輪郭, y: 締め線, z: 枠と四隅, w: 枠の内側の光
-vec4 mark_layers(float s, float u) {
+vec4 mark_layers(float s, float u, float near) {
 	if (mark_flag(s) < 0.5) {
 		return vec4(0.0);
 	}
@@ -128,6 +130,7 @@ vec4 mark_layers(float s, float u) {
 	float box = length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - ROUND;
 	// 左右のくさび（色に頼らない目印）。コマの中心の高さを内向きに指すので、照準の矢印と重なった瞬間が中心
 	vec2 e = vec2(h.x - abs(q.x), abs(q.y));
+	e.x -= near * aim_assist.x;
 	float gem = max((e.x + e.y * 1.25 - 0.200) * 0.62, -e.x);
 	float frame = smoothstep(t + AA, t - AA, abs(box));
 	ink = max(ink, smoothstep(mark_width.y + AA, mark_width.y - AA, abs(box) - t));
@@ -185,6 +188,8 @@ void fragment() {
 	float smear = velocity * blur_strength / 60.0;
 	float marked = mark_mix > 0.0 ? mark_flag(s) * mark_mix : 0.0;
 	smear *= rainbow ? 0.16 : mix(1.0, mark_blur, marked);   // 対象の絵柄だけ、にじみを抑える（光が帯状に伸びないように）
+	// 判定ラインへの近さ（コマごとに 1 つの値。窓の端 = 0、中心 = 1）
+	float near = mark_spin * clamp(1.0 - abs(pos - floor(s + 0.5) - float(strip_len) * round((pos - floor(s + 0.5)) / float(strip_len))) * 0.5, 0.0, 1.0);
 	vec4 mark = vec4(0.0);
 	vec4 sym = vec4(0.0);
 	float glow = 0.0;
@@ -192,7 +197,7 @@ void fragment() {
 	if (abs(smear) < 0.02) {
 		sym = sample_strip(s, UV.x, 0.0, glow, dim);
 		if (marked > 0.0) {
-			mark = mark_layers(s, UV.x);
+			mark = mark_layers(s, UV.x, near);
 		}
 	} else {
 		float g;
@@ -210,7 +215,7 @@ void fragment() {
 			dim += dm * w;
 			wsum += w;
 			if (marked > 0.0) {
-				mark += mark_layers(s + f * smear, UV.x) * w;
+				mark += mark_layers(s + f * smear, UV.x, near) * w;
 			}
 		}
 		sym /= wsum;
@@ -300,7 +305,9 @@ void fragment() {
 		vec2 q = vec2((UV.x - 0.5) * aspect, dcell);
 		float core = exp(-dot(q * vec2(0.75, 1.25), q * vec2(0.75, 1.25)) * 5.5) * mark_level.y;
 		float tint = clamp(mark_level.z + mark.w * 0.3, 0.0, 1.0) * marked;
-		paper = mix(paper, mix(mark_back, mark_core, core) * mix(0.90, 1.0, mark_breath), tint);
+		// 補助: 遠いうちは少し沈んだ金、ラインに近づくほど白に近い金
+		float dim_far = 1.0 - 0.30 * step(0.001, aim_assist.y) * mark_spin * (1.0 - near);
+		paper = mix(paper, mix(mark_back, mark_core, clamp(core + near * near * aim_assist.y, 0.0, 1.0)) * mix(0.90, 1.0, mark_breath) * dim_far, tint);
 	}
 	vec3 col = mix(paper, sym_lit, sym.a);
 	col *= 1.0 - carve_dark * 0.55;
@@ -344,6 +351,20 @@ void fragment() {
 			// 明るい帯の上でも白金の輪郭が見えるように、外側を濃紺の細い線で締める
 			col = mix(col, mark_plate, clamp(mark.y - mark.x, 0.0, 1.0) * 0.85 * open);
 		}
+	}
+
+	if (aim_assist.z > 0.0 && mark_spin > 0.0 && marked <= 0.0 && mark_mix > 0.0 && mark_flag(s - 1.0) > 0.5) {
+		// 残像: 下を通ったばかりの刻印の絵柄が、上のコマに薄く残る
+		float up = fract(s + 0.5);
+		float g4;
+		float d4;
+		float ghost = 0.0;
+		for (int i = 1; i <= 3; i++) {
+			float back = aim_assist.w * float(i) / 3.0;
+			ghost = max(ghost, sample_strip(s - back, UV.x, 0.0, g4, d4).a * step(0.5, mark_flag(s - back)) * (1.0 - 0.25 * float(i - 1)));
+		}
+		float veil = smoothstep(0.0, 0.10, min(UV.x, 1.0 - UV.x) - rim_uv) * exp(-up / max(aim_assist.w * 0.45, 0.01)) * 0.55;
+		col = mix(col, mark_color, clamp(max(ghost, veil) * (1.0 - smoothstep(0.0, aim_assist.w, up)) * aim_assist.z * mark_spin * mark_mix, 0.0, 1.0));
 	}
 
 	if (glow > 0.003) {

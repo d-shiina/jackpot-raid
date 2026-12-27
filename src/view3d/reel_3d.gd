@@ -249,6 +249,14 @@ func set_mark_style(style: int) -> void:
 	_mat.set_shader_parameter("mark_style", style)
 
 
+## 目で追う補助（AimAssist）。null なら無し。回転中だけ見える。
+func set_aim_assist(cfg: AimAssistConfig) -> void:
+	_mat.set_shader_parameter("aim_assist", Vector4(cfg.close_in, cfg.close_glow, cfg.trail_strength, cfg.trail_length) if cfg != null else Vector4.ZERO)
+	if marking_config != null:
+		_mat.set_shader_parameter("mark_other", Vector2(cfg.other_brightness, cfg.other_saturation) if cfg != null
+				else Vector2(marking_config.other_brightness, marking_config.other_saturation))
+
+
 ## 配列上の位置 index のコマが、いま刻印されているか。
 func is_marked(index: int) -> bool:
 	return _mark_target > 0.0 and _marks.has(strip.symbol_at(index))

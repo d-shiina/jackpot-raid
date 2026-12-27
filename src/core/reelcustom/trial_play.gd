@@ -24,7 +24,8 @@ static func create(source: SlotGame, build: ReelBuild, seed_value: int = 0) -> T
 	t.game = g
 	t.machine.slip_provider = g.provide_slip
 	g.aim_offset_usec = source.aim_offset_usec
-	g.aim_relaxed = source.aim_relaxed
+	g.aim_window_percent = source.aim_window_percent
+	g.aim_chain = source.aim_chain
 	g.synergies = source.synergies
 	g.run_max_hp_bonus = source.run_max_hp_bonus
 	for r in source._rush_relics:

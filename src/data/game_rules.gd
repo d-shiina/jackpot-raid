@@ -32,8 +32,10 @@ extends Resource
 ## 暫定 ±500 / ±1000 / ±1500mk（U-501、2026-12-21 の人間の指示。旧 ±50 / ±150 / ±300）。
 ## 判定は評価だけで、絵柄が揃うかどうか（滑り制御・役判定）とは分けたまま。
 @export var aim_window_mk: PackedInt32Array = PackedInt32Array([500, 1000, 1500])
-## 緩和案（刻印あり）。設定で切り替えて比べるための候補で、既定では使わない（docs/AIM_TUNING.md 4 章）。
-@export var aim_window_relaxed_mk: PackedInt32Array = PackedInt32Array([750, 1250, 1750])
+## 設定で選べる PERFECT の幅（%）。100 が aim_window_mk そのまま。広げたぶんの距離を GREAT と GOOD にも同じだけ足す（docs/AIM_TUNING.md 4 章）。
+@export var aim_window_choices: PackedInt32Array = PackedInt32Array([100, 120, 130, 150])
+## 連続 PERFECT で次のリールの幅に足す量（%）。並びは 1 本目・2 本目・3 本目。設定で入れたときだけ使う。中心の位置は動かさない。
+@export var aim_chain_percent: PackedInt32Array = PackedInt32Array([0, 15, 30])
 ## 狙いが決まっていない回転の幅。いちばん近いコマの中心との距離で決める。どのコマでもよいので距離は最大 500mk しかなく、
 ## 上の幅を使うと全部 PERFECT になる。適当に押したときの割合と通常役の倍率が、修正前と同じくらいになる値（docs/DECISIONS.md D-046）。
 @export var aim_window_free_mk: PackedInt32Array = PackedInt32Array([135, 270, 400])
@@ -93,19 +95,23 @@ func is_bonus(symbol: StringName) -> bool:
 
 
 ## 押し位置と絵柄の中心の距離（mk）から判定の段階（0 = PERFECT 〜 3 = MISS）。free: 狙いが決まっていない回転の幅を使う。
-## relaxed: 刻印ありの幅を緩和案にする（free には効かない。広げると、どこで押しても PERFECT になる）。
-func aim_grade(distance_mk: int, free: bool = false, relaxed: bool = false) -> int:
-	var windows := aim_windows(free, relaxed)
+## percent: 刻印ありの PERFECT の幅（%）。free には効かない（広げると、どこで押しても PERFECT になる）。
+func aim_grade(distance_mk: int, free: bool = false, percent: int = 100) -> int:
+	var windows := aim_windows(free, percent)
 	for i in windows.size():
 		if distance_mk <= windows[i]:
 			return i
 	return windows.size()
 
 
-func aim_windows(free: bool, relaxed: bool = false) -> PackedInt32Array:
+func aim_windows(free: bool, percent: int = 100) -> PackedInt32Array:
 	if free:
 		return aim_window_free_mk
-	return aim_window_relaxed_mk if relaxed else aim_window_mk
+	var out := aim_window_mk.duplicate()
+	var wider := aim_window_mk[0] * (percent - 100) / 100
+	for i in out.size():
+		out[i] += wider
+	return out
 
 
 func aim_grade_name(grade: int) -> String:
