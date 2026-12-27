@@ -9,14 +9,17 @@
 script = ExtResource("2")
 id = &"chain"
 display_name = "連撃"
-chain_percent = PackedInt32Array(0, 10, 20, 25)
+art = &"edge"
+art_name = "剣気"
+art_values = {"per_attack": 1, "per_perfect": 1, "cap": 9, "power": 3, "echo": 9, "carry": 50, "rush_cap": 5, "rush_power": 4, "rush_echo": 12}
+chain_percent = PackedInt32Array(0, 5, 10, 15)
 chain_perfect_steps = 1
 chain_mana = PackedInt32Array(1, 1, 1)
 chase_role = &"sword"
 chase_percent = 50
 formation_chain_steps = 1
 perfect_resonance_mana = 1
-description = "同じターンに攻撃役が成立するたび、攻撃力が段階的に上がる（+10%→+20%→+25%）。続けて決めると魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
+description = "攻撃役と PERFECT で剣気がたまり、ターンの最後の回転を攻撃役で締めると、量に応じた一閃を放つ。攻撃役が続くたび攻撃力も上がり（+5%→+10%→+15%）、魔力も得る。剣の共鳴で追撃（50%）、攻撃役の複合役で段階がもう 1 つ進む。"
 
 [sub_resource type="Resource" id="ultimate"]
 script = ExtResource("3")
@@ -55,7 +58,7 @@ strips = Array[ExtResource("4")]([SubResource("strip0"), SubResource("strip1"), 
 ability = SubResource("ability")
 ultimate = SubResource("ultimate")
 favored = Array[StringName]([&"sword", &"shield"])
-build_name = "連撃ビルド"
-build_text = "剣と盾を絡め、3 回転とも攻撃役を狙う。剣の効果を上げる装備や、回転を増やすレリックと好相性。"
-perfect_text = "攻撃役の ALL PERFECT で連撃が 2 段進む"
-play_text = "攻撃を途切れさせず、ターンの後半ほど強くなる"
+build_name = "一閃ビルド"
+build_text = "3 回転で 1 つの技を組み立てる。攻撃役と PERFECT で剣気をため、最後の回転を攻撃役で締める。剣を強める装備や、回転を増やすレリックと好相性。"
+perfect_text = "PERFECT 1 本ごとに剣気が増え、ALL PERFECT で連撃が 2 段進む"
+play_text = "剣気をため、ターンの最後の回転で一閃を放つ"

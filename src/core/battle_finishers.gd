@@ -11,6 +11,7 @@ const SPIN_BASE := 100
 ## ターンの終わり。combos: 成立した組み合わせ（TurnRules.active_combos）。dealt: このターンに与えたダメージ。
 static func settle_turn(b: Battle, combos: Array[Dictionary], events: Array[Dictionary], actions: Array = []) -> void:
 	var n := [SPIN_BASE]
+	b.art_bank += Battle.plain_damage(events)
 	for a: SpinAction in actions:
 		_arts(b, a, events, n)
 	for c in combos:
@@ -39,7 +40,10 @@ static func _arts(b: Battle, a: SpinAction, events: Array[Dictionary], n: Array)
 	for s: Dictionary in a.skills:
 		if s.big and _on(b):
 			var from := events.size()
-			events.append_array(b.cast_skill(s))
+			var whole: bool = s.get("bank", false)
+			events.append_array(b.cast_skill(s, b.art_bank if whole else Battle.plain_damage(events)))
+			if whole:
+				b.art_bank = 0
 			_tag(from, str(s.label), s.fx, events, n)
 
 

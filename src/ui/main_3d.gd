@@ -63,6 +63,7 @@ var gauge_hud: FateGaugeHud
 var ultimate_hud: UltimateHud
 var wager_panel: WagerPanel
 var awaken_hud: AwakenHud
+var art_hud: ArtHud
 var release_fx: ReleaseFx
 ## この回転で「狙え！」と示された絵柄（公開済みの情報。ずれの向きを出すのに使う）。
 var sigil: PerfectSigil
@@ -193,6 +194,7 @@ func _ready() -> void:
 	hud.slot_only_changed.connect(func(on: bool) -> void:
 		gauge_hud.visible = on
 		ultimate_hud.shown = on
+		art_hud.apply(game.character_snapshot(), on, game.spins_left + game.free_spins <= 1 and not game.rush_spin_available())
 		_hint.visible = on
 		if rush_fx:
 			rush_fx.set_panel_shown(on))
@@ -675,7 +677,7 @@ func _place_role_list() -> void:
 	y = maxf(y, rush_fx.left_bottom() + 8.0)
 	y = maxf(y, presenter.party.panel.column_bottom())
 	var limit := hud.size.y - PlayerPanel.RISE
-	for c: Control in [ultimate_hud, awaken_hud]:
+	for c: Control in [ultimate_hud, awaken_hud, art_hud]:
 		if c.visible:
 			limit = minf(limit, c.position.y)
 	role_list.position.y = y
@@ -1157,7 +1159,12 @@ func _setup_release(layer: CanvasLayer) -> void:
 	wager_panel.picked.connect(_pick_wager)
 	awaken_hud = AwakenHud.new()
 	hud.add_child(awaken_hud)
-	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
+	_stack_left(awaken_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + ArtHud.SIZE.y + 10.0)
+	art_hud = ArtHud.new()
+	art_hud.atlas = stage.cabinet.symbol_atlas
+	art_hud.symbol_set = stage.cabinet.symbol_set
+	hud.add_child(art_hud)
+	_stack_left(art_hud, PlayerPanel.RISE + UltimateHud.SIZE.y + 6.0)
 	role_list = RoleListPanel.new()
 	role_list.atlas = stage.cabinet.symbol_atlas
 	role_list.symbol_set = stage.cabinet.symbol_set
@@ -1218,6 +1225,8 @@ func _on_character_changed(s: Dictionary) -> void:
 				ultimate_hud.color = d.color
 	ultimate_hud.mana = game.gauge.mana
 	ultimate_hud.apply(s)
+	art_hud.color = ultimate_hud.color
+	art_hud.apply(s, ultimate_hud.shown, game.spins_left + game.free_spins <= 1 and not game.rush_spin_available())
 
 
 ## 左下の自分の状態の上に、札を積む。rise は画面の下端から札の下端まで。右側は敵が立つ場所なので使わない。

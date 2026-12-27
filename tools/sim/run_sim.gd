@@ -25,6 +25,7 @@ var PARTY := 1
 ## 遊ぶキャラクター。
 var HERO: StringName = &""
 ## 狙う絵柄（ターンの回転ごとに順に使う）。
+var FIT := false
 var FAVORS: Array[StringName] = [&"sword"]
 ## 引数に hunt を付けると、縦役（共鳴）を育てる打ち手: 改造はすべて得意な絵柄を並べるために使い、並んだ場所のまん中を狙って押す。
 var HUNT := false
@@ -119,6 +120,9 @@ func _initialize() -> void:
 	for a in args:
 		if a.begins_with("p."):
 			OVER[a.get_slice("=", 0)] = a.get_slice("=", 1)
+		if a == "aim=fit":   # 回し方と真覚醒に合わせて、回転ごとに狙いを変える
+			FIT = true
+			continue
 		if a.begins_with("aim="):   # 回転ごとに狙う役を順に指定（例 aim=bolt,bolt,sword）
 			FAVORS = []
 			for x in a.trim_prefix("aim=").split(","):
@@ -159,6 +163,24 @@ func _initialize() -> void:
 	f.close()
 	print("done %s %d runs %.1fs" % [profile, runs, (Time.get_ticks_msec() - started) / 1000.0])
 	quit()
+
+
+## 回し方の計器を見て狙う役を決める（人が画面を見て考えることの、簡単なまね）。
+func _fit(g: SlotGame) -> StringName:
+	var art := g.hero.art
+	var main: StringName = FAVORS[-1]
+	var order: Array[StringName] = [main, &"sword", &"bolt", &"gem", &"shield", &"heart"]
+	if art.n("per_new") > 0 or art.n("volley") > 0:   # 巡星剣・星弾斉射: まだ出していない役
+		for r in order:
+			if not art.seen.has(r):
+				return r
+	if art.n("distinct") > 0:   # 星界融合: まだ入れていない材料
+		for r in order:
+			if not art.pot.has(r):
+				return r
+	if art.n("special") > 0 and art.loaded == &"" and g.spins_left > 0 and art.value * 2 < art.n("cap"):   # 雑食装填: 弾が減ったら宝石で装填
+		return &"gem"
+	return main
 
 
 ## 進化した絵柄のコマの数 { 絵柄: 数 }。
@@ -270,6 +292,8 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 	er.staged = int(OVER.get("staged", int(er.staged))) == 1
 	er.manual_forge = int(OVER.get("manual", int(er.manual_forge))) == 1
 	er.growth = StringName(String(OVER.get("growth", er.growth)))
+	if OS.get_cmdline_user_args().has("full"):   # はじめから 5 部位すべてが開いている（真覚醒だけを短く比べる）
+		er.stage_pieces = PackedInt32Array([5, 5, 5])
 	if OVER.has("levels"):
 		er.growth_levels = PackedInt32Array(Array(String(OVER.levels).split(",")).map(func(x: String) -> int: return int(x)))
 	run.loadout = Loadout.new(er)
@@ -288,6 +312,10 @@ func _run_once(profile: StringName, seed_value: int) -> Dictionary:
 		for sd: EquipmentSetData in run.loadout.catalog.sets.values():
 			sd.bonus_counts = PackedInt32Array()
 	_tune_play(run)
+	if OS.get_cmdline_user_args().has("nohero"):   # キャラクターごとの真覚醒を切り、共通のゲージの一撃に戻す（比較用）
+		for sd: EquipmentSetData in run.loadout.catalog.sets.values():
+			sd.style = sd.style.duplicate()
+			sd.style.heroes = {}
 	var ids := _wear_ids(run.loadout.catalog, run.equipment_rules)
 	for slot: StringName in ids:
 		run.collection.owned[ids[slot]] = 1
@@ -830,7 +858,7 @@ func _fight(g: SlotGame, profile: StringName, t: Array) -> void:
 				_stat.releases += 1
 			elif not fate_first and (g._blood_price() == 0 or g.gauge.mana >= g.hero.cost(g.gauge.rules.gauge_max) or g.battle.player_hp * 100 >= g.battle.player_max_hp * 85):   # HP で払うのは余裕があるときだけ
 				g.use_ultimate()
-		var target_normal: StringName = FAVORS[g.stock.actions.size() % FAVORS.size()]
+		var target_normal: StringName = _fit(g) if FIT else FAVORS[g.stock.actions.size() % FAVORS.size()]
 		if profile != &"random":
 			# 防御も回復もターンの終わりに反映されるので、貯めたぶんを含めた見込みで判断する（画面の予告と同じ値）
 			var stock := g.stock_preview()

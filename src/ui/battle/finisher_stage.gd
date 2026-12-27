@@ -19,6 +19,16 @@ const LOOKS := {
 	&"awaken_blood_pact": {"color": Color(1.0, 0.16, 0.26), "ready": &"battle_summon", "hit": &"battle_slash_heavy", "shape": &"feast", "shout": "流した血を、力に"},
 	&"awaken_maw_feast": {"color": Color(0.66, 0.26, 1.0), "ready": &"battle_summon", "hit": &"battle_smash", "shape": &"maw", "shout": "喰らい尽くせ"},
 	&"awaken_orrery_core": {"color": Color(0.36, 0.76, 1.0), "ready": &"meteor_chant", "hit": &"battle_finale", "shape": &"planets", "shout": "星々よ、一列に"},
+	# 主人公の回し方の技（CharacterArt）
+	&"art_edge": {"color": Color(0.45, 0.95, 1.0), "ready": &"battle_swing_heavy", "hit": &"battle_slash_heavy", "shape": &"iai"},
+	&"art_magazine": {"color": Color(1.0, 0.72, 0.30), "ready": &"battle_charge", "hit": &"battle_smash", "shape": &"volley"},
+	&"art_chant_bolt": {"color": Color(1.0, 0.84, 0.22), "ready": &"meteor_chant", "hit": &"battle_thunder", "shape": &"god_thunder"},
+	&"art_chant_gem": {"color": Color(0.72, 0.52, 1.0), "ready": &"meteor_chant", "hit": &"battle_finale", "shape": &"planets"},
+	&"art_chant_shield": {"color": Color(0.36, 0.68, 1.0), "ready": &"meteor_chant", "hit": &"battle_smash", "shape": &"ram"},
+	&"art_chant_heart": {"color": Color(0.36, 1.0, 0.52), "ready": &"meteor_chant", "hit": &"magic_hit", "shape": &"bloom"},
+	&"art_chant_skull": {"color": Color(0.66, 0.26, 1.0), "ready": &"meteor_chant", "hit": &"battle_smash", "shape": &"maw"},
+	&"art_chant_sword": {"color": Color(0.45, 0.95, 1.0), "ready": &"meteor_chant", "hit": &"battle_slash_heavy", "shape": &"rain"},
+	&"art_chant_blood": {"color": Color(1.0, 0.16, 0.26), "ready": &"meteor_chant", "hit": &"battle_slash_heavy", "shape": &"feast"},
 }
 const DEFAULT := {"color": Color(0.90, 0.80, 0.42), "ready": &"battle_swing_heavy", "hit": &"battle_slash_heavy", "shape": &"cut"}
 
@@ -77,7 +87,10 @@ func _play(events: Array, token: int) -> bool:
 		_drink(healed, look.color)
 	if not await p._play_loud(loud, token):
 		return false
-	return await p._wait(0.30 if burst else 0.12, token)
+	var go := await p._wait(0.30 if burst else 0.12, token)
+	if look.shape == &"iai":
+		p.stage.field.reset_ally()
+	return go
 
 
 ## 溜め。真覚醒の一撃だけは、暗転と口上が付く。
@@ -99,7 +112,7 @@ func _ready_up(look: Dictionary, label: String, full: bool, token: int) -> bool:
 			return false
 	p._show_title(label, 1.0 if full else 0.6, color.lerp(Color.WHITE, 0.4))
 	AudioManager.play(look.ready, -4.0)
-	field.ally.play_battle(&"cast" if field.ally.is_magic() or look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bloom", &"maw"] else &"slash_c")
+	field.ally.play_battle(&"gun_aim" if field.ally.is_gunner() else &"cast" if field.ally.is_magic() or look.shape in [&"storm", &"god_thunder", &"aurora", &"planets", &"bloom", &"maw"] else &"slash_c")
 	p.fx.charge(color, 2 if full else 1, 0.25)
 	p.director.shot(&"WIDE" if look.shape in [&"storm", &"god_thunder", &"aurora", &"planets"] else &"IMPACT", 0.0 if full else 0.18)
 	return await p._wait(0.42 if full else 0.24, token)
@@ -136,6 +149,15 @@ func _strike(look: Dictionary, hits: Dictionary, full: bool, burst: bool, token:
 						return false
 		field.set_dim(0.0, 0.15)
 		p._end_hush(0.4)
+	if look.shape == &"volley":   # 弾倉からまとめて撃つ
+		for k in 9:
+			p.gun_shot(color, 0.8, p.fx.contact_point(0.3 * (k % 3 - 1)))
+			if not await p._wait(0.045, token):
+				return false
+	elif look.shape == &"iai":   # 構えてから 1 歩で斬り抜ける
+		field.ally.position = p._near_point()
+		if not await p._wait(0.05, token):
+			return false
 	var power := 1.0 if burst else 0.6
 	for i: int in hits:
 		_impact(look.shape, i, color, power)
@@ -181,6 +203,18 @@ func _impact(shape: StringName, i: int, color: Color, power: float) -> void:
 			BattleVfx.ring(layer, at, 6.0, color, 0.45)
 			BattleVfx.debris(layer, at, p.fx.forward() + Vector3.UP, 34, 9.0, 0.28)
 			BattleVfx.crack(layer, foot, 3.2, color, 2.0)
+		&"iai":   # 長い 1 本の線と、遅れて散る火花
+			BattleVfx.slash(layer, at, p.fx.forward(), 5.2, 12.0, color, 0.5)
+			BattleVfx.slash(layer, at, p.fx.forward(), 3.6, 168.0, color.lerp(Color.WHITE, 0.5), 0.4)
+			BattleVfx.sparks(layer, at, p.fx.forward(), 90, 11.0, color, 50.0)
+		&"volley":
+			BattleVfx.sparks(layer, at, Vector3.UP, 90, 9.0, color, 80.0)
+			BattleVfx.debris(layer, at, p.fx.forward() + Vector3.UP, 26, 8.0, 0.24)
+			BattleVfx.ring(layer, at, 5.0, color, 0.4)
+		&"rain":   # 光の剣が降る
+			for k in 5:
+				BattleVfx.slash(layer, at + Vector3(0.5 * (k - 2), 0.3 * (k % 2), 0), p.fx.forward(), 2.6, 80.0 + 5.0 * k, color, 0.35 + 0.05 * k)
+			BattleVfx.sparks(layer, at, Vector3.UP, 60, 8.0, color, 70.0)
 		&"blood":
 			BattleVfx.slash(layer, at, p.fx.forward(), 3.2, 90.0, color, 0.42)
 			BattleVfx.sparks(layer, at, Vector3.UP, 60, 8.0, color, 80.0)

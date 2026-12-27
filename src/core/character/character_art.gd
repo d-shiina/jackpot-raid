@@ -15,7 +15,7 @@ var v: Dictionary = {}
 var value: int = 0
 ## 詠唱の材料（役の名前。血の材料は &"blood"）。
 var pot: Array[StringName] = []
-## RUSH と共鳴の回転で続いている数。
+## RUSH の回転で続いている数。
 var streak: int = 0
 ## 雑食装填: 次の射撃の弾の種類（役の名前か &"miss"）。
 var loaded: StringName = &""
@@ -68,14 +68,14 @@ func begin_turn() -> void:
 		value = maxi(value, n("quick"))   # 空のまま始まるターンはない
 
 
-## 1 回転ぶん。roles: そろえた役、perfect: PERFECT のリールの数、last: ターンの最後の通常の回転か、bonus: RUSH か共鳴の回転か。
-func on_spin(roles: Array, perfect: int, last: bool, bonus: bool) -> Array[Dictionary]:
+## 1 回転ぶん。roles: そろえた役、perfect: PERFECT のリールの数、last: ターンの最後の通常の回転か、rush: RUSH の回転か。
+func on_spin(roles: Array, perfect: int, last: bool, rush: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match kind:
-		&"edge": _edge(roles, perfect, last, bonus, out)
-		&"chant": _chant(roles, perfect, last, bonus, out)
-		&"magazine": _magazine(roles, perfect, last, bonus, out)
-	if not bonus:
+		&"edge": _edge(roles, perfect, last, rush, out)
+		&"chant": _chant(roles, perfect, last, rush, out)
+		&"magazine": _magazine(roles, perfect, last, rush, out)
+	if not rush:
 		for r: StringName in roles:
 			if not seen.has(r):
 				seen.append(r)
@@ -99,7 +99,7 @@ static func _attacks(roles: Array) -> bool:
 
 ## 技 1 つ。big なら、ターンの最後に締めの一撃として見せる。
 func _skill(label: String, role: StringName, power: int, more: Dictionary = {}) -> Dictionary:
-	var s := {"art": kind, "label": label, "role": role, "power": power, "hits": 1, "others": 0, "pay": 0, "leech": 0, "heal": 0, "block": 0,
+	var s := {"art": kind, "label": label, "role": role, "power": power, "hits": 1, "echo": 0, "others": 0, "pay": 0, "leech": 0, "heal": 0, "block": 0,
 		"volt": 0, "pierce": false, "big": false, "fx": StringName("art_" + String(kind))}
 	s.merge(more, true)
 	return s
@@ -107,12 +107,12 @@ func _skill(label: String, role: StringName, power: int, more: Dictionary = {}) 
 
 # ---------------------------------------------------------------- 剣気
 
-func _edge(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[Dictionary]) -> void:
+func _edge(roles: Array, perfect: int, last: bool, rush: bool, out: Array[Dictionary]) -> void:
 	var attack := _attacks(roles)
-	if bonus:   # 連撃が途切れるまで、斬る回数が増えていく
+	if rush:   # 連撃が途切れるまで、斬る回数が増えていく
 		streak = mini(streak + 1, n("rush_cap")) if attack else streak / 2
 		if attack:
-			out.append(_skill("連撃乱舞", &"sword", n("rush_power"), {"hits": streak}))
+			out.append(_skill("連撃乱舞", &"sword", n("rush_power"), {"hits": streak, "echo": streak * n("rush_echo")}))
 		return
 	if attack:
 		value += n("per_attack") + perfect * n("per_perfect")
@@ -130,7 +130,7 @@ func _edge(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[Dicti
 		value = value * n("carry", 50) / 100
 		return
 	out.append(_skill(str(v.get("name", "一閃")), StringName(str(v.get("role", "sword"))), value * n("power"),
-		{"big": true, "others": n("others"), "pay": n("pay"), "leech": n("leech"), "block": value * n("block"), "count": value,
+		{"big": true, "echo": value * n("echo"), "others": n("others"), "pay": n("pay"), "leech": n("leech"), "block": value * n("block"), "count": value,
 			"fx": StringName(str(v.get("fx", "art_edge")))}))
 	value = 0
 	fired = true
@@ -138,11 +138,11 @@ func _edge(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[Dicti
 
 # ---------------------------------------------------------------- 詠唱
 
-func _chant(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[Dictionary]) -> void:
-	if bonus:   # 役がそろうたび、魔法が 1 つずつ長くつながる
+func _chant(roles: Array, perfect: int, last: bool, rush: bool, out: Array[Dictionary]) -> void:
+	if rush:   # 役がそろうたび、魔法が 1 つずつ長くつながる
 		streak = mini(streak + 1, n("rush_cap")) if not roles.is_empty() else streak / 2
 		if not roles.is_empty():
-			out.append(_skill("魔法連鎖", &"bolt", n("rush_power"), {"hits": streak, "others": n("rush_others")}))
+			out.append(_skill("魔法連鎖", &"bolt", n("rush_power"), {"hits": streak, "echo": streak * n("rush_echo"), "others": n("rush_others")}))
 		return
 	var add: Array[StringName] = []
 	for r: StringName in roles:
@@ -179,18 +179,26 @@ func _spell() -> Dictionary:
 		power += int(powers.get(String(r), powers.get("other", 0)))
 	var scale := 100 + int(count.get(&"gem", 0)) * n("gem_percent") + (n("fusion") if count.size() >= 3 else 0)
 	var name: String = {&"bolt": "雷霆の大魔法", &"gem": "星輝の大魔法", &"shield": "星壁の大魔法", &"heart": "月癒の大魔法", &"skull": "冥府の大魔法", &"sword": "剣雨の大魔法", &"blood": "血潮の大魔法"}.get(most, "混成の大魔法")
-	return _skill(str(v.get("name", name)), &"bolt", power * scale / 100, {"big": true, "count": pot.size(), "pot": pot.duplicate(),
+	return _skill(str(v.get("name", name)), &"bolt", power * scale / 100, {"big": true, "bank": true, "echo": _echo(count) * scale / 100, "count": pot.size(), "pot": pot.duplicate(),
 		"others": mini(n("others") + int(count.get(&"bolt", 0)) * n("bolt_spread"), 100), "pay": int(count.get(&"blood", 0)) * n("blood"), "leech": n("leech"),
 		"block": int(count.get(&"shield", 0)) * n("shield_block") * scale / 100, "heal": int(count.get(&"heart", 0)) * n("heart_heal") * scale / 100,
-		"fx": StringName(str(v.get("fx", "art_chant")))})
+		"fx": StringName(str(v.get("fx", "art_chant_" + String(most))))})
+
+
+## 大魔法に乗る、これまでに与えたダメージの割合。攻撃の材料ほど多く乗る。
+func _echo(count: Dictionary) -> int:
+	var out := 0
+	for r: StringName in count:
+		out += int(count[r]) * (n("echo_support") if SpinAction.is_support(r) else n("echo"))
+	return out
 
 
 # ---------------------------------------------------------------- 弾倉
 
-func _magazine(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[Dictionary]) -> void:
+func _magazine(roles: Array, perfect: int, last: bool, rush: bool, out: Array[Dictionary]) -> void:
 	var attack := _attacks(roles)
 	var want := n("burst") + perfect * n("per_perfect")
-	if bonus:   # 弾が減らない
+	if rush:   # 弾が減らない
 		if attack:
 			streak = mini(streak + 1, n("rush_cap"))
 			out.append(_shots("無限弾倉", want + streak * n("rush_step"), n("round")))
@@ -204,6 +212,7 @@ func _magazine(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[D
 		return
 	if want > 0 and value <= 0 and n("blood") > 0:   # 血弾: 空になった弾倉を、自分の血で撃つ
 		var s := _shots("血弾", want, n("round") * n("blood_percent") / 100)
+		s.echo = int(s.echo) * n("blood_percent") / 100
 		s.pay = n("blood")
 		s.leech = n("leech")
 		out.append(s)
@@ -214,7 +223,7 @@ func _magazine(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[D
 		value -= fire
 		var s := _shots(str(v.get("name", "三点射")), fire, n("round"))
 		if value == 0:
-			s.power = int(s.power) * (100 + n("last_percent")) / 100
+			_boost(s, n("last_percent"))
 			s.label = "撃ち尽くし"
 		s.others = n("others")
 		s.pierce = n("pierce") > 0
@@ -229,7 +238,12 @@ func _magazine(roles: Array, perfect: int, last: bool, bonus: bool, out: Array[D
 ## fire 発を、3 発ずつのまとまりにした射撃。
 func _shots(label: String, fire: int, each: int) -> Dictionary:
 	var hits := maxi((fire + 2) / 3, 1)
-	return _skill(label, &"sword", fire * each / hits, {"hits": hits, "count": fire})
+	return _skill(label, &"sword", fire * each / hits, {"hits": hits, "count": fire, "echo": fire * n("echo")})
+
+
+static func _boost(s: Dictionary, percent: int) -> void:
+	s.power = int(s.power) * (100 + percent) / 100
+	s.echo = int(s.echo) * (100 + percent) / 100
 
 
 ## 雑食装填: 直前に食べた役が、弾の性質になる。
@@ -244,11 +258,11 @@ func _special(s: Dictionary) -> void:
 			s.leech = int(s.leech) + n("special_leech")
 		&"gem":
 			s.label = "宝石弾"
-			s.power = int(s.power) * (100 + n("special_gem")) / 100
+			_boost(s, n("special_gem"))
 		_:
 			s.label = "炸裂弾"
 			s.others = 100
-			s.power = int(s.power) * (100 + n("special_miss")) / 100
+			_boost(s, n("special_miss"))
 
 
 ## 斉射: このターンに出した違う役の数だけ、最後の回転で弾倉からまとめて撃つ。
@@ -264,6 +278,7 @@ func _volley(roles: Array, last: bool, out: Array[Dictionary]) -> void:
 	var fire := mini(kinds.size() * n("volley"), maxi(value, n("quick")))
 	value = maxi(value - fire, 0)
 	var s := _shots("星弾斉射", fire, n("volley_round"))
+	s.echo = fire * n("volley_echo")
 	s.merge({"big": true, "others": n("volley_others"), "kinds": kinds.size(), "fx": StringName(str(v.get("fx", "art_magazine")))}, true)
 	out.append(s)
 	fired = true

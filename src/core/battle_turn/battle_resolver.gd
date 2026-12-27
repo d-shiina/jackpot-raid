@@ -173,7 +173,7 @@ static func _run(battle: Battle, action: SpinAction, pick: Callable, bonus: Dict
 				events.append({"type": &"mana_gain", "amount": int(s.mana), "reel": s.reel, "source": &"chrono_set"})
 		for s: Dictionary in action.skills:
 			if not s.big:   # 大きい技は、ターンの最後（BattleFinishers.settle_turn）
-				events.append_array(battle.cast_skill(s))
+				events.append_array(battle.cast_skill(s, Battle.plain_damage(events)))
 	for e in events:
 		e["spin"] = action.number
 		e["step"] = step

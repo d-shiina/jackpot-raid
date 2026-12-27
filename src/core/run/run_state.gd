@@ -194,6 +194,7 @@ func start(p_seed: int = 0, p_game: SlotGame = null, bring: StringName = &"") ->
 	no_bring = true
 	if equipment_rules.staged:
 		no_bring = false
+		loadout.hero = character_id
 		var worn := collection.worn(character_id, loadout.catalog, equipment_rules) if collection != null else Collection.starter_loadout(loadout.catalog, equipment_rules)
 		for s: StringName in worn:
 			loadout.equip(loadout.add_item(worn[s], &"brought"), s)
@@ -1980,6 +1981,7 @@ static func from_dict(d: Dictionary, p_game: SlotGame = null, p_rules: RunRules 
 		for id in d.relics:
 			r.relic_ids.append(StringName(id))
 	if d.has("loadout"):
+		r.loadout.hero = r.character_id
 		r.loadout.load_dict(d.loadout)
 		if not (d.loadout as Dictionary).has("stage"):   # 永続装備になる前のセーブ: 付けていた装備と強化はそのままに、いまの幕の段階から続ける
 			r._grow()

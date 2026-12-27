@@ -688,6 +688,11 @@ func _play_attacks(plan: Dictionary, token: int) -> bool:
 			name_text += "の狙い撃ち"
 		elif hits.all(func(e: Dictionary) -> bool: return e.type != &"damage_enemy" or e.get("source", &"") == &"star"):
 			name_text += "（逆さの星座）"
+		for a: SpinAction in plan.get("actions", []):   # この回転で出た小さい技の名前
+			if a.number == order[n]:
+				for s: Dictionary in a.skills:
+					if not s.big:
+						name_text += "＋" + str(s.label)
 		if SpinAction.category(symbol) == &"bonus" and _want_special(symbol):
 			if closed:
 				field.reset_ally()

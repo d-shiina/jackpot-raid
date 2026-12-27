@@ -66,8 +66,6 @@ signal stock_changed
 ## 全スピンが終わり、貯めた成立役を戦闘へ反映した（確定済み）。plan は TurnActionBuffer.resolve の結果。
 signal player_battle_resolved(plan: Dictionary)
 signal battle_started
-## 協力 RUSH: 回せる共鳴の回転が増えた。left: 残り。
-signal joint_changed(left: int)
 ## 協力: 仲間のこのターンのスピンが決まった（見せるのは Party の時刻表に合わせて表示側が行う）。
 signal party_turn_ready
 ## RUSH・設定の出来事 1 件ごと（演出の入口。種類は docs/RUSH_SYSTEM.md 7 章）。turn_resolved より先に届く。
@@ -232,10 +230,6 @@ var _reversal_left: int = 0
 ## この回転が RUSH の回転（通常の残りスピンを使っていない）か。
 var _rush_spin: bool = false
 var _guard_this_spin: bool = false
-## 協力 RUSH（docs/MULTIPLAYER.md 0.8 章）: 味方の RUSH で回せるようになった回転の数、このターンに使った RUSH と共鳴の回転の数。
-var joint_grant: int = 0
-var _extra_used: int = 0
-var _joint_spin: bool = false
 ## この回転が運命解放中か（レバーオンで決まる）。
 var _released_spin: bool = false
 var _haste_cleared: bool = false
@@ -382,28 +376,7 @@ func _has_spin() -> bool:
 		return false
 	if rush.is_active():
 		return rush_spin_available()
-	return spins_left > 0 or free_spins > 0 or joint_left() > 0
-
-
-## まだ回せる共鳴の回転の数。自分の RUSH で回したぶんは差し引く（全員がだいたい同じ回数を回す）。
-func joint_left() -> int:
-	return maxi(joint_grant - _extra_used, 0) if battle != null and not battle.fallen else 0
-
-
-## 次のレバーオンが共鳴の回転になるか。
-func joint_spin_available() -> bool:
-	return not rush.is_active() and spins_left <= 0 and free_spins <= 0 and joint_left() > 0
-
-
-## 味方の RUSH で、このターンに回せる回転が増えた。もう終えて待っていたら、筐体へ戻って続きを回す。
-func grant_joint(total: int) -> void:
-	if total <= joint_grant or battle.fallen or battle.outcome != Battle.Outcome.ONGOING:
-		return
-	joint_grant = total
-	joint_changed.emit(joint_left())
-	if phase == Phase.PARTY_WAIT and joint_left() > 0:
-		_uncommit_ultimate()
-		_set_phase(Phase.PLAYER_READY)
+	return spins_left > 0 or free_spins > 0
 
 
 ## 運命解放を発動できるか。自分のターンのレバーオン前（PLAYER_READY）で、魔力が必要量（FateReleaseRules.release_cost）あるときだけ。RUSH 中も使える。
@@ -483,7 +456,7 @@ func _ultimate_action() -> SpinAction:
 	return a
 
 
-## ターンの終わり: 予約した必殺技を、最後の行動として貯める。協力では、共鳴の回転が増えて戻ることがあるので、反映の直前に呼ぶ。
+## ターンの終わり: 予約した必殺技を、最後の行動として貯める。
 func _commit_ultimate() -> void:
 	if stock.pending == null:
 		return
@@ -494,13 +467,6 @@ func _commit_ultimate() -> void:
 	hero.art.on_ultimate()
 	hero.used += 1
 	battle_log["ultimates"] = int(battle_log.get("ultimates", 0)) + 1
-
-
-## 共鳴の回転が増えて筐体へ戻るとき、貯めた必殺技を予約に戻す（まだ反映していない）。
-func _uncommit_ultimate() -> void:
-	if not stock.actions.is_empty() and not (stock.actions.back() as SpinAction).ultimate.is_empty():
-		stock.pending = stock.actions.pop_back()
-		hero.used -= 1
 
 
 ## HUD 用。{ id, ready, reserved, cost, name, chain, chain_percent, chain_max, resonance, resonance_max }
@@ -634,7 +600,6 @@ func force_end_turn() -> bool:
 		return false
 	spins_left = 0
 	free_spins = 0
-	joint_grant = 0
 	_start_player_battle()
 	return true
 
@@ -695,9 +660,6 @@ func _begin_turn() -> void:
 	battle.spin_penalty = 0
 	free_spins += battle.bonus_spins
 	battle.bonus_spins = 0
-	joint_grant = 0
-	_extra_used = 0
-	_joint_spin = false
 	stock.clear()
 	battle_log["turns"] = int(battle_log.get("turns", 0)) + 1
 	# 上限で区切った RUSH は次のターンの RUSH フェーズへ繰り越す
@@ -1055,15 +1017,12 @@ func provide_slip(reel: int, press_pos_mk: int, base_index: int) -> int:
 func _on_lever(_t: int, _lock: int) -> void:
 	# RUSH の回転 → 追加スピン → 通常の残りスピン の順に使う
 	_rush_spin = rush_spin_available()
-	_joint_spin = joint_spin_available()
-	if _rush_spin or _joint_spin:
-		_extra_used += 1
-	if not _rush_spin and not _joint_spin:
+	if not _rush_spin:
 		if free_spins > 0:
 			free_spins -= 1
 		else:
 			spins_left = maxi(spins_left - 1, 0)
-	_guard_this_spin = guard_spin and not _rush_spin and not _joint_spin
+	_guard_this_spin = guard_spin and not _rush_spin
 	guard_spin = false
 	_released_spin = gauge.is_active()
 	_set_phase(Phase.SPINNING)
@@ -1307,7 +1266,7 @@ func _resonance_gains(action: SpinAction) -> int:
 		var e := resonance_rules.effect_of(action.full_board.symbol)
 		mana += e.full_mana * int(action.full_board.percent) / 100 if e != null else 0
 	# RUSH と運命解放の回転では魔力を得ない（魔力が魔力を呼ぶ循環を防ぐ。固有能力と同じ）
-	if _rush_spin or _joint_spin or _released_spin:
+	if _rush_spin or _released_spin:
 		return 0
 	_resonance_mana += mini(mana, resonance_rules.mana_turn_cap - _resonance_mana)
 	return gauge.gain(mana + hero.resonance_mana(action.resonances))
@@ -1479,7 +1438,6 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 		"turn": battle.turn,
 		"spins_left": spins_left,
 		"rush_spin": _rush_spin,
-		"joint_spin": _joint_spin,
 		"guard_spin": _guard_this_spin,
 		"released": _released_spin,
 		"all_perfect": grades.count(0) == SlotMachine.REEL_COUNT,
@@ -1506,8 +1464,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	# キャラクターの固有能力。RUSH の回転と運命解放中の回転では働かない
 	var skilled: bool = result.all_perfect and own and _spin_target != &""
 	var ability := {}
-	var bonus_spin := _rush_spin or _joint_spin   # 固有能力の段階・魔力・シリーズの決まりは、通常の回転でだけ働く
-	if not bonus_spin and battle.outcome == Battle.Outcome.ONGOING:
+	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
 		var roles := []
 		for w in wins:
 			if not roles.has(w.symbol):
@@ -1529,8 +1486,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	# この回転で確定した行動。通常の回転は貯めておき、ターンの終わりにまとめて反映する。RUSH の回転はその場で反映する
 	var action := SpinAction.new()
 	action.flag = _flag_at_lever
-	action.rush = bonus_spin
-	action.joint = _joint_spin
+	action.rush = _rush_spin
 	action.bonus = bonus
 	action.stop_indices = indices
 	action.grades = grades
@@ -1544,7 +1500,7 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.attack_percent = attack
 	action.chain_stage = int(ability.get("chain", 0))
 	result["resonance"] = _judge_resonance(action, cell_info.line_mods)
-	if not action.formations.is_empty() and not bonus_spin and battle.outcome == Battle.Outcome.ONGOING:
+	if not action.formations.is_empty() and not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
 		action.attack_percent = action.attack_percent * (100 + hero.advance_formation(action.formations)) / 100
 		action.chain_stage = hero.chain_stage
 		if battle_mods.formation_free_spin and not _formation_spin_used:
@@ -1561,10 +1517,10 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 	action.triggers = _triggers(cell_info, wins)
 	action.heal_to_block_percent = synergy_mods.heal_to_block_percent
 	action.heal_to_block_id = _synergy_with(&"heal_to_block_percent") if synergy_mods.heal_to_block_percent > 0 else &""
-	if not bonus_spin and battle.outcome == Battle.Outcome.ONGOING:
+	if not _rush_spin and battle.outcome == Battle.Outcome.ONGOING:
 		_play_spin(wins, action, result)
 	if battle.outcome == Battle.Outcome.ONGOING:
-		_play_art(action, grades.count(0) if own else 0, bonus_spin)
+		_play_art(action, grades.count(0) if own else 0, _rush_spin)
 	result["action"] = action
 	result["stocked"] = not _rush_spin or defers_rush
 	if battle.outcome == Battle.Outcome.ONGOING:
@@ -1616,8 +1572,8 @@ func _on_all_stopped(stop_indices: PackedInt32Array) -> void:
 
 
 ## 回し方（剣気・詠唱・弾倉）を 1 回転ぶん進め、出た技を行動へ入れる。
-func _play_art(action: SpinAction, perfect: int, bonus_spin: bool) -> void:
-	var list := hero.art.on_spin(action.roles(), perfect, spins_left <= 0 and free_spins <= 0, bonus_spin)
+func _play_art(action: SpinAction, perfect: int, rush_spin: bool) -> void:
+	var list := hero.art.on_spin(action.roles(), perfect, spins_left <= 0 and free_spins <= 0, rush_spin)
 	for s in list:
 		s["attack"] = 100 + battle_mods.attack_bonus_percent
 	action.skills = list

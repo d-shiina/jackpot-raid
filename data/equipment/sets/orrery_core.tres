@@ -75,6 +75,49 @@ affinity_cap = 1
 sub_flavor = {
 &"block": 10
 }
+heroes = {
+&"explorer": {
+&"name": &"巡星剣",
+&"text": &"このターンにまだ出ていない役で剣気 +3。守りや回復で終えても一閃が出て、剣気の数だけブロックを得る。同じ役の繰り返しではたまらない。剣・雷・ドクロ +30%、宝石 1 段の増加 +3%",
+&"art": {
+&"per_attack": 0,
+&"per_new": 3,
+&"any_role": 1,
+&"cap": 12,
+&"echo": 9,
+&"block": 1
+},
+&"passive": {
+
+}
+},
+&"mage": {
+&"name": &"星界融合",
+&"text": &"違う材料が 3 つそろうと融合して放つ（効果 +60%）。同じ材料は 2 つ入らない。剣・雷・ドクロ +30%、宝石 1 段の増加 +3%",
+&"art": {
+&"distinct": 1,
+&"size": 3,
+&"fusion": 60
+},
+&"passive": {
+
+}
+},
+&"sakai": {
+&"name": &"星弾斉射",
+&"text": &"ターンの最後に、出した役の種類 × 5 発をまとめて敵全体へ撃つ（2 種類から）。ふだんの射撃は 1 発減る。剣・雷・ドクロ +30%、宝石 1 段の増加 +3%",
+&"art": {
+&"burst": 2,
+&"volley": 5,
+&"volley_round": 2,
+&"volley_echo": 5,
+&"volley_others": 60
+},
+&"passive": {
+
+}
+}
+}
 
 [resource]
 script = ExtResource("S")

@@ -24,7 +24,7 @@ func _ready() -> void:
 
 ## いまの戦闘の値に合わせる。
 func apply(b: Battle, on: bool) -> void:
-	var has := not b.awaken.is_empty()
+	var has := not b.awaken.is_empty() and int(b.awaken.cap) < AwakenStyleData.NO_GAUGE   # キャラ別の真覚醒はゲージを使わない
 	var gauge := b.awaken_gauge if has else 0
 	if gauge > _gauge or b.volt > _volt:
 		_pulse = 1.0

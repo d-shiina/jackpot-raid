@@ -74,6 +74,49 @@ STYLES = {
         passive={"repeat": -25, "rush_burst_percent": 120}, affinity="mage", affinity_cap=1, sub_flavor={"block": 10}),
 }
 
+# キャラクターごとの真覚醒（docs/CHARACTER_AWAKENING.md）: シリーズ → キャラクター → 名前・説明・回し方の値の差し替え（CharacterArt）・ふだんの代償。
+# 共通のゲージの一撃（STYLES）の代わりに入る。得るものと失うものを必ず対にする。
+HEROES = {
+    "thunder_legacy": {
+        "explorer": dict(name="迅雷一閃", text="剣気は PERFECT だけでたまる（1 本で 2）。一閃が雷になり、敵全体を貫く。得るブロック −30%",
+            art={"per_attack": 0, "per_perfect": 2, "cap": 14, "echo": 8, "others": 100, "role": "bolt"}, passive={"block_percent": 70}),
+        "mage": dict(name="連鎖雷陣", text="PERFECT が 2 本ある回転は、材料が 2 つ入る。大魔法がほかの敵へ強く広がる。PERFECT の無い回転は材料にならない。得るブロック −30%",
+            art={"need_perfect": 1, "double_at": 2, "echo": 16, "others": 60, "bolt_spread": 40}, passive={"block_percent": 70}),
+        "sakai": dict(name="電磁徹甲弾", text="PERFECT 1 本ごとに 5 発を撃ち、ブロックを貫いて、ほかの敵にも届く。PERFECT の無い回転では撃たない。得るブロック −30%",
+            art={"name": "徹甲弾", "burst": 0, "per_perfect": 5, "echo": 8, "pierce": 1, "others": 50, "role": "bolt"}, passive={"block_percent": 70}),
+    },
+    "blood_pact": {
+        "explorer": dict(name="血刃", text="一閃のたびに最大 HP の 8% を払い、大きく斬って、与えたダメージの 25% を吸う。失った HP ほど攻撃が強い（最大 +40%）",
+            art={"echo": 13, "pay": 8, "leech": 25}, passive={"wound_attack": 40}),
+        "mage": dict(name="血潮の詠唱", text="ハートと盾も攻撃の材料になる。放てなかったターンの終わりに、HP を 4% 払って血の材料が 1 つ入る。与えたダメージの 15% を吸う。大魔法は回復とブロックをくれない",
+            art={"blood": 4, "echo_support": 14, "heart_heal": 0, "shield_block": 0, "leech": 15}, passive={}),
+        "sakai": dict(name="血弾装填", text="弾倉が空になると、最大 HP の 3% を払って血弾を撃つ（威力 1.6 倍、20% を吸う）。装填はしない",
+            art={"blood": 3, "blood_percent": 160, "leech": 20}, passive={}),
+    },
+    "maw_feast": {
+        "explorer": dict(name="悪食の大太刀", text="ハズレも剣気になり（+3）、ターンをまたいで減らない。9 たまるまで一閃は出ず、出れば最大 18 まで乗る",
+            art={"per_miss": 3, "carry": 100, "least": 9, "cap": 18, "echo": 10}, passive={}),
+        "mage": dict(name="魔喰いの詠唱", text="ハズレると、最後の材料をもう 1 つ食べる。大魔法は材料 5 つで、より重い。与えたダメージの 10% を吸う",
+            art={"miss_copy": 1, "size": 5, "echo": 18, "leech": 10}, passive={}),
+        "sakai": dict(name="雑食装填", text="装填した回転の役が、次の弾の性質になる（盾は装甲弾、ハートは癒し弾、宝石は宝石弾、ハズレは炸裂弾）。続けて撃つ射撃は 1 発減る",
+            art={"special": 1, "burst": 2, "special_block": 10, "special_leech": 30, "special_gem": 60, "special_miss": 60}, passive={}),
+    },
+    "orrery_core": {
+        "explorer": dict(name="巡星剣", text="このターンにまだ出ていない役で剣気 +3。守りや回復で終えても一閃が出て、剣気の数だけブロックを得る。同じ役の繰り返しではたまらない",
+            art={"per_attack": 0, "per_new": 3, "any_role": 1, "cap": 12, "echo": 9, "block": 1}, passive={}),
+        "mage": dict(name="星界融合", text="違う材料が 3 つそろうと融合して放つ（効果 +60%）。同じ材料は 2 つ入らない",
+            art={"distinct": 1, "size": 3, "fusion": 60}, passive={}),
+        "sakai": dict(name="星弾斉射", text="ターンの最後に、出した役の種類 × 5 発をまとめて敵全体へ撃つ（2 種類から）。ふだんの射撃は 1 発減る",
+            art={"burst": 2, "volley": 5, "volley_round": 2, "volley_echo": 5, "volley_others": 60}, passive={}),
+    },
+}
+
+# 真覚醒で一緒に付く素の値（SET_AWAKEN の 1 つ目と同じ中身。説明の末尾に足す）
+STAT_TEXT = {"thunder_legacy": "雷 +40%", "blood_pact": "ドクロ +50%、最大 HP −10", "maw_feast": "攻撃 +15%、勝利後に 10 回復", "orrery_core": "剣・雷・ドクロ +30%、宝石 1 段の増加 +3%"}
+for _sid, _by in HEROES.items():
+    for _h in _by.values():
+        _h["text"] += "。" + STAT_TEXT[_sid]
+
 # ユニーク活用型の覚醒（2 部位 + 2 部位 + この単品）: id → (説明, [(型, {効果})])。無い単品は既定の効果。
 UNIQUE_AWAKEN_DEFAULT = ("単品が軸になる: 敵へのダメージ +15%", [("B", {"attack_bonus_percent": 15})])
 UNIQUE_AWAKEN = {
@@ -305,7 +348,7 @@ def awaken_fields(w, sid):
     for key, (text, effs) in zip(("true_awaken", "fusion_main", "fusion_sub"), SET_AWAKEN[sid]):
         e = [w.sub("eq_%s_%s" % (sid, key), t, fl) for t, fl in effs]
         out += ["%s_effects = Array[Resource]([%s])" % (key, ", ".join(e)), '%s_text = "%s"' % (key, text)]
-    out.append("style = %s" % w.sub(sid, "A", STYLES[sid]))
+    out.append("style = %s" % w.sub(sid, "A", dict(STYLES[sid], heroes=HEROES[sid])))
     return out
 
 

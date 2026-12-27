@@ -74,6 +74,46 @@ sub_flavor = {
 &"lifesteal": 25,
 &"lifesteal_cap": 8
 }
+heroes = {
+&"explorer": {
+&"name": &"血刃",
+&"text": &"一閃のたびに最大 HP の 8% を払い、大きく斬って、与えたダメージの 25% を吸う。失った HP ほど攻撃が強い（最大 +40%）。ドクロ +50%、最大 HP −10",
+&"art": {
+&"echo": 13,
+&"pay": 8,
+&"leech": 25
+},
+&"passive": {
+&"wound_attack": 40
+}
+},
+&"mage": {
+&"name": &"血潮の詠唱",
+&"text": &"ハートと盾も攻撃の材料になる。放てなかったターンの終わりに、HP を 4% 払って血の材料が 1 つ入る。与えたダメージの 15% を吸う。大魔法は回復とブロックをくれない。ドクロ +50%、最大 HP −10",
+&"art": {
+&"blood": 4,
+&"echo_support": 14,
+&"heart_heal": 0,
+&"shield_block": 0,
+&"leech": 15
+},
+&"passive": {
+
+}
+},
+&"sakai": {
+&"name": &"血弾装填",
+&"text": &"弾倉が空になると、最大 HP の 3% を払って血弾を撃つ（威力 1.6 倍、20% を吸う）。装填はしない。ドクロ +50%、最大 HP −10",
+&"art": {
+&"blood": 3,
+&"blood_percent": 160,
+&"leech": 20
+},
+&"passive": {
+
+}
+}
+}
 
 [resource]
 script = ExtResource("S")
